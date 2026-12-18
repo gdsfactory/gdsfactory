@@ -7,15 +7,21 @@
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyTuple;
+use pyo3::types::{PyList, PyTuple};
 
 use gdsf_sdk::gdsf_kernel::geometry::boolean as model_boolean;
 use gdsf_sdk::gdsf_kernel::geometry::boolean::{
     BooleanRule as ModelBooleanRule, FillRule as ModelFillRule,
 };
 use gdsf_sdk::gdsf_kernel::geometry::{
-    Bbox as ModelBbox, Contour as ModelContour, Orientation as ModelOrientation, PointLocation,
-    Polygon as ModelPolygon, ValidationError as ModelValidationError, Vec2,
+    Bbox as ModelBbox, Contour as ModelContour, Edge as ModelEdge, Orientation as ModelOrientation,
+    PointLocation, Polygon as ModelPolygon, ValidationError as ModelValidationError, Vec2,
+};
+use gdsf_sdk::gdsf_kernel::region::edges::{
+    CheckOptions as ModelCheckOptions, EdgeMode as ModelEdgeMode, EdgePair as ModelEdgePair,
+    EdgePairs as ModelEdgePairs, Edges as ModelEdges, Metrics as ModelMetrics,
+    OppositeFilter as ModelOppositeFilter, RectFilter as ModelRectFilter,
+    ZeroDistanceMode as ModelZeroDistanceMode,
 };
 use gdsf_sdk::gdsf_kernel::region::{Region as ModelRegion, RegionBuilder as ModelRegionBuilder};
 
@@ -395,6 +401,444 @@ impl PyPolygon {
     fn contains(&self, value: (Scalar, Scalar)) -> bool {
         self.0.contains(point(value))
     }
+}
+
+/// Selects which edges are returned from a region.
+#[pyclass(
+    name = "EdgeMode",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyEdgeMode {
+    All,
+    Convex,
+    Concave,
+    Step,
+    StepIn,
+    StepOut,
+    NotConvex,
+    NotConcave,
+    NotStep,
+    NotStepIn,
+    NotStepOut,
+}
+
+impl From<PyEdgeMode> for ModelEdgeMode {
+    fn from(value: PyEdgeMode) -> Self {
+        match value {
+            PyEdgeMode::All => Self::All,
+            PyEdgeMode::Convex => Self::Convex,
+            PyEdgeMode::Concave => Self::Concave,
+            PyEdgeMode::Step => Self::Step,
+            PyEdgeMode::StepIn => Self::StepIn,
+            PyEdgeMode::StepOut => Self::StepOut,
+            PyEdgeMode::NotConvex => Self::NotConvex,
+            PyEdgeMode::NotConcave => Self::NotConcave,
+            PyEdgeMode::NotStep => Self::NotStep,
+            PyEdgeMode::NotStepIn => Self::NotStepIn,
+            PyEdgeMode::NotStepOut => Self::NotStepOut,
+        }
+    }
+}
+
+/// The distance metric for DRC checks.
+#[pyclass(
+    name = "Metrics",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyMetrics {
+    Euclidian,
+    Square,
+    Projection,
+}
+
+impl From<PyMetrics> for ModelMetrics {
+    fn from(value: PyMetrics) -> Self {
+        match value {
+            PyMetrics::Euclidian => Self::Euclidian,
+            PyMetrics::Square => Self::Square,
+            PyMetrics::Projection => Self::Projection,
+        }
+    }
+}
+
+/// How zero-distance edge pairs are handled.
+#[pyclass(
+    name = "ZeroDistanceMode",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyZeroDistanceMode {
+    IncludeZeroDistanceWhenTouching,
+    IncludeZeroDistanceWhenOverlapping,
+    IncludeZeroDistanceWhenCollinearAndTouching,
+    NeverIncludeZeroDistance,
+}
+
+impl From<PyZeroDistanceMode> for ModelZeroDistanceMode {
+    fn from(value: PyZeroDistanceMode) -> Self {
+        match value {
+            PyZeroDistanceMode::IncludeZeroDistanceWhenTouching => {
+                Self::IncludeZeroDistanceWhenTouching
+            }
+            PyZeroDistanceMode::IncludeZeroDistanceWhenOverlapping => {
+                Self::IncludeZeroDistanceWhenOverlapping
+            }
+            PyZeroDistanceMode::IncludeZeroDistanceWhenCollinearAndTouching => {
+                Self::IncludeZeroDistanceWhenCollinearAndTouching
+            }
+            PyZeroDistanceMode::NeverIncludeZeroDistance => Self::NeverIncludeZeroDistance,
+        }
+    }
+}
+
+/// Opposite-side error filter.
+#[pyclass(
+    name = "OppositeFilter",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyOppositeFilter {
+    NoOppositeFilter,
+    OnlyOpposite,
+    NotOpposite,
+}
+
+impl From<PyOppositeFilter> for ModelOppositeFilter {
+    fn from(value: PyOppositeFilter) -> Self {
+        match value {
+            PyOppositeFilter::NoOppositeFilter => Self::NoOppositeFilter,
+            PyOppositeFilter::OnlyOpposite => Self::OnlyOpposite,
+            PyOppositeFilter::NotOpposite => Self::NotOpposite,
+        }
+    }
+}
+
+/// Rectangular-input error filter.
+#[pyclass(
+    name = "RectFilter",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyRectFilter {
+    NoRectFilter,
+    OneSideAllowed,
+    TwoConnectedSidesAllowed,
+    TwoOppositeSidesAllowed,
+    TwoSidesAllowed,
+    ThreeSidesAllowed,
+    FourSidesAllowed,
+}
+
+impl From<PyRectFilter> for ModelRectFilter {
+    fn from(value: PyRectFilter) -> Self {
+        match value {
+            PyRectFilter::NoRectFilter => Self::NoRectFilter,
+            PyRectFilter::OneSideAllowed => Self::OneSideAllowed,
+            PyRectFilter::TwoConnectedSidesAllowed => Self::TwoConnectedSidesAllowed,
+            PyRectFilter::TwoOppositeSidesAllowed => Self::TwoOppositeSidesAllowed,
+            PyRectFilter::TwoSidesAllowed => Self::TwoSidesAllowed,
+            PyRectFilter::ThreeSidesAllowed => Self::ThreeSidesAllowed,
+            PyRectFilter::FourSidesAllowed => Self::FourSidesAllowed,
+        }
+    }
+}
+
+/// A directed segment between two integer points.
+#[pyclass(name = "Edge", module = "gdsfactory._gdsf.kernel", eq, from_py_object)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PyEdge(pub ModelEdge);
+
+#[pymethods]
+impl PyEdge {
+    #[new]
+    #[pyo3(signature = (*args))]
+    fn new(args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            2 => {
+                let p1 = args.get_item(0)?.extract::<(Scalar, Scalar)>()?;
+                let p2 = args.get_item(1)?.extract::<(Scalar, Scalar)>()?;
+                Ok(Self(ModelEdge::new(point(p1), point(p2))))
+            }
+            4 => {
+                let x1 = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
+                let y1 = to_scalar(args.get_item(1)?.extract::<i128>()?)?;
+                let x2 = to_scalar(args.get_item(2)?.extract::<i128>()?)?;
+                let y2 = to_scalar(args.get_item(3)?.extract::<i128>()?)?;
+                Ok(Self(ModelEdge::new(Vec2::new(x1, y1), Vec2::new(x2, y2))))
+            }
+            _ => Err(PyValueError::new_err(
+                "Edge requires (p1, p2) or (x1, y1, x2, y2)",
+            )),
+        }
+    }
+
+    #[getter]
+    fn x1(&self) -> Scalar {
+        self.0.start.x
+    }
+    #[getter]
+    fn y1(&self) -> Scalar {
+        self.0.start.y
+    }
+    #[getter]
+    fn x2(&self) -> Scalar {
+        self.0.end.x
+    }
+    #[getter]
+    fn y2(&self) -> Scalar {
+        self.0.end.y
+    }
+    #[getter]
+    fn p1(&self) -> (Scalar, Scalar) {
+        (self.0.start.x, self.0.start.y)
+    }
+    #[getter]
+    fn p2(&self) -> (Scalar, Scalar) {
+        (self.0.end.x, self.0.end.y)
+    }
+    fn length(&self) -> f64 {
+        self.0.length()
+    }
+    fn bbox(&self) -> PyBbox {
+        PyBbox(self.0.bounding_box())
+    }
+    fn is_degenerate(&self) -> bool {
+        self.0.start == self.0.end
+    }
+    fn swapped(&self) -> Self {
+        Self(self.0.reversed())
+    }
+    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self(ModelEdge::new(
+            Vec2::new(self.0.start.x + dx, self.0.start.y + dy),
+            Vec2::new(self.0.end.x + dx, self.0.end.y + dy),
+        ))
+    }
+    fn to_s(&self) -> String {
+        format!(
+            "({},{};{},{})",
+            self.0.start.x, self.0.start.y, self.0.end.x, self.0.end.y
+        )
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
+fn edge_iter(py: Python<'_>, edges: Vec<PyEdge>) -> PyResult<Py<PyAny>> {
+    let list = PyList::new(py, edges)?;
+    Ok(list.call_method0("__iter__")?.unbind())
+}
+
+/// A collection of directed edges.
+#[pyclass(name = "Edges", module = "gdsfactory._gdsf.kernel", from_py_object)]
+#[derive(Clone, Debug, Default)]
+pub struct PyEdges(pub ModelEdges);
+
+#[pymethods]
+impl PyEdges {
+    #[new]
+    #[pyo3(signature = (edges = Vec::new()))]
+    fn new(edges: Vec<PyEdge>) -> Self {
+        Self(ModelEdges::new(
+            edges.into_iter().map(|edge| edge.0).collect(),
+        ))
+    }
+    fn __len__(&self) -> usize {
+        self.0.len()
+    }
+    fn count(&self) -> usize {
+        self.0.len()
+    }
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    fn edges(&self) -> Vec<PyEdge> {
+        self.0.iter().copied().map(PyEdge).collect()
+    }
+    fn __iter__(slf: PyRef<'_, Self>) -> PyResult<Py<PyAny>> {
+        edge_iter(slf.py(), slf.edges())
+    }
+    fn bbox(&self) -> PyBbox {
+        PyBbox(self.0.bbox())
+    }
+    fn length(&self) -> f64 {
+        self.0.length()
+    }
+    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self(self.0.moved_by(dx, dy))
+    }
+}
+
+/// A pair of edges marking one check result.
+#[pyclass(
+    name = "EdgePair",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PyEdgePair(pub ModelEdgePair);
+
+#[pymethods]
+impl PyEdgePair {
+    #[new]
+    fn new(first: &PyEdge, second: &PyEdge) -> Self {
+        Self(ModelEdgePair::new(first.0, second.0))
+    }
+    #[getter]
+    fn first(&self) -> PyEdge {
+        PyEdge(self.0.first)
+    }
+    #[getter]
+    fn second(&self) -> PyEdge {
+        PyEdge(self.0.second)
+    }
+    fn bbox(&self) -> PyBbox {
+        PyBbox(
+            self.0
+                .first
+                .bounding_box()
+                .union(self.0.second.bounding_box()),
+        )
+    }
+    fn distance(&self) -> f64 {
+        let c1 = (
+            (self.0.first.start.x as f64 + self.0.first.end.x as f64) / 2.0,
+            (self.0.first.start.y as f64 + self.0.first.end.y as f64) / 2.0,
+        );
+        let c2 = (
+            (self.0.second.start.x as f64 + self.0.second.end.x as f64) / 2.0,
+            (self.0.second.start.y as f64 + self.0.second.end.y as f64) / 2.0,
+        );
+        (c1.0 - c2.0).hypot(c1.1 - c2.1)
+    }
+    fn symmetric(&self) -> Self {
+        Self(ModelEdgePair::new(self.0.second, self.0.first))
+    }
+    fn swapped(&self) -> Self {
+        self.symmetric()
+    }
+    fn to_s(&self) -> String {
+        format!(
+            "{}|{}",
+            PyEdge(self.0.first).to_s(),
+            PyEdge(self.0.second).to_s()
+        )
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
+/// A collection of DRC edge pairs.
+#[pyclass(name = "EdgePairs", module = "gdsfactory._gdsf.kernel", from_py_object)]
+#[derive(Clone, Debug, Default)]
+pub struct PyEdgePairs(pub ModelEdgePairs);
+
+#[pymethods]
+impl PyEdgePairs {
+    #[new]
+    #[pyo3(signature = (pairs = Vec::new()))]
+    fn new(pairs: Vec<PyEdgePair>) -> Self {
+        Self(ModelEdgePairs::new(
+            pairs.into_iter().map(|p| p.0).collect(),
+        ))
+    }
+    fn __len__(&self) -> usize {
+        self.0.len()
+    }
+    fn count(&self) -> usize {
+        self.0.len()
+    }
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    fn each(&self) -> Vec<PyEdgePair> {
+        self.0.iter().copied().map(PyEdgePair).collect()
+    }
+    fn __iter__(slf: PyRef<'_, Self>) -> PyResult<Py<PyAny>> {
+        let py = slf.py();
+        let list = PyList::new(py, slf.each())?;
+        Ok(list.call_method0("__iter__")?.unbind())
+    }
+    fn first_edges(&self) -> PyEdges {
+        PyEdges(self.0.first_edges())
+    }
+    fn second_edges(&self) -> PyEdges {
+        PyEdges(self.0.second_edges())
+    }
+    fn bbox(&self) -> PyBbox {
+        PyBbox(self.0.bbox())
+    }
+    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self(self.0.moved_by(dx, dy))
+    }
+    fn to_s(&self) -> String {
+        self.0
+            .iter()
+            .map(|pair| PyEdgePair(*pair).to_s())
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
+fn check_options(
+    whole_edges: bool,
+    metrics: Option<PyMetrics>,
+    ignore_angle: Option<f64>,
+    min_projection: Option<f64>,
+    max_projection: Option<f64>,
+    shielded: bool,
+    negative: bool,
+    zero_distance_mode: Option<PyZeroDistanceMode>,
+    opposite_filter: Option<PyOppositeFilter>,
+    rect_filter: Option<PyRectFilter>,
+) -> ModelCheckOptions {
+    let mut options = ModelCheckOptions::default();
+    options.whole_edges = whole_edges;
+    if let Some(metrics) = metrics {
+        options.metrics = metrics.into();
+    }
+    options.ignore_angle = ignore_angle.or(Some(90.0));
+    if let Some(min_projection) = min_projection {
+        options.min_projection = min_projection;
+    }
+    if let Some(max_projection) = max_projection {
+        options.max_projection = max_projection;
+    }
+    options.shielded = shielded;
+    options.negative = negative;
+    if let Some(mode) = zero_distance_mode {
+        options.zero_distance_mode = mode.into();
+    }
+    if let Some(filter) = opposite_filter {
+        options.opposite_filter = filter.into();
+    }
+    if let Some(filter) = rect_filter {
+        options.rect_filter = filter.into();
+    }
+    options
 }
 
 fn to_scalar(value: i128) -> PyResult<Scalar> {
@@ -1465,6 +1909,315 @@ impl PyRegion {
     }
     fn __iadd__(&mut self, other: &PyRegion) {
         self.0.join_with(&other.0);
+    }
+
+    /// The region's edges, optionally filtered by edge mode.
+    #[pyo3(signature = (mode = None))]
+    fn edges(&self, mode: Option<PyEdgeMode>) -> PyEdges {
+        PyEdges(self.0.edges(mode.unwrap_or(PyEdgeMode::All).into()))
+    }
+
+    /// Reports vertices not on the `(gx, gy)` grid.
+    fn grid_check(&self, gx: Scalar, gy: Scalar) -> PyEdgePairs {
+        PyEdgePairs(self.0.grid_check(gx, gy))
+    }
+
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn width_check(
+        &self,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.width_check(
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn space_check(
+        &self,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.space_check(
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn isolated_check(
+        &self,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.isolated_check(
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn notch_check(
+        &self,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.notch_check(
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn separation_check(
+        &self,
+        other: &PyRegion,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.separation_check(
+            &other.0,
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn inside_check(
+        &self,
+        other: &PyRegion,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.inside_check(
+            &other.0,
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn enclosed_check(
+        &self,
+        other: &PyRegion,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.enclosed_check(
+            &other.0,
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn enclosing_check(
+        &self,
+        other: &PyRegion,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.enclosing_check(
+            &other.0,
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
+    }
+
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    fn overlap_check(
+        &self,
+        other: &PyRegion,
+        d: u64,
+        whole_edges: bool,
+        metrics: Option<PyMetrics>,
+        ignore_angle: Option<f64>,
+        min_projection: Option<f64>,
+        max_projection: Option<f64>,
+        shielded: bool,
+        negative: bool,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
+        opposite_filter: Option<PyOppositeFilter>,
+        rect_filter: Option<PyRectFilter>,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.overlap_check(
+            &other.0,
+            d,
+            check_options(
+                whole_edges,
+                metrics,
+                ignore_angle,
+                min_projection,
+                max_projection,
+                shielded,
+                negative,
+                zero_distance_mode,
+                opposite_filter,
+                rect_filter,
+            ),
+        ))
     }
 }
 

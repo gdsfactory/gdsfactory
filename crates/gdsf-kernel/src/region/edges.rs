@@ -1,0 +1,933 @@
+//! Region edges, edge pairs and DRC checks.
+//!
+//! Edges follow KLayout's convention: hull boundaries run clockwise and hole
+//! boundaries counter-clockwise, so the material interior is always on the
+//! right-hand side of a directed edge. DRC checks pair facing edges, measure
+//! their distance, and clip each edge to the part within the check distance.
+
+use crate::geometry::{Bbox, Edge, Scalar, Vec2};
+
+use super::Region;
+
+/// Selects which edges of a region are returned.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EdgeMode {
+    #[default]
+    All,
+    Convex,
+    Concave,
+    Step,
+    StepIn,
+    StepOut,
+    NotConvex,
+    NotConcave,
+    NotStep,
+    NotStepIn,
+    NotStepOut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EdgeType {
+    Convex,
+    Concave,
+    StepIn,
+    StepOut,
+}
+
+impl EdgeMode {
+    fn matches(self, edge_type: EdgeType) -> bool {
+        use EdgeType as T;
+        match self {
+            EdgeMode::All => true,
+            EdgeMode::Convex => edge_type == T::Convex,
+            EdgeMode::Concave => edge_type == T::Concave,
+            EdgeMode::Step => matches!(edge_type, T::StepIn | T::StepOut),
+            EdgeMode::StepIn => edge_type == T::StepIn,
+            EdgeMode::StepOut => edge_type == T::StepOut,
+            EdgeMode::NotConvex => edge_type != T::Convex,
+            EdgeMode::NotConcave => edge_type != T::Concave,
+            EdgeMode::NotStep => !matches!(edge_type, T::StepIn | T::StepOut),
+            EdgeMode::NotStepIn => edge_type != T::StepIn,
+            EdgeMode::NotStepOut => edge_type != T::StepOut,
+        }
+    }
+}
+
+/// Distance metric for DRC checks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Metrics {
+    #[default]
+    Euclidian,
+    Square,
+    Projection,
+}
+
+/// How zero-distance edge pairs are handled.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ZeroDistanceMode {
+    #[default]
+    IncludeZeroDistanceWhenTouching,
+    IncludeZeroDistanceWhenOverlapping,
+    IncludeZeroDistanceWhenCollinearAndTouching,
+    NeverIncludeZeroDistance,
+}
+
+/// Opposite-side error filter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OppositeFilter {
+    #[default]
+    NoOppositeFilter,
+    OnlyOpposite,
+    NotOpposite,
+}
+
+/// Rectangular input error filter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RectFilter {
+    #[default]
+    NoRectFilter,
+    OneSideAllowed,
+    TwoConnectedSidesAllowed,
+    TwoOppositeSidesAllowed,
+    TwoSidesAllowed,
+    ThreeSidesAllowed,
+    FourSidesAllowed,
+}
+
+/// Options shared by the DRC check functions.
+#[derive(Clone, Copy, Debug)]
+pub struct CheckOptions {
+    pub whole_edges: bool,
+    pub metrics: Metrics,
+    pub ignore_angle: Option<f64>,
+    pub min_projection: f64,
+    pub max_projection: f64,
+    pub shielded: bool,
+    pub negative: bool,
+    pub zero_distance_mode: ZeroDistanceMode,
+    pub opposite_filter: OppositeFilter,
+    pub rect_filter: RectFilter,
+}
+
+impl Default for CheckOptions {
+    fn default() -> Self {
+        Self {
+            whole_edges: false,
+            metrics: Metrics::Euclidian,
+            ignore_angle: Some(90.0),
+            min_projection: 0.0,
+            max_projection: f64::INFINITY,
+            shielded: true,
+            negative: false,
+            zero_distance_mode: ZeroDistanceMode::IncludeZeroDistanceWhenTouching,
+            opposite_filter: OppositeFilter::NoOppositeFilter,
+            rect_filter: RectFilter::NoRectFilter,
+        }
+    }
+}
+
+/// A pair of edges marking one check result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EdgePair {
+    pub first: Edge,
+    pub second: Edge,
+}
+
+impl EdgePair {
+    pub fn new(first: Edge, second: Edge) -> Self {
+        Self { first, second }
+    }
+}
+
+/// A collection of directed edges.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Edges {
+    pub(crate) edges: Vec<Edge>,
+}
+
+impl Edges {
+    pub fn new(edges: Vec<Edge>) -> Self {
+        Self { edges }
+    }
+    pub fn len(&self) -> usize {
+        self.edges.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.edges.is_empty()
+    }
+    pub fn iter(&self) -> std::slice::Iter<'_, Edge> {
+        self.edges.iter()
+    }
+    pub fn as_slice(&self) -> &[Edge] {
+        &self.edges
+    }
+    pub fn bbox(&self) -> Bbox {
+        self.edges.iter().fold(Bbox::EMPTY, |bounds, edge| {
+            bounds.union(edge.bounding_box())
+        })
+    }
+    pub fn length(&self) -> f64 {
+        self.edges.iter().map(|edge| edge.length()).sum()
+    }
+    pub fn moved_by(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self {
+            edges: self
+                .edges
+                .iter()
+                .map(|edge| {
+                    Edge::new(
+                        Vec2::new(edge.start.x + dx, edge.start.y + dy),
+                        Vec2::new(edge.end.x + dx, edge.end.y + dy),
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A collection of edge pairs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EdgePairs {
+    pub(crate) pairs: Vec<EdgePair>,
+}
+
+impl EdgePairs {
+    pub fn new(pairs: Vec<EdgePair>) -> Self {
+        Self { pairs }
+    }
+    pub fn len(&self) -> usize {
+        self.pairs.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+    pub fn iter(&self) -> std::slice::Iter<'_, EdgePair> {
+        self.pairs.iter()
+    }
+    pub fn as_slice(&self) -> &[EdgePair] {
+        &self.pairs
+    }
+    pub fn first_edges(&self) -> Edges {
+        Edges::new(self.pairs.iter().map(|pair| pair.first).collect())
+    }
+    pub fn second_edges(&self) -> Edges {
+        Edges::new(self.pairs.iter().map(|pair| pair.second).collect())
+    }
+    pub fn bbox(&self) -> Bbox {
+        self.pairs.iter().fold(Bbox::EMPTY, |bounds, pair| {
+            bounds
+                .union(pair.first.bounding_box())
+                .union(pair.second.bounding_box())
+        })
+    }
+    pub fn moved_by(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self {
+            pairs: self
+                .pairs
+                .iter()
+                .map(|pair| {
+                    let first = pair.first;
+                    let second = pair.second;
+                    EdgePair::new(
+                        Edge::new(
+                            Vec2::new(first.start.x + dx, first.start.y + dy),
+                            Vec2::new(first.end.x + dx, first.end.y + dy),
+                        ),
+                        Edge::new(
+                            Vec2::new(second.start.x + dx, second.start.y + dy),
+                            Vec2::new(second.end.x + dx, second.end.y + dy),
+                        ),
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+fn contour_edges(contour: &crate::geometry::Contour) -> Vec<(Edge, EdgeType)> {
+    let points = contour.points();
+    let count = points.len();
+    if count < 3 {
+        return Vec::new();
+    }
+    // Our normalized form is CCW for outer and CW for holes. KLayout orients
+    // hulls CW and holes CCW, so reverse every contour before extracting.
+    let mut ring: Vec<Vec2> = points.iter().copied().rev().collect();
+    // Rotate so the reversed cycle still starts at a stable point.
+    if let Some(start) = ring
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, point)| (point.x, point.y))
+        .map(|(index, _)| index)
+    {
+        ring.rotate_left(start);
+    }
+    let cross_at = |i: usize| -> i128 {
+        let prev = ring[(i + count - 1) % count];
+        let curr = ring[i];
+        let next = ring[(i + 1) % count];
+        let ax = i128::from(curr.x) - i128::from(prev.x);
+        let ay = i128::from(curr.y) - i128::from(prev.y);
+        let bx = i128::from(next.x) - i128::from(curr.x);
+        let by = i128::from(next.y) - i128::from(curr.y);
+        ax * by - ay * bx
+    };
+    let convex_at = |i: usize| -> bool { cross_at(i) < 0 };
+    let mut result = Vec::with_capacity(count);
+    for i in 0..count {
+        let start = ring[i];
+        let end = ring[(i + 1) % count];
+        let start_convex = convex_at(i);
+        let end_convex = convex_at((i + 1) % count);
+        let edge_type = match (start_convex, end_convex) {
+            (true, true) => EdgeType::Convex,
+            (false, false) => EdgeType::Concave,
+            (true, false) => EdgeType::StepIn,
+            (false, true) => EdgeType::StepOut,
+        };
+        result.push((Edge::new(start, end), edge_type));
+    }
+    result
+}
+
+fn unit_f64(vector: Vec2) -> [f64; 2] {
+    let dx = vector.x as f64;
+    let dy = vector.y as f64;
+    let length = dx.hypot(dy);
+    if length == 0.0 {
+        [0.0, 0.0]
+    } else {
+        [dx / length, dy / length]
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct DrcEdge {
+    edge: Edge,
+    polygon: usize,
+    inward: [f64; 2],
+}
+
+fn inward_normal(edge: Edge) -> [f64; 2] {
+    let u = unit_f64(Vec2::new(
+        edge.end.x - edge.start.x,
+        edge.end.y - edge.start.y,
+    ));
+    [u[1], -u[0]]
+}
+
+fn midpoint(edge: Edge) -> [f64; 2] {
+    [
+        (edge.start.x as f64 + edge.end.x as f64) / 2.0,
+        (edge.start.y as f64 + edge.end.y as f64) / 2.0,
+    ]
+}
+
+fn direction_angle(e1: Edge, e2: Edge) -> f64 {
+    let u1 = unit_f64(Vec2::new(e1.end.x - e1.start.x, e1.end.y - e1.start.y));
+    let u2 = unit_f64(Vec2::new(e2.end.x - e2.start.x, e2.end.y - e2.start.y));
+    let dot = (u1[0] * u2[0] + u1[1] * u2[1]).abs().clamp(0.0, 1.0);
+    dot.acos().to_degrees()
+}
+
+fn segment_distance(e1: Edge, e2: Edge) -> f64 {
+    let a = [e1.start.x as f64, e1.start.y as f64];
+    let b = [e1.end.x as f64, e1.end.y as f64];
+    let c = [e2.start.x as f64, e2.start.y as f64];
+    let d = [e2.end.x as f64, e2.end.y as f64];
+    let point_seg = |p: [f64; 2], s: [f64; 2], t: [f64; 2]| -> f64 {
+        let dx = t[0] - s[0];
+        let dy = t[1] - s[1];
+        let len2 = dx * dx + dy * dy;
+        if len2 == 0.0 {
+            return (p[0] - s[0]).hypot(p[1] - s[1]);
+        }
+        let u = (((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / len2).clamp(0.0, 1.0);
+        (p[0] - (s[0] + u * dx)).hypot(p[1] - (s[1] + u * dy))
+    };
+    if segments_intersect(e1, e2) {
+        return 0.0;
+    }
+    point_seg(a, c, d)
+        .min(point_seg(b, c, d))
+        .min(point_seg(c, a, b))
+        .min(point_seg(d, a, b))
+}
+
+fn segments_intersect(e1: Edge, e2: Edge) -> bool {
+    use crate::geometry::SegmentRelation;
+    !matches!(e1.segments_relation(e2), SegmentRelation::Disjoint)
+        && !matches!(e1.segments_relation(e2), SegmentRelation::Touch(_))
+}
+
+/// Clips `edge` to the parameter range where its distance to `other` is below
+/// `d` under the Euclidean metric.
+fn clip_near(edge: Edge, other: Edge, d: f64) -> Option<Edge> {
+    if d <= 0.0 {
+        return None;
+    }
+    let a0 = [edge.start.x as f64, edge.start.y as f64];
+    let a1 = [edge.end.x as f64, edge.end.y as f64];
+    let dir = [a1[0] - a0[0], a1[1] - a0[1]];
+    let len = dir[0].hypot(dir[1]);
+    if len == 0.0 {
+        let point = Vec2::new(edge.start.x, edge.start.y);
+        let dist = segment_distance(edge, other);
+        return if dist < d {
+            Some(Edge::new(point, point))
+        } else {
+            None
+        };
+    }
+    let mut intervals: Vec<(f64, f64)> = Vec::new();
+    let push_interval = |intervals: &mut Vec<(f64, f64)>, lo: f64, hi: f64| {
+        let lo = lo.max(0.0);
+        let hi = hi.min(1.0);
+        if hi > lo {
+            intervals.push((lo, hi));
+        }
+    };
+    let circle = |center: [f64; 2], intervals: &mut Vec<(f64, f64)>| {
+        let fx = a0[0] - center[0];
+        let fy = a0[1] - center[1];
+        let aa = dir[0] * dir[0] + dir[1] * dir[1];
+        let bb = 2.0 * (fx * dir[0] + fy * dir[1]);
+        let cc = fx * fx + fy * fy - d * d;
+        let disc = bb * bb - 4.0 * aa * cc;
+        if disc <= 0.0 {
+            return;
+        }
+        let root = disc.sqrt();
+        let lo = (-bb - root) / (2.0 * aa);
+        let hi = (-bb + root) / (2.0 * aa);
+        push_interval(intervals, lo, hi);
+    };
+    circle([other.start.x as f64, other.start.y as f64], &mut intervals);
+    circle([other.end.x as f64, other.end.y as f64], &mut intervals);
+
+    let bdir = [
+        other.end.x as f64 - other.start.x as f64,
+        other.end.y as f64 - other.start.y as f64,
+    ];
+    let blen2 = bdir[0] * bdir[0] + bdir[1] * bdir[1];
+    if blen2 > 0.0 {
+        let bunit = [bdir[0] / blen2.sqrt(), bdir[1] / blen2.sqrt()];
+        // Signed perpendicular distance from the infinite line of `other`.
+        let perp0 =
+            (a0[0] - other.start.x as f64) * bunit[1] - (a0[1] - other.start.y as f64) * bunit[0];
+        let perp1 =
+            (a1[0] - other.start.x as f64) * bunit[1] - (a1[1] - other.start.y as f64) * bunit[0];
+        let perp_dir = perp1 - perp0;
+        // |perp0 + t * perp_dir| < d
+        let mut t_lo: f64 = 0.0;
+        let mut t_hi: f64 = 1.0;
+        let mut clip_linear = |slope: f64, intercept: f64, lo: f64, hi: f64| -> bool {
+            // keep slope * t + intercept > lo and < hi
+            if slope.abs() < 1e-15 {
+                return intercept > lo && intercept < hi;
+            }
+            let t1 = (lo - intercept) / slope;
+            let t2 = (hi - intercept) / slope;
+            let (lo_t, hi_t) = if slope > 0.0 { (t1, t2) } else { (t2, t1) };
+            t_lo = t_lo.max(lo_t);
+            t_hi = t_hi.min(hi_t);
+            t_lo < t_hi
+        };
+        let ok = clip_linear(perp_dir, perp0, -d, d);
+        if ok {
+            // Projection onto other must lie within [0, 1].
+            let proj0 = (a0[0] - other.start.x as f64) * bunit[0]
+                + (a0[1] - other.start.y as f64) * bunit[1];
+            let proj1 = (a1[0] - other.start.x as f64) * bunit[0]
+                + (a1[1] - other.start.y as f64) * bunit[1];
+            let proj_len = blen2.sqrt();
+            let proj_dir = proj1 - proj0;
+            let mut p_lo: f64 = 0.0;
+            let mut p_hi: f64 = 1.0;
+            let mut clip_proj = |slope: f64, intercept: f64| -> bool {
+                if slope.abs() < 1e-15 {
+                    return intercept > 0.0 && intercept < proj_len;
+                }
+                let t1 = (0.0 - intercept) / slope;
+                let t2 = (proj_len - intercept) / slope;
+                let (lo_t, hi_t) = if slope > 0.0 { (t1, t2) } else { (t2, t1) };
+                p_lo = p_lo.max(lo_t);
+                p_hi = p_hi.min(hi_t);
+                p_lo < p_hi
+            };
+            if clip_proj(proj_dir, proj0) {
+                push_interval(&mut intervals, t_lo.max(p_lo), t_hi.min(p_hi));
+            }
+        }
+    }
+    if intervals.is_empty() {
+        return None;
+    }
+    intervals.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for interval in intervals {
+        if let Some(last) = merged.last_mut() {
+            if interval.0 <= last.1 + 1e-12 {
+                last.1 = last.1.max(interval.1);
+                continue;
+            }
+        }
+        merged.push(interval);
+    }
+    let (lo, hi) = merged[0];
+    let start = Vec2::new(
+        (a0[0] + dir[0] * lo).round() as Scalar,
+        (a0[1] + dir[1] * lo).round() as Scalar,
+    );
+    let end = Vec2::new(
+        (a0[0] + dir[0] * hi).round() as Scalar,
+        (a0[1] + dir[1] * hi).round() as Scalar,
+    );
+    Some(Edge::new(start, end))
+}
+
+fn clip_pair(pair: EdgePair, d: f64, whole_edges: bool) -> Option<EdgePair> {
+    if whole_edges {
+        return Some(pair);
+    }
+    let first = clip_near(pair.first, pair.second, d)?;
+    let second = clip_near(pair.second, pair.first, d)?;
+    Some(EdgePair::new(first, second))
+}
+
+fn facing_width(e1: &DrcEdge, e2: &DrcEdge) -> bool {
+    let m1 = midpoint(e1.edge);
+    let m2 = midpoint(e2.edge);
+    let v = [m2[0] - m1[0], m2[1] - m1[1]];
+    let d1 = v[0] * e1.inward[0] + v[1] * e1.inward[1];
+    let d2 = -v[0] * e2.inward[0] - v[1] * e2.inward[1];
+    d1 > 0.0 && d2 > 0.0
+}
+
+fn facing_space(e1: &DrcEdge, e2: &DrcEdge) -> bool {
+    let m1 = midpoint(e1.edge);
+    let m2 = midpoint(e2.edge);
+    let v = [m2[0] - m1[0], m2[1] - m1[1]];
+    let d1 = v[0] * e1.inward[0] + v[1] * e1.inward[1];
+    let d2 = -v[0] * e2.inward[0] - v[1] * e2.inward[1];
+    d1 < 0.0 && d2 < 0.0
+}
+
+fn facing_inside(self_edge: &DrcEdge, other_edge: &DrcEdge) -> bool {
+    let m1 = midpoint(self_edge.edge);
+    let m2 = midpoint(other_edge.edge);
+    let v = [m2[0] - m1[0], m2[1] - m1[1]];
+    let n_self = self_edge.inward;
+    let n_other = other_edge.inward;
+    let d1 = v[0] * n_self[0] + v[1] * n_self[1];
+    let d2 = v[0] * n_other[0] + v[1] * n_other[1];
+    d1 < 0.0 && d2 < 0.0
+}
+
+fn facing_enclosing(self_edge: &DrcEdge, other_edge: &DrcEdge) -> bool {
+    let m1 = midpoint(self_edge.edge);
+    let m2 = midpoint(other_edge.edge);
+    let v = [m2[0] - m1[0], m2[1] - m1[1]];
+    let n_self = self_edge.inward;
+    let n_other = other_edge.inward;
+    let d1 = v[0] * n_self[0] + v[1] * n_self[1];
+    let d2 = v[0] * n_other[0] + v[1] * n_other[1];
+    d1 > 0.0 && d2 > 0.0
+}
+
+fn drc_edges(region: &Region) -> Vec<DrcEdge> {
+    let mut result = Vec::new();
+    for (polygon_index, polygon) in region.each_merged().iter().enumerate() {
+        for (edge, _) in polygon
+            .contours()
+            .flat_map(contour_edges)
+            .map(|(edge, _)| (edge, ()))
+        {
+            result.push(DrcEdge {
+                edge,
+                polygon: polygon_index,
+                inward: inward_normal(edge),
+            });
+        }
+    }
+    result
+}
+
+fn midpoint_inside(region: &Region, edge1: Edge, edge2: Edge, inside: bool) -> bool {
+    let m1 = midpoint(edge1);
+    let m2 = midpoint(edge2);
+    let x = (m1[0] + m2[0]) / 2.0;
+    let y = (m1[1] + m2[1]) / 2.0;
+    let p = Vec2::new(x.round() as Scalar, y.round() as Scalar);
+    let location = region.point_in_region(p);
+    let is_inside = location != crate::geometry::PointLocation::Outside;
+    is_inside == inside
+}
+
+/// Whether the exact midpoint between two edges lies in material, ignoring a
+/// point that only touches a boundary (the gap between two facing edges often
+/// rounds onto one of them).
+fn midpoint_has_material(region: &Region, edge1: Edge, edge2: Edge) -> bool {
+    let m1 = midpoint(edge1);
+    let m2 = midpoint(edge2);
+    let x = (m1[0] + m2[0]) / 2.0;
+    let y = (m1[1] + m2[1]) / 2.0;
+    let candidates = [
+        (x.floor() as Scalar, y.floor() as Scalar),
+        (x.ceil() as Scalar, y.ceil() as Scalar),
+        (x.floor() as Scalar, y.ceil() as Scalar),
+        (x.ceil() as Scalar, y.floor() as Scalar),
+    ];
+    candidates.iter().any(|&(px, py)| {
+        region.point_in_region(Vec2::new(px, py)) == crate::geometry::PointLocation::Inside
+    })
+}
+
+fn projection_ok(e1: Edge, e2: Edge, options: &CheckOptions) -> bool {
+    if !options.min_projection.is_finite() && options.min_projection <= 0.0 {
+        return true;
+    }
+    let project = |a: Edge, b: Edge| -> f64 {
+        let u = unit_f64(Vec2::new(a.end.x - a.start.x, a.end.y - a.start.y));
+        let b0 = [b.start.x as f64, b.start.y as f64];
+        let b1 = [b.end.x as f64, b.end.y as f64];
+        let a0 = [a.start.x as f64, a.start.y as f64];
+        let a1 = [a.end.x as f64, a.end.y as f64];
+        let p0 = (b0[0] - a0[0]) * u[0] + (b0[1] - a0[1]) * u[1];
+        let p1 = (b1[0] - a0[0]) * u[0] + (b1[1] - a0[1]) * u[1];
+        let along_a0 = (a0[0] - a0[0]) * u[0];
+        let along_a1 = (a1[0] - a0[0]) * u[0] + (a1[1] - a0[1]) * u[1];
+        let lo = p0.min(p1).max(along_a0.min(along_a1));
+        let hi = p0.max(p1).min(along_a0.max(along_a1));
+        (hi - lo).max(0.0)
+    };
+    let p1 = project(e1, e2);
+    let p2 = project(e2, e1);
+    let matches = |p: f64| p >= options.min_projection && p < options.max_projection;
+    matches(p1) || matches(p2)
+}
+
+impl Region {
+    /// Returns the region's edges, optionally filtered by edge mode.
+    pub fn edges(&self, mode: EdgeMode) -> Edges {
+        let mut edges = Vec::new();
+        for polygon in self.each_merged() {
+            for contour in polygon.contours() {
+                for (edge, edge_type) in contour_edges(contour) {
+                    if mode.matches(edge_type) {
+                        edges.push(edge);
+                    }
+                }
+            }
+        }
+        Edges::new(edges)
+    }
+
+    /// Reports vertices not lying on the `(gx, gy)` grid.
+    pub fn grid_check(&self, gx: Scalar, gy: Scalar) -> EdgePairs {
+        let mut pairs = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for polygon in self.each_merged() {
+            for contour in polygon.contours() {
+                for point in contour.iter() {
+                    let off_x = gx > 0 && point.x % gx != 0;
+                    let off_y = gy > 0 && point.y % gy != 0;
+                    if (off_x || off_y) && seen.insert((point.x, point.y)) {
+                        let edge = Edge::new(*point, *point);
+                        pairs.push(EdgePair::new(edge, edge));
+                    }
+                }
+            }
+        }
+        EdgePairs::new(pairs)
+    }
+
+    fn single_layer_check(
+        &self,
+        d: u64,
+        options: CheckOptions,
+        kind: SingleLayerKind,
+    ) -> EdgePairs {
+        let edges = drc_edges(self);
+        let d_f = d as f64;
+        let ignore = options.ignore_angle.unwrap_or(90.0);
+        let mut pairs = Vec::new();
+        for i in 0..edges.len() {
+            for j in (i + 1)..edges.len() {
+                let e1 = &edges[i];
+                let e2 = &edges[j];
+                if kind != SingleLayerKind::Width
+                    && e1.polygon == e2.polygon
+                    && kind == SingleLayerKind::Isolated
+                {
+                    continue;
+                }
+                if kind == SingleLayerKind::Notch && e1.polygon != e2.polygon {
+                    continue;
+                }
+                if kind == SingleLayerKind::Width && e1.polygon != e2.polygon {
+                    continue;
+                }
+                if direction_angle(e1.edge, e2.edge) >= ignore {
+                    continue;
+                }
+                if !projection_ok(e1.edge, e2.edge, &options) {
+                    continue;
+                }
+                let facing = match kind {
+                    SingleLayerKind::Width => facing_width(e1, e2),
+                    SingleLayerKind::Space | SingleLayerKind::Isolated | SingleLayerKind::Notch => {
+                        facing_space(e1, e2)
+                    }
+                };
+                if !facing {
+                    continue;
+                }
+                let distance = segment_distance(e1.edge, e2.edge);
+                if distance >= d_f {
+                    continue;
+                }
+                if options.shielded {
+                    if kind == SingleLayerKind::Width {
+                        if !midpoint_inside(self, e1.edge, e2.edge, true) {
+                            continue;
+                        }
+                    } else if midpoint_has_material(self, e1.edge, e2.edge) {
+                        // A material feature between the two edges shields the
+                        // measured exterior gap.
+                        continue;
+                    }
+                }
+                let pair = EdgePair::new(e1.edge, e2.edge);
+                if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
+                    if !options.negative {
+                        pairs.push(clipped);
+                    }
+                }
+            }
+        }
+        EdgePairs::new(pairs)
+    }
+
+    /// Minimum-width check.
+    pub fn width_check(&self, d: u64, options: CheckOptions) -> EdgePairs {
+        self.single_layer_check(d, options, SingleLayerKind::Width)
+    }
+
+    /// Minimum-space check (all pairs; includes notches and isolated gaps).
+    pub fn space_check(&self, d: u64, options: CheckOptions) -> EdgePairs {
+        self.single_layer_check(d, options, SingleLayerKind::Space)
+    }
+
+    /// Minimum-space check between different polygons.
+    pub fn isolated_check(&self, d: u64, options: CheckOptions) -> EdgePairs {
+        self.single_layer_check(d, options, SingleLayerKind::Isolated)
+    }
+
+    /// Minimum-space check within the same polygon.
+    pub fn notch_check(&self, d: u64, options: CheckOptions) -> EdgePairs {
+        self.single_layer_check(d, options, SingleLayerKind::Notch)
+    }
+
+    fn two_layer_check(
+        &self,
+        other: &Region,
+        d: u64,
+        options: CheckOptions,
+        kind: TwoLayerKind,
+    ) -> EdgePairs {
+        let first_edges = drc_edges(self);
+        let second_edges = drc_edges(other);
+        let d_f = d as f64;
+        let ignore = options.ignore_angle.unwrap_or(90.0);
+        let mut pairs = Vec::new();
+        for e1 in &first_edges {
+            for e2 in &second_edges {
+                if direction_angle(e1.edge, e2.edge) >= ignore {
+                    continue;
+                }
+                if !projection_ok(e1.edge, e2.edge, &options) {
+                    continue;
+                }
+                let facing = match kind {
+                    TwoLayerKind::Separation => facing_space(e1, e2),
+                    TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Overlap => {
+                        facing_inside(e1, e2)
+                    }
+                    TwoLayerKind::Enclosing => facing_enclosing(e1, e2),
+                };
+                if !facing {
+                    continue;
+                }
+                let distance = segment_distance(e1.edge, e2.edge);
+                if distance >= d_f {
+                    continue;
+                }
+                if options.shielded {
+                    match kind {
+                        TwoLayerKind::Separation => {
+                            if midpoint_has_material(self, e1.edge, e2.edge)
+                                || midpoint_has_material(other, e1.edge, e2.edge)
+                            {
+                                continue;
+                            }
+                        }
+                        TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Enclosing => {
+                            let outer = if matches!(kind, TwoLayerKind::Enclosing) {
+                                self
+                            } else {
+                                other
+                            };
+                            if !midpoint_inside(outer, e1.edge, e2.edge, true) {
+                                continue;
+                            }
+                        }
+                        TwoLayerKind::Overlap => {}
+                    }
+                }
+                let pair = EdgePair::new(e1.edge, e2.edge);
+                if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
+                    if !options.negative {
+                        pairs.push(clipped);
+                    }
+                }
+            }
+        }
+        EdgePairs::new(pairs)
+    }
+
+    /// Minimum separation to another region.
+    pub fn separation_check(&self, other: &Region, d: u64, options: CheckOptions) -> EdgePairs {
+        self.two_layer_check(other, d, options, TwoLayerKind::Separation)
+    }
+
+    /// Checks that this region lies inside `other` with margin `d`.
+    pub fn inside_check(&self, other: &Region, d: u64, options: CheckOptions) -> EdgePairs {
+        self.two_layer_check(other, d, options, TwoLayerKind::Inside)
+    }
+
+    /// `enclosed_check` alias of [`Self::inside_check`].
+    pub fn enclosed_check(&self, other: &Region, d: u64, options: CheckOptions) -> EdgePairs {
+        self.two_layer_check(other, d, options, TwoLayerKind::Enclosed)
+    }
+
+    /// Checks that this region encloses `other` with margin `d`.
+    pub fn enclosing_check(&self, other: &Region, d: u64, options: CheckOptions) -> EdgePairs {
+        self.two_layer_check(other, d, options, TwoLayerKind::Enclosing)
+    }
+
+    /// Minimum-overlap check against another region.
+    pub fn overlap_check(&self, other: &Region, d: u64, options: CheckOptions) -> EdgePairs {
+        self.two_layer_check(other, d, options, TwoLayerKind::Overlap)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SingleLayerKind {
+    Width,
+    Space,
+    Isolated,
+    Notch,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TwoLayerKind {
+    Separation,
+    Inside,
+    Enclosed,
+    Enclosing,
+    Overlap,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::{Contour, Polygon};
+
+    fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
+        Polygon::new(
+            Contour(vec![
+                Vec2::new(x0, y0),
+                Vec2::new(x1, y0),
+                Vec2::new(x1, y1),
+                Vec2::new(x0, y1),
+            ]),
+            Vec::new(),
+        )
+    }
+
+    fn region(polygons: Vec<Polygon>) -> Region {
+        Region::from_shapes(polygons)
+    }
+
+    #[test]
+    fn edges_follow_klayout_orientation_and_modes() {
+        let l_shape = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(50, 0),
+                Vec2::new(50, 30),
+                Vec2::new(30, 30),
+                Vec2::new(30, 10),
+                Vec2::new(0, 10),
+            ]),
+            Vec::new(),
+        );
+        let r = region(vec![l_shape]);
+        let edges = r.edges(EdgeMode::All);
+        assert_eq!(edges.len(), 6);
+        assert!(edges
+            .iter()
+            .any(|e| e.start == Vec2::new(0, 0) && e.end == Vec2::new(0, 10)));
+        assert_eq!(r.edges(EdgeMode::Convex).len(), 4);
+        assert_eq!(r.edges(EdgeMode::Concave).len(), 0);
+        assert_eq!(r.edges(EdgeMode::Step).len(), 2);
+        assert_eq!(r.edges(EdgeMode::StepIn).len(), 1);
+        assert_eq!(r.edges(EdgeMode::StepOut).len(), 1);
+    }
+
+    #[test]
+    fn width_space_and_hole_checks_find_violations() {
+        let box_region = region(vec![rect(0, 0, 100, 100)]);
+        let options = CheckOptions::default();
+        assert_eq!(box_region.width_check(100, options).len(), 0);
+        assert_eq!(box_region.width_check(101, options).len(), 2);
+
+        let two = region(vec![rect(0, 0, 100, 100), rect(120, 0, 220, 100)]);
+        assert_eq!(two.space_check(20, options).len(), 0);
+        assert_eq!(two.space_check(21, options).len(), 1);
+        assert_eq!(two.isolated_check(21, options).len(), 1);
+        assert_eq!(two.notch_check(21, options).len(), 0);
+
+        let left = region(vec![rect(0, 0, 10, 10)]);
+        let right = region(vec![rect(12, 0, 22, 10)]);
+        assert_eq!(left.separation_check(&right, 2, options).len(), 0);
+        assert_eq!(left.separation_check(&right, 3, options).len(), 1);
+    }
+
+    #[test]
+    fn inside_enclosing_overlap_and_grid_checks() {
+        let options = CheckOptions::default();
+        let outer = region(vec![rect(0, 0, 100, 100)]);
+        let inner = region(vec![rect(10, 10, 90, 90)]);
+        assert_eq!(inner.inside_check(&outer, 10, options).len(), 0);
+        assert_eq!(inner.inside_check(&outer, 11, options).len(), 4);
+        assert_eq!(inner.enclosed_check(&outer, 11, options).len(), 4);
+        assert_eq!(outer.enclosing_check(&inner, 11, options).len(), 4);
+
+        let left = region(vec![rect(0, 0, 10, 10)]);
+        let right = region(vec![rect(5, 0, 15, 10)]);
+        assert_eq!(left.overlap_check(&right, 5, options).len(), 0);
+        assert_eq!(left.overlap_check(&right, 6, options).len(), 1);
+
+        let grid = region(vec![Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(10, 0),
+                Vec2::new(10, 7),
+            ]),
+            Vec::new(),
+        )]);
+        assert_eq!(grid.grid_check(5, 5).len(), 1);
+    }
+}

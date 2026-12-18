@@ -196,6 +196,20 @@ operation borrows their contours directly and uses the non-zero fill rule.
 `union`, `intersection`, `difference` and `xor` are the four convenience methods;
 every result is normalized.
 
+`region::edges` provides KLayout's directed edge view (`Region::edges` with
+`EdgeMode` convex/concave/step filters), `Edges`, `EdgePair` and `EdgePairs`,
+and the flat DRC checks `width_check`, `space_check`, `isolated_check`,
+`notch_check`, `separation_check`, `inside_check`, `enclosed_check`,
+`enclosing_check`, `overlap_check` and `grid_check`. Checks support the
+`whole_edges`, `metrics`, `ignore_angle`, `min_projection`, `max_projection`,
+`shielded` and `negative` options in `CheckOptions`; non-Euclidean metrics and
+the opposite/rectangle filters are accepted but only the basic Euclidean
+behaviour is implemented yet (to improve). The `opposite_filter`,
+`rect_filter`, and `zero_distance_mode` controls are stored in `CheckOptions`
+and have limited effect so far (to improve). Shielding uses a midpoint
+material test, which matches KLayout except for rare midpoint-on-boundary
+arrangements (to improve).
+
 `region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
 (six corner cutoff modes 0..5), plus the incremental
 `size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.

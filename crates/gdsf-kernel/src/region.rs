@@ -10,6 +10,7 @@
 use std::fmt;
 use std::sync::OnceLock;
 
+pub mod edges;
 mod ops;
 mod sizing;
 
