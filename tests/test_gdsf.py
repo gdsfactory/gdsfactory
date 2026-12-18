@@ -3586,9 +3586,7 @@ def test_windows_path_case_differences_do_not_hide_project_code() -> None:
             )
         assert gf._refresh_project(lower)
         assert "case_module" not in sys.modules
-        assert _context._is_gdsf(
-            os.path.join(_context._GDSF_DIR, "context.py").lower()
-        )
+        assert _context._is_gdsf(os.path.join(_context._GDSF_DIR, "context.py").lower())
         assert _context._is_dependency(
             os.path.join(os.path.abspath(sys.base_prefix), "Lib", "os.py").lower()
         )
@@ -4804,6 +4802,11 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     layer_stack = options.pop("layer_stack")
     assert isinstance(layer_stack, str)
     assert json.loads(layer_stack)["layers"]
+    # So do its layer views, naming every layer its layer map names, so the
+    # pane's chips read names rather than `L1/0`.
+    layer_views = json.loads(options.pop("layer_views"))["layer_views"]
+    named = {tuple(view["layer"]) for view in layer_views.values() if "layer" in view}
+    assert {(1, 0), (2, 0)} <= named
     assert options == {"theme": "light", "width": 320, "height": 200}
     gds = base64.b64decode(layout["gds"])
     assert gds[2:4] == b"\x00\x02", "a GDS HEADER record"
@@ -4814,6 +4817,25 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
 
     monkeypatch.setattr(_show, "_LAYOUT_LIMIT", 10)
     assert gf.plot(component)._repr_mimebundle_() is None
+
+
+def test_plot_names_layers_from_the_layer_map() -> None:
+    """A layer the views do not style is named after the technology's layer map."""
+    from gdsfactory import _show
+
+    class Layers:
+        def items(self) -> list[tuple[str, tuple[int, int]]]:
+            return [("WG", (1, 0)), ("SLAB", (2, 0)), ("CORE", (1, 0))]
+
+    views = {"layer_views": {"Waveguide": {"layer": [1, 0], "fill_color": "red"}}}
+    doc = json.loads(_show._named_layer_views(json.dumps(views), Layers()))
+    assert doc["layer_views"] == {
+        "Waveguide": {"layer": [1, 0], "fill_color": "red"},
+        "SLAB": {"layer": [2, 0]},
+    }, "a view's name wins, and an alias of a named layer adds nothing"
+    doc = json.loads(_show._named_layer_views(None, Layers()))
+    assert doc["layer_views"] == {"WG": {"layer": [1, 0]}, "SLAB": {"layer": [2, 0]}}
+    assert _show._named_layer_views(None, None) is None
 
 
 def test_a_bare_component_displays_as_its_plot(

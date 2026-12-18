@@ -646,10 +646,12 @@ def plot(
     works native and under Pyodide, with no viewer binary and no subprocess.
 
     `out` writes the PNG to a path. `layer_views` takes a JSON document, a path
-    to one, or an object with `to_json()`. `width`/`height` default to 800×600,
-    and `pixel_size` (screen pixels per micrometre) overrides fitting. The
-    layout is drawn flat; an extruded layer-stack view is left to downstream
-    extensions.
+    to one, or an object with `to_json()`, and defaults to the active
+    technology's; a layer its layer map names but no view styles is named
+    after the map, so the notebook's layer chips show names, not numbers.
+    `width`/`height` default to 800×600, and `pixel_size` (screen pixels per
+    micrometre) overrides fitting. The layout is drawn flat; an extruded
+    layer-stack view is left to downstream extensions.
 
     Unless `show=False` (or `out` given), it returns a rich `_Png` that a
     notebook shows inline through `_repr_png_`/`_repr_html_`, so a cell ending
@@ -667,15 +669,19 @@ def plot(
     ):
         if value is not None:
             options[key] = value
-    if layer_views is not None:
-        options["layer_views"] = _json_document(layer_views)
-    if layer_stack is None:
-        try:
-            from gdsfactory.pdk import get_technology
+    try:
+        from gdsfactory.pdk import get_technology
 
-            layer_stack = getattr(get_technology(), "layer_stack", None)
-        except Exception:
-            layer_stack = None
+        technology = get_technology()
+    except Exception:
+        technology = None
+    if layer_views is None:
+        layer_views = getattr(technology, "layer_views", None)
+    named = _named_layer_views(layer_views, getattr(technology, "layers", None))
+    if named is not None:
+        options["layer_views"] = named
+    if layer_stack is None:
+        layer_stack = getattr(technology, "layer_stack", None)
     if layer_stack is not None:
         options["layer_stack"] = _layer_stack_json(layer_stack)
     if isinstance(component, (str, os.PathLike)):
@@ -726,6 +732,62 @@ def _json_document(value: object) -> str:
                 with open(path, encoding="utf-8") as handle:
                     return handle.read()
     return json.dumps(value)
+
+
+def _named_layer_views(layer_views: object, layers: object) -> str | None:
+    """The `layer_views` document `plot` renders with, naming every layer.
+
+    The views (the caller's, else the active technology's) come first; a layer
+    the technology's layer map names but no view styles gets a bare view under
+    that name, so the notebook's layer chips read `WG` rather than `L1/0`. The
+    first name the map gives a layer wins over its aliases. `None` when neither
+    source names anything.
+    """
+    doc: dict[str, object] = {}
+    if layer_views is not None:
+        raw = _json_document(layer_views)
+        try:
+            doc = json.loads(raw)
+        except Exception:
+            return raw
+        if not isinstance(doc, dict):
+            return raw
+    views = doc.get("layer_views")
+    if not isinstance(views, dict):
+        views = {}
+    styled: set[tuple[int, int]] = set()
+
+    def collect(view: object) -> None:
+        if not isinstance(view, dict):
+            return
+        layer = view.get("layer")
+        if isinstance(layer, (list, tuple)) and len(layer) == 2:
+            styled.add((int(layer[0]), int(layer[1])))
+        members = view.get("group_members")
+        if isinstance(members, dict):
+            for member in members.values():
+                collect(member)
+
+    for view in views.values():
+        collect(view)
+    items = getattr(layers, "items", None)
+    try:
+        entries = list(items()) if callable(items) else []
+    except Exception:
+        entries = []
+    for name, key in entries:
+        try:
+            pair = (int(key[0]), int(key[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+        if pair in styled or name in views:
+            continue
+        styled.add(pair)
+        views[name] = {"layer": list(pair)}
+    if not views and layer_views is None:
+        return None
+    doc["layer_views"] = views
+    return json.dumps(doc)
 
 
 def _resolve_stack_layer(

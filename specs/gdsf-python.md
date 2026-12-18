@@ -2465,8 +2465,11 @@ layout over 4 MiB rides as the picture only, and other front ends ignore the
 type. A `Component` is its own picture: its `_repr_mimebundle_` is the bundle
 `plot(component)` gives, so a notebook cell ending in a bare `c` shows the
 layout, and a render that fails falls back to the plain `repr`. The layout is drawn flat: `plot` takes `layer_views` and a
-`layer_stack` (defaulting to the active PDK's), which sets only the
-`mesh_order` draw priority and rides in the render options, but no `three_d`; the extruded 3D view is not part of this package.
+`layer_stack` (both defaulting to the active PDK's); the stack sets only the
+`mesh_order` draw priority, and both ride in the render options, but no `three_d`; the extruded 3D view is not part of this package.
+A drawn layer that the technology's layer map names but no view styles gets a
+bare view under the map's name (the first name, where the map aliases a
+layer), so every named layer reaches the render options by name.
 
 `gdsfactory.difftest` adds `classify(ref_file, run_file)` (the sliver-tolerant
 `identical`/`diverged`/`different` verdict) and `xor_metrics(a, b)`, a dict of
