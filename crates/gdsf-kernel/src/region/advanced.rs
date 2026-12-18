@@ -410,7 +410,7 @@ impl Region {
         }
         match metrics {
             Metrics::Euclidian => {
-                let sized = self.sized(space, 2);
+                let sized = self.sized(space, 1);
                 sized.rounded_corners(space as f64, space as f64, n_circle)
             }
             Metrics::Square | Metrics::Projection => {
