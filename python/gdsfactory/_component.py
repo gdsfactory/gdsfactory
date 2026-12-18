@@ -82,13 +82,15 @@ def _component_write(
     as gdsfactory/kfactory's autoformatting write does). Returns the path.
 
     A generated name is already a structure name: encoded and capped at 32
-    characters, the GDSII structure-name limit. Use `max_name_length=64` for
-    another budget, which also restricts every other structure name to
-    alphanumeric/underscore characters; `on_name_collision="error"` rejects
-    collisions instead of adding suffixes. For geometry-only delivery set
-    `with_metadata=False` to omit ports, settings and info, including the
-    special GDS context structure. These options affect the output file; the
-    component's own name is unchanged.
+    characters, the GDSII structure-name limit. With a project prefix
+    (`project_prefix`, default true) it also carries KLayout's `library.cell`
+    dot, which a strict dataprep rule rejects: pass `project_prefix=False`, or
+    `max_name_length=64` for another budget, which restricts every structure
+    name to alphanumeric/underscore characters.
+    `on_name_collision="error"` rejects collisions instead of adding suffixes.
+    For geometry-only delivery set `with_metadata=False` to omit ports, settings
+    and info, including the special GDS context structure. These options affect
+    the output file only: the component's own `.name` keeps the default cap.
     """
     import pathlib
 

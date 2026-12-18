@@ -108,15 +108,36 @@ def test_a_written_file_reads_back_with_its_names(tmp_path: pathlib.Path) -> Non
         assert STRUCTURE_NAME.fullmatch(name), name
 
 
-def test_the_definition_is_recorded_in_the_metadata(tmp_path: pathlib.Path) -> None:
-    """The identity a name no longer spells travels as cell metadata."""
+def test_the_settings_still_carry_the_parameter_definition(
+    tmp_path: pathlib.Path,
+) -> None:
+    """The fingerprint leaves the name, and the settings keep the definition."""
     component = gf.components.taper_adiabatic(neff_w=_neff_w)
+    assert component.settings["neff_w"]["kind"] == "cell"
+    assert "neff_w" in component.settings["neff_w"]["definition"]
     path = component.write(tmp_path / "taper.gds")
-    raw = path.read_bytes()
-    assert b"kfactory:definition" in raw
-    # The fingerprint is the callback's revision, in the metadata only.
-    assert b"neff_w@0" in raw or b"_neff_w@" in raw, raw[:200]
-    assert STRUCTURE_NAME.fullmatch(component.name), component.name
+    # The setting is written as KLayout metadata, fingerprint or not, and the
+    # structure name is free of `@`.
+    assert b"kfactory:settings" in path.read_bytes()
+    assert "@" not in component.name
+
+
+def test_a_collision_is_still_a_structure_name(tmp_path: pathlib.Path) -> None:
+    """A cell named by hand after a generated name collides on export.
+
+    The second structure must stay inside `[A-Za-z0-9_]{1,32}` too: a `$<i>`
+    suffix would break both the set and the length.
+    """
+    generated = gf.components.straight(length=10)
+    hand_named = gf.Component(generated.name)
+    hand_named.add_rectangle((1, 0), 0, 0, 5, 1)
+    path = tmp_path / "collision.gds"
+    gf.write_gds([generated, hand_named], str(path))
+    names = [cell.cell_name() for cell in gf.read_gds(str(path))]
+    assert len(names) == 2, names
+    for name in names:
+        assert STRUCTURE_NAME.fullmatch(name), name
+    assert generated.name in names, names
 
 
 @pytest.mark.parametrize("limit", [16, 64])

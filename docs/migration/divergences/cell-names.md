@@ -29,20 +29,30 @@ differ in three places:
 - Every part of a generated name is encoded with `clean_name`'s map again, so a
   negative setting reads `M100`, not `-100`, and a string parameter's
   punctuation reads `m`/`p`/`_`.
-- The `@<16 hex>` **code fingerprint** a fingerprinted callback's name carries
-  (a lambda, a closure, or a function passed as a factory argument) is dropped
-  from the name. The definition keeps it, and the writer records that identity
-  in the cell's metadata as `kfactory:definition`, next to `kfactory:settings`:
-  it is the cache's identity, not layout information.
+- The `@<16 hex>` **code fingerprint** a fingerprinted callback's definition
+  carries (a lambda, a closure, or a function passed as a factory argument) is
+  dropped from the leaf the name spells. Nothing is lost: the fingerprint is
+  part of the **parameter**, so the frozen `settings` written as
+  `kfactory:settings` still carry it, and the store key
+  (`<factory>$<key>`) keeps the definition. It is the cache's identity, not
+  layout information.
 - The cap is **32 characters**, the GDSII structure-name limit, and it applies
-  to the in-memory `.name` as well as to the exported structure name. A name
+  to the in-memory `.name` as well as to the exported structure name. An
+  explicit `max_name_length=` on a write asks for a budget for the **file**;
+  the in-memory name keeps the default, so the two spellings differ beyond
+  their length too. A name
   over the cap keeps a prefix and eight hex digits of a hash over the whole
   name. A `Component.write`/`gf.write_gds` call changes the cap with
   `max_name_length=` (at least 10); there is no global setting to change, as
   `gf.CONF` is never read (see [the `gf.CONF` divergence](conf-namespace.md)).
 
 The project prefix keeps its separating dot as long as the whole name fits; a
-project name that leaves no room for the cell's own name is dropped.
+project name that leaves no room for the cell's own name is dropped. The dot is
+there because a prefixed name is KLayout's `library.cell` spelling, and it is
+**outside** the `[A-Za-z0-9_]` set above: an export from a Project writes names
+a strict dataprep rule would reject. `project_prefix=False` writes the bare
+name, and an explicit `max_name_length=` maps the dot to `_` — both keep the
+32-character cap.
 
 ## Why
 

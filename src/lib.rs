@@ -7949,15 +7949,10 @@ fn write_gds(
     //
     let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
         std::collections::BTreeMap::new();
-    let mut definitions: std::collections::BTreeMap<String, String> =
-        std::collections::BTreeMap::new();
     for cell in cells {
         let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
             continue;
         };
-        // The identity the structure name no longer spells: the definition,
-        // with the code fingerprint a fingerprinted callback's name carries.
-        definitions.insert(cell.name.clone(), factory.to_owned());
         if let Ok(Some(meta)) = session.definition(factory) {
             param_order.insert(
                 cell.name.clone(),
@@ -7978,7 +7973,6 @@ fn write_gds(
     }
     let options = GdsWriteOptions {
         settings,
-        definitions,
         param_order,
         parameterized_names,
         project,

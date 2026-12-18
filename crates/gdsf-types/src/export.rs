@@ -27,9 +27,7 @@ use crate::conventions::leaf;
 use crate::definition::{parse_cell_name, ParamValue, Params};
 use crate::fracture::fracture;
 use crate::info::InfoValue;
-use crate::meta::{
-    serialize_property, MetaValue, CONTEXT_CELL, DEFINITION_KEY, INFO_KEY, SETTINGS_KEY,
-};
+use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
 use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
@@ -78,12 +76,6 @@ pub struct GdsWriteOptions {
     /// name to ASCII letters, digits and underscores, shortening with a hash
     /// when necessary.
     pub max_name_length: Option<usize>,
-    /// The definition each cell was made by, keyed by cell name — written as
-    /// metadata, so a structure name need not spell the identity (a
-    /// fingerprinted callback's name carries a `@<16 hex>` code fingerprint).
-    /// Empty by default: like `settings`, the caller that has them supplies
-    /// them.
-    pub definitions: BTreeMap<String, String>,
     /// Resolve conflicts after spelling, sanitizing and shortening.
     pub on_name_collision: NameCollision,
     /// The project name prefixed to a parameterized name (`demo.straight_L10`),
@@ -108,7 +100,6 @@ impl Default for GdsWriteOptions {
             settings: BTreeMap::new(),
             parameterized_names: true,
             max_name_length: None,
-            definitions: BTreeMap::new(),
             on_name_collision: NameCollision::Suffix,
             project: None,
             param_order: BTreeMap::new(),
@@ -163,10 +154,10 @@ fn clean_name(name: &str) -> String {
     out
 }
 
-/// A definition name without the `@<16 hex>` code fingerprint a fingerprinted
-/// callback carries. The fingerprint is the store's identity for the callback,
-/// not something a structure name has to spell; it travels in the cell's
-/// metadata instead ([`DEFINITION_KEY`]).
+/// A definition name without the `@<16 hex>` code fingerprints a fingerprinted
+/// callback carries. The fingerprint is the store's identity for the callback
+/// — kept by the store key, and by the parameter the name spells — not
+/// something a structure name has to spell.
 fn without_fingerprint(name: &str) -> &str {
     let mut name = name;
     while let Some((head, tail)) = name.rsplit_once('@') {
@@ -232,8 +223,10 @@ fn python_float(value: f64) -> String {
 /// `<project>.<leaf>_<P><value>…`, in signature order (`order`), falling back
 /// to the settings' sorted order when the schema is unknown.
 ///
-/// With `project = None` this is also the component's **in-memory name**:
-/// one spelling, so `.name` and the exported name agree.
+/// With `project = None` this is also the component's **in-memory name**, at
+/// the default budget: `.name` and the exported name are then one spelling. A
+/// caller that passes `max_name_length` asks for the exported spelling only —
+/// the in-memory name keeps [`DEFAULT_NAME_LENGTH`].
 ///
 /// A name this function makes is a **structure name**: every part of it is
 /// encoded through [`clean_name`], so no `-`, `@`, `.` or other punctuation a
@@ -293,12 +286,20 @@ fn shortened(name: &str, limit: usize) -> String {
     if name.chars().count() <= limit {
         return name.to_owned();
     }
-    let mut keep = limit.saturating_sub(NAME_HASH_LENGTH);
+    let keep = limit.saturating_sub(NAME_HASH_LENGTH);
+    let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
+    format!("{}_{hash:08x}", truncated(name, keep))
+}
+
+/// The longest prefix of `name` that fits `limit` characters, on a character
+/// boundary: a generated name is ASCII by then, but a project prefix (and so a
+/// collision suffix on it) is only whoever wrote it.
+fn truncated(name: &str, limit: usize) -> &str {
+    let mut keep = limit;
     while !name.is_char_boundary(keep) {
         keep -= 1;
     }
-    let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
-    format!("{}_{hash:08x}", &name[..keep])
+    &name[..keep]
 }
 
 /// A library and options with parameterized names applied.
@@ -310,8 +311,9 @@ pub(crate) struct Renamed<'a> {
 
 /// Renames the cells a parameterized export renames: `<factory>$<key>` cells
 /// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
-/// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
-/// the bare name). References and settings keys follow the cells.
+/// zero-indexed `_<i>` inside the cap (every clashing parameterized cell is
+/// indexed; none keeps the bare name). References and settings keys follow the
+/// cells.
 pub(crate) fn rename_for_export<'a>(
     library: &'a Library,
     options: &'a GdsWriteOptions,
@@ -328,11 +330,18 @@ pub(crate) fn rename_for_export<'a>(
         });
     }
     // The base name of every cell: the parameterized one for a renameable cell,
-    // else the cell's own name (so a kept cell can clash with a base).
-    let mut bases: BTreeMap<String, String> = BTreeMap::new();
+    // else the cell's own name (so a kept cell can clash with a base). The flag
+    // says the base is **generated**, which a collision suffix must keep inside
+    // the name's set and length.
+    let mut bases: BTreeMap<String, (String, bool)> = BTreeMap::new();
     let mut all: BTreeMap<String, String> = BTreeMap::new();
     for cell in library.cells() {
-        let base = parse_cell_name(&cell.name).and_then(|(factory, _)| {
+        let parsed = parse_cell_name(&cell.name);
+        // An imported cell keeps its original structure name; its base is a
+        // *kept* name, so its collision suffix stays the literal `$<index>`.
+        let generated =
+            parsed.is_some_and(|(factory, _)| factory != crate::definition::BUILTIN_IMPORT_CELL);
+        let base = parsed.and_then(|(factory, _)| {
             if !options.parameterized_names {
                 return None;
             }
@@ -354,7 +363,7 @@ pub(crate) fn rename_for_export<'a>(
             requested = bounded_name(&requested, limit);
         }
         if base.is_some() || requested != cell.name {
-            bases.insert(cell.name.clone(), requested.clone());
+            bases.insert(cell.name.clone(), (requested.clone(), generated));
         }
         all.insert(cell.name.clone(), requested);
     }
@@ -370,7 +379,7 @@ pub(crate) fn rename_for_export<'a>(
         *counts.entry(base.as_str()).or_default() += 1;
     }
     let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (old, base) in &bases {
+    for (old, (base, _)) in &bases {
         groups.entry(base.as_str()).or_default().push(old.as_str());
     }
     let mut rename: BTreeMap<String, String> = BTreeMap::new();
@@ -388,13 +397,20 @@ pub(crate) fn rename_for_export<'a>(
             let mut index = 0_u64;
             // Group members follow the sorted internal names in `bases`.
             for old in olds {
+                // A **generated** base keeps its prompt: `[A-Za-z0-9_]{1,32}`,
+                // so its collision suffix is `_<index>` inside the cap, never a
+                // `$` that would also make the name longer. A cell that keeps
+                // its own name keeps the literal `$<index>` spelling its name
+                // already uses (a `max_name_length` folds both into the cap).
+                let generated = bases.get(old).is_some_and(|(_, generated)| *generated);
                 loop {
-                    let candidate = if let Some(limit) = options.max_name_length {
+                    let candidate = if generated || options.max_name_length.is_some() {
+                        let limit = options.max_name_length.unwrap_or(DEFAULT_NAME_LENGTH);
                         let suffix = format!("_{index}");
                         let room = limit
                             .checked_sub(suffix.len())
                             .ok_or_else(|| format!("no available suffix for {base:?}"))?;
-                        format!("{}{suffix}", &base[..room.min(base.len())])
+                        format!("{}{suffix}", truncated(base, room))
                     } else {
                         format!("{base}${index}")
                     };
@@ -436,11 +452,6 @@ pub(crate) fn rename_for_export<'a>(
         .settings
         .into_iter()
         .map(|(name, params)| (renamed(&name), params))
-        .collect();
-    options.definitions = options
-        .definitions
-        .into_iter()
-        .map(|(name, definition)| (renamed(&name), definition))
         .collect();
     Ok(Renamed {
         library: Cow::Owned(library),
@@ -675,7 +686,6 @@ fn write_context(
             !cell.info.is_empty()
                 || !cell.ports.is_empty()
                 || options.settings.contains_key(&cell.name)
-                || options.definitions.contains_key(&cell.name)
         })
         .collect();
     if cells.is_empty() {
@@ -746,11 +756,6 @@ fn write_context(
         }
         if let Some(params) = options.settings.get(&cell.name) {
             write_meta(SETTINGS_KEY, &MetaValue::from(params))?;
-        }
-        // The identity a structure name no longer spells: the definition, with
-        // the code fingerprint a fingerprinted callback's name carries.
-        if let Some(definition) = options.definitions.get(&cell.name) {
-            write_meta(DEFINITION_KEY, &MetaValue::Text(definition.clone()))?;
         }
     }
     writer.write_event(&GdsEvent::StructureEnd)?;
@@ -1097,26 +1102,6 @@ mod naming_tests {
     }
 
     #[test]
-    fn the_definition_identity_travels_in_the_metadata() {
-        let name = "demo.c.c$0000000000000001";
-        let mut options = options();
-        options.settings.insert(
-            name.to_owned(),
-            params(&[("length", ParamValue::Float(10.0))]),
-        );
-        options
-            .definitions
-            .insert(name.to_owned(), "demo.c.c@c016aa91e919a413".to_owned());
-        let bytes = to_gds_with_options(&library(vec![cell(0, name)]), &options).unwrap();
-        let text = String::from_utf8_lossy(&bytes);
-        assert!(text.contains("kfactory:definition"), "{text}");
-        assert!(
-            text.contains("demo.c.c@c016aa91e919a413"),
-            "the fingerprint the name no longer spells is still recorded"
-        );
-    }
-
-    #[test]
     fn a_realization_gets_a_parameterized_name() {
         let cells = vec![
             cell(0, "demo.waveguides.straight.straight$00000000000000aa"),
@@ -1185,10 +1170,10 @@ mod naming_tests {
         }
         let names = written_names(&library(cells), &options);
         assert!(
-            names.contains(&"demo.straight_L10$0".to_owned()),
+            names.contains(&"demo.straight_L10_0".to_owned()),
             "{names:?}"
         );
-        assert!(names.contains(&"demo.straight_L10$1".to_owned()));
+        assert!(names.contains(&"demo.straight_L10_1".to_owned()));
         assert!(!names.contains(&"demo.straight_L10".to_owned()));
         // The cell without settings keeps its content-addressed name.
         assert!(names.contains(&"c.other$0000000000000003".to_owned()));
@@ -1207,8 +1192,43 @@ mod naming_tests {
         }
         assert_eq!(
             written_names(&library(cells), &options),
-            ["demo.track$0", "demo.track$1", "demo.track$2"]
+            ["demo.track$0", "demo.track_0", "demo.track_1"]
         );
+    }
+
+    #[test]
+    fn a_generated_collision_is_still_a_structure_name() {
+        // Two factories with the same leaf, one parameter set: the names
+        // collide, and both must stay inside the cap and the set the name
+        // promises — a `$<index>` would break both.
+        let cells = vec![
+            cell(0, "demo.pdk.straight$0000000000000001"),
+            cell(1, "demo.gf.straight$0000000000000002"),
+        ];
+        let mut options = GdsWriteOptions::default();
+        let long = "x".repeat(300);
+        for name in [
+            "demo.pdk.straight$0000000000000001",
+            "demo.gf.straight$0000000000000002",
+        ] {
+            options.settings.insert(
+                name.to_owned(),
+                params(&[("detail", ParamValue::Str(long.clone()))]),
+            );
+            options
+                .param_order
+                .insert(name.to_owned(), vec!["detail".to_owned()]);
+        }
+        let names = written_names(&library(cells), &options);
+        assert_eq!(names.len(), 2, "{names:?}");
+        for name in &names {
+            assert!(
+                name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+                "{name}"
+            );
+            assert!(name.chars().count() <= DEFAULT_NAME_LENGTH, "{name}");
+        }
+        assert_ne!(names[0], names[1], "{names:?}");
     }
 
     #[test]

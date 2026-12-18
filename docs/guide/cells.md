@@ -87,6 +87,11 @@ The same call twice is still one cell: the digest is a function of the name, so
 it is stable across runs. `.name` is capped at 32 characters; a write takes
 another budget with `c.write("mask.gds", max_name_length=64)`.
 
+Writing from a **project** adds the project name and a dot (`demo.straight_L10`)
+— KLayout's `library.cell` spelling, and outside the plain
+`[A-Za-z0-9_]` set a strict dataprep rule wants. `project_prefix=False`, or an
+explicit `max_name_length`, writes the strict form.
+
 The store name (next section) is not capped: it names the factory and the
 settings exactly, and is what the store, the cache and `parse_cell_name` use.
 

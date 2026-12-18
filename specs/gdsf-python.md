@@ -608,6 +608,10 @@ converts microns to database units and back, and holds no geometry logic:
   minus, `p` for a dot) and capped at 32 characters, the GDSII structure-name
   limit, unless `max_name_length` asks for another budget (at least 10). A
   cell that keeps its own name changes only when `max_name_length` is passed.
+  `project_prefix` (default true) keeps KLayout's `library.cell` dot, which is
+  outside `[A-Za-z0-9_]`; `project_prefix=False`, or an explicit
+  `max_name_length`, writes a name inside it. `max_name_length` shapes the file
+  only: the component's `.name` keeps the default cap.
 - File readers return editable roots named as in the file. `import_gds`
   selects a unique top from the same parse that established uniqueness,
   without reopening the path. An unchanged
