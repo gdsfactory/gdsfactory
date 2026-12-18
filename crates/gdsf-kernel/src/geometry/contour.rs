@@ -1,8 +1,6 @@
 //! Polygon boundary contours.
 
-use i_overlay::i_float::int::point::IntPoint;
-
-use super::{Bbox, Edge, Orientation, Scalar, Vec2};
+use super::{Bbox, Edge, Orientation, Vec2};
 
 /// The ordered vertex cycle of one boundary.
 ///
@@ -13,12 +11,6 @@ use super::{Bbox, Edge, Orientation, Scalar, Vec2};
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct Contour(pub Vec<Vec2>);
-
-// SAFETY: `Contour` is repr(transparent) over `Vec<Vec2>`, `Vec2` is
-// repr(transparent) over `IntPoint<Scalar>`, and `Vec` has the same layout for
-// both element types. The conversion is therefore layout-preserving.
-#[allow(unsafe_code)]
-unsafe impl bytemuck::TransparentWrapper<Vec<IntPoint<Scalar>>> for Contour {}
 
 impl Contour {
     /// Wraps the given vertex cycle.
