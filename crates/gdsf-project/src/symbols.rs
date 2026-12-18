@@ -185,12 +185,33 @@ fn read_with_metadata(
     })
 }
 
-/// A safe SVG basename: one `.svg` file, no directory components.
+/// A safe SVG basename: one `.svg` file, no directory components, and a name
+/// Windows can create. Windows rejects `< > : " / \\ | ? *` and control
+/// characters, trailing dots/spaces, and reserved device stems (`CON`, `NUL`,
+/// `COM1`, ...) even with an extension; refusing them on every host keeps a
+/// symbol portable and the save error deterministic.
 fn safe_filename(filename: &str) -> bool {
-    !filename.is_empty()
-        && !filename.contains(['/', '\\'])
-        && filename.ends_with(".svg")
-        && filename != ".svg"
+    let Some(stem) = filename.strip_suffix(".svg") else {
+        return false;
+    };
+    if stem.is_empty()
+        || stem.ends_with([' ', '.'])
+        || filename.chars().any(|ch| {
+            ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+        })
+    {
+        return false;
+    }
+    let device = stem.split('.').next().unwrap_or(stem).to_ascii_uppercase();
+    if matches!(
+        device.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return false;
+    }
+    !(device.len() == 4
+        && (device.starts_with("COM") || device.starts_with("LPT"))
+        && matches!(device.as_bytes()[3], b'1'..=b'9'))
 }
 
 /// Writes `symbol` to `<package>/symbols/<filename>` and rewrites the `symbol=`

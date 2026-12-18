@@ -9,9 +9,24 @@ investigation, not a claim of complete platform coverage.
 - Created `windows-fixes`; changes remain on this branch with a draft PR.
 - Native tools available: Cargo 1.100.1, Python 3.12.14, uv and just.
 
+## Confirmed checks
+
+- Native `cargo test -p gdsf-project` passes on Windows (25 library and 7 + 7 +
+  4 integration tests).
+- Native `cargo test -p gdsf-scan` passes on Windows (30 library and 1 + 2
+  integration tests).
+
+## Fixed issues
+
+- `gdsf-project::symbols` now validates saved SVG basenames against Windows
+  rules on every host: reserved device stems (`CON`, `NUL`, `COM1`, ...),
+  invalid characters and trailing dots/spaces are refused before any files are
+  written or decorators touched. Native regression test added.
+
 ## Next leads
 
-- Run native project scanning tests and inspect filesystem/path assumptions.
+- Inspect editable Python install discovery and `.pth` path resolution on
+  Windows.
 - Exercise Python setup and store-backed SDK flows with a rebuilt extension
   when Rust changes affect the SDK.
 - Keep regression evidence and environmental blockers separate.
