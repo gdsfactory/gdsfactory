@@ -1908,6 +1908,9 @@ end whose profile is all that is known). A span's profile is
 free `gf.Port` at that endpoint facing along the end leg, and a one-point
 polyline is a spine of no length. Construction raises `ValueError` when an
 end's centre is more than 2 nm from its endpoint; it does not check direction.
+That check runs once, so a spine keeps a read-only copy of its points: a write
+to the array it was built from does not reach it, and a write to
+`spine.points` raises `ValueError`.
 `spine.uniform` is whether the two ends' cross-sections are equal,
 `spine.length` the polyline's length. A pass's leftovers end at the ports of
 the cells it placed (the bend pass hands on the pieces between one boundary
