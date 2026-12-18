@@ -110,7 +110,7 @@ exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
 
 ## Boolean operations
 
-`geometry::boolean` is the sole public Boolean API and wraps `i_overlay` 9.3.
+`geometry::boolean` is the raw polygon Boolean API and wraps `i_overlay` 9.3.
 It exposes `BooleanRule` (`Union`, `Intersection`, `Difference`, `Xor`),
 `FillRule` (`EvenOdd`, `NonZero` default, `Positive`, `Negative`),
 `boolean(subject, clip, rule, fill_rule) -> Vec<Polygon>`, and the convenience
@@ -168,6 +168,11 @@ balanced fold and returns a normalized `Region`. The builder also implements
 `Extend<Polygon>` and `FromIterator<Polygon>` and has `new`, `with_capacity`,
 `len` and `is_empty`.
 
+`Region::boolean(&Region, BooleanRule) -> Region` applies an overlay to two
+resolved regions. Because both operands are already resolved areas, the
+operation uses the non-zero fill rule. `union`, `intersection`, `difference`
+and `xor` are the four convenience methods; every result is normalized.
+
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
@@ -175,6 +180,7 @@ cover exact orientation at the contract limits, every segment relation,
 normalization, validation failures, measures (including holes and a
 contract-sized rectangle), point location, zero-copy conversion round-trips,
 all four Boolean rules, holes with unnormalized winding, region invariants,
-winding-based fills, point-touching components, region queries and the builder.
+winding-based fills, point-touching components, region queries, the builder,
+and every Region Boolean operation.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features 64bit`.

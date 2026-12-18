@@ -8,7 +8,7 @@
 //! `Region`.
 
 use crate::geometry::boolean;
-use crate::geometry::boolean::FillRule;
+use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
@@ -145,6 +145,39 @@ impl Region {
     /// Whether `point` is inside the region or on its boundary.
     pub fn contains(&self, point: Vec2) -> bool {
         self.point_in_region(point) != PointLocation::Outside
+    }
+
+    /// Applies a Boolean operation to two resolved regions.
+    ///
+    /// Both operands are already resolved areas, so the overlay uses the
+    /// non-zero fill rule. The returned region is normalized.
+    pub fn boolean(&self, other: &Region, rule: BooleanRule) -> Self {
+        Self::from_shapes(boolean::boolean(
+            self.components(),
+            other.components(),
+            rule,
+            FillRule::NonZero,
+        ))
+    }
+
+    /// The area covered by either region.
+    pub fn union(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Union)
+    }
+
+    /// The area covered by both regions.
+    pub fn intersection(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Intersection)
+    }
+
+    /// The area covered by this region but not by `other`.
+    pub fn difference(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Difference)
+    }
+
+    /// The area covered by exactly one of the two regions.
+    pub fn xor(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Xor)
     }
 
     /// Wraps resolved overlay shapes.
@@ -401,6 +434,88 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn square_region(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Region {
+        Region::from_walks(&[square(x0, y0, x1, y1)], FillRule::NonZero).unwrap()
+    }
+
+    #[test]
+    fn boolean_methods_cover_all_operations() {
+        let left = square_region(0, 0, 4, 4);
+        let right = square_region(2, 0, 6, 4);
+
+        let union = left.union(&right);
+        assert_same_region(&union, &left.boolean(&right, BooleanRule::Union));
+        assert_eq!(union.len(), 1);
+        assert_close(union.area(), 24.0);
+        assert_region_invariants(&union);
+
+        let intersection = left.intersection(&right);
+        assert_same_region(
+            &intersection,
+            &left.boolean(&right, BooleanRule::Intersection),
+        );
+        assert_eq!(intersection.len(), 1);
+        assert_close(intersection.area(), 8.0);
+        assert_region_invariants(&intersection);
+
+        let difference = left.difference(&right);
+        assert_same_region(&difference, &left.boolean(&right, BooleanRule::Difference));
+        assert_eq!(difference.len(), 1);
+        assert_close(difference.area(), 8.0);
+        assert_region_invariants(&difference);
+
+        let exclusive = left.xor(&right);
+        assert_same_region(&exclusive, &left.boolean(&right, BooleanRule::Xor));
+        assert_eq!(exclusive.len(), 2);
+        assert_close(exclusive.area(), 16.0);
+        assert_region_invariants(&exclusive);
+
+        assert_same_region(&left.union(&left), &left);
+        assert_same_region(&left.intersection(&left), &left);
+        assert!(left.difference(&left).is_empty());
+        assert!(left.xor(&left).is_empty());
+    }
+
+    #[test]
+    fn boolean_methods_handle_empty_operands_and_order_disjoint_results() {
+        let left = square_region(0, 0, 10, 10);
+        let right = square_region(20, 0, 30, 10);
+        let empty = Region::empty();
+
+        assert_same_region(&left.union(&empty), &left);
+        assert_same_region(&empty.union(&left), &left);
+        assert_same_region(&left.intersection(&empty), &empty);
+        assert_same_region(&left.difference(&empty), &left);
+        assert_same_region(&empty.difference(&left), &empty);
+        assert_same_region(&left.xor(&empty), &left);
+        assert_same_region(&empty.xor(&left), &left);
+
+        let first = left.union(&right);
+        let second = right.union(&left);
+        assert_same_region(&first, &second);
+        assert_eq!(first.len(), 2);
+        assert_region_invariants(&first);
+    }
+
+    #[test]
+    fn boolean_methods_keep_holes() {
+        let outer = square(0, 0, 20, 20);
+        let hole = reversed(&square(5, 5, 15, 15));
+        let donut = Region::from_walks(&[outer, hole], FillRule::NonZero).unwrap();
+        let window = square_region(0, 0, 10, 20);
+
+        let clipped = donut.intersection(&window);
+        assert_close(clipped.area(), 200.0 - 50.0);
+        assert_eq!(clipped.point_in_region(v(7, 10)), PointLocation::Outside);
+        assert_eq!(clipped.point_in_region(v(3, 10)), PointLocation::Inside);
+        assert_region_invariants(&clipped);
+
+        let filled =
+            donut.union(&Region::from_walks(&[square(5, 5, 15, 15)], FillRule::NonZero).unwrap());
+        assert_close(filled.area(), 400.0);
+        assert_region_invariants(&filled);
     }
 
     #[test]
