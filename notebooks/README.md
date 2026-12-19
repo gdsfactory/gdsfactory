@@ -14,7 +14,6 @@ see plots and measurements.
 | [Getting started](getting-started.ipynb) | Tutorial: declaring cells, caching, cross-sections, `gf.components`, rendering and GDS I/O |
 | [Compose and route](compose-and-route.ipynb) | Tutorial: references and ports, routing, pins/padding, booleans, geometry inspection and netlists |
 | [Quickstart](quickstart.ipynb) | End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering and GDS I/O |
-| [Validate scalars, containers and arrays](validate.ipynb) | Derived defaults, units and predicates on factories, nested containers, NumPy sweeps and optional JAX inputs |
 | [Cross-sections](cross_sections.ipynb) | Band profiles, extrusion, layer-stack cross-section plots and transitions |
 | [Dummy fill](dummy_fill.ipynb) | Tiling a shared fill cell over a region with keep-outs, spacing and array references |
 | [Routing: materializers versus `route_bundle*`](routing-materializers-vs-route-bundle.ipynb) | The old one-call routers next to spine planners plus `@gf.materializer` passes: what each style can express, how the old routers fail, and how to mix planners and materializers |
@@ -25,6 +24,7 @@ see plots and measurements.
 | [Electrical routing](electrical.ipynb) | Single-layer electrical polygon sweeps and bounded slope tapers on spines |
 | [Off-grid](offgrid.ipynb) | Off-grid references, ports and `flatten_to_grid` behaviour |
 | [All-angle layout](all_angle.ipynb) | Tutorial: the four calls that keep all-angle geometry exact, when references bake across grandparent, parent and child, and an all-angle bundle measured crack-free |
+| [Validate scalars, containers and arrays](validate.ipynb) | Derived defaults, units and predicates on factories, nested containers, NumPy sweeps and optional JAX inputs |
 
 ## Check all notebooks
 

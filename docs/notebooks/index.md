@@ -2,7 +2,7 @@
 
 *Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**14 interactive notebooks** (164 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
+**14 interactive notebooks** (164 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
 
 !!! tip "Running locally"
 
@@ -31,12 +31,6 @@ Hands-on introductions to declaring cells, references, routing, rendering, and G
     ---
 
     End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering, and GDS I/O.
-
--   **[Validate scalars, containers and arrays](validate.md)**
-
-    ---
-
-    Derive defaults and check factory parameters, nested containers, NumPy sweeps and optional JAX inputs.
 
 </div>
 
@@ -113,5 +107,19 @@ Focused deep-dives into band-based cross-sections, tiled dummy fill, and off-gri
     ---
 
     Tutorial: `add_ref`, `add_ref_off_grid`, `add_port` and `connect` on and off the grid, when references bake across three levels, and an all-angle bundle measured crack-free.
+
+</div>
+
+## Advanced Topics
+
+Concepts that build on the rest: parameter validation with derived defaults, units and predicates.
+
+<div class="grid cards" markdown>
+
+-   **[Validate scalars, containers and arrays](validate.md)**
+
+    ---
+
+    Derive defaults and check factory parameters, nested containers, NumPy sweeps and optional JAX inputs.
 
 </div>

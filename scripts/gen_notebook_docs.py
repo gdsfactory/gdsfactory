@@ -41,7 +41,6 @@ NOTEBOOK_GROUPS: list[tuple[str, str, list[str]]] = [
             "getting-started",
             "compose-and-route",
             "quickstart",
-            "validate",
         ],
     ),
     (
@@ -64,6 +63,13 @@ NOTEBOOK_GROUPS: list[tuple[str, str, list[str]]] = [
             "dummy_fill",
             "offgrid",
             "all_angle",
+        ],
+    ),
+    (
+        "Advanced Topics",
+        "Concepts that build on the rest: parameter validation with derived defaults, units and predicates.",
+        [
+            "validate",
         ],
     ),
 ]
@@ -276,7 +282,7 @@ def render_index(meta: dict[str, _Meta]) -> str:
         "*Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*",
         "",
         f"**{len(meta)} interactive notebooks** ({total_cells} executable cells) covering tutorials, "
-        "spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. "
+        "spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. "
         "Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, "
         "and is checked natively by `just notebooks-check` and `just docs-exec-check`.",
         "",
