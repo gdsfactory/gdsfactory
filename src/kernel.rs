@@ -2932,7 +2932,7 @@ impl PyRegion {
         PyEdgePairs(self.0.grid_check(gx, gy))
     }
 
-    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, property_constraint=None, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
     fn width_check(
         &self,
         d: u64,
@@ -2943,10 +2943,12 @@ impl PyRegion {
         max_projection: Option<f64>,
         shielded: bool,
         negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
         zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.width_check(
             d,
             check_options(
@@ -2964,7 +2966,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn space_check(
         &self,
         d: u64,
@@ -2974,11 +2976,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.space_check(
             d,
             check_options(
@@ -2996,7 +3000,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn isolated_check(
         &self,
         d: u64,
@@ -3006,11 +3010,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.isolated_check(
             d,
             check_options(
@@ -3028,7 +3034,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, property_constraint=None, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
     fn notch_check(
         &self,
         d: u64,
@@ -3039,10 +3045,12 @@ impl PyRegion {
         max_projection: Option<f64>,
         shielded: bool,
         negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
         zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.notch_check(
             d,
             check_options(
@@ -3060,7 +3068,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn separation_check(
         &self,
         other: &PyRegion,
@@ -3071,11 +3079,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.separation_check(
             &other.0,
             d,
@@ -3094,7 +3104,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn inside_check(
         &self,
         other: &PyRegion,
@@ -3105,11 +3115,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.inside_check(
             &other.0,
             d,
@@ -3128,7 +3140,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn enclosed_check(
         &self,
         other: &PyRegion,
@@ -3139,11 +3151,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.enclosed_check(
             &other.0,
             d,
@@ -3162,7 +3176,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn enclosing_check(
         &self,
         other: &PyRegion,
@@ -3173,11 +3187,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.enclosing_check(
             &other.0,
             d,
@@ -3196,7 +3212,7 @@ impl PyRegion {
         ))
     }
 
-    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, negative=false, zero_distance_mode=None, opposite_filter=None, rect_filter=None))]
+    #[pyo3(signature = (other, d, whole_edges=false, metrics=None, ignore_angle=None, min_projection=None, max_projection=None, shielded=true, opposite_filter=None, rect_filter=None, negative=false, property_constraint=None, zero_distance_mode=None))]
     fn overlap_check(
         &self,
         other: &PyRegion,
@@ -3207,11 +3223,13 @@ impl PyRegion {
         min_projection: Option<f64>,
         max_projection: Option<f64>,
         shielded: bool,
-        negative: bool,
-        zero_distance_mode: Option<PyZeroDistanceMode>,
         opposite_filter: Option<PyOppositeFilter>,
         rect_filter: Option<PyRectFilter>,
+        negative: bool,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+        zero_distance_mode: Option<PyZeroDistanceMode>,
     ) -> PyEdgePairs {
+        let _ = property_constraint;
         PyEdgePairs(self.0.overlap_check(
             &other.0,
             d,

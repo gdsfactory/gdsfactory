@@ -266,6 +266,69 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"negative_separation_{name}", (kp.count(), mp.count())))
 
+    # KLayout positional option order including property_constraint and
+    # zero_distance_mode for single- and two-layer checks.
+    center_k, center_m = boxes([(0, 0, 100, 100)])
+    right_k, right_m = boxes([(130, 0, 230, 100)])
+    kp = center_k.width_check(
+        10,
+        False,
+        db.Region.Euclidian,
+        90,
+        0,
+        10**9,
+        True,
+        False,
+        db.Region.IgnoreProperties,
+        db.Region.IncludeZeroDistanceWhenTouching,
+    )
+    mp = center_m.width_check(
+        10,
+        False,
+        K.Metrics.Euclidian,
+        90,
+        0,
+        10**9,
+        True,
+        False,
+        K.Region.IgnoreProperties,
+        K.ZeroDistanceMode.IncludeZeroDistanceWhenTouching,
+    )
+    if kp.count() != mp.count():
+        mismatches.append(("drc_single_positional", (kp.count(), mp.count())))
+    kp = center_k.separation_check(
+        right_k,
+        50,
+        False,
+        db.Region.Euclidian,
+        90,
+        0,
+        10**9,
+        True,
+        db.Region.NoOppositeFilter,
+        db.Region.NoRectFilter,
+        False,
+        db.Region.IgnoreProperties,
+        db.Region.IncludeZeroDistanceWhenTouching,
+    )
+    mp = center_m.separation_check(
+        right_m,
+        50,
+        False,
+        K.Metrics.Euclidian,
+        90,
+        0,
+        10**9,
+        True,
+        K.OppositeFilter.NoOppositeFilter,
+        K.RectFilter.NoRectFilter,
+        False,
+        K.Region.IgnoreProperties,
+        K.ZeroDistanceMode.IncludeZeroDistanceWhenTouching,
+    )
+    if kp.count() != mp.count():
+        mismatches.append(("drc_two_positional", (kp.count(), mp.count())))
+
     # Overlap check facing-width fixtures.
     inner_k, inner_m = boxes([(20, 20, 80, 80)])
     partial_k, partial_m = boxes([(50, 50, 150, 150)])
