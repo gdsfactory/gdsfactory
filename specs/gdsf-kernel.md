@@ -315,3 +315,5 @@ The Python DRC bindings accept KLayout's positional option order, including `pro
 The Python binding accepts KLayout-style vector arguments as `(x, y)` tuples/lists or objects with `x`/`y` attributes on `move`, `moved`, `size`, `sized`, `size_inside`/`sized_inside`, `size_outside`/`sized_outside`, and `rasterize`.
 
 Python bindings implement `__copy__` and `__deepcopy__` for `Region` so `copy.copy`/`copy.deepcopy` return independent regions.
+
+The Python `Region.size()` overload with no arguments returns the deprecated raw polygon count (matching KLayout), while `size(...)` performs in-place sizing and returns the same region instance.

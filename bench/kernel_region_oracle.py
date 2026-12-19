@@ -267,6 +267,14 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"negative_separation_{name}", (kp.count(), mp.count())))
 
+    # Deprecated size() overload returns the raw polygon count while size(d)
+    # sizes in place.
+    size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])
+    if size_k.size() != size_m.size():
+        mismatches.append(("size_deprecated_count", (size_k.size(), size_m.size())))
+    if not (size_m.size(2) is size_m):
+        mismatches.append(("size_in_place_identity", 0))
+
     # Vector overloads accept tuples/lists or objects exposing x/y (including
     # KLayout's own db.Vector/db.Point instances).
     box_k, box_m = boxes([(0, 0, 10, 10)])

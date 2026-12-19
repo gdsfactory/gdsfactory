@@ -2808,15 +2808,19 @@ impl PyRegion {
         Ok(Self(self.0.snapped_to_grid(gx, gy)))
     }
 
-    /// Applies isotropic or anisotropic sizing in place.
+    /// Applies isotropic or anisotropic sizing in place. With no arguments,
+    /// returns the deprecated polygon count like KLayout's `size()`.
     #[pyo3(signature = (*args))]
-    fn size<'py>(
-        mut slf: PyRefMut<'py, Self>,
-        args: &Bound<'_, PyTuple>,
-    ) -> PyResult<PyRefMut<'py, Self>> {
+    fn size<'py>(mut slf: PyRefMut<'py, Self>, args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>> {
+        if args.is_empty() {
+            let py = slf.py();
+            let count = slf.0.len();
+            return Ok(count.into_pyobject(py)?.into_any().unbind());
+        }
         let (dx, dy, mode) = parse_size_args(args)?;
         slf.0.size_xy(dx, dy, mode);
-        Ok(slf)
+        let py = slf.py();
+        Ok(slf.into_pyobject(py)?.into_any().unbind())
     }
 
     /// Returns an isotropically or anisotropically sized copy.
