@@ -249,6 +249,11 @@ checks = ["gds", "parity"]
 reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
 page = "instance-labels"
 
+[cells.taper_adiabatic]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port."
+
 [cells.taper_meander_arc]
 kind = "rounding"
 checks = ["gds"]
