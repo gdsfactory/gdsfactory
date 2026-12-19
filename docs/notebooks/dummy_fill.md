@@ -1,7 +1,5 @@
 # Dummy fill: tiling a shared cell over a region
 
-*Generated from [`notebooks/dummy_fill.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/dummy_fill.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 **Fill** places a *dummy cell* as references wherever it fits inside a region —
 the usual way to meet a foundry's density rules without drawing the dummies by
 hand. It is gdsfactory9's `Component.fill`, carried over gdsfactory10's own boolean model

@@ -1,7 +1,5 @@
 # All-angle layout without cracks: a tutorial
 
-*Generated from [`notebooks/all_angle.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/all_angle.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 GDS stores every coordinate as an integer on a 1 nm grid (1 dbu). Turn a waveguide by 30° and most of its vertices land between grid points, so they have to be rounded. Rounding **once** is harmless. Rounding **twice**, first in a child's own frame and again after the parent turns it, moves neighbouring vertices by different amounts, and two shapes that should touch miss each other by a fraction of a nanometre. Those gaps are called cracks.
 
 The whole system exists to make every vertex round exactly once. It fits in a few sentences:
