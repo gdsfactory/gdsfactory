@@ -80,6 +80,12 @@ def test_filters_selectors_and_transforms() -> None:
     assert kernel.Region([box(0, 0, 10, 10)]).sized((2, 0)).area() == 140
     assert kernel.Region([box(0, 0, 10, 10)]).sized((0, 0)).area() == 100
 
+    inserted = kernel.Region()
+    assert inserted.insert(box(0, 0, 10, 10)) is inserted and inserted.count() == 1
+    assert inserted.enable_properties() is inserted
+    assert inserted.remove_properties() is inserted
+    assert inserted.enable_progress("x") is inserted
+    assert inserted.disable_progress() is inserted
     chain = kernel.Region([box(0, 0, 10, 10)])
     assert chain.clear() is chain and chain.count() == 0
     chain.insert(box(0, 0, 10, 10))

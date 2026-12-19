@@ -1823,35 +1823,38 @@ impl PyRegion {
     }
 
     /// Inserts a polygon, contour, box, region or point sequence.
-    fn insert(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()> {
+    fn insert<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        value: &Bound<'_, PyAny>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
         if let Ok(polygon) = value.extract::<PyRef<'_, PyPolygon>>() {
-            self.0.insert(polygon.0.clone());
-            return Ok(());
+            slf.0.insert(polygon.0.clone());
+            return Ok(slf);
         }
         if let Ok(contour) = value.extract::<PyRef<'_, PyContour>>() {
-            self.0.insert(ModelPolygon::from(contour.0.clone()));
-            return Ok(());
+            slf.0.insert(ModelPolygon::from(contour.0.clone()));
+            return Ok(slf);
         }
         if let Ok(bbox) = value.extract::<PyRef<'_, PyBbox>>() {
             if let Some(polygon) = bbox_rectangle(bbox.0) {
-                self.0.insert(polygon);
+                slf.0.insert(polygon);
             }
-            return Ok(());
+            return Ok(slf);
         }
         if let Ok(region) = value.extract::<PyRef<'_, PyRegion>>() {
-            self.0.join_with(&region.0);
-            return Ok(());
+            slf.0.join_with(&region.0);
+            return Ok(slf);
         }
         if let Ok(polygons) = value.extract::<Vec<PyPolygon>>() {
             for polygon in polygons {
-                self.0.insert(polygon.0);
+                slf.0.insert(polygon.0);
             }
-            return Ok(());
+            return Ok(slf);
         }
         if let Ok(points) = value.extract::<Vec<(Scalar, Scalar)>>() {
-            self.0
+            slf.0
                 .insert(ModelPolygon::from(ModelContour::new(self::points(points))));
-            return Ok(());
+            return Ok(slf);
         }
         Err(PyValueError::new_err(
             "insert expects a Polygon, Contour, Bbox, Region, polygon list or point list",
@@ -3659,17 +3662,28 @@ impl PyRegion {
         slf.0.flatten();
         slf
     }
-    fn enable_progress(&self, label: &str) {
-        self.0.enable_progress(label);
+    fn enable_progress<'py>(slf: PyRef<'py, Self>, label: &str) -> PyRef<'py, Self> {
+        slf.0.enable_progress(label);
+        slf
     }
-    fn disable_progress(&self) {
-        self.0.disable_progress();
+    fn disable_progress<'py>(slf: PyRef<'py, Self>) -> PyRef<'py, Self> {
+        slf.0.disable_progress();
+        slf
     }
-    fn enable_properties(&self) {}
-    fn remove_properties(&self) {}
-    fn filter_properties(&self, _keys: Vec<String>) {}
-    fn map_properties(&self, _keys: Bound<'_, PyAny>) -> PyResult<()> {
-        Ok(())
+    fn enable_properties<'py>(slf: PyRef<'py, Self>) -> PyRef<'py, Self> {
+        slf
+    }
+    fn remove_properties<'py>(slf: PyRef<'py, Self>) -> PyRef<'py, Self> {
+        slf
+    }
+    fn filter_properties<'py>(slf: PyRef<'py, Self>, _keys: Vec<String>) -> PyRef<'py, Self> {
+        slf
+    }
+    fn map_properties<'py>(
+        slf: PyRef<'py, Self>,
+        _keys: Bound<'_, PyAny>,
+    ) -> PyResult<PyRef<'py, Self>> {
+        Ok(slf)
     }
     fn data_id(&self) -> usize {
         self as *const Self as usize

@@ -355,6 +355,19 @@ def check_drc_fixtures(mismatches):
         mismatches.append(("clear_identity_kl", 0))
     if cm.clear() is not cm:
         mismatches.append(("clear_identity_my", 0))
+    ck, cm = boxes([(0, 0, 10, 10)])
+    if ck.insert(db.Box(20, 0, 30, 10)) is not ck:
+        mismatches.append(("insert_identity_kl", 0))
+    if cm.insert(K.Polygon([(20, 0), (30, 0), (30, 10), (20, 10)])) is not cm:
+        mismatches.append(("insert_identity_my", 0))
+    if ck.enable_progress("x") is not ck or cm.enable_progress("x") is not cm:
+        mismatches.append(("progress_identity", 0))
+    if ck.disable_progress() is not ck or cm.disable_progress() is not cm:
+        mismatches.append(("progress_identity", 1))
+    if ck.enable_properties() is not ck or cm.enable_properties() is not cm:
+        mismatches.append(("properties_identity", 0))
+    if ck.remove_properties() is not ck or cm.remove_properties() is not cm:
+        mismatches.append(("properties_identity", 1))
 
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
