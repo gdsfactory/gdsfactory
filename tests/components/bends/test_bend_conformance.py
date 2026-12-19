@@ -474,7 +474,6 @@ ALL_ANGLE_USES: list[Callable[[ComponentSpec], Result]] = [
 ISSUES = "https://github.com/gdsfactory/gdsfactory/issues"
 # Shared with gdsfactory9: the reason links the issue filed there.
 HERMITE = f"bend_modified_hermite fails in routers and cells ({ISSUES}/4982)"
-SPIRAL_DOUBLE = f"spiral_double loses its loop spacing with every bend ({ISSUES}/4983)"
 COUPLER_BEND = (
     "coupler_bend / ring_double_bend_coupler merge with euler and topic all-angle "
     f"bends ({ISSUES}/4984)"
@@ -499,7 +498,6 @@ KNOWN_FAILURES: dict[tuple[str, str], str] = {
         ("bend_modified_hermite_all_angle", use.__name__): HERMITE
         for use in ALL_ANGLE_USES
     },
-    **{(bend, "spiral_double"): SPIRAL_DOUBLE for bend in MANHATTAN_BENDS},
     **{
         (bend, use): COUPLER_BEND
         for bend in ("bend_euler_all_angle", "bend_topic_all_angle")
@@ -639,6 +637,54 @@ def _min_spacing(polys: list[shapely.Polygon], limit: float) -> float | None:
     if notch is not None:
         spaces.append(notch)
     return min(spaces, default=None)
+
+
+@pytest.mark.parametrize("loops", [0.5, 1.2, 1.5, 2.25, 2.499999])
+def test_spiral_double_fractional_turns(loops: float) -> None:
+    """Both ports point along the last turn, even close to a half-turn."""
+    c = gf.c.spiral_double(
+        min_bend_radius=12,
+        bend=partial(gf.c.bend_euler, p=0.75, with_arc_floorplan=False),
+        separation=1.5,
+        cross_section=gf.cross_section.strip(width=0.8),
+        number_of_loops=loops,
+        npoints=250,
+    )
+    assert c["o1"].angle == pytest.approx((180 + 360 * loops) % 360)
+    assert c["o2"].angle == pytest.approx(360 * loops % 360)
+    assert c["o1"].center == pytest.approx(-np.array(c["o2"].center))
+    assert not c.insts
+    polys = _polygons(c)
+    assert len(polys) == 1
+    gap = _min_spacing(polys, 0.7)
+    assert gap is not None and gap >= 0.7 - TOLERANCE
+
+
+def test_spiral_double_port_pitch() -> None:
+    c = gf.c.spiral_double()
+    distance = 10 + 6 * (2 + 2 * c.kcl.dbu)
+    assert c["o1"].center == pytest.approx((0.0, distance))
+    assert c["o2"].center == pytest.approx((0.0, -distance))
+    # A standalone Archimedean arm still uses the radial pitch.
+    assert gf.c._spiral_archimedean()["o2"].center == pytest.approx((0, 22))
+
+
+def test_spiral_double_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="core width"):
+        gf.c.spiral_double(separation=0.5)
+    with pytest.raises(ValueError, match="positive loops"):
+        gf.c.spiral_double(number_of_loops=0)
+    with pytest.raises(ValueError, match="two points"):
+        gf.c.spiral_double(npoints=1)
+    with pytest.raises(ValueError, match="bend span"):
+        gf.c.spiral_double(bend=gf.c.straight(length=0))
+    with pytest.raises(ValueError, match="180 degree"):
+        gf.c.spiral_double(bend=gf.c.bend_circular(angle=90))
+    xs = gf.cross_section.strip(layer=(42, 0))
+    with pytest.raises(ValueError, match="no geometry"):
+        gf.c.spiral_double(bend=gf.c.bend_circular(angle=180, cross_section=xs))
+    with pytest.raises(ValueError, match="does not fit"):
+        gf.c.spiral_double(separation=12)
 
 
 def _check(use: Callable[[ComponentSpec], Result], bend: ComponentSpec) -> None:

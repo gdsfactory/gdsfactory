@@ -44,6 +44,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `mzi_pads_center` | Model | parity | gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router |
 | `ring_double_pn` | Model | gds, parity | gdsfactory9 builds the ring off-grid and gdsfactory10 snaps it to the database grid, so the ring, its vias and its undoped slab round independently |
 | `ring_single_pn` | Model | gds, parity | gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact ([more](ring-single-pn.md)) |
+| `spiral_double` | Model | gds, parity | gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing, moving each default port out by 12 nm for grid rounding. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends. |
 | `spiral_racetrack_fixed_length` | Model | gds, parity | gdsfactory10 accounts for the extra 90-degree bend and output route in the target length and caps straight_length so the output route never collides; gdsfactory9 omits the extra 90-degree bend (+47 um) and can collide |
 | `splitter_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `staircase` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
@@ -65,4 +66,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-48 cells: 11 rounding, 1 labels, 23 model, 9 netlist, 4 uncomparable.
+49 cells: 11 rounding, 1 labels, 24 model, 9 netlist, 4 uncomparable.
