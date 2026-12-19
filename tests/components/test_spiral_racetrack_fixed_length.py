@@ -38,6 +38,18 @@ def test_min_sbend_size_with_fixed_run() -> None:
     assert np.isinf(_get_min_sbend_size((1, None), xs))
 
 
+def test_min_sbend_size_requires_one_unknown_dimension() -> None:
+    for size in ((None, None), (10.0, 2.0)):
+        with pytest.raises(ValueError, match="one of the two"):
+            _get_min_sbend_size(size, "strip")
+
+
+def test_min_sbend_size_degenerate_grid() -> None:
+    # With zero offset the scan has no positive lengths to sample.
+    with np.errstate(invalid="raise", divide="raise"):
+        assert np.isinf(_get_min_sbend_size((None, 0), "strip"))
+
+
 def test_spiral_builds_the_inner_bend_with_its_own_profile() -> None:
     xs = gf.cross_section.strip(radius_min=8)
     c = gf.c.spiral_racetrack_fixed_length(cross_section_s=xs)
