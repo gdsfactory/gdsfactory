@@ -55,6 +55,15 @@ def test_filters_selectors_and_transforms() -> None:
     assert isinstance(region.not_(region, pc), kernel.Region)
     assert isinstance(region.andnot(region, pc), list)
     assert split_yes.count() == 1 and split_no.count() == 1
+    import copy
+
+    original = kernel.Region([box(0, 0, 10, 10)])
+    shallow = copy.copy(original)
+    deep = copy.deepcopy(original)
+    original.insert(box(20, 0, 30, 10))
+    assert shallow.count() == 1 and deep.count() == 1
+    assert original.count() == 2
+
     moved_tuple = kernel.Region([box(0, 0, 10, 10)]).moved((3, -4))
     assert moved_tuple.bbox().min == (3, -4)
     moved_list = kernel.Region([box(0, 0, 10, 10)]).moved([3, -4])

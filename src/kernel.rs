@@ -1906,6 +1906,16 @@ impl PyRegion {
         format!("Region(count={}, area={})", self.0.count(), self.0.area())
     }
 
+    fn __copy__(&self) -> Self {
+        self.clone()
+    }
+
+    #[pyo3(signature = (memo=None))]
+    fn __deepcopy__(&self, memo: Option<&Bound<'_, PyAny>>) -> Self {
+        let _ = memo;
+        self.clone()
+    }
+
     fn __eq__(&self, other: &PyRegion) -> bool {
         self.0.components() == other.0.components()
     }

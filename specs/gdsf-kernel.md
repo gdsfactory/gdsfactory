@@ -311,3 +311,5 @@ Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 The Python DRC bindings accept KLayout's positional option order, including `property_constraint` (accepted as a no-op until properties are modelled) before `zero_distance_mode`.
 
 The Python binding accepts KLayout-style vector arguments as `(x, y)` tuples/lists or objects with `x`/`y` attributes on `move`, `moved`, `size`, `sized`, `size_inside`/`sized_inside`, `size_outside`/`sized_outside`, and `rasterize`.
+
+Python bindings implement `__copy__` and `__deepcopy__` for `Region` so `copy.copy`/`copy.deepcopy` return independent regions.
