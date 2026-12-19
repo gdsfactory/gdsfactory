@@ -108,6 +108,10 @@ def test_filters_selectors_and_transforms() -> None:
     op_a ^= op_b
     assert op_a.area() == 100
 
+    swap_a = kernel.Region([box(0, 0, 10, 10)])
+    swap_b = kernel.Region([box(0, 0, 5, 5)])
+    assert swap_a.swap(swap_b) is swap_a
+    assert swap_a.area() == 25 and swap_b.area() == 100
     assert chain.clear() is chain and chain.count() == 0
     chain.insert(box(0, 0, 10, 10))
     target = kernel.Region([box(0, 0, 5, 5)])

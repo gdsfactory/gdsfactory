@@ -3403,8 +3403,9 @@ impl PyRegion {
     }
 
     /// Swaps the contents of two regions.
-    fn swap(&mut self, other: &mut PyRegion) {
-        self.0.swap(&mut other.0);
+    fn swap<'py>(mut slf: PyRefMut<'py, Self>, other: &mut PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.swap(&mut other.0);
+        slf
     }
 
     /// Rounds inner and outer corners in place.

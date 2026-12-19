@@ -565,6 +565,17 @@ def check_drc_fixtures(mismatches):
         if (ia.count(), ia.area()) != (ma.count(), ma.area()):
             mismatches.append(("inplace_operator", op))
 
+    # swap mutates both regions and returns self.
+    swap_k1, swap_k2 = db.Region(db.Box(0, 0, 10, 10)), db.Region(db.Box(0, 0, 5, 5))
+    swap_m1, swap_m2 = (
+        K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]),
+        K.Region([K.Polygon([(0, 0), (5, 0), (5, 5), (0, 5)])]),
+    )
+    if swap_k1.swap(swap_k2) is not swap_k1 or swap_m1.swap(swap_m2) is not swap_m1:
+        mismatches.append(("swap_identity", 0))
+    if (swap_k1.area(), swap_k2.area()) != (swap_m1.area(), swap_m2.area()):
+        mismatches.append(("swap_areas", 0))
+
     # to_s/str uses raw polygons with KLayout canonical orientation and start.
     ts_k = db.Region([db.Box(20, 0, 30, 10), db.Box(0, 0, 10, 10)])
     ts_m = K.Region(
