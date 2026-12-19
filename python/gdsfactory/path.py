@@ -427,7 +427,7 @@ class Path:
             p.plot()
             ```
         """
-        import matplotlib.pyplot as plt
+        import matplotlib.pyplot as plt  # ty: ignore[import-not-found] - optional, not a dependency
 
         plt.plot(self.points[:, 0], self.points[:, 1])
         plt.axis("equal")

@@ -30,7 +30,7 @@ def test_path_plot_draws_points_in_matplotlib(
     for name in ("plot", "axis", "grid", "show"):
         setattr(plt, name, lambda *args, _n=name: calls.append((_n, args)))
     matplotlib = types.ModuleType("matplotlib")
-    matplotlib.pyplot = plt  # type: ignore[attr-defined]
+    setattr(matplotlib, "pyplot", plt)
     monkeypatch.setitem(sys.modules, "matplotlib", matplotlib)
     monkeypatch.setitem(sys.modules, "matplotlib.pyplot", plt)
 
