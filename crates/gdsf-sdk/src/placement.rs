@@ -453,6 +453,18 @@ mod tests {
     }
 
     #[test]
+    fn rounding_to_the_same_edges_keeps_the_producer() {
+        let origin = gdsf_types::ProfileOrigin::new("kit.wire", gdsf_types::CellKey(42));
+        let bound = Profile::rectangle(1, 0, 500).bind("wire".into(), origin);
+        let mut profile = bound.clone();
+        magnify_aperture(&mut profile, 1.001).unwrap();
+        assert_eq!(profile, bound);
+        magnify_aperture(&mut profile, 1.01).unwrap();
+        assert_eq!(profile.label(), "wire");
+        assert!(profile.origin().is_none());
+    }
+
+    #[test]
     fn invalid_aperture_scales_leave_the_binding_intact() {
         let original = Profile::rectangle(1, 0, 1000);
         // At 4e6 both edges fit in i32 but their difference does not.
