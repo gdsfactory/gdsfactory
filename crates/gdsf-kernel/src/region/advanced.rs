@@ -316,10 +316,10 @@ impl Region {
                 cuts_y.push(bbox.min.y + height / 2);
             }
             let mut best: Option<((usize, usize, usize, f64), Vec<Polygon>)> = None;
-            for (axis_x, cut) in cuts_x
+            for (axis_x, cut) in cuts_y
                 .into_iter()
-                .map(|cut| (true, cut))
-                .chain(cuts_y.into_iter().map(|cut| (false, cut)))
+                .map(|cut| (false, cut))
+                .chain(cuts_x.into_iter().map(|cut| (true, cut)))
             {
                 let (low, high) = if axis_x {
                     (

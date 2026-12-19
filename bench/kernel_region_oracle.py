@@ -267,6 +267,19 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"negative_separation_{name}", (kp.count(), mp.count())))
 
+    # break_polygons on a standard L-shape matches KLayout's horizontal
+    # good-location split; max_vertex_count only splits when exceeded.
+    l_pts = [(0, 0), (100, 0), (100, 50), (40, 50), (40, 25), (0, 25)]
+    for vc in (4, 6, 10):
+        l_k = db.Region(db.Polygon([db.Point(x, y) for x, y in l_pts]))
+        l_m = K.Region([K.Polygon(l_pts)])
+        kb = l_k.break_polygons(vc, 0.0)
+        mb = l_m.break_polygons(vc, 0.0)
+        kp = sorted((p.area(), p.bbox().top) for p in kb.each())
+        mp = sorted((int(p.area()), p.bounding_box().max[1]) for p in mb.each())
+        if kp != mp:
+            mismatches.append(("break_lshape", (vc, kp, mp)))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])
