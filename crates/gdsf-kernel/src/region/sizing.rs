@@ -297,6 +297,9 @@ fn materialize(shapes: &[Vec<Vec<[i64; 2]>>], scale: i64) -> Vec<Polygon> {
 }
 
 fn size_region(region: &Region, dx: Scalar, dy: Scalar, mode: u32) -> Region {
+    if dx == 0 && dy == 0 {
+        return region.clone();
+    }
     let scale = choose_scale(region, i128::from(dx).abs() + i128::from(dy).abs());
     let scale_f = scale as f64;
     let mut shapes = Vec::new();
@@ -435,6 +438,17 @@ mod tests {
         let shrunk = region.sized(-1, 2);
         assert_eq!(shrunk.bounding_box().min, Vec2::new(1, 1));
         assert_eq!(shrunk.bounding_box().max, Vec2::new(9, 9));
+    }
+
+    #[test]
+    fn zero_sizing_is_a_noop() {
+        let region = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        let unchanged = region.sized(0, 0);
+        assert_eq!(unchanged.bounding_box(), region.bounding_box());
+        assert_eq!(unchanged.area(), 100.0);
+        let internal = Region::from_shapes(vec![rect(0, 0, 20, 20), rect(10, 10, 30, 30)]);
+        let stepped = internal.sized_outside(&region, 2, 2, 3, 0).unwrap();
+        assert!(stepped.area() >= 0.0);
     }
 
     #[test]

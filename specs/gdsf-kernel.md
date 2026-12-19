@@ -323,3 +323,5 @@ The Python `Region.size()` overload with no arguments returns the deprecated raw
 The merged-component contact join preallocates its vertex-contact map for the component vertex count to reduce merge overhead.
 
 Incremental `size_inside`/`sized_inside`/`size_outside`/`sized_outside` distribute the total offset across steps with ceiling-rounded intermediate targets, matching KLayout mode-0 corner quantization.
+
+A zero sizing delta (`size(0)`, `sized(0)`, `sized((0,0))`) is a no-op, including intermediate zero steps in incremental sizing.

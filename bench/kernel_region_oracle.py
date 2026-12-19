@@ -295,6 +295,10 @@ def check_drc_fixtures(mismatches):
 
     # Incremental size_inside/outside distribute the target with ceiling
     # rounding per step, matching KLayout mode-0 corner quantization.
+    zero_k, zero_m = boxes([(0, 0, 10, 10)])
+    if zero_k.sized(0, 0).area() != zero_m.sized(0, 0).area():
+        mismatches.append(("zero_sizing", 0))
+
     outer_kl, outer_my = boxes([(0, 0, 100, 100)])
     inner_kl, inner_my = boxes([(20, 20, 80, 80)])
     for steps in (1, 2, 3, 5):
