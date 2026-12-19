@@ -142,7 +142,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `or_` | covered | Alias of union. |
 | `or_with` | covered | In-place union alias. |
 | `outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `overlap_check` | partial | Facing-width semantics, Euclidean & Square nested/partial/adjacent/shielded fixtures, filters and zero-distance verified; Projection thresholds and some shielded full-span/partially-shifted containment cases remain partial. |
+| `overlap_check` | partial | Facing-width semantics, Euclidean & Square nested/partial/adjacent/shielded box fixtures and nested triangle shielding (d=10..60) verified; closest-point midpoint containment shielding handles nested containment, while Projection thresholds and some large-distance shielded/partially-shifted containment cases remain partial. |
 | `overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `peel` | partial | Flat kernel has no child cells; returns a copy. |
 | `perimeter` | covered | Verified against KLayout including per-polygon nearest-integer rounding and rectangle-restricted overloads. |
@@ -231,6 +231,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection matches dense curved fixtures (d=1..20) and most randomized contours; a minority of symmetric/extreme-tolerance contours still differ from KLayout's equivalent simplification while respecting deviation `d` (to improve).
+- `overlap_check` shielding uses closest-point segment midpoints and now matches nested triangle/box fixtures; large-distance nested triangle shielding and Projection thresholds remain partial.
 - `break_polygons` horizontal-first good-location cuts match KLayout on 117/120 randomized L-shape splits, L/U/box/triangle and hexagon vertex-count fixtures; fine area-ratio decompositions and rare split-axis ties can use different pieces (to improve).
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
 - `minkowski_sum` polygon-pen output can differ by small integer edge simplifications on acute triangles; edge/box/axis fixtures match.

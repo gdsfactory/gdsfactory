@@ -1472,6 +1472,56 @@ impl Region {
         self.single_layer_check(d, options, SingleLayerKind::Notch)
     }
 
+    fn overlap_segment_midpoint_inside_both(&self, other: &Region, e1: Edge, e2: Edge) -> bool {
+        let a0 = [e1.start.x as f64, e1.start.y as f64];
+        let a1 = [e1.end.x as f64, e1.end.y as f64];
+        let b0 = [e2.start.x as f64, e2.start.y as f64];
+        let b1 = [e2.end.x as f64, e2.end.y as f64];
+        let project = |p: [f64; 2], s0: [f64; 2], s1: [f64; 2]| -> ([f64; 2], f64) {
+            let dx = s1[0] - s0[0];
+            let dy = s1[1] - s0[1];
+            let len2 = dx * dx + dy * dy;
+            let t = if len2 == 0.0 {
+                0.0
+            } else {
+                (((p[0] - s0[0]) * dx + (p[1] - s0[1]) * dy) / len2).clamp(0.0, 1.0)
+            };
+            let q = [s0[0] + t * dx, s0[1] + t * dy];
+            let d2 = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2);
+            (q, d2)
+        };
+        let am = [(a0[0] + a1[0]) / 2.0, (a0[1] + a1[1]) / 2.0];
+        let bm = [(b0[0] + b1[0]) / 2.0, (b0[1] + b1[1]) / 2.0];
+        let mut pairs: Vec<([f64; 2], [f64; 2], f64)> = Vec::new();
+        for p in [a0, a1, am] {
+            let (q, d2) = project(p, b0, b1);
+            pairs.push((p, q, d2));
+        }
+        for p in [b0, b1, bm] {
+            let (q, d2) = project(p, a0, a1);
+            pairs.push((q, p, d2));
+        }
+        let min_d2 = pairs
+            .iter()
+            .map(|(_, _, d2)| *d2)
+            .fold(f64::INFINITY, f64::min);
+        for (p, q, d2) in pairs {
+            if d2 > min_d2 + 1e-6 {
+                continue;
+            }
+            let mid = Vec2::new(
+                ((p[0] + q[0]) / 2.0).round() as Scalar,
+                ((p[1] + q[1]) / 2.0).round() as Scalar,
+            );
+            if self.point_in_region(mid) != crate::geometry::PointLocation::Outside
+                && other.point_in_region(mid) != crate::geometry::PointLocation::Outside
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     fn two_layer_check(
         &self,
         other: &Region,
@@ -1550,28 +1600,11 @@ impl Region {
                             }
                         }
                         TwoLayerKind::Overlap => {
-                            if distance > 0.0 {
-                                let endpoint_strictly_inside = |region: &Region, edge: Edge| {
-                                    let inside = |point: Vec2| {
-                                        region.point_in_region(point)
-                                            == crate::geometry::PointLocation::Inside
-                                    };
-                                    if inside(edge.start) || inside(edge.end) {
-                                        return true;
-                                    }
-                                    let midpoint = Vec2::new(
-                                        ((i128::from(edge.start.x) + i128::from(edge.end.x)) / 2)
-                                            as Scalar,
-                                        ((i128::from(edge.start.y) + i128::from(edge.end.y)) / 2)
-                                            as Scalar,
-                                    );
-                                    inside(midpoint)
-                                };
-                                if !endpoint_strictly_inside(other, e1.edge)
-                                    && !endpoint_strictly_inside(self, e2.edge)
-                                {
-                                    continue;
-                                }
+                            if distance > 0.0
+                                && !self
+                                    .overlap_segment_midpoint_inside_both(other, e1.edge, e2.edge)
+                            {
+                                continue;
                             }
                         }
                     }

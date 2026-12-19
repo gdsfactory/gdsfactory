@@ -405,6 +405,24 @@ def check_drc_fixtures(mismatches):
                     )
                 )
 
+    # Nested triangular polygons are shielded when the closest-point segment
+    # midpoint is not in both regions.
+    tri_outer_k, tri_outer_m = (
+        db.Region(db.Polygon([db.Point(0, 0), db.Point(100, 0), db.Point(50, 100)])),
+        K.Region([K.Polygon([(0, 0), (100, 0), (50, 100)])]),
+    )
+    tri_inner_k, tri_inner_m = (
+        db.Region(db.Polygon([db.Point(20, 20), db.Point(80, 20), db.Point(50, 80)])),
+        K.Region([K.Polygon([(20, 20), (80, 20), (50, 80)])]),
+    )
+    for d in (10, 20, 60):
+        for shielded in (True, False):
+            if (
+                tri_outer_k.overlap_check(tri_inner_k, d, shielded=shielded).count()
+                != tri_outer_m.overlap_check(tri_inner_m, d, shielded=shielded).count()
+            ):
+                mismatches.append(("overlap_triangle_shield", (d, shielded)))
+
     # Two-layer opposite and rectangle filters.
     left_k, left_m = boxes([(-120, 0, -20, 100)])
     both_k = kl_region([box(-120, 0, -20, 100), box(120, 0, 220, 100)])

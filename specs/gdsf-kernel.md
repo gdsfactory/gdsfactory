@@ -229,8 +229,10 @@ stay within `d`, stopping at three vertices; dense convex contours match
 KLayout exactly while some symmetric or extreme-tolerance contours still pick
 different equivalent vertices — to improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
 pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
-(horizontal slabs), `delaunay` (Lawson edge-flipped triangulation of the
-resolved polygons; Chew refinement is not implemented yet — to improve),
+(horizontal slabs), `delaunay` (Lawson edge-flipped triangulation in raw mode,
+plus `(max_area, min_b)` refinement by longest-edge midpoint bisection
+matching KLayout on orthogonal fixtures; non-orthogonal Chew refinement
+triangle counts remain approximate — to improve),
 `break_polygons`/`break_` (axis cuts through vertex coordinates; orthogonal
 L/U/box/triangle fixtures match KLayout piece counts, while convex multipoint
 and fine area-ratio decompositions can use different piece counts), `drc_hull`
