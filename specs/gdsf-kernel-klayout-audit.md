@@ -6,7 +6,7 @@ The table maps every public name in KLayout 0.30.14's `klayout.db.Region` (216 n
 - **partial** — implemented with a named remaining difference (to improve).
 - **blocked** — exposed but raises `NotImplementedError` because it requires a non-kernel model (layout/cell, netlist, compound-operation node).
 
-The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 unexpected mismatches across randomized rectangle booleans/selectors, Deep/shallow copy of `Region`, vector overloads (`move`/`moved`/`size`/`sized`/`size_inside`/`rasterize` accepting tuples/lists or x/y objects), DRC fixtures (including zero-distance, positional property_constraint options, and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices, invalid self-intersecting polygons, per-contour hole perimeter rounding, split/andnot list returns, overlapping count-range filtering and default corner/edge-touch merge coherence including hole-bearing components, with 25 known-partial sharp-corner/small-radius sizing differences tracked separately. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
+The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 unexpected mismatches across randomized rectangle booleans/selectors, Deep/shallow copy of `Region`, vector overloads (`move`/`moved`/`size`/`sized`/`size_inside`/`rasterize` accepting tuples/lists or x/y objects), smoothing curve fixtures, DRC fixtures (including zero-distance, positional property_constraint options, and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices, invalid self-intersecting polygons, per-contour hole perimeter rounding, split/andnot list returns, overlapping count-range filtering and default corner/edge-touch merge coherence including hole-bearing components, with 25 known-partial sharp-corner/small-radius sizing differences tracked separately. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
 
 | Operation | Status | Evidence / note |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `decompose_convex_to_region` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `decompose_trapezoids` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `decompose_trapezoids_to_region` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `delaunay` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `delaunay` | partial | Basic constrained Lawson triangulation is implemented and tested; the `(max_area, min_b)` Chew refinement overload is not implemented and currently rejects arguments (to improve). |
 | `destroy` | partial | Lifecycle no-op. |
 | `destroyed` | partial | Always false. |
 | `disable_progress` | partial | No-op. |
@@ -176,8 +176,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `sized` | partial | Same as `size` (to improve). |
 | `sized_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
 | `sized_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
-| `smooth` | partial | Span-checked simplification stays within deviation `d`; vertex choice can differ from KLayout on some contours (to improve). |
-| `smoothed` | partial | Same as `smooth` (to improve). |
+| `smooth` | partial | Canonical clockwise scan with span checks matches KLayout on dense curved contours (d=1..20) and 165/176 randomized valid fixtures; some symmetric/extreme-tolerance contours still choose different equivalent vertices (to improve). |
+| `smoothed` | partial | Same as `smooth`; curve d=1..20 fixtures verified against KLayout, residual symmetric/extreme-tolerance differences (to improve). |
 | `snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `snapped` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `space_check` | partial | Euclidean/Projection/Square verified; two-layer and single-layer opposite/rect filter fixtures verified (single-layer emits KLayout-style pseudo edge markers); negative clipped-edge output partial (to improve). |
@@ -230,7 +230,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 ## Known remaining gaps (to improve)
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
-- `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
+- `smooth` vertex selection matches dense curved fixtures (d=1..20) and most randomized contours; a minority of symmetric/extreme-tolerance contours still differ from KLayout's equivalent simplification while respecting deviation `d` (to improve).
 - `break_polygons` fine area-ratio decompositions can use a different number of pieces than KLayout (L/U/box/triangle and hexagon vertex-count fixtures match).
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
 - `minkowski_sum` polygon-pen output can differ by small integer edge simplifications on acute triangles; edge/box/axis fixtures match.

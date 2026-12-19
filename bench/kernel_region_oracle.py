@@ -11,6 +11,7 @@ an editable gdsfactory10 build, for example:
 
 from __future__ import annotations
 
+import math
 import random
 from collections import Counter
 
@@ -595,6 +596,21 @@ def check_geometry_fixtures(mismatches, known_partial):
                 ),
             )
         )
+
+    # Smoothing on a dense convex contour matches KLayout's vertex selection.
+    curve_pts = []
+    for i in range(24):
+        angle = i * math.pi / 12.0
+        curve_pts.append((round(100 * math.sin(angle)), round(-100 * math.cos(angle))))
+    curve_k = db.Region(db.Polygon([db.Point(x, y) for x, y in curve_pts]))
+    curve_m = K.Region([K.Polygon(curve_pts)])
+    for d in (1, 2, 3, 4, 5, 10, 20):
+        ksm = curve_k.smoothed(d, False)
+        msm = curve_m.smoothed(d, False)
+        kp_set = {(p.x, p.y) for p in next(iter(ksm.each_merged())).each_point_hull()}
+        mp_set = {(p[0], p[1]) for p in next(iter(msm.each_merged())).outer.points()}
+        if kp_set != mp_set:
+            mismatches.append(("smooth_curve", (d, len(kp_set), len(mp_set))))
 
     # Hole-bearing components touching at a point still join their outer
     # contours and keep both holes.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from pathlib import Path
 
 import pytest
@@ -260,6 +262,22 @@ def test_matrices_smoothing_breaking_and_drc_hull() -> None:
         [kernel.Polygon([(0, 0), (100, 0), (100, 100), (50, 96), (0, 100)])]
     ).smoothed(5, False)
     assert future_eq(smoothed.area(), 10000.0)
+    curve = kernel.Region(
+        [
+            kernel.Polygon(
+                [
+                    (
+                        round(100 * math.sin(i * math.pi / 12)),
+                        round(-100 * math.cos(i * math.pi / 12)),
+                    )
+                    for i in range(24)
+                ]
+            )
+        ]
+    )
+    curve20 = curve.smoothed(20, False).merged().each_merged()[0].outer.points()
+    assert len(curve20) == 6
+    assert (100, 0) in curve20
 
     l_shape = kernel.Region(
         [kernel.Polygon([(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)])]

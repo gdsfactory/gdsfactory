@@ -167,71 +167,91 @@ fn is_hv(a: Vec2, b: Vec2) -> bool {
 }
 
 fn smooth_points(points: &[Vec2], d: f64, keep_hv: bool) -> Vec<Vec2> {
-    // Work with the original vertex index cycle so a removal is only accepted
-    // when every original vertex in the merged span stays within d of the new
-    // chord. This guarantees the final contour deviation is bounded by d.
-    let mut ring: Vec<usize> = (0..points.len()).collect();
-    // Deduplicate consecutive vertices first.
-    let mut deduped: Vec<usize> = Vec::with_capacity(ring.len());
-    for &index in &ring {
-        if deduped
-            .last()
-            .map(|&last| points[last] != points[index])
-            .unwrap_or(true)
-        {
-            deduped.push(index);
+    // Canonicalize the contour like KLayout's polygon storage: clockwise
+    // orientation starting at the lowest-y (then lowest-x) vertex. Smoothing
+    // processes this order, so the result matches KLayout's vertex selection.
+    let mut ordered = points.to_vec();
+    if ordered.len() > 1 && ordered.first() == ordered.last() {
+        ordered.pop();
+    }
+    let mut deduped = Vec::with_capacity(ordered.len());
+    for point in ordered {
+        if deduped.last().copied() != Some(point) {
+            deduped.push(point);
         }
     }
-    while deduped.len() > 1 && points[deduped[0]] == points[*deduped.last().unwrap()] {
-        deduped.pop();
+    if deduped.len() < 4 {
+        return deduped;
     }
-    ring = deduped;
-    if ring.len() <= 4 {
-        return ring.into_iter().map(|index| points[index]).collect();
+    let signed_area2: i128 = (0..deduped.len())
+        .map(|i| {
+            let a = deduped[i];
+            let b = deduped[(i + 1) % deduped.len()];
+            i128::from(a.x) * i128::from(b.y) - i128::from(b.x) * i128::from(a.y)
+        })
+        .sum();
+    if signed_area2 > 0 {
+        deduped.reverse();
     }
-    let count_original = points.len();
-    loop {
-        if ring.len() <= 4 {
-            break;
-        }
-        let count = ring.len();
-        let mut best: Option<(f64, usize)> = None;
-        for position in 0..count {
-            let prev_index = ring[(position + count - 1) % count];
-            let curr_index = ring[position];
-            let next_index = ring[(position + 1) % count];
+    if let Some(start) = deduped
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, p)| (p.y, p.x))
+        .map(|(index, _)| index)
+    {
+        deduped.rotate_left(start);
+    }
+    let points = deduped;
+    let n = points.len();
+    let mut ring: Vec<usize> = (0..n).collect();
+    while ring.len() > 3 {
+        let mut changed = false;
+        let mut pos = 1;
+        let mut steps = 0;
+        while ring.len() > 3 && steps < ring.len() * 2 + 2 {
+            if pos >= ring.len() {
+                pos = 0;
+            }
+            let i = pos;
+            let prev_index = ring[(i + ring.len() - 1) % ring.len()];
+            let curr_index = ring[i];
+            let next_index = ring[(i + 1) % ring.len()];
             let prev = points[prev_index];
             let curr = points[curr_index];
             let next = points[next_index];
-            if keep_hv && (is_hv(prev, curr) || is_hv(curr, next)) {
-                continue;
-            }
-            let deviation = distance_to_segment(curr, prev, next);
-            if deviation > d {
-                continue;
-            }
-            // Check every original vertex between prev and next (cyclic).
-            let mut index = prev_index;
-            let mut span_ok = true;
-            while index != next_index {
-                index = (index + 1) % count_original;
-                if index == next_index {
-                    break;
-                }
-                if distance_to_segment(points[index], prev, next) > d + 1e-9 {
-                    span_ok = false;
-                    break;
+            let mut removable = distance_to_segment(curr, prev, next) <= d + 1e-9
+                && !(keep_hv && (is_hv(prev, curr) || is_hv(curr, next)));
+            if removable {
+                let mut index = prev_index;
+                while index != next_index {
+                    index = (index + 1) % n;
+                    if index == next_index {
+                        break;
+                    }
+                    if distance_to_segment(points[index], prev, next) > d + 1e-9 {
+                        removable = false;
+                        break;
+                    }
                 }
             }
-            if span_ok && best.map_or(true, |(best_dev, _)| deviation < best_dev) {
-                best = Some((deviation, position));
+            if removable {
+                ring.remove(i);
+                changed = true;
+                steps += 1;
+                pos = i + 1;
+                if pos >= ring.len() {
+                    pos = 0;
+                }
+            } else {
+                steps += 1;
+                pos += 1;
+                if pos >= ring.len() {
+                    pos = 0;
+                }
             }
         }
-        match best {
-            Some((_, position)) => {
-                ring.remove(position);
-            }
-            None => break,
+        if !changed {
+            break;
         }
     }
     ring.into_iter().map(|index| points[index]).collect()
@@ -289,6 +309,36 @@ mod tests {
 #[cfg(test)]
 mod smooth_tests {
     use super::*;
+
+    #[test]
+    fn smooth_matches_klayout_curve_vertex_selection() {
+        let points: Vec<Vec2> = (0..24)
+            .map(|i| {
+                let angle = i as f64 * std::f64::consts::PI / 12.0;
+                Vec2::new(
+                    (100.0 * angle.sin()).round() as Scalar,
+                    (-100.0 * angle.cos()).round() as Scalar,
+                )
+            })
+            .collect();
+        let region = Region::from_raw(vec![Polygon::new(Contour(points), Vec::new())]);
+        let five = region.smoothed(5.0, false).merged();
+        let five_pts = five.iter().next().unwrap().outer.points();
+        assert_eq!(five_pts.len(), 12);
+        let twenty = region.smoothed(20.0, false).merged();
+        let twenty_pts = twenty.iter().next().unwrap().outer.points();
+        assert_eq!(twenty_pts.len(), 6);
+        for (x, y) in [
+            (-50, -87),
+            (-100, 0),
+            (-50, 87),
+            (50, 87),
+            (100, 0),
+            (50, -87),
+        ] {
+            assert!(twenty_pts.contains(&Vec2::new(x, y)));
+        }
+    }
 
     #[test]
     fn smooth_stays_within_the_deviation_bound() {

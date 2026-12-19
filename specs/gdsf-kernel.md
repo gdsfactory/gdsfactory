@@ -222,10 +222,12 @@ except for rare midpoint-on-boundary arrangements (to improve).
 `region::finish` adds `rounded_corners`/`round_corners` (KLayout's
 circumscribed tangent-line corner approximation, including the per-corner
 point count `round(n * angle / 360)` and the minimum of two points) and
-`smooth`/`smoothed` (vertex simplification with deviation tolerance `d`;
-every removed span is checked so all original vertices stay within `d` of
-the simplified contour, while the choice among equivalent simplifications can
-still differ from KLayout on some contours — to improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
+`smooth`/`smoothed` (vertex simplification with deviation tolerance `d` and
+`keep_hv`; contours are canonicalized clockwise from the lowest-y/leftmost
+vertex and scanned in KLayout's order with span checks so original vertices
+stay within `d`, stopping at three vertices; dense convex contours match
+KLayout exactly while some symmetric or extreme-tolerance contours still pick
+different equivalent vertices — to improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
 pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
 (horizontal slabs), `delaunay` (Lawson edge-flipped triangulation of the
 resolved polygons; Chew refinement is not implemented yet — to improve),
