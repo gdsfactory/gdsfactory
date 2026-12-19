@@ -120,8 +120,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `merged` | covered | `min_wc`, invalid-polygon NonZero resolution, corner/edge-point touch joining with holes, and `min_coherence` property/per-call options verified against KLayout. |
 | `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `min_coherence` | covered | Oracle differential verified to split kissing corners when true and join when false. |
-| `minkowski_sum` | partial | Exact convex hull Minkowski sum matches KLayout on box/edge/axis fixtures and preserves raw overlapping pieces; KLayout's polygon-pen output can differ by small integer edge simplifications on acute triangles (to verify/improve). |
-| `minkowsky_sum` | partial | Deprecated alias of `minkowski_sum`; inherits polygon-pen approximation caveat. |
+| `minkowski_sum` | partial | Per-source swept pieces are merged while separate source components remain unmerged like KLayout; box/L/triangle edge/trace/polygon fixtures match KLayout counts and areas, with small acute-triangle edge simplification differences still possible. |
+| `minkowsky_sum` | partial | Deprecated alias of `minkowski_sum`; inherits acute-triangle approximation caveat. |
 | `move` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `moved` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `nets` | blocked | Needs a LayoutToNetlist database; raises `NotImplementedError`. |

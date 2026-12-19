@@ -247,6 +247,7 @@ def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:
     assert future_eq(diamond.delaunay().area(), 50.0)
 
     swept = region.minkowski_sum(kernel.Edge((0, 0), (5, 0)))
+    assert swept.count() == 1
     assert future_eq(swept.area(), 150.0)
     image = region.rasterize((0, 0), (10.0, 10.0), 2, 2)
     assert image[0][0] == 100.0

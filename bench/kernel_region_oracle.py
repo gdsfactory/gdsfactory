@@ -444,6 +444,36 @@ def check_drc_fixtures(mismatches):
     ) != sorted((q[0], q[1]) for q in hm.each_merged()[0].outer.points()):
         mismatches.append(("icplx_fractional_rounding", 0))
 
+    # Minkowski sums merge each source component's swept pieces while keeping
+    # separate source components unmerged (matching KLayout's output count).
+    for name, pts in [
+        ("box", [(0, 0), (100, 0), (100, 100), (0, 100)]),
+        ("L", [(0, 0), (100, 0), (100, 40), (40, 40), (40, 100), (0, 100)]),
+        ("tri", [(0, 0), (100, 0), (10, 80)]),
+    ]:
+        mk = db.Region(db.Polygon([db.Point(x, y) for x, y in pts]))
+        mm = K.Region([K.Polygon(pts)])
+        for kind in ("edge", "trace", "poly"):
+            if kind == "edge":
+                ok_arg = db.Edge(db.Point(0, 0), db.Point(20, -5))
+                om_arg = K.Edge((0, 0), (20, -5))
+            elif kind == "trace":
+                ok_arg = [db.Point(0, 0), db.Point(20, -5), db.Point(25, 10)]
+                om_arg = [(0, 0), (20, -5), (25, 10)]
+            else:
+                pen = [(0, 0), (10, 0), (10, 10), (0, 10)]
+                ok_arg = db.Polygon([db.Point(x, y) for x, y in pen])
+                om_arg = K.Polygon(pen)
+            ks = mk.minkowski_sum(ok_arg)
+            ms = mm.minkowski_sum(om_arg)
+            if (ks.count(), ks.area()) != (ms.count(), ms.area()):
+                mismatches.append(
+                    (
+                        f"minkowski_{name}_{kind}",
+                        (ks.count(), ms.count(), ks.area(), ms.area()),
+                    )
+                )
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

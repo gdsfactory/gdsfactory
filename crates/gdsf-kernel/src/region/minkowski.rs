@@ -145,13 +145,17 @@ impl Region {
     fn minkowski_pieces(&self, operands: Vec<Vec<Vec2>>) -> Region {
         let mut result = Vec::new();
         for source in self.each_merged() {
+            let mut source_pieces = Vec::new();
             for triangle in triangulate(source) {
                 let triangle = [triangle[0], triangle[1], triangle[2]];
                 for operand in &operands {
                     if let Some(polygon) = sum_pieces(&triangle, operand) {
-                        result.push(polygon);
+                        source_pieces.push(polygon);
                     }
                 }
+            }
+            if !source_pieces.is_empty() {
+                result.extend(super::merge_polygons(&source_pieces, false));
             }
         }
         Region::from_raw(result)
