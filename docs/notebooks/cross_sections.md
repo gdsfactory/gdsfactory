@@ -1,7 +1,5 @@
 # Cross-sections
 
-*Generated from [`notebooks/cross_sections.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/cross_sections.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 A cross-section is a **transverse profile**: an ordered list of `(layer, min, max)`
 **bands** that a `Path` is swept along (*extruded*) to make geometry. Every
 length is in **microns**, and every bound is **signed about the path** —

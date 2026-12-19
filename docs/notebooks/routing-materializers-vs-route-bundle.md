@@ -1,7 +1,5 @@
 # Routing: materializers versus `route_bundle*`
 
-*Generated from [`notebooks/routing-materializers-vs-route-bundle.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/routing-materializers-vs-route-bundle.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 gdsfactory10 has two ways to turn "connect these ports" into geometry.
 
 | | Old style | New style |

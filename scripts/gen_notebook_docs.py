@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 NOTEBOOKS_DIR = ROOT / "notebooks"
 OUT_DIR = ROOT / "docs/notebooks"
 ASSETS_DIR = ROOT / "docs/assets/notebooks"
-REPO_BLOB_BASE = "https://github.com/gdsfactory/gdsfactory/blob/main/notebooks"
 
 _H1_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
 _HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
@@ -223,11 +222,6 @@ def render_notebook(
     referenced = _detect_sidecar_files(nb, available_assets)
     anchor_map = _collect_anchor_map(nb)
 
-    banner = (
-        f"*Generated from [`notebooks/{nb_path.name}`]({REPO_BLOB_BASE}/{nb_path.name}) "
-        f"by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*"
-    )
-
     parts: list[str] = []
     files_tag = (
         f'<div class="gdsf-files" data-files="{",".join(referenced)}" hidden></div>'
@@ -235,14 +229,13 @@ def render_notebook(
         else ""
     )
 
-    banner_emitted = False
+    h1_seen = False
     if not has_h1:
         parts.append(f"# {title}")
-        parts.append(banner)
         if files_tag:
             parts.append(files_tag)
             files_tag = ""
-        banner_emitted = True
+        h1_seen = True
 
     code_cells = 0
     for cell in nb.get("cells", []):
@@ -252,18 +245,17 @@ def render_notebook(
             continue
         if ctype == "markdown":
             md = _rewrite_notebook_links(source, anchor_map)
-            if not banner_emitted:
+            if not h1_seen:
                 match = _H1_RE.search(md)
                 if match:
-                    before = md[: match.end()].rstrip()
-                    after = md[match.end() :].lstrip("\n")
-                    meta_block = f"{banner}\n\n{files_tag}" if files_tag else banner
-                    files_tag = ""
-                    if after:
-                        md = f"{before}\n\n{meta_block}\n\n{after}"
-                    else:
-                        md = f"{before}\n\n{meta_block}"
-                    banner_emitted = True
+                    if files_tag:
+                        before = md[: match.end()].rstrip()
+                        after = md[match.end() :].lstrip("\n")
+                        md = f"{before}\n\n{files_tag}"
+                        if after:
+                            md = f"{md}\n\n{after}"
+                        files_tag = ""
+                    h1_seen = True
             parts.append(md)
         elif ctype == "code":
             code_cells += 1

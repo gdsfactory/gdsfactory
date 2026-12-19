@@ -1,7 +1,5 @@
 # Manhattan routing
 
-*Generated from [`notebooks/manhattan.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/manhattan.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 <div class="gdsf-files" data-files="spine_catalogue.json" hidden></div>
 
 ```gdsf

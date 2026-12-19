@@ -1,7 +1,5 @@
 # Getting started
 
-*Generated from [`notebooks/getting-started.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/getting-started.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 This tutorial runs in your project's Python kernel. Read each step, then run
 its code cell with **Shift+Enter**, or use **Run all**. Edit the code and run it
 again: this notebook is your copy, saved under `tutorials/` in the project.
