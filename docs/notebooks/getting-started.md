@@ -1,134 +1,126 @@
 # Getting started
 
-This tutorial runs in your project's Python kernel. Read each step, then run
-its code cell with **Shift+Enter**, or use **Run all**. Edit the code and run it
-again: this notebook is your copy, saved under `tutorials/` in the project.
+Build a straight optical waveguide with two ports, view it in the notebook, and
+export it to a GDS file.
 
-Every length is in **microns**.
+Use a Python kernel with **gdsfactory10** installed. Run the cells in order
+with **Shift+Enter**, or choose **Run All**. Layout dimensions are in
+micrometers (µm) and port angles are in degrees.
 
-## Setup
+## Set up a store
 
-The store (`.gdsf/`) is the project's derived cache. A host application opens it for you; a
-standalone kernel opens it **before** importing the project library. Declaring a
-cell does not run it: `@gf.cell` registers a factory, and a call realizes and
-caches it.
+gdsfactory saves built cells in a cache called a *store*. This tutorial opens
+a fresh store in a temporary directory, which also holds the GDS export.
 
 ```gdsf
-import tempfile
 from pathlib import Path
+from tempfile import mkdtemp
 
 import gdsfactory as gf
 
-# Walk up to the project root (the directory with pyproject.toml) and open its store,
-# or fall back to a temporary store when running outside a project.
-root = next(
-    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
-    None,
-)
-store = (
-    (root / ".gdsf")
-    if root is not None
-    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
-)
-gf.open_store(str(store))
+tutorial_dir = Path(mkdtemp(prefix="gdsf-getting-started-"))
+gf.open_store(str(tutorial_dir / ".gdsf"))
 ```
 
-## Declare a cell
+## Define the waveguide profile
 
-A `@gf.cell` returns a `Component`: rectangles and polygons on named or
-numbered layers, and ports that record their position, orientation and
-cross-section.
+A cross-section describes what you would see if you cut across the waveguide.
+Here it contains one band on GDS layer `(1, 0)` (layer 1, datatype 0). The band
+extends half the width to each side of the centerline.
 
-```gdsf
-import gdsfactory as gf
-
-
-@gf.cell
-def waveguide(length: "float" = 10.0, width: "float" = 0.5) -> "gf.Component":
-    """A straight waveguide: one rectangle with a port at each end."""
-    c = gf.Component("waveguide")
-    c.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
-    xs = gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
-    c.add_port("o1", 0, 0, 180, xs)  # west, facing back
-    c.add_port("o2", length, 0, 0, xs)  # east, facing forward
-    return c
-
-
-wg = waveguide(length=8.0)
-print("cell: ", wg.cell_name())
-print("ports:", wg.ports.names())
-print("bbox: ", wg.bbox())
-print("area: ", wg.area())
-```
-
-## Calls are cached
-
-A call is looked up in the store by its parameters and the revisions of the code
-it reads; a miss runs the body and publishes the result. Repeating a call reads
-the stored cell instead of rebuilding it.
+`@gf.xsection` makes the profile a reusable function of `width`. Its `core`
+gives the layer and the two edges of the band. Use that same profile for the
+rectangle and both ports so their widths match.
 
 ```gdsf
-again = waveguide(length=8.0)
-different = waveguide(length=12.0)
-print("same arguments reuse the stored cell:", again.cell_name() == wg.cell_name())
-print("a new argument is a new realization:  ", different.cell_name() != wg.cell_name())
-```
-
-## Cross-sections
-
-A `CrossSection` describes the layers a port carries; `@gf.xsection` declares
-one as a cached factory. The built-in `strip` is the default.
-
-```gdsf
-import gdsfactory as gf
-
-
 @gf.xsection
-def my_strip(width: "float" = 0.5) -> "gf.CrossSection":
-    return gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
-
-
-strip = gf.get_cross_section("strip")
-print("built-in 'strip':", strip.name, "width", strip.width, "on layer", strip.layer)
-print("a port carries one:", wg["o1"])
+def waveguide_section(width: float = 0.5) -> gf.CrossSection:
+    half_width = width / 2
+    return gf.CrossSection("box", [((1, 0), -half_width, half_width)], domain="optical")
 ```
 
-## The component library
+## Define the waveguide cell
 
-`gf.components` ships a few hundred gdsfactory-compatible factories. Any of
-them is also resolvable by name through `gf.get_component`, so a layout can be
-built from data (a PDK, a saved netlist) as well as from code.
+A `Component` holds layout geometry and ports. A **port** marks where another
+component can connect and records the position, outward angle, and
+cross-section at that point.
+
+`@gf.cell` turns the function below into a cell factory. Calling it builds a
+component from the requested length and width. The rectangle runs from
+`x = 0` to `x = length`. Port `o1` faces left (180°), and `o2` faces right (0°).
 
 ```gdsf
-import gdsfactory.components as gc
+@gf.cell
+def waveguide(length: float = 10.0, width: float = 0.5) -> gf.Component:
+    profile = waveguide_section(width=width)
+    layer, y_min, y_max = profile.core
 
-print("bend_euler ports:", gc.bend_euler().ports.names())
-print("mmi1x2 ports:   ", gc.mmi1x2().ports.names())
-by_name = gf.get_component("gf.components.waveguides.straight.straight", length=5)
-print("by name:        ", by_name.ports.names(), by_name.bbox())
+    component = gf.Component("waveguide")
+    component.add_rectangle(layer, 0, y_min, length, y_max)
+    component.add_port("o1", 0, 0, 180, profile)
+    component.add_port("o2", length, 0, 0, profile)
+    return component
 ```
 
-## Render
+## Build and view the waveguide
 
-`gf.plot` draws the layout in-process — no viewer binary, no subprocess — and
-shows it inline in a notebook.
+Build an 8 µm waveguide using the default width of 0.5 µm. You should see two
+port names, an area of 4 µm², and a long, narrow rectangle.
 
 ```gdsf
-gf.plot(wg, width=520, height=360)
+guide = waveguide(length=8.0)
+print("Ports:", guide.ports.names())
+print(f"Area: {guide.area():g} µm²")
+gf.plot(guide, width=520, height=240)
 ```
 
-## Write and read GDS
+## Reuse a built cell
 
-`write_gds` pulls the referenced hierarchy from the store; `read_gds` reads it
-back as components.
+With the same code and arguments, the factory reuses the cell in the store.
+Change the length and you get a separate cell with its own name. Both
+comparisons below should print `True`.
 
 ```gdsf
-out = Path(tempfile.mkdtemp(prefix="gdsf-getting-started-")) / "getting-started.gds"
-gf.write_gds([wg], str(out))
-print("wrote", out.name, "->", [c.cell_name() for c in gf.read_gds(str(out))])
+same_guide = waveguide(length=8.0)
+longer_guide = waveguide(length=12.0)
+
+print("Same cell name:", same_guide.cell_name() == guide.cell_name())
+print("Different cell name:", longer_guide.cell_name() != guide.cell_name())
 ```
 
-## Next
+## Use a built-in component
 
-Open **Help → Tutorial: Compose and route** to build a component from
-references and route between ports.
+`gf.components.straight` builds a straight waveguide for you. Pass
+`cross_section="strip"` to use the built-in strip profile. If the component
+name comes from configuration, pass that name to `gf.get_component`.
+
+```gdsf
+straight = gf.components.straight(length=8.0, cross_section="strip")
+bend = gf.get_component("bend_euler")
+
+print("Straight ports:", straight.ports.names())
+print("Bend ports:", bend.ports.names())
+```
+
+## Export and read back the layout
+
+Write the waveguide to GDSII, a file format for chip layouts. `gf.read_gds`
+returns a list of components. This file has one component, and its area
+should still be 4 µm².
+
+```gdsf
+gds_path = tutorial_dir / "waveguide.gds"
+gf.write_gds([guide], str(gds_path))
+print(f"GDS file: {gds_path}")
+
+imported_cells = gf.read_gds(str(gds_path))
+print(f"Imported area: {imported_cells[0].area():g} µm²")
+```
+
+## Next steps
+
+Try passing `width=1.0` when you build `guide` in **Build and view the waveguide**.
+Rerun that cell and the export to see how the plot and area change.
+
+Continue with [Compose and route](compose-and-route.md) to place components
+and connect their ports.
