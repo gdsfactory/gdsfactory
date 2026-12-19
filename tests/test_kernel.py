@@ -92,6 +92,18 @@ def test_filters_selectors_and_transforms() -> None:
     assert len(joined_donuts.each_merged()[0].holes) == 2
     assert joined_donuts.area() == 196
 
+    coherent = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)])
+    assert coherent.merged().count() == 1
+    coherent.min_coherence = True
+    assert coherent.merged().count() == 2
+    coherent.min_coherence = False
+    assert coherent.merged().count() == 1
+    assert coherent.merged(True, 1).count() == 2
+    assert coherent.merged(False, 1).count() == 1
+    coherent.merge(True, 1)
+    assert coherent.count() == 2
+    assert coherent.area() == 200
+
     corner_touch = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)]).merged()
     assert corner_touch.count() == 1
     assert corner_touch.area() == 200

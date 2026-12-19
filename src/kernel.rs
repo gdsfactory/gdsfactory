@@ -1945,11 +1945,13 @@ impl PyRegion {
         mut slf: PyRefMut<'py, Self>,
         args: &Bound<'_, PyTuple>,
     ) -> PyResult<PyRefMut<'py, Self>> {
-        let min_wc = parse_merge_args(args)?;
-        if min_wc <= 1 {
+        let options = parse_merge_args(args)?;
+        if let Some(min_coherence) = options.min_coherence {
+            slf.0.merge_with_options(min_coherence, options.min_wc);
+        } else if options.min_wc <= 1 {
             slf.0.merge();
         } else {
-            let result = slf.0.merged_with(min_wc);
+            let result = slf.0.merged_with(options.min_wc);
             slf.0 = result;
         }
         Ok(slf)
@@ -1958,11 +1960,15 @@ impl PyRegion {
     /// Returns a merged copy; optional `min_wc` selects overlap wraps.
     #[pyo3(signature = (*args))]
     fn merged(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
-        let min_wc = parse_merge_args(args)?;
-        if min_wc <= 1 {
+        let options = parse_merge_args(args)?;
+        if let Some(min_coherence) = options.min_coherence {
+            Ok(Self(
+                self.0.merged_with_options(min_coherence, options.min_wc),
+            ))
+        } else if options.min_wc <= 1 {
             Ok(Self(self.0.merged()))
         } else {
-            Ok(Self(self.0.merged_with(min_wc)))
+            Ok(Self(self.0.merged_with(options.min_wc)))
         }
     }
 
@@ -4051,33 +4057,56 @@ fn parse_translation_args(args: &Bound<'_, PyTuple>) -> PyResult<(Scalar, Scalar
     }
 }
 
-fn parse_merge_args(args: &Bound<'_, PyTuple>) -> PyResult<usize> {
+struct MergeArgs {
+    min_coherence: Option<bool>,
+    min_wc: usize,
+}
+
+fn parse_merge_args(args: &Bound<'_, PyTuple>) -> PyResult<MergeArgs> {
     match args.len() {
-        0 => Ok(1),
+        0 => Ok(MergeArgs {
+            min_coherence: None,
+            min_wc: 1,
+        }),
         1 => {
             let item = args.get_item(0)?;
             if item.is_instance_of::<pyo3::types::PyBool>() {
-                Ok(1)
+                Ok(MergeArgs {
+                    min_coherence: None,
+                    min_wc: 1,
+                })
             } else {
-                item.extract::<usize>().map_err(|_| {
-                    PyValueError::new_err(
-                        "merged expects a minimum wrap count or min_coherence flag",
-                    )
+                Ok(MergeArgs {
+                    min_coherence: None,
+                    min_wc: item.extract::<usize>().map_err(|_| {
+                        PyValueError::new_err(
+                            "merged expects a minimum wrap count or min_coherence flag",
+                        )
+                    })?,
                 })
             }
         }
         n if n >= 2 => {
-            let second = args.get_item(1)?;
-            if second.is_none() {
-                Ok(1)
+            let first = args.get_item(0)?;
+            let min_coherence = if first.is_instance_of::<pyo3::types::PyBool>() {
+                Some(first.is_truthy()?)
             } else {
-                second.extract::<usize>()
-            }
+                None
+            };
+            let second = args.get_item(1)?;
+            let min_wc = if second.is_none() {
+                1
+            } else {
+                second.extract::<usize>()?
+            };
+            Ok(MergeArgs {
+                min_coherence,
+                min_wc,
+            })
         }
         _ => Err(PyValueError::new_err("invalid merged arguments")),
     }
 }
-
 fn parse_inside_args(
     args: &Bound<'_, PyTuple>,
     offset: usize,

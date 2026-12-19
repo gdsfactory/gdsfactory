@@ -242,11 +242,11 @@ corner queries
 (`corners`, `corners_dots`, `corners_edge_pairs`, `with_angle`) and
 `merged_with(min_wc)` for wrap-count merging. Region flags `min_coherence`,
 `strict_handling`, `join_properties_on_merge` and `base_verbosity` are stored;
-The default minimum-coherence merge joins corner-touching and vertex-on-edge
-components into one self-touching contour (the touch point repeated), matching
-KLayout's public behaviour, and preserves holes when hole-bearing components
-are joined. The explicit `min_coherence` flag is stored but does not yet change
-the merge output (to improve).
+The default merge joins corner-touching and vertex-on-edge components into one
+self-touching contour (the touch point repeated), matching KLayout's public
+behaviour, and preserves holes when hole-bearing components are joined. With
+`min_coherence` enabled (property or per-call `merge(True, min_wc)` argument),
+kissing corners remain separate polygons instead.
 
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/

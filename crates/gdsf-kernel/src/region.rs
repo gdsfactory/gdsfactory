@@ -184,7 +184,7 @@ impl Region {
 
     fn merged_components(&self) -> &[Polygon] {
         self.merged_cache
-            .get_or_init(|| merge_polygons(&self.polygons))
+            .get_or_init(|| merge_polygons(&self.polygons, self.min_coherence))
     }
 
     /// The polygons used by geometry queries and operations.
@@ -237,7 +237,10 @@ impl Region {
         self.min_coherence
     }
     pub fn set_min_coherence(&mut self, enabled: bool) {
-        self.min_coherence = enabled;
+        if self.min_coherence != enabled {
+            self.min_coherence = enabled;
+            self.invalidate();
+        }
     }
     pub fn strict_handling(&self) -> bool {
         self.strict_handling
@@ -294,7 +297,44 @@ impl Region {
         if self.merged_state {
             return self;
         }
-        let merged = merge_polygons(&self.polygons);
+        let merged = merge_polygons(&self.polygons, self.min_coherence);
+        self.polygons = merged;
+        self.invalidate();
+        self.merged_state = true;
+        self
+    }
+
+    /// Merges with explicit `min_coherence` and overlap wrap count options.
+    pub fn merged_with_options(&self, min_coherence: bool, min_wc: usize) -> Self {
+        if min_wc > 1 {
+            let mut result = self.merged_with(min_wc);
+            result.min_coherence = min_coherence;
+            result.invalidate();
+            return result;
+        }
+        if self.merged_state && min_coherence == self.min_coherence {
+            return self.clone();
+        }
+        Self {
+            polygons: merge_polygons(&self.polygons, min_coherence),
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: true,
+            min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
+        }
+    }
+
+    /// Merges in place with explicit `min_coherence` and wrap count.
+    pub fn merge_with_options(&mut self, min_coherence: bool, min_wc: usize) -> &mut Self {
+        if min_wc > 1 {
+            *self = self.merged_with_options(min_coherence, min_wc);
+            return self;
+        }
+        let merged = merge_polygons(&self.polygons, min_coherence);
         self.polygons = merged;
         self.invalidate();
         self.merged_state = true;
@@ -582,11 +622,16 @@ fn polygon_is_valid_fast(polygon: &Polygon) -> bool {
     polygon.is_valid()
 }
 
-fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
+fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
     if polygons.iter().all(polygon_is_valid_fast) {
         let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
         if normalized.len() == polygons.len() {
-            return join_touching_components(union_all(normalized));
+            let merged = union_all(normalized);
+            return if min_coherence {
+                merged
+            } else {
+                join_touching_components(merged)
+            };
         }
     }
     // KLayout keeps raw invalid (self-intersecting) polygons and resolves
@@ -605,7 +650,12 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
             walks.extend(polygon.holes.iter().cloned());
         }
     }
-    join_touching_components(boolean::fill_walks(&walks, FillRule::NonZero))
+    let merged = boolean::fill_walks(&walks, FillRule::NonZero);
+    if min_coherence {
+        merged
+    } else {
+        join_touching_components(merged)
+    }
 }
 
 /// KLayout's default minimum-coherence merge joins components which touch at
@@ -1459,6 +1509,11 @@ mod tests {
         assert_eq!(merged.iter().next().unwrap().outer.0.len(), 8);
         assert_close(merged.area(), 200.0);
         assert_eq!(corner.merged().len(), 1);
+        assert_eq!(corner.merged_with_options(true, 1).len(), 2);
+        assert_eq!(corner.merged_with_options(false, 1).len(), 1);
+        let mut coherent = corner.clone();
+        coherent.set_min_coherence(true);
+        assert_eq!(coherent.merged().len(), 2);
 
         let edge_touch = Region::from_raw(vec![
             Polygon::from(square(0, 0, 10, 10)),
