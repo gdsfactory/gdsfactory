@@ -42,7 +42,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `delay_snake` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `delay_snake2` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `mzi_pads_center` | Model | parity | gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router |
-| `ring_double_pn` | Model | gds, parity | gdsfactory9 builds the ring off-grid and gdsfactory10 snaps it to the database grid, so the ring, its vias and its undoped slab round independently |
+| `ring_double_pn` | Model | gds, parity | gdsfactory10 adds four junction via stacks and pinned electrical ports (#4940). The ring and slab also round differently from gdsfactory9's off-grid assembly. |
 | `ring_single_pn` | Model | gds, parity | gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact ([more](ring-single-pn.md)) |
 | `spiral_racetrack_fixed_length` | Model | gds, parity | gdsfactory10 accounts for the extra 90-degree bend and output route in the target length and caps straight_length so the output route never collides; gdsfactory9 omits the extra 90-degree bend (+47 um) and can collide |
 | `splitter_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |

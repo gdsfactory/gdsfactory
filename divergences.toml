@@ -193,7 +193,7 @@ reason = "rounding-scale XOR sliver"
 [cells.ring_double_pn]
 kind = "model"
 checks = ["gds", "parity"]
-reason = "gdsfactory9 builds the ring off-grid and gdsfactory10 snaps it to the database grid, so the ring, its vias and its undoped slab round independently"
+reason = "gdsfactory10 adds four junction via stacks and pinned electrical ports (#4940). The ring and slab also round differently from gdsfactory9's off-grid assembly."
 
 [cells.ring_single_bend_coupler]
 kind = "rounding"

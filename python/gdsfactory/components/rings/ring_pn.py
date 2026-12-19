@@ -81,6 +81,8 @@ def ring_double_pn(
     doped_heater_waveguide_offset: float = 2.175,
     heater_vias: gt.ComponentSpecOrComponent = "via_stack_heater_ring_pn",
     with_drop: bool = True,
+    pn_vias: gt.ComponentSpecOrComponent | None = "via_stack_slab_m3",
+    pn_vias_width: float = 3.0,
 ) -> gf.Component:
     """Returns add-drop pn ring with optional doped heater.
 
@@ -98,11 +100,16 @@ def ring_double_pn(
         doped_heater_waveguide_offset: distance from the center of the ring waveguide to the center of the doped heater.
         heater_vias: components specifications for heater vias
         with_drop: boolean for if we include drop waveguide or not.
+        pn_vias: junction via stack with a north-facing e2 port. None omits the stacks.
+        pn_vias_width: side length of the square junction via stacks in um.
 
     Notes:
         An add-drop pn ring with an optional doped heater: a `_pn_ring_double`
         between an add and a drop waveguide, with a heater arc above and below.
         Ports `o1`/`o2` (add), `o3`/`o4` (drop) and `htr_*` on the heater.
+        The M1 tracks on each doped arc carry `sig_left` and `gnd_left` or
+        `sig_right` and `gnd_right`. The stacks sit midway along the tracks
+        to keep the junction contacts clear of the heater contacts.
     """
     return cf.ring_double_pn(
         add_gap=add_gap,
@@ -118,6 +125,8 @@ def ring_double_pn(
         doped_heater_waveguide_offset=doped_heater_waveguide_offset,
         heater_vias=heater_vias,
         with_drop=with_drop,
+        pn_vias=pn_vias,
+        pn_vias_width=pn_vias_width,
         straight="straight",
         _pn_ring_double="_pn_ring_double",
         _ring_arc="_ring_arc",
