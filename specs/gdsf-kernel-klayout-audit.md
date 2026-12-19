@@ -240,24 +240,25 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `write` matches the documented flat layer 0/0 debug format; holes are decomposed into convex boundaries before writing.
 - The blocked layout/netlist/fill/compound APIs above (`complex_op`, `fill`, `fill_multi`, `insert_into`, `nets`) require external Layout/Cell/CompoundOperation models and raise `NotImplementedError`; flat `begin_shapes_rec`/`begin_merged_shapes_rec` iteration is implemented.
 
-## Benchmark snapshot (local oracle venv, 2026-12-18)
+## Benchmark snapshot (local oracle venv, 2026-12-19)
 
 Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 random boxes (100 for the smaller checks), median of repeated runs:
 
 | Operation | KLayout | gdsf-kernel | Ratio |
 | --- | ---: | ---: | ---: |
-| construct 500 boxes | 0.82 ms | 0.18 ms | 0.23x |
-| merge 500 raw boxes | 0.08 ms | 0.53 ms | 6.6x (clone/validity-bound; further Arc sharing possible) |
-| union 500+500 | 2.52 ms | 1.52 ms | 0.60x |
-| intersection 500+500 | 2.40 ms | 1.13 ms | 0.47x |
-| difference 500+500 | 2.50 ms | 1.21 ms | 0.48x |
-| xor 500+500 | 2.82 ms | 1.49 ms | 0.53x |
-| sized +20 500 | 0.75 ms | 0.65 ms | 0.87x |
-| rounded_corners n16 | 0.43 ms | 0.42 ms | 0.96x |
-| width_check 500 d=10 | 0.11 ms | 0.31 ms | 2.86x (small absolute) |
-| space_check 500 d=10 | 2.49 ms | 2.13 ms | 0.85x |
-| inside 100 boxes | 0.50 ms | 0.25 ms | 0.50x |
-| rasterize 100x100 | 0.45 ms | 0.23 ms | 0.52x |
-| minkowski edge 100 | 0.18 ms | 0.09 ms | 0.48x |
+| construct 500 boxes | 0.80 ms | 0.19 ms | 0.24x |
+| merge 500 raw boxes | 0.09 ms | 0.61 ms | 6.95x (clone/validity-bound; join preallocated) |
+| area merged 500 | 0.01 ms | 0.11 ms | 7.55x |
+| union 500+500 | 2.52 ms | 1.53 ms | 0.61x |
+| intersection 500+500 | 2.39 ms | 1.12 ms | 0.47x |
+| difference 500+500 | 2.47 ms | 1.21 ms | 0.49x |
+| xor 500+500 | 2.79 ms | 1.49 ms | 0.53x |
+| sized +20 500 | 0.75 ms | 0.64 ms | 0.86x |
+| rounded_corners n16 | 0.43 ms | 0.41 ms | 0.96x |
+| width_check 500 d=10 | 0.12 ms | 0.31 ms | 2.67x (small absolute) |
+| space_check 500 d=10 | 3.01 ms | 3.08 ms | 1.02x |
+| inside 100 boxes | 0.53 ms | 0.32 ms | 0.61x |
+| rasterize 100x100 | 0.48 ms | 0.24 ms | 0.49x |
+| minkowski edge 100 | 0.17 ms | 0.09 ms | 0.55x |
 
-The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` onward. `Region::merged` now reuses the lazy merged-components cache and `merge_polygons` validates each raw polygon once; repeated merge calls are clone-bound (further improvement could share polygon buffers behind an `Arc`). The merge benchmark forces `count()`/`area()` so KLayout's lazy result does not inflate the gap; KLayout also reuses internal merged data between repeated calls.
+The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` onward. `Region::merged` reuses the lazy merged-components cache, `merge_polygons` validates each raw polygon once and preallocates its vertex-contact table, and repeated merge calls remain clone-bound (further improvement could share polygon buffers behind `Arc`). The merge benchmark forces `count()`/`area()` so KLayout's lazy result does not inflate the gap; KLayout also reuses internal merged data between repeated calls.

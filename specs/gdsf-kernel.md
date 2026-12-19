@@ -319,3 +319,5 @@ The Python binding accepts KLayout-style vector arguments as `(x, y)` tuples/lis
 Python bindings implement `__copy__` and `__deepcopy__` for `Region` so `copy.copy`/`copy.deepcopy` return independent regions.
 
 The Python `Region.size()` overload with no arguments returns the deprecated raw polygon count (matching KLayout), while `size(...)` performs in-place sizing and returns the same region instance.
+
+The merged-component contact join preallocates its vertex-contact map for the component vertex count to reduce merge overhead.
