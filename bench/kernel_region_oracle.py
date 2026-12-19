@@ -541,6 +541,30 @@ def check_drc_fixtures(mismatches):
             if (kres.count(), kres.area()) != (mres.count(), mres.area()):
                 mismatches.append(("raw_selectors", (method, args)))
 
+    # In-place boolean operators keep Region results with matching areas.
+    for op in ("&", "|", "-", "^", "+"):
+        ia = db.Region(db.Box(0, 0, 10, 10))
+        ib = db.Region(db.Box(5, 0, 15, 10))
+        ma = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])])
+        mb = K.Region([K.Polygon([(5, 0), (15, 0), (15, 10), (5, 10)])])
+        if op == "&":
+            ia &= ib
+            ma &= mb
+        elif op == "|":
+            ia |= ib
+            ma |= mb
+        elif op == "-":
+            ia -= ib
+            ma -= mb
+        elif op == "^":
+            ia ^= ib
+            ma ^= mb
+        else:
+            ia += ib
+            ma += mb
+        if (ia.count(), ia.area()) != (ma.count(), ma.area()):
+            mismatches.append(("inplace_operator", op))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

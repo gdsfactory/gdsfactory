@@ -91,6 +91,17 @@ def test_filters_selectors_and_transforms() -> None:
     assert inserted.enable_progress("x") is inserted
     assert inserted.disable_progress() is inserted
     chain = kernel.Region([box(0, 0, 10, 10)])
+    op_a = kernel.Region([box(0, 0, 10, 10)])
+    op_b = kernel.Region([box(5, 0, 15, 10)])
+    op_a &= op_b
+    assert op_a.area() == 50
+    op_a = kernel.Region([box(0, 0, 10, 10)])
+    op_a |= op_b
+    assert op_a.area() == 150
+    op_a = kernel.Region([box(0, 0, 10, 10)])
+    op_a ^= op_b
+    assert op_a.area() == 100
+
     assert chain.clear() is chain and chain.count() == 0
     chain.insert(box(0, 0, 10, 10))
     target = kernel.Region([box(0, 0, 5, 5)])
