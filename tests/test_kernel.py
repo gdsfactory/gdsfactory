@@ -66,6 +66,12 @@ def test_filters_selectors_and_transforms() -> None:
     assert shallow.count() == 1 and deep.count() == 1
     assert original.count() == 2
 
+    assert str(kernel.Region([box(0, 0, 10, 10)])) == "(0,0;0,10;10,10;10,0)"
+    hole_poly = kernel.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (2, 5), (5, 2)]]
+    )
+    assert kernel.Region([hole_poly]).to_s() == "(0,0;0,10;10,10;10,0/2,2;5,2;2,5)"
+
     bb = kernel.Region([box(0, 0, 10, 20)]).bbox()
     assert (bb.left, bb.bottom, bb.right, bb.top) == (0, 0, 10, 20)
     assert bb.p1 == (0, 0) and bb.p2 == (10, 20)

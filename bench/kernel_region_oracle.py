@@ -565,6 +565,29 @@ def check_drc_fixtures(mismatches):
         if (ia.count(), ia.area()) != (ma.count(), ma.area()):
             mismatches.append(("inplace_operator", op))
 
+    # to_s/str uses raw polygons with KLayout canonical orientation and start.
+    ts_k = db.Region([db.Box(20, 0, 30, 10), db.Box(0, 0, 10, 10)])
+    ts_m = K.Region(
+        [
+            K.Polygon([(20, 0), (30, 0), (30, 10), (20, 10)]),
+            K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)]),
+        ]
+    )
+    hole_ts_k = db.Polygon(db.Box(0, 0, 10, 10))
+    hole_ts_k.insert_hole([db.Point(2, 2), db.Point(2, 5), db.Point(5, 2)])
+    hole_ts_m = K.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (2, 5), (5, 2)]]
+    )
+    if ts_k.to_s() != ts_m.to_s() or str(ts_m) != ts_m.to_s():
+        mismatches.append(("region_to_s_raw", (ts_k.to_s(), ts_m.to_s())))
+    if db.Region(hole_ts_k).to_s() != K.Region([hole_ts_m]).to_s():
+        mismatches.append(
+            (
+                "region_to_s_hole",
+                (db.Region(hole_ts_k).to_s(), K.Region([hole_ts_m]).to_s()),
+            )
+        )
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

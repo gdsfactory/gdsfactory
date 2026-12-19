@@ -4027,32 +4027,42 @@ impl PyRegion {
         ))
     }
 
-    /// A KLayout-style string of the effective polygons.
+    /// A KLayout-style string of the raw polygons.
     fn to_s(&self) -> String {
+        fn contour_text(contour: &ModelContour, outer: bool) -> String {
+            let mut points = contour.points().to_vec();
+            let area = contour.signed_area2();
+            let is_cw = area < 0;
+            let want_cw = outer;
+            if area != 0 && is_cw != want_cw {
+                points.reverse();
+            }
+            if let Some(index) = points
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, point)| (point.y, point.x))
+                .map(|(index, _)| index)
+            {
+                points.rotate_left(index);
+            }
+            points
+                .iter()
+                .map(|point| format!("{},{}", point.x, point.y))
+                .collect::<Vec<_>>()
+                .join(";")
+        }
         self.0
-            .each_merged()
+            .each()
             .iter()
             .map(|polygon| {
-                let outer = polygon
-                    .outer
-                    .points()
-                    .iter()
-                    .map(|p| format!("{},{}", p.x, p.y))
-                    .collect::<Vec<_>>()
-                    .join(";");
+                let outer = contour_text(&polygon.outer, true);
                 if polygon.holes.is_empty() {
                     format!("({outer})")
                 } else {
                     let holes = polygon
                         .holes
                         .iter()
-                        .map(|hole| {
-                            hole.points()
-                                .iter()
-                                .map(|p| format!("{},{}", p.x, p.y))
-                                .collect::<Vec<_>>()
-                                .join(";")
-                        })
+                        .map(|hole| contour_text(hole, false))
                         .collect::<Vec<_>>()
                         .join("/");
                     format!("({outer}/{holes})")
@@ -4060,6 +4070,10 @@ impl PyRegion {
             })
             .collect::<Vec<_>>()
             .join(";")
+    }
+
+    fn __str__(&self) -> String {
+        self.to_s()
     }
 }
 
