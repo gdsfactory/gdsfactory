@@ -1,8 +1,12 @@
 """rings.ring_single_bend_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import math
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
+from gdsfactory.component_functions.bends.bend_modified_hermite import _is_hermite
+from gdsfactory.component_functions.couplers.coupler90 import _align_input
 from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = ["coupler_bend", "coupler_ring_bend", "ring_single_bend_coupler"]
@@ -43,7 +47,9 @@ def coupler_bend(
         A compact curved coupler: an inner 90-degree bend and a shallower outer
         one over a `coupling_angle_coverage` arc, the outer escaping through a
         `bend_output` bend. Ports `o1`/`o2` at the outer/inner starts, `o3`/`o4` at
-        their ends. The bends are placed off-grid.
+        their ends. The bends are placed off-grid. A modified Hermite
+        bend couples along its outer wall. The escape bend's input can
+        have a translated origin or a different heading.
     """
     cross_section_inner = gf.get_cross_section(cross_section_inner)
     cross_section_outer = gf.get_cross_section(cross_section_outer)
@@ -51,31 +57,49 @@ def coupler_bend(
     xi, xo = cross_section_inner, cross_section_outer
     angle_inner = 90.0
     angle_outer = coupling_angle_coverage / 2
-    spacing = coupler_gap + core(xo)[1] / 2 + core(xi)[1] / 2
     radius = radius or 10.0
 
     bend_inner_right = gf.get_component(
         bend, radius=radius, cross_section=xi, angle=angle_inner
     )
-    bend_output_right = gf.get_component(
-        bend, radius=radius + spacing, cross_section=xo, angle=angle_outer
-    )
+    spacing = coupler_gap + core(xo)[1] / 2 + bend_inner_right["o1"].width / 2
+    hermite = _is_hermite(bend_inner_right)
+    if hermite:
+        bend_output_right = gf.get_cell("_hermite_bus")(
+            inner=bend_inner_right, angle=angle_outer, gap=coupler_gap, cross_section=xo
+        )
+    else:
+        bend_output_right = gf.get_component(
+            bend, radius=radius + spacing, cross_section=xo, angle=angle_outer
+        )
     bend_inner_ref = c.add_ref(bend_inner_right)
+    _align_input(bend_inner_ref)
     bend_output_ref = c.add_ref(bend_output_right)
 
     output = gf.get_component(bend_output, angle=angle_outer, cross_section=xo)
     # Place the output bend off-grid at the outer bend's true (unrounded)
     # endpoint, so the joint keeps its double-precision position;
     # `connect` would use the stored bend's rounded port.
-    origin = geometry.arc(radius + spacing, angle_outer)[-1]
+    origin = (
+        bend_output_ref["o2"].center
+        if hermite
+        else geometry.arc(radius + spacing, angle_outer)[-1]
+    )
+    # The escape is reflected before rotation. Align its actual input
+    # port, which need not be at (0, 0) or point west.
+    entrance = output["o1"]
+    rotation = angle_outer + (entrance.angle - 180)
+    radians = math.radians(rotation)
+    dx = entrance.x * math.cos(radians) + entrance.y * math.sin(radians)
+    dy = entrance.x * math.sin(radians) - entrance.y * math.cos(radians)
     output_ref = c.add_ref_off_grid(
-        output, origin[0], origin[1], angle=angle_outer, reflection=True
+        output, origin[0] - dx, origin[1] - dy, angle=rotation, reflection=True
     )
     # gdsfactory `connect`s the output bend, which records the net; record it
     # here without moving the off-grid reference.
     c.record_route_connect(output_ref["o1"], bend_output_ref["o2"])
 
-    bend_inner_ref.movey(bend_inner_ref["o1"].center[1] + spacing)
+    bend_inner_ref.movey(spacing)
 
     c.add_port("o1", port=bend_output_ref["o1"])
     c.add_port("o2", port=bend_inner_ref["o1"])

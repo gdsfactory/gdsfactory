@@ -1,12 +1,10 @@
 info:
   length: 24.073
-name: bend_modified_hermite_R15_A90_ITM26p5_OTM30_N100_WNone_WNone_CSNone_LNone_Po1_Po2_AMRVFalse
+name: bend_modified_hermite_R15_A90_ITMNone_OTMNone_N100_WNone_WNone_CSNone_LNone_Po1_Po2_AMRVFalse_WNone
 settings:
   allow_min_radius_violation: false
   angle: 90
-  inner_tangent_magnitude: 26.5
   npoints: 100
-  outer_tangent_magnitude: 30
   port1: o1
   port2: o2
   radius: 15

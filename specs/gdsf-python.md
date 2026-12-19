@@ -194,6 +194,22 @@ sweep reports.
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
+- `bend_modified_hermite` and `bend_modified_hermite_all_angle` take a
+  common `width`. An explicit `width1` or `width2` wins at its own end.
+  Omitted wall tangents scale the 15 µm quarter-turn design by the radius
+  and the tangent of a quarter of the angle. Between 90° and 180° they
+  blend into the cubic whose midpoint lies at that wall's mean radius,
+  so successive U-bends keep their spacing. Automatic turns above 180°
+  use two equal cubics to avoid the singularity at 360°. Explicit
+  tangents retain the single cubic. The S-bend and 180° convenience
+  factories still pass their historical values explicitly.
+- The 90° couplers align the bend's input port and use its actual
+  width when converting the gap to a centre-line separation. A bus
+  alongside a modified Hermite bend follows its outer wall because the
+  width varies along the turn. It requires a centred, unsimplified core
+  and enough samples to resolve the requested gap. The escape bend is
+  placed by its input position and heading, including for a south-facing
+  Hermite entrance.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated

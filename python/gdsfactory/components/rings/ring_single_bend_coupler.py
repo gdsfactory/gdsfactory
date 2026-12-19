@@ -41,7 +41,9 @@ def coupler_bend(
         A compact curved coupler: an inner 90-degree bend and a shallower outer
         one over a `coupling_angle_coverage` arc, the outer escaping through a
         `bend_output` bend. Ports `o1`/`o2` at the outer/inner starts, `o3`/`o4` at
-        their ends. The bends are placed off-grid.
+        their ends. The bends are placed off-grid. A modified Hermite
+        bend couples along its outer wall. The escape bend's input can
+        have a translated origin or a different heading.
     """
     return cf.coupler_bend(
         radius=radius,
