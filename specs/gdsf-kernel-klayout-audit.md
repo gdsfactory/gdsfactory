@@ -56,7 +56,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `bbox` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `begin_merged_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over merged polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
 | `begin_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over raw polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
-| `break_` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle fixtures; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
+| `break_` | partial | Same as `break_polygons`: horizontal-first vertex-aligned good-location cuts match L/U/box/triangle/hexagon vertex-count fixtures and 117/120 randomized L-shape splits; fine area-ratio decomposition and rare split-axis ties can differ (to improve). |
 | `break_polygons` | partial | Vertex-aligned good-location cuts prefer horizontal splits like KLayout and match L/U/box/triangle/hexagon vertex-count fixtures including `U vc=6` and hexagon `vc=3`, as well as 117/120 randomized L-shape splits; fine area-ratio decomposition and rare split-axis tie cases can differ (to improve). |
 | `clear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `complex_op` | blocked | Needs `CompoundRegionOperationNode`; raises `NotImplementedError`. |
@@ -116,7 +116,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `join_with` | covered | In-place join alias. |
 | `map_properties` | partial | No property map in the kernel; no-op. |
 | `members_of` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `merge` | partial | Default minimum-coherence merge joins corner-touching and vertex-on-edge-touching components into one self-touching contour like KLayout, preserving holes of joined components; `min_coherence=False` is still accepted but not differentiated (to improve). |
+| `merge` | covered | Default joins corner/edge-point touching components into one self-touching contour preserving holes; the `min_coherence` property and `(min_coherence, min_wc, join)` option arguments produce separate components when true, matching KLayout. |
 | `merged` | covered | `min_wc`, invalid-polygon NonZero resolution, corner/edge-point touch joining with holes, and `min_coherence` property/per-call options verified against KLayout. |
 | `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `min_coherence` | covered | Oracle differential verified to split kissing corners when true and join when false. |
