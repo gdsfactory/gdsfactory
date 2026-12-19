@@ -485,6 +485,41 @@ def check_drc_fixtures(mismatches):
     ):
         mismatches.append(("bbox_accessors", 0))
 
+    # Raw (merged_semantics=False) selector behavior on overlapping inputs.
+    raw_k1 = db.Region([db.Box(0, 0, 20, 20), db.Box(10, 10, 30, 30)])
+    raw_m1 = K.Region(
+        [
+            K.Polygon([(0, 0), (20, 0), (20, 20), (0, 20)]),
+            K.Polygon([(10, 10), (30, 10), (30, 30), (10, 30)]),
+        ]
+    )
+    raw_k2 = db.Region([db.Box(5, 5, 25, 25)])
+    raw_m2 = K.Region([K.Polygon([(5, 5), (25, 5), (25, 25), (5, 25)])])
+    raw_k1.merged_semantics = False
+    raw_m1.merged_semantics = False
+    for method in (
+        "inside",
+        "outside",
+        "covering",
+        "overlapping",
+        "interacting",
+        "not_inside",
+        "not_outside",
+        "not_covering",
+        "not_overlapping",
+        "not_interacting",
+    ):
+        arg_variants = (
+            ((),)
+            if method in ("inside", "outside", "not_inside", "not_outside")
+            else ((), (1,), (2, 2))
+        )
+        for args in arg_variants:
+            kres = getattr(raw_k1, method)(raw_k2, *args)
+            mres = getattr(raw_m1, method)(raw_m2, *args)
+            if (kres.count(), kres.area()) != (mres.count(), mres.area()):
+                mismatches.append(("raw_selectors", (method, args)))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])
