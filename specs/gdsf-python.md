@@ -226,6 +226,9 @@ sweep reports.
   `gf.get_cell(via)`: a PDK's own via name (`via12`) or
   the cell function itself fills the stack, with no private table of allowed via
   names (`via_stack`, `via_stack_with_offset`).
+- `via_stack` and `via_stack_corner45` accept one via entry per gap or
+  one per layer. Omitting the final `None` leaves the top plate unchanged.
+  Other via counts and mismatched layer offset counts still warn.
 
 ### `Component` (Rust)
 
