@@ -646,14 +646,8 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
     // polygons linear.
     if n <= 256 {
         for i in 0..n {
-            if !polygons[i].holes.is_empty() {
-                continue;
-            }
             let bi = polygons[i].bounding_box();
             for j in (i + 1)..n {
-                if !polygons[j].holes.is_empty() {
-                    continue;
-                }
                 if !bi.overlaps(&polygons[j].bounding_box()) {
                     continue;
                 }
@@ -694,13 +688,8 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
             result.push(polygons[members[0]].clone());
             continue;
         }
-        if members.iter().any(|&i| !polygons[i].holes.is_empty()) {
-            for i in members {
-                result.push(polygons[i].clone());
-            }
-            continue;
-        }
         let mut combined = polygons[members[0]].outer.0.clone();
+        let mut combined_holes = polygons[members[0]].holes.clone();
         let mut remaining: Vec<usize> = members[1..].to_vec();
         while !remaining.is_empty() {
             let mut progressed = false;
@@ -708,6 +697,7 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
             while pos < remaining.len() {
                 let index = remaining[pos];
                 if try_splice_contour(&mut combined, &polygons[index].outer.0) {
+                    combined_holes.extend(polygons[index].holes.iter().cloned());
                     remaining.remove(pos);
                     progressed = true;
                 } else {
@@ -718,7 +708,7 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
                 break;
             }
         }
-        result.push(Polygon::new(Contour(combined), Vec::new()));
+        result.push(Polygon::new(Contour(combined), combined_holes));
         for index in remaining {
             result.push(polygons[index].clone());
         }

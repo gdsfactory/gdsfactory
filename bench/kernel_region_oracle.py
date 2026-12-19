@@ -596,6 +596,26 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Hole-bearing components touching at a point still join their outer
+    # contours and keep both holes.
+    da_k = db.Polygon(db.Box(0, 0, 10, 10))
+    da_k.insert_hole([db.Point(2, 2), db.Point(4, 2), db.Point(2, 4)])
+    db_k = db.Polygon(db.Box(10, 10, 20, 20))
+    db_k.insert_hole([db.Point(12, 12), db.Point(14, 12), db.Point(12, 14)])
+    da_m = my_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (4, 2), (2, 4)]])
+    db_m = my_polygon(
+        [(10, 10), (20, 10), (20, 20), (10, 20)],
+        [[(12, 12), (14, 12), (12, 14)]],
+    )
+    kdm = db.Region([da_k, db_k]).merged()
+    mdm = K.Region([da_m, db_m]).merged()
+    if (
+        len(list(kdm.each_merged())) != len(list(mdm.each_merged()))
+        or kdm.area() != mdm.area()
+        or list(kdm.each_merged())[0].holes() != len(list(mdm.each_merged())[0].holes)
+    ):
+        mismatches.append(("merge_hole_touching", 0))
+
     # Default min-coherence merge joins corner-touching shapes into one
     # self-touching contour (the touch vertex repeated twice).
     for p1, p2 in [

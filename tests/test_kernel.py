@@ -67,6 +67,17 @@ def test_filters_selectors_and_transforms() -> None:
     sized_into.size((2, 3))
     assert sized_into.area() == kernel.Region([box(0, 0, 10, 10)]).sized((2, 3)).area()
 
+    donut_a = kernel.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (4, 2), (2, 4)]]
+    )
+    donut_b = kernel.Polygon(
+        [(10, 10), (20, 10), (20, 20), (10, 20)], [[(12, 12), (14, 12), (12, 14)]]
+    )
+    joined_donuts = kernel.Region([donut_a, donut_b]).merged()
+    assert joined_donuts.count() == 1
+    assert len(joined_donuts.each_merged()[0].holes) == 2
+    assert joined_donuts.area() == 196
+
     corner_touch = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)]).merged()
     assert corner_touch.count() == 1
     assert corner_touch.area() == 200
