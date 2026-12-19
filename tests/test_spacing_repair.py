@@ -155,6 +155,68 @@ def _narrow_gap_child() -> gf.Component:
     return c
 
 
+def _thin_trapezoids() -> gf.Component:
+    c = gf.Component()
+    for points in [
+        [(0, 0), (22, 0), (31, 30), (0, 30)],
+        [(26, 3), (48, 3), (48, 33), (30, 33)],
+    ]:
+        c.add_polygon([(x / 1000, y / 1000) for x, y in points], layer=LAYER)
+    return c
+
+
+@gf.cell
+def _thin_gap_child() -> gf.Component:
+    return _thin_trapezoids()
+
+
+@pytest.mark.parametrize("place_child", [False, True])
+def test_a_thin_fill_is_written_back_as_material(place_child: bool) -> None:
+    # Two trapezoids 5 database units apart whose facing edges converge, so the
+    # fill is a thin triangle with a sub-unit apex. Taking it out of the read
+    # region and unioning it back onto the cell's own shapes rounds the apex
+    # away: the gap is left open and a zero-width spike is written instead.
+    # The repair has to land as material.
+    direct = _thin_trapezoids()
+    direct.fix_spacing(LAYER, min_space=0.005, recursive=False)
+
+    c = _thin_trapezoids()
+    if place_child:
+        # The same geometry one level down: the default call reads through the
+        # placement and still has to land the fill in this cell.
+        parent = gf.Component()
+        parent << _thin_gap_child()
+        c = parent
+    c.fix_spacing(LAYER, min_space=0.005)
+    written = c.get_polygons(by="tuple", layer=LAYER)
+    for polygon in written:
+        # A repeated vertex is the zero-width spike a collapsed fill leaves.
+        # The ring repeats its first point to close itself.
+        ring = polygon[:-1] if polygon[0] == polygon[-1] else polygon
+        assert len(set(ring)) == len(ring), "the repair wrote a spike"
+
+    read = gf.Component()
+    for polygon in written:
+        read.add_polygon(polygon, layer=LAYER)
+    # Nothing the direct repair keeps may be missing from what the write leaves.
+    assert not gf.boolean(direct, read, "not", layer=LAYER).get_polygons(
+        by="tuple", layer=LAYER
+    )
+    # Reading the own shapes through the placements can differ from the direct
+    # repair by less than one square database unit in a shared corner.
+    assert gf.boolean(read, direct, "not", layer=LAYER).area(layer=LAYER) <= 1e-6, (
+        "the write added material the repair did not ask for"
+    )
+    if not place_child:
+        # With no placement in the way the write is the repair itself.
+        assert not gf.boolean(read, direct, "xor", layer=LAYER).get_polygons(
+            by="tuple", layer=LAYER
+        )
+    # Nothing is left for a second call to repair.
+    c.fix_spacing(LAYER, min_space=0.005)
+    assert c.get_polygons(by="tuple", layer=LAYER) == written
+
+
 def test_nested_geometry_is_repaired_without_flattening_the_child() -> None:
     child = _narrow_gap_child()
     held = child.area(layer=LAYER)

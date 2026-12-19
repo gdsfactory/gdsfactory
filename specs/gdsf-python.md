@@ -310,6 +310,15 @@ converts microns to database units and back, and holds no geometry logic:
   a placed child, and every later user of it, is untouched, and no child
   geometry is copied into the parent. `recursive=False` reads the component's
   own shapes only, so a gap inside a placed child stays open.
+  What the repair adds is read back the way the next reader sees it before the
+  write is kept, and added again if it still shows the gap: taking a patch out
+  of the read region and unioning it onto the cell's own shapes rounds it to
+  the grid twice, and a patch thinner than those rounds cancels against the
+  material it joins instead of filling it. Such a patch is widened one
+  database unit into that material and clipped back to the repair, so the
+  region written matches the computed repair with the grid's own tolerance. A
+  write that still shows the gap after four rounds is an error, not a
+  successful call on a layout that violates the rule.
   `size_bias` and `smooth_factor` are gdsfactory9's knobs: both are accepted
   and validated, and neither changes the result. They shaped a repair built
   from violation edges; this one fills the span between the facing pair
