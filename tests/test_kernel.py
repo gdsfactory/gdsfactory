@@ -67,6 +67,7 @@ def test_filters_selectors_and_transforms() -> None:
     assert original.count() == 2
 
     assert str(kernel.Region([box(0, 0, 10, 10)])) == "(0,0;0,10;10,10;10,0)"
+    assert repr(kernel.Region([box(0, 0, 10, 10)])) == "(0,0;0,10;10,10;10,0)"
     hole_poly = kernel.Polygon(
         [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (2, 5), (5, 2)]]
     )

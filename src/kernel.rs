@@ -1937,7 +1937,7 @@ impl PyRegion {
     }
 
     fn __repr__(&self) -> String {
-        format!("Region(count={}, area={})", self.0.count(), self.0.area())
+        self.to_s()
     }
 
     fn __copy__(&self) -> Self {
