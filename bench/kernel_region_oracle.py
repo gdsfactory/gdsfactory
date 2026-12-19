@@ -369,6 +369,18 @@ def check_drc_fixtures(mismatches):
     if ck.remove_properties() is not ck or cm.remove_properties() is not cm:
         mismatches.append(("properties_identity", 1))
 
+    # Fractional magnification + orthogonal rotation keeps KLayout's natural
+    # floating rounding (no extra half-epsilon nudge).
+    half_pts = [(1, 1), (3, 1), (1, 3)]
+    hk = db.Region(db.Polygon([db.Point(x, y) for x, y in half_pts])).transformed(
+        db.ICplxTrans(0.5, 90, False, 1, 1)
+    )
+    hm = K.Region([K.Polygon(half_pts)]).transformed(K.ICplxTrans(0.5, 90, False, 1, 1))
+    if sorted(
+        (p.x, p.y) for p in next(iter(hk.each_merged())).each_point_hull()
+    ) != sorted((q[0], q[1]) for q in hm.each_merged()[0].outer.points()):
+        mismatches.append(("icplx_fractional_rounding", 0))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

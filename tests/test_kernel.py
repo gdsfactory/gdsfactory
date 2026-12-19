@@ -125,6 +125,15 @@ def test_filters_selectors_and_transforms() -> None:
     assert coherent.count() == 2
     assert coherent.area() == 200
 
+    half_transform = kernel.Region(
+        [kernel.Polygon([(1, 1), (3, 1), (1, 3)])]
+    ).transformed(kernel.ICplxTrans(0.5, 90, False, 1, 1))
+    assert sorted(half_transform.each_merged()[0].outer.points()) == [
+        (-1, 2),
+        (1, 2),
+        (1, 3),
+    ]
+
     corner_touch = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)]).merged()
     assert corner_touch.count() == 1
     assert corner_touch.area() == 200

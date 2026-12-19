@@ -329,3 +329,5 @@ A zero sizing delta (`size(0)`, `sized(0)`, `sized((0,0))`) is a no-op, includin
 One-axis sizing (`sized((0, dy))`/`sized((dx, 0))`) uses a Minkowski sum with the axis segment for positive growth and shifted-line erosion for negative shrinkage, matching KLayout on box/triangle/L fixtures while concave reflex corners remain approximate.
 
 Python mutating `insert()`, `clear()`, `assign()`, `enable_progress()`, `disable_progress()`, `enable_properties()` and `remove_properties()` return the same region instance, while `not_with()` returns a fresh merged copy after modifying the receiver, matching KLayout.
+
+`transformed_cplx` rounds transformed coordinates with natural `f64::round` (no half-epsilon nudge), matching KLayout ICplxTrans behavior for fractional magnification and orthogonal rotations.

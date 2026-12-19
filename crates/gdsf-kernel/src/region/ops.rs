@@ -1334,11 +1334,7 @@ impl Region {
                 let ry = x * sin + y * cos;
                 x = rx + dx;
                 y = ry + dy;
-                let round_half = |value: f64| -> Scalar {
-                    let nudged = value + value.signum() * 1e-9;
-                    nudged.round() as Scalar
-                };
-                Vec2::new(round_half(x), round_half(y))
+                Vec2::new(x.round() as Scalar, y.round() as Scalar)
             });
         }
         result.invalidate();
