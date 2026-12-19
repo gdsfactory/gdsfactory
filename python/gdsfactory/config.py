@@ -222,10 +222,10 @@ def get_number_of_cores() -> int:
         n
         ```
     """
-    try:
-        return len(os.sched_getaffinity(0))
-    except AttributeError:
-        return os.cpu_count() or 1
+    affinity = getattr(os, "sched_getaffinity", None)
+    if affinity is not None:
+        return len(affinity(0))
+    return os.cpu_count() or 1
 
 
 def __getattr__(name: str) -> typing.Never:
