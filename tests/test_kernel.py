@@ -55,6 +55,12 @@ def test_filters_selectors_and_transforms() -> None:
     assert isinstance(region.not_(region, pc), kernel.Region)
     assert isinstance(region.andnot(region, pc), list)
     assert split_yes.count() == 1 and split_no.count() == 1
+    corner_touch = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)]).merged()
+    assert corner_touch.count() == 1
+    assert corner_touch.area() == 200
+    edge_touch = kernel.Region([box(0, 0, 10, 10), box(5, 10, 15, 20)]).merged()
+    assert edge_touch.count() == 1
+
     multi = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
     key = kernel.Region([box(0, 0, 25, 10)])
     assert multi.overlapping(key).count() == 2

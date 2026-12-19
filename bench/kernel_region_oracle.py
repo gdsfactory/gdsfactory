@@ -511,6 +511,36 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Default min-coherence merge joins corner-touching shapes into one
+    # self-touching contour (the touch vertex repeated twice).
+    for p1, p2 in [
+        ((0, 0, 10, 10), (10, 10, 20, 20)),
+        ((0, 0, 10, 10), (5, 10, 15, 20)),
+    ]:
+        kr = db.Region([db.Box(*p1), db.Box(*p2)]).merged()
+        mr = K.Region(
+            [
+                K.Polygon(
+                    [
+                        (p1[0], p1[1]),
+                        (p1[2], p1[1]),
+                        (p1[2], p1[3]),
+                        (p1[0], p1[3]),
+                    ]
+                ),
+                K.Polygon(
+                    [
+                        (p2[0], p2[1]),
+                        (p2[2], p2[1]),
+                        (p2[2], p2[3]),
+                        (p2[0], p2[3]),
+                    ]
+                ),
+            ]
+        ).merged()
+        if len(list(kr.each_merged())) != len(list(mr.each_merged())):
+            mismatches.append(("merge_touching_points", p1))
+
     # Overlapping / not-overlapping count range arguments.
     multi_kl, multi_my = (
         db.Region([db.Box(0, 0, 10, 10), db.Box(20, 0, 30, 10)]),

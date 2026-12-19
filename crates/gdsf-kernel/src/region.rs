@@ -586,7 +586,7 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
     if polygons.iter().all(polygon_is_valid_fast) {
         let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
         if normalized.len() == polygons.len() {
-            return union_all(normalized);
+            return join_touching_components(union_all(normalized));
         }
     }
     // KLayout keeps raw invalid (self-intersecting) polygons and resolves
@@ -605,7 +605,232 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
             walks.extend(polygon.holes.iter().cloned());
         }
     }
-    boolean::fill_walks(&walks, FillRule::NonZero)
+    join_touching_components(boolean::fill_walks(&walks, FillRule::NonZero))
+}
+
+/// KLayout's default minimum-coherence merge joins components which touch at
+/// isolated boundary points into one self-touching contour (the touch point
+/// appears twice). Simple polygons only touch at vertices; for a vertex
+/// touching an edge interior we first split the edge at that point.
+fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
+    let n = polygons.len();
+    if n < 2 {
+        return polygons;
+    }
+    fn find(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut parent: Vec<usize> = (0..n).collect();
+    let mut joined_any = false;
+    let mut vertex_owner: std::collections::HashMap<Vec2, usize> = std::collections::HashMap::new();
+    for (index, polygon) in polygons.iter().enumerate() {
+        for &point in polygon.outer.points() {
+            if let Some(&other) = vertex_owner.get(&point) {
+                let a = find(&mut parent, index);
+                let b = find(&mut parent, other);
+                if a != b {
+                    parent[a] = b;
+                    joined_any = true;
+                }
+            } else {
+                vertex_owner.insert(point, index);
+            }
+        }
+    }
+    // Isolated vertex-on-edge touches are common at L-shaped corners. Check
+    // them only for modest component counts to keep merges of many disjoint
+    // polygons linear.
+    if n <= 256 {
+        for i in 0..n {
+            if !polygons[i].holes.is_empty() {
+                continue;
+            }
+            let bi = polygons[i].bounding_box();
+            for j in (i + 1)..n {
+                if !polygons[j].holes.is_empty() {
+                    continue;
+                }
+                if !bi.overlaps(&polygons[j].bounding_box()) {
+                    continue;
+                }
+                if find(&mut parent, i) == find(&mut parent, j) {
+                    continue;
+                }
+                let touches = polygons[j]
+                    .outer
+                    .points()
+                    .iter()
+                    .any(|p| point_on_contour(*p, &polygons[i].outer))
+                    || polygons[i]
+                        .outer
+                        .points()
+                        .iter()
+                        .any(|p| point_on_contour(*p, &polygons[j].outer));
+                if touches {
+                    let a = find(&mut parent, i);
+                    let b = find(&mut parent, j);
+                    parent[a] = b;
+                    joined_any = true;
+                }
+            }
+        }
+    }
+    if !joined_any {
+        return polygons;
+    }
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for i in 0..n {
+        let root = find(&mut parent, i);
+        groups.entry(root).or_default().push(i);
+    }
+    let mut result = Vec::with_capacity(n);
+    for (_, members) in groups {
+        if members.len() == 1 {
+            result.push(polygons[members[0]].clone());
+            continue;
+        }
+        if members.iter().any(|&i| !polygons[i].holes.is_empty()) {
+            for i in members {
+                result.push(polygons[i].clone());
+            }
+            continue;
+        }
+        let mut combined = polygons[members[0]].outer.0.clone();
+        let mut remaining: Vec<usize> = members[1..].to_vec();
+        while !remaining.is_empty() {
+            let mut progressed = false;
+            let mut pos = 0;
+            while pos < remaining.len() {
+                let index = remaining[pos];
+                if try_splice_contour(&mut combined, &polygons[index].outer.0) {
+                    remaining.remove(pos);
+                    progressed = true;
+                } else {
+                    pos += 1;
+                }
+            }
+            if !progressed {
+                break;
+            }
+        }
+        result.push(Polygon::new(Contour(combined), Vec::new()));
+        for index in remaining {
+            result.push(polygons[index].clone());
+        }
+    }
+    result
+}
+
+fn try_splice_contour(combined: &mut Vec<Vec2>, other: &[Vec2]) -> bool {
+    let mut contact: Option<(Vec2, usize, usize, Vec<Vec2>)> = None;
+    'shared: for (ib, &p) in other.iter().enumerate() {
+        if let Some(ia) = combined.iter().position(|&q| q == p) {
+            contact = Some((p, ia, ib, other.to_vec()));
+            break 'shared;
+        }
+        if insert_on_edge(combined, p) {
+            if let Some(ia) = combined.iter().position(|&q| q == p) {
+                contact = Some((p, ia, ib, other.to_vec()));
+                break 'shared;
+            }
+        }
+    }
+    if contact.is_none() {
+        let mut split_other = other.to_vec();
+        for &p in combined.iter() {
+            if insert_on_edge(&mut split_other, p) {
+                if let Some(ib) = split_other.iter().position(|&q| q == p) {
+                    let ia = combined.iter().position(|&q| q == p).unwrap();
+                    contact = Some((p, ia, ib, split_other.clone()));
+                    break;
+                }
+            }
+        }
+    }
+    if let Some((p, ia, ib, b_contour)) = contact {
+        splice_cycles(combined, &b_contour, ia, ib, p);
+        true
+    } else {
+        false
+    }
+}
+
+fn splice_cycles(a: &mut Vec<Vec2>, b: &[Vec2], ia: usize, ib: usize, p: Vec2) {
+    let old = std::mem::take(a);
+    let n = old.len();
+    let m = b.len();
+    let mut merged = Vec::with_capacity(n + m);
+    merged.push(p);
+    for k in 1..m {
+        merged.push(b[(ib + k) % m]);
+    }
+    merged.push(p);
+    for k in 1..n {
+        merged.push(old[(ia + k) % n]);
+    }
+    *a = merged;
+}
+
+fn point_on_contour(point: Vec2, contour: &Contour) -> bool {
+    let points = contour.points();
+    let n = points.len();
+    if n == 0 {
+        return false;
+    }
+    let px = i128::from(point.x);
+    let py = i128::from(point.y);
+    for i in 0..n {
+        let a = points[i];
+        let b = points[(i + 1) % n];
+        if a == point || b == point {
+            return true;
+        }
+        let ax = i128::from(a.x);
+        let ay = i128::from(a.y);
+        let bx = i128::from(b.x);
+        let by = i128::from(b.y);
+        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        if cross != 0 {
+            continue;
+        }
+        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
+        if dot <= 0 {
+            return true;
+        }
+    }
+    false
+}
+
+fn insert_on_edge(contour: &mut Vec<Vec2>, point: Vec2) -> bool {
+    let n = contour.len();
+    if n == 0 || contour.iter().any(|&q| q == point) {
+        return false;
+    }
+    let px = i128::from(point.x);
+    let py = i128::from(point.y);
+    for i in 0..n {
+        let a = contour[i];
+        let b = contour[(i + 1) % n];
+        let ax = i128::from(a.x);
+        let ay = i128::from(a.y);
+        let bx = i128::from(b.x);
+        let by = i128::from(b.y);
+        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        if cross != 0 {
+            continue;
+        }
+        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
+        if dot < 0 {
+            contour.insert(i + 1, point);
+            return true;
+        }
+    }
+    false
 }
 
 /// The area of `polygon` clipped to `rect`.
@@ -859,8 +1084,9 @@ mod tests {
                 }
             }
         }
-        for (index, a) in region.iter().enumerate() {
-            for b in &region.components()[index + 1..] {
+        let components = region.components();
+        for (index, a) in components.iter().enumerate() {
+            for b in &components[index + 1..] {
                 for point in a.contours().flat_map(|contour| contour.iter()) {
                     assert_ne!(b.point_in_polygon(*point), PointLocation::Inside);
                 }
@@ -1230,6 +1456,26 @@ mod tests {
 
         let region = Region::new(vec![notched, cover]).unwrap();
         assert_region_invariants(&region);
+    }
+
+    #[test]
+    fn merge_joins_components_touching_at_a_vertex_or_edge_point() {
+        let corner = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(10, 10, 20, 20)),
+        ]);
+        let merged = corner.merged();
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged.iter().next().unwrap().outer.0.len(), 8);
+        assert_close(merged.area(), 200.0);
+        assert_eq!(corner.merged().len(), 1);
+
+        let edge_touch = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(5, 10, 15, 20)),
+        ]);
+        assert_eq!(edge_touch.merged().len(), 1);
+        assert_close(edge_touch.area(), 200.0);
     }
 
     #[test]
