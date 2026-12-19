@@ -82,8 +82,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `edges` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `enable_progress` | partial | No-op. |
 | `enable_properties` | partial | No property map in the kernel; no-op. |
-| `enclosed_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
-| `enclosing_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
+| `enclosed_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`; randomized box-pair shielded sweep matches 83/96 inside/overlap checks after midpoint/shielding refinements. |
+| `enclosing_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`; randomized box-pair shielded sweep matches 83/96 inside/overlap checks after midpoint/shielding refinements. |
 | `extent_refs` | partial | Returns an empty Region (hidden DRC helper; flat kernel has no hierarchy). |
 | `extent_refs_edges` | partial | Returns an empty Edges collection (hidden DRC helper). |
 | `extents` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -103,7 +103,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `insert` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `insert_into` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
 | `inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `inside_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
+| `inside_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`; randomized box-pair shielded sweep matches 83/96 inside/overlap checks after midpoint/shielding refinements. |
 | `interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_box` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_const_object` | partial | Always false. |

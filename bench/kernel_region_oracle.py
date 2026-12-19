@@ -711,6 +711,19 @@ def check_drc_fixtures(mismatches):
                     )
                 )
 
+    # inside_check shielded handling for an outside region pair.
+    out_k1, out_k2 = (
+        db.Region(db.Box(45, 41, 84, 72)),
+        db.Region(db.Box(14, 28, 36, 33)),
+    )
+    out_m1 = K.Region([K.Polygon([(45, 41), (84, 41), (84, 72), (45, 72)])])
+    out_m2 = K.Region([K.Polygon([(14, 28), (36, 28), (36, 33), (14, 33)])])
+    if (
+        out_k1.inside_check(out_k2, 20).count()
+        != out_m1.inside_check(out_m2, 20).count()
+    ):
+        mismatches.append(("inside_outside_pair", 0))
+
     # Identical overlapping polygons from separate regions are shielded;
     # unshielded output still reports the opposite-side pairs.
     id_k1 = db.Region(db.Box(0, 0, 10, 10))

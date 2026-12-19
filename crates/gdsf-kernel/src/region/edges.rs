@@ -1655,13 +1655,13 @@ impl Region {
                                 continue;
                             }
                         }
-                        TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Enclosing => {
-                            let outer = if matches!(kind, TwoLayerKind::Enclosing) {
-                                self
-                            } else {
-                                other
-                            };
-                            if !midpoint_inside(outer, e1.edge, e2.edge, true) {
+                        TwoLayerKind::Inside | TwoLayerKind::Enclosed => {
+                            if distance > 0.0 && midpoint_inside(self, e1.edge, e2.edge, true) {
+                                continue;
+                            }
+                        }
+                        TwoLayerKind::Enclosing => {
+                            if !midpoint_inside(self, e1.edge, e2.edge, true) {
                                 continue;
                             }
                         }
