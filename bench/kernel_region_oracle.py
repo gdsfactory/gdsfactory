@@ -474,6 +474,17 @@ def check_drc_fixtures(mismatches):
                     )
                 )
 
+    # Bbox exposes KLayout-style left/bottom/right/top/p1/p2 accessors.
+    kb = db.Region(db.Box(-3, 4, 11, 19)).bbox()
+    mb = K.Region([K.Polygon([(-3, 4), (11, 4), (11, 19), (-3, 19)])]).bbox()
+    if (kb.left, kb.bottom, kb.right, kb.top) != (
+        mb.left,
+        mb.bottom,
+        mb.right,
+        mb.top,
+    ):
+        mismatches.append(("bbox_accessors", 0))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

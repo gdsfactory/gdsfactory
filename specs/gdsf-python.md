@@ -2889,3 +2889,5 @@ structured and unconstrained arguments passed to a factory wrapper remain litera
 Python data. In particular, a nested `xs.to_literal()` dictionary and a frozen
 `xs` have distinct keys: the body can distinguish their types. Only a profile
 consumer or an explicit decoding step interprets the dictionary as a profile.
+
+The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, and `p2` accessors in addition to `min`/`max`.

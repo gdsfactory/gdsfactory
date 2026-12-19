@@ -66,6 +66,10 @@ def test_filters_selectors_and_transforms() -> None:
     assert shallow.count() == 1 and deep.count() == 1
     assert original.count() == 2
 
+    bb = kernel.Region([box(0, 0, 10, 20)]).bbox()
+    assert (bb.left, bb.bottom, bb.right, bb.top) == (0, 0, 10, 20)
+    assert bb.p1 == (0, 0) and bb.p2 == (10, 20)
+
     moved_tuple = kernel.Region([box(0, 0, 10, 10)]).moved((3, -4))
     assert moved_tuple.bbox().min == (3, -4)
     moved_list = kernel.Region([box(0, 0, 10, 10)]).moved([3, -4])

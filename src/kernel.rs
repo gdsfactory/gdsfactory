@@ -280,6 +280,36 @@ impl PyBbox {
         vertex(self.0.max)
     }
 
+    #[getter]
+    fn left(&self) -> Scalar {
+        self.0.min.x
+    }
+
+    #[getter]
+    fn bottom(&self) -> Scalar {
+        self.0.min.y
+    }
+
+    #[getter]
+    fn right(&self) -> Scalar {
+        self.0.max.x
+    }
+
+    #[getter]
+    fn top(&self) -> Scalar {
+        self.0.max.y
+    }
+
+    #[getter]
+    fn p1(&self) -> (Scalar, Scalar) {
+        vertex(self.0.min)
+    }
+
+    #[getter]
+    fn p2(&self) -> (Scalar, Scalar) {
+        vertex(self.0.max)
+    }
+
     fn __repr__(&self) -> String {
         format!("Bbox({:?}, {:?})", self.min(), self.max())
     }
