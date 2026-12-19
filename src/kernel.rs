@@ -394,12 +394,16 @@ impl PyPolygon {
         self.0.contours().cloned().map(PyContour).collect()
     }
 
+    fn to_s(&self) -> String {
+        klayout_polygon_text(&self.0)
+    }
+
+    fn __str__(&self) -> String {
+        self.to_s()
+    }
+
     fn __repr__(&self) -> String {
-        format!(
-            "Polygon(outer={:?}, holes={:?})",
-            vertices(&self.0.outer),
-            self.0.holes.iter().map(vertices).collect::<Vec<_>>()
-        )
+        self.to_s()
     }
 
     /// Twice the signed area, holes subtracted.
@@ -4045,45 +4049,10 @@ impl PyRegion {
 
     /// A KLayout-style string of the raw polygons.
     fn to_s(&self) -> String {
-        fn contour_text(contour: &ModelContour, outer: bool) -> String {
-            let mut points = contour.points().to_vec();
-            let area = contour.signed_area2();
-            let is_cw = area < 0;
-            let want_cw = outer;
-            if area != 0 && is_cw != want_cw {
-                points.reverse();
-            }
-            if let Some(index) = points
-                .iter()
-                .enumerate()
-                .min_by_key(|(_, point)| (point.y, point.x))
-                .map(|(index, _)| index)
-            {
-                points.rotate_left(index);
-            }
-            points
-                .iter()
-                .map(|point| format!("{},{}", point.x, point.y))
-                .collect::<Vec<_>>()
-                .join(";")
-        }
         self.0
             .each()
             .iter()
-            .map(|polygon| {
-                let outer = contour_text(&polygon.outer, true);
-                if polygon.holes.is_empty() {
-                    format!("({outer})")
-                } else {
-                    let holes = polygon
-                        .holes
-                        .iter()
-                        .map(|hole| contour_text(hole, false))
-                        .collect::<Vec<_>>()
-                        .join("/");
-                    format!("({outer}/{holes})")
-                }
-            })
+            .map(klayout_polygon_text)
             .collect::<Vec<_>>()
             .join(";")
     }
@@ -4093,7 +4062,44 @@ impl PyRegion {
     }
 }
 
-fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
+fn klayout_contour_text(contour: &ModelContour, outer: bool) -> String {
+    let mut points = contour.points().to_vec();
+    let area = contour.signed_area2();
+    let is_cw = area < 0;
+    if area != 0 && is_cw != outer {
+        points.reverse();
+    }
+    if let Some(index) = points
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, point)| (point.y, point.x))
+        .map(|(index, _)| index)
+    {
+        points.rotate_left(index);
+    }
+    points
+        .iter()
+        .map(|point| format!("{},{}", point.x, point.y))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn klayout_polygon_text(polygon: &ModelPolygon) -> String {
+    let outer = klayout_contour_text(&polygon.outer, true);
+    if polygon.holes.is_empty() {
+        format!("({outer})")
+    } else {
+        let holes = polygon
+            .holes
+            .iter()
+            .map(|hole| klayout_contour_text(hole, false))
+            .collect::<Vec<_>>()
+            .join("/");
+        format!("({outer}/{holes})")
+    }
+}
+
+fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
     if bbox.is_empty() {
         return None;
     }
