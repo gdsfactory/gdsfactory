@@ -10,7 +10,7 @@ use i_overlay::core::overlay::{IntOverlayOptions, Overlay, ShapeType};
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::i_float::int::point::IntPoint;
 
-use crate::geometry::{Contour, Polygon, Scalar, Vec2};
+use crate::geometry::{Contour, Edge, Polygon, Scalar, Vec2};
 
 use super::Region;
 
@@ -296,24 +296,103 @@ fn materialize(shapes: &[Vec<Vec<[i64; 2]>>], scale: i64) -> Vec<Polygon> {
     result
 }
 
+fn offset_contour_zero_axis(
+    contour: &Contour,
+    dx: Scalar,
+    dy: Scalar,
+    scale: f64,
+) -> Vec<[i64; 2]> {
+    let points = contour.points();
+    let count = points.len();
+    if count < 3 {
+        return Vec::new();
+    }
+    let dxf = dx as f64;
+    let dyf = dy as f64;
+    let shifted_point = |index: usize| -> ([f64; 2], [f64; 2]) {
+        let a = points[index];
+        let b = points[(index + 1) % count];
+        let ux = b.x as f64 - a.x as f64;
+        let uy = b.y as f64 - a.y as f64;
+        let len = ux.hypot(uy);
+        let (ux, uy) = if len == 0.0 {
+            (0.0, 0.0)
+        } else {
+            (ux / len, uy / len)
+        };
+        let nx = uy;
+        let ny = -ux;
+        let denom = (nx * dxf).hypot(ny * dyf);
+        let (sx, sy) = if denom == 0.0 {
+            (0.0, 0.0)
+        } else {
+            (nx * dxf * dxf.abs() / denom, ny * dyf * dyf.abs() / denom)
+        };
+        ([a.x as f64 + sx, a.y as f64 + sy], [ux, uy])
+    };
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        let prev = (i + count - 1) % count;
+        let (a, u) = shifted_point(prev);
+        let (b, v) = shifted_point(i);
+        let cross = u[0] * v[1] - u[1] * v[0];
+        let p = if cross.abs() < 1e-12 {
+            b
+        } else {
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let t = (d[0] * v[1] - d[1] * v[0]) / cross;
+            [a[0] + u[0] * t, a[1] + u[1] * t]
+        };
+        let scale_i = scale as i64;
+        out.push([p[0].round() as i64 * scale_i, p[1].round() as i64 * scale_i]);
+    }
+    out
+}
+
 fn size_region(region: &Region, dx: Scalar, dy: Scalar, mode: u32) -> Region {
     if dx == 0 && dy == 0 {
         return region.clone();
     }
+    if dx == 0 && dy > 0 {
+        // One-axis growth is a Minkowski sum with a vertical segment; this
+        // preserves convex corners and projects slanted edges exactly.
+        let grown = region
+            .minkowski_edge(Edge::new(Vec2::new(0, -dy), Vec2::new(0, dy)))
+            .merged();
+        let mut grown = grown;
+        grown.set_merged_semantics(true);
+        return grown;
+    }
+    if dy == 0 && dx > 0 {
+        let grown = region
+            .minkowski_edge(Edge::new(Vec2::new(-dx, 0), Vec2::new(dx, 0)))
+            .merged();
+        let mut grown = grown;
+        grown.set_merged_semantics(true);
+        return grown;
+    }
     let scale = choose_scale(region, i128::from(dx).abs() + i128::from(dy).abs());
     let scale_f = scale as f64;
     let mut shapes = Vec::new();
+    let zero_axis = dx == 0 || dy == 0;
     for polygon in region.each_merged() {
         let mut paths = Vec::with_capacity(1 + polygon.holes.len());
-        paths.push(offset_contour(
-            &polygon.outer,
-            dx as f64,
-            dy as f64,
-            mode,
-            scale_f,
-        ));
-        for hole in &polygon.holes {
-            paths.push(offset_contour(hole, dx as f64, dy as f64, mode, scale_f));
+        if zero_axis {
+            paths.push(offset_contour_zero_axis(&polygon.outer, dx, dy, scale_f));
+            for hole in &polygon.holes {
+                paths.push(offset_contour_zero_axis(hole, dx, dy, scale_f));
+            }
+        } else {
+            paths.push(offset_contour(
+                &polygon.outer,
+                dx as f64,
+                dy as f64,
+                mode,
+                scale_f,
+            ));
+            for hole in &polygon.holes {
+                paths.push(offset_contour(hole, dx as f64, dy as f64, mode, scale_f));
+            }
         }
         let mut owner_shapes = positive(&paths);
         if dx >= 0 && dy >= 0 && owner_shapes.len() > 1 {
@@ -438,6 +517,24 @@ mod tests {
         let shrunk = region.sized(-1, 2);
         assert_eq!(shrunk.bounding_box().min, Vec2::new(1, 1));
         assert_eq!(shrunk.bounding_box().max, Vec2::new(9, 9));
+    }
+
+    #[test]
+    fn one_axis_zero_sizing_matches_klayout() {
+        let box_region = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        let grown_x = box_region.sized_xy(0, 2, 2);
+        assert_eq!(grown_x.bounding_box().min, Vec2::new(0, -2));
+        assert_eq!(grown_x.bounding_box().max, Vec2::new(10, 12));
+        assert_eq!(grown_x.area(), 140.0);
+        let shrunk_y = box_region.sized_xy(0, -2, 2);
+        assert_eq!(shrunk_y.bounding_box().min, Vec2::new(0, 2));
+        assert_eq!(shrunk_y.bounding_box().max, Vec2::new(10, 8));
+        assert_eq!(shrunk_y.area(), 60.0);
+        let triangle = Region::from_shapes(vec![Polygon::new(
+            Contour(vec![Vec2::new(0, 0), Vec2::new(10, 0), Vec2::new(0, 10)]),
+            Vec::new(),
+        )]);
+        assert_eq!(triangle.sized_xy(0, 2, 2).area(), 90.0);
     }
 
     #[test]

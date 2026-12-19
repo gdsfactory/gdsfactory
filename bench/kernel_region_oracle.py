@@ -293,11 +293,42 @@ def check_drc_fixtures(mismatches):
         ):
             mismatches.append(("delaunay_triangle", (args, kd.count(), md.count())))
 
+    # One-axis sizing: positive growth is a Minkowski segment sum, negative
+    # shrinkage uses shifted-line offset; box/triangle/L fixtures match.
+    l_axis_pts = [(0, 0), (100, 0), (100, 40), (40, 40), (40, 100), (0, 100)]
+    l_axis_k, l_axis_m = (
+        db.Region(db.Polygon([db.Point(x, y) for x, y in l_axis_pts])),
+        K.Region([K.Polygon(l_axis_pts)]),
+    )
+    for dx, dy in [(0, 5), (5, 0), (0, -5), (-5, 0)]:
+        kr = l_axis_k.sized(dx, dy, 2)
+        mr = l_axis_m.sized(dx, dy, 2)
+        if (kr.area(), kr.count(), kr.perimeter()) != (
+            mr.area(),
+            mr.count(),
+            mr.perimeter(),
+        ):
+            mismatches.append(("axis_zero_l_shape", (dx, dy)))
+
     # Incremental size_inside/outside distribute the target with ceiling
     # rounding per step, matching KLayout mode-0 corner quantization.
     zero_k, zero_m = boxes([(0, 0, 10, 10)])
     if zero_k.sized(0, 0).area() != zero_m.sized(0, 0).area():
         mismatches.append(("zero_sizing", 0))
+    tri_axis_k = db.Region(
+        db.Polygon([db.Point(0, 0), db.Point(10, 0), db.Point(0, 10)])
+    )
+    tri_axis_m = K.Region([K.Polygon([(0, 0), (10, 0), (0, 10)])])
+    for dx, dy in [(0, 2), (2, 0), (0, -2), (-2, 0)]:
+        for kreg0, mreg0 in ((zero_k, zero_m), (tri_axis_k, tri_axis_m)):
+            kr = kreg0.sized(dx, dy, 2)
+            mr = mreg0.sized(dx, dy, 2)
+            if (kr.area(), kr.count(), kr.bbox().top) != (
+                mr.area(),
+                mr.count(),
+                mr.bounding_box().max[1],
+            ):
+                mismatches.append(("axis_zero_sizing", (dx, dy, kr.area(), mr.area())))
 
     outer_kl, outer_my = boxes([(0, 0, 100, 100)])
     inner_kl, inner_my = boxes([(20, 20, 80, 80)])
