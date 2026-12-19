@@ -4859,6 +4859,57 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     assert gf.plot(component)._repr_mimebundle_() is None
 
 
+def test_plot_resolves_the_technology_once_per_plot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from gdsfactory import _show, pdk
+    from gdsfactory.technology import LayerLevel, LayerMap, LayerStack
+
+    c = gf.Component()
+    c.add_rectangle((31, 0), 0, 0, 2, 1)
+    stack = LayerStack(
+        layers={"core": LayerLevel(layer="WG"), "metal": LayerLevel(layer="M1")}
+    )
+    calls = 0
+    rendered = []
+
+    def select() -> gf.Technology:
+        nonlocal calls
+        calls += 1
+        return gf.Technology(
+            layers=LayerMap("kit", WG=(30 + calls, 0), M1=(40 + calls, 1)),
+            layer_stack=stack,
+        )
+
+    def render(session: object, component: object, options: str) -> bytes:
+        rendered.append(json.loads(json.loads(options)["layer_stack"])["layers"])
+        return b"png"
+
+    monkeypatch.setattr(pdk, "get_technology", select)
+    monkeypatch.setattr(_show, "_render_png", render)
+    gf.plot(c, show=False)
+    gf.plot(c, layer_stack=stack, show=False)
+    assert calls == len(rendered) == 2
+    for i, layers in enumerate(rendered, start=1):
+        assert layers["core"]["layer"] == [30 + i, 0]
+        assert layers["metal"]["layer"] == [40 + i, 1]
+
+
+def test_plot_keeps_unresolved_stack_names() -> None:
+    from gdsfactory import _show
+    from gdsfactory.technology import LayerMap
+
+    tech = gf.Technology(layers=LayerMap("kit", WG=(31, 0)))
+    layer = {"layer1": {"layer": "WG"}, "layer2": "UNKNOWN"}
+    stack = {"layers": {"core": {"derived_layer": layer}}}
+    assert json.loads(_show._layer_stack_json(stack, None)) == stack
+    data = json.loads(_show._layer_stack_json(stack, tech))
+    assert data["layers"]["core"]["derived_layer"] == {
+        "layer1": {"layer": [31, 0]},
+        "layer2": "UNKNOWN",
+    }
+
+
 def test_plot_names_layers_from_the_layer_map() -> None:
     """A layer the views do not style is named after the technology's layer map."""
     from gdsfactory import _show
