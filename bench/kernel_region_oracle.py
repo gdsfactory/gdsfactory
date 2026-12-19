@@ -484,6 +484,8 @@ def check_drc_fixtures(mismatches):
         mb.top,
     ):
         mismatches.append(("bbox_accessors", 0))
+    if str(kb) != str(mb) or repr(mb) != mb.to_s():
+        mismatches.append(("bbox_string", (str(kb), str(mb))))
 
     # merged(min_wc) overlap-wrap selection.
     wrap_k = db.Region(

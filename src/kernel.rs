@@ -310,8 +310,23 @@ impl PyBbox {
         vertex(self.0.max)
     }
 
+    fn to_s(&self) -> String {
+        if self.0.is_empty() {
+            "()".to_string()
+        } else {
+            format!(
+                "({},{};{},{})",
+                self.0.min.x, self.0.min.y, self.0.max.x, self.0.max.y
+            )
+        }
+    }
+
+    fn __str__(&self) -> String {
+        self.to_s()
+    }
+
     fn __repr__(&self) -> String {
-        format!("Bbox({:?}, {:?})", self.min(), self.max())
+        self.to_s()
     }
 
     fn is_empty(&self) -> bool {

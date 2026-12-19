@@ -2890,6 +2890,6 @@ Python data. In particular, a nested `xs.to_literal()` dictionary and a frozen
 `xs` have distinct keys: the body can distinguish their types. Only a profile
 consumer or an explicit decoding step interprets the dictionary as a profile.
 
-The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, and `p2` accessors in addition to `min`/`max`.
+The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, `p2`, `to_s`, `str`, and `repr` behavior in addition to `min`/`max`.
 
 Python `Region.swap()` returns self after mutating both regions. Python `Region.to_s()`/`str()`/`repr()` serialize raw polygons using KLayout canonical contour orientation (outer clockwise, holes counter-clockwise, starting at the lowest-y/leftmost vertex).
