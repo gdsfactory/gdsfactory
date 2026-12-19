@@ -321,3 +321,5 @@ Python bindings implement `__copy__` and `__deepcopy__` for `Region` so `copy.co
 The Python `Region.size()` overload with no arguments returns the deprecated raw polygon count (matching KLayout), while `size(...)` performs in-place sizing and returns the same region instance.
 
 The merged-component contact join preallocates its vertex-contact map for the component vertex count to reduce merge overhead.
+
+Incremental `size_inside`/`sized_inside`/`size_outside`/`sized_outside` distribute the total offset across steps with ceiling-rounded intermediate targets, matching KLayout mode-0 corner quantization.

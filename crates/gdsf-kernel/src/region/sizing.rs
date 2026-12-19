@@ -364,11 +364,11 @@ impl Region {
         }
         let steps = steps.max(1);
         let mut current = self.clone();
-        let mut applied_x = 0_i64;
-        let mut applied_y = 0_i64;
+        let mut applied_x = 0_i128;
+        let mut applied_y = 0_i128;
         for step in 1..=steps {
-            let target_x = i64::from(dx) * step as i64 / steps as i64;
-            let target_y = i64::from(dy) * step as i64 / steps as i64;
+            let target_x = (i128::from(dx) * step as i128 + steps as i128 - 1) / steps as i128;
+            let target_y = (i128::from(dy) * step as i128 + steps as i128 - 1) / steps as i128;
             let step_dx = (target_x - applied_x) as Scalar;
             let step_dy = (target_y - applied_y) as Scalar;
             applied_x = target_x;
@@ -394,11 +394,11 @@ impl Region {
         }
         let steps = steps.max(1);
         let mut current = self.clone();
-        let mut applied_x = 0_i64;
-        let mut applied_y = 0_i64;
+        let mut applied_x = 0_i128;
+        let mut applied_y = 0_i128;
         for step in 1..=steps {
-            let target_x = i64::from(dx) * step as i64 / steps as i64;
-            let target_y = i64::from(dy) * step as i64 / steps as i64;
+            let target_x = (i128::from(dx) * step as i128 + steps as i128 - 1) / steps as i128;
+            let target_y = (i128::from(dy) * step as i128 + steps as i128 - 1) / steps as i128;
             let step_dx = (target_x - applied_x) as Scalar;
             let step_dy = (target_y - applied_y) as Scalar;
             applied_x = target_x;
@@ -435,6 +435,18 @@ mod tests {
         let shrunk = region.sized(-1, 2);
         assert_eq!(shrunk.bounding_box().min, Vec2::new(1, 1));
         assert_eq!(shrunk.bounding_box().max, Vec2::new(9, 9));
+    }
+
+    #[test]
+    fn incremental_sizing_uses_ceiling_step_targets() {
+        let outer = Region::from_shapes(vec![rect(0, 0, 100, 100)]);
+        let inner = Region::from_shapes(vec![rect(20, 20, 80, 80)]);
+        let stepped = outer.sized_outside(&inner, 5, 5, 2, 0).unwrap();
+        assert_eq!(stepped.area(), 8450.0);
+        let stepped3 = outer.sized_outside(&inner, 5, 5, 3, 0).unwrap();
+        assert_eq!(stepped3.area(), 8468.0);
+        let stepped5 = outer.sized_outside(&inner, 5, 5, 5, 0).unwrap();
+        assert_eq!(stepped5.area(), 8498.0);
     }
 
     #[test]

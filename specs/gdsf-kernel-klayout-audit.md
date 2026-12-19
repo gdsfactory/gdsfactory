@@ -6,7 +6,7 @@ The table maps every public name in KLayout 0.30.14's `klayout.db.Region` (216 n
 - **partial** — implemented with a named remaining difference (to improve).
 - **blocked** — exposed but raises `NotImplementedError` because it requires a non-kernel model (layout/cell, netlist, compound-operation node).
 
-The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 unexpected mismatches across randomized rectangle booleans/selectors, Deprecated `size()` count overload, deep/shallow copy of `Region`, vector overloads (`move`/`moved`/`size`/`sized`/`size_inside`/`rasterize` accepting tuples/lists or x/y objects), Delaunay raw-mode/refinement fixtures, smoothing curve fixtures, DRC fixtures (including zero-distance, positional property_constraint options, and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices, invalid self-intersecting polygons, per-contour hole perimeter rounding, split/andnot list returns, overlapping count-range filtering and default corner/edge-touch merge coherence including hole-bearing components, with 25 known-partial sharp-corner/small-radius sizing differences tracked separately. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
+The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 unexpected mismatches across randomized rectangle booleans/selectors, Deprecated `size()` count overload, deep/shallow copy of `Region`, vector overloads (`move`/`moved`/`size`/`sized`/`size_inside`/`rasterize` accepting tuples/lists or x/y objects), incremental size ceiling-step fixtures, Delaunay raw-mode/refinement fixtures, smoothing curve fixtures, DRC fixtures (including zero-distance, positional property_constraint options, and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices, invalid self-intersecting polygons, per-contour hole perimeter rounding, split/andnot list returns, overlapping count-range filtering and default corner/edge-touch merge coherence including hole-bearing components, with 25 known-partial sharp-corner/small-radius sizing differences tracked separately. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
 
 | Operation | Status | Evidence / note |
 | --- | --- | --- |
@@ -171,11 +171,11 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `select_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `separation_check` | partial | Euclidean/negative markers, all zero-distance modes and two-layer opposite/rect filters verified; remaining metric/clipped negative caveats as `space_check`. |
 | `size` | partial | Normalized anisotropic offsets, exact offset-line intersections and DBU-lattice raw contours; standard box/L/trap/para fixtures match KLayout. Sharp self-intersecting contours can differ slightly in overlay cleanup (to improve). |
-| `size_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
-| `size_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
+| `size_inside` | partial | Stepped sizing + intersection with ceiling-rounded per-step targets matches KLayout mode-0/2 step fixtures; complex concave incremental clipping remains to improve. |
+| `size_outside` | partial | Stepped sizing + difference with ceiling-rounded per-step targets matches KLayout mode-0/2 step fixtures; complex concave incremental clipping remains to improve. |
 | `sized` | partial | Same as `size` (to improve). |
-| `sized_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
-| `sized_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
+| `sized_inside` | partial | Same as `size_inside` (ceiling-rounded step targets verified). |
+| `sized_outside` | partial | Same as `size_outside` (ceiling-rounded step targets verified). |
 | `smooth` | partial | Canonical clockwise scan with span checks matches KLayout on dense curved contours (d=1..20) and 165/176 randomized valid fixtures; some symmetric/extreme-tolerance contours still choose different equivalent vertices (to improve). |
 | `smoothed` | partial | Same as `smooth`; curve d=1..20 fixtures verified against KLayout, residual symmetric/extreme-tolerance differences (to improve). |
 | `snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
