@@ -120,7 +120,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `merged` | covered | `min_wc`, invalid-polygon NonZero resolution, corner/edge-point touch joining with holes, and `min_coherence` property/per-call options verified against KLayout. |
 | `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `min_coherence` | covered | Oracle differential verified to split kissing corners when true and join when false. |
-| `minkowski_sum` | partial | Per-source swept pieces are merged while separate source components remain unmerged like KLayout; box/L/triangle edge/trace/polygon fixtures match KLayout counts and areas, with small acute-triangle edge simplification differences still possible. |
+| `minkowski_sum` | partial | Per-source swept pieces are merged while separate source components remain unmerged like KLayout; convex-source fast path; box/L/triangle edge/trace/polygon fixtures match KLayout counts, areas, and point sets. |
 | `minkowsky_sum` | partial | Deprecated alias of `minkowski_sum`; inherits acute-triangle approximation caveat. |
 | `move` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `moved` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -234,7 +234,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `overlap_check` shielding uses closest-point segment midpoints and now matches nested triangle/box fixtures; large-distance nested triangle shielding and Projection thresholds remain partial.
 - `break_polygons` horizontal-first good-location cuts match KLayout on 117/120 randomized L-shape splits, L/U/box/triangle and hexagon vertex-count fixtures; fine area-ratio decompositions and rare split-axis ties can use different pieces (to improve).
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
-- `minkowski_sum` polygon-pen output can differ by small integer edge simplifications on acute triangles; edge/box/axis fixtures match.
+- `minkowski_sum` convex-source fast path and per-source merging match KLayout geometry on tested box/L/triangle edge/trace/polygon fixtures; extreme acute-pen simplifications remain to be broader-fuzzed.
 - DRC option matrix: KLayout positional option order including `property_constraint`, two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-/two-layer negative pseudo markers on box fixtures are verified; clipped negative edges, overlap shielded containment/identical cases, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` default corner-point joining now coalesces vertex and vertex-on-edge touching components into a single self-touching polygon (verified by oracle corner/edge-touch fixtures and random XOR cases); hole-bearing components preserve their holes when joined; `min_coherence=True` produces separate components like KLayout. The Python bindings follow KLayout's integer-rounded per-contour `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
 - `write` matches the documented flat layer 0/0 debug format; holes are decomposed into convex boundaries before writing.
@@ -259,6 +259,6 @@ Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 
 | space_check 500 d=10 | 3.01 ms | 3.08 ms | 1.02x |
 | inside 100 boxes | 0.53 ms | 0.32 ms | 0.61x |
 | rasterize 100x100 | 0.48 ms | 0.24 ms | 0.49x |
-| minkowski edge 100 | 0.17 ms | 0.09 ms | 0.55x |
+| minkowski edge 100 | 0.16 ms | 0.16 ms | 0.98x |
 
-The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` onward. `Region::merged` reuses the lazy merged-components cache, `merge_polygons` validates each raw polygon once and preallocates its vertex-contact table, and repeated merge calls remain clone-bound (further improvement could share polygon buffers behind `Arc`). The merge benchmark forces `count()`/`area()` so KLayout's lazy result does not inflate the gap; KLayout also reuses internal merged data between repeated calls.
+The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` onward. `Region::merged` reuses the lazy merged-components cache, `merge_polygons` validates each raw polygon once and preallocates its vertex-contact table, and repeated merge calls remain clone-bound (further improvement could share polygon buffers behind `Arc`). Convex Minkowski sources use a direct convex-hull fast path, keeping the box+edge benchmark near parity while merging per source component. The merge benchmark forces `count()`/`area()` so KLayout's lazy result does not inflate the gap; KLayout also reuses internal merged data between repeated calls.

@@ -332,4 +332,4 @@ Python mutating `insert()`, `clear()`, `assign()`, `enable_progress()`, `disable
 
 `transformed_cplx` rounds transformed coordinates with natural `f64::round` (no half-epsilon nudge), matching KLayout ICplxTrans behavior for fractional magnification and orthogonal rotations.
 
-`minkowski_sum` merges the swept pieces of each resolved source polygon, leaving separate source components unmerged like KLayout.
+`minkowski_sum` merges the swept pieces of each resolved source polygon, leaving separate source components unmerged like KLayout; convex source polygons use a direct pairwise convex-hull fast path.

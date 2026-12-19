@@ -146,15 +146,50 @@ impl Region {
         let mut result = Vec::new();
         for source in self.each_merged() {
             let mut source_pieces = Vec::new();
-            for triangle in triangulate(source) {
-                let triangle = [triangle[0], triangle[1], triangle[2]];
+            let source_points = source.outer.points();
+            let convex_source = source.holes.is_empty() && source_points.len() >= 3 && {
+                let mut sign = 0_i128;
+                let mut convex = true;
+                for index in 0..source_points.len() {
+                    let a = source_points[index];
+                    let b = source_points[(index + 1) % source_points.len()];
+                    let c = source_points[(index + 2) % source_points.len()];
+                    let cross = (i128::from(b.x) - i128::from(a.x))
+                        * (i128::from(c.y) - i128::from(b.y))
+                        - (i128::from(b.y) - i128::from(a.y)) * (i128::from(c.x) - i128::from(b.x));
+                    if cross == 0 {
+                        continue;
+                    }
+                    let current = cross.signum();
+                    if sign == 0 {
+                        sign = current;
+                    } else if sign != current {
+                        convex = false;
+                        break;
+                    }
+                }
+                convex && sign != 0
+            };
+            if convex_source {
+                let vertices: Vec<Vec2> = source_points.to_vec();
                 for operand in &operands {
-                    if let Some(polygon) = sum_pieces(&triangle, operand) {
+                    if let Some(polygon) = sum_pieces(&vertices, operand) {
                         source_pieces.push(polygon);
                     }
                 }
+            } else {
+                for triangle in triangulate(source) {
+                    let triangle = [triangle[0], triangle[1], triangle[2]];
+                    for operand in &operands {
+                        if let Some(polygon) = sum_pieces(&triangle, operand) {
+                            source_pieces.push(polygon);
+                        }
+                    }
+                }
             }
-            if !source_pieces.is_empty() {
+            if source_pieces.len() == 1 {
+                result.push(source_pieces.remove(0));
+            } else if !source_pieces.is_empty() {
                 result.extend(super::merge_polygons(&source_pieces, false));
             }
         }
