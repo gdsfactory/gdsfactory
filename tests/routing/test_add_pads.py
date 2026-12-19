@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 import gdsfactory as gf
 import pytest
+import shapely
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
 from pytest_regressions.data_regression import DataRegressionFixture
@@ -45,6 +46,74 @@ def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
 def test_settings(component: Component, data_regression: DataRegressionFixture) -> None:
     """Avoid regressions when exporting settings."""
     data_regression.check(component.to_dict())
+
+
+@pytest.mark.parametrize("fanout_length", [None, 80])
+def test_add_pads_top_routes_above_the_heater(fanout_length: float | None) -> None:
+    """The north-facing contacts stay on the upper arm of the MZI (#4956)."""
+    device = gf.c.mzi(
+        delta_length=0, length_x=200, straight_x_top="straight_heater_metal"
+    )
+    names = ("e3", "e4")
+    c = gf.routing.add_pads_top(device, port_names=names, fanout_length=fanout_length)
+    for p in device.ports:
+        q = c.ports[p.name]
+        if p.name in names:
+            assert q.y > device.ymax
+        else:
+            assert q.center == pytest.approx(p.center)
+            assert q.orientation == p.orientation
+
+    def shapes(cell: Component, layer: str) -> shapely.Geometry:
+        polygons = cell.get_polygons()[gf.get_layer_tuple(layer)]
+        return shapely.union_all([shapely.Polygon(p) for p in polygons])
+
+    assert shapes(c, "WG").equals(shapes(device, "WG"))
+    fanout = shapes(c, "M3") - shapes(device, "M3")
+    assert fanout.bounds[1] >= device.ymax
+
+
+def test_add_pads_top_selects_before_reflection() -> None:
+    device = gf.c.straight_heater_metal()
+    c = gf.routing.add_pads_top(
+        device,
+        select_ports=lambda ports: [p for p in ports if p.orientation == 90],
+        fanout_length=80,
+    )
+    for name in ("l_e2", "r_e2"):
+        assert c.ports[name].y > device.ymax
+    for name in ("l_e4", "r_e4"):
+        assert c.ports[name].center == device.ports[name].center
+
+
+@pytest.mark.parametrize("top", [False, True])
+@pytest.mark.parametrize(("length", "corners"), [(320, 4), (80, 8)])
+def test_pad_fanout_leaves_room_for_both_tapers(
+    top: bool, length: float, corners: int
+) -> None:
+    """A successful placement can still run metal back over its taper (#4970)."""
+    device = gf.c.straight_heater_metal(length=length)
+    add_pads = gf.routing.add_pads_top if top else gf.routing.add_pads_bot
+    names = ("l_e2", "r_e2") if top else ("l_e4", "r_e4")
+    c = add_pads(device, port_names=names)
+    row = c.insts[0].cell if top else c
+    cells = [inst.cell.function_name for inst in row.insts]
+    assert cells.count("taper_electrical") == 4
+    assert cells.count("wire_corner") == corners
+    metal = [shapely.Polygon(p) for p in c.get_polygons()[gf.get_layer_tuple("M3")]]
+    assert sum(p.area for p in metal) == pytest.approx(shapely.union_all(metal).area)
+    assert row.stale_circuit_nets() == []
+
+
+def test_pad_spacing_uses_the_nearest_contact() -> None:
+    device = gf.c.interdigitated_electrodes()
+    names = ("top_left", "top_right", "bot_left", "bot_right")
+    high_first = gf.routing.add_pads_bot(device, port_names=names)
+    low_first = gf.routing.add_pads_bot(device, port_names=names[::-1])
+    assert high_first.ymin == low_first.ymin
+    for c in (high_first, low_first, gf.routing.add_pads_top(device)):
+        # The two electrodes must remain separate even with the pads attached.
+        assert len(c.get_polygons(merge=True)[gf.get_layer_tuple("M3")]) == 2
 
 
 @pytest.mark.parametrize("add_pads", [gf.routing.add_pads_bot, gf.routing.add_pads_top])

@@ -498,8 +498,28 @@ def route_fiber_array(
     gc_ports_tmp = []
     for line in io_gratings_lines:
         gc_ports_tmp += [gc.ports[gc_port_name] for gc in line]
-    min_y = get_min_spacing(to_route, gc_ports_tmp, separation=separation, radius=dy)
-    delta_y = abs(to_route[0].y - gc_ports_tmp[0].y)
+    route_ports = to_route
+    pad_tapers = []
+    if port_type == "electrical" and auto_taper and xs is not None:
+        from .auto_taper import _attach, _auto_taper_cells, add_auto_tapers
+
+        # Device tapers can be placed now. Measure the pad tapers in a
+        # temporary component so moving the row cannot leave them behind.
+        route_ports = add_auto_tapers(component, to_route, xs)
+        pad_tapers = _auto_taper_cells(gc_ports_tmp, xs)
+        probe = gf.Component()
+        gc_ports_tmp = [_attach(probe, p, taper) for p, taper in pad_tapers]
+        auto_taper = False
+
+    min_y = get_min_spacing(route_ports, gc_ports_tmp, separation=separation, radius=dy)
+    if port_type == "electrical" and xs is not None:
+        # Each bank needs its separation and half a wire width before the
+        # first turn. Nearly aligned ports need another wire width between
+        # those turns for the extra pair of square corners in the dogleg.
+        min_y = max(min_y, 2 * (separation + xs.width))
+        delta_y = min(p.y for p in route_ports) - max(p.y for p in gc_ports_tmp)
+    else:
+        delta_y = abs(to_route[0].y - gc_ports_tmp[0].y)
     if min_y > delta_y:
         for line in io_gratings_lines:
             for gr in line:
@@ -507,6 +527,11 @@ def route_fiber_array(
 
     io_gratings = io_gratings_lines[0]
     gc_ports = [gc.ports[gc_port_name] for gc in io_gratings]
+    if pad_tapers:
+        gc_ports = [
+            _attach(component, p, taper)
+            for p, (_, taper) in zip(gc_ports, pad_tapers, strict=True)
+        ]
 
     _bboxes = []
     for bbox in bboxes or []:
@@ -525,7 +550,7 @@ def route_fiber_array(
         )
     fiber_indices = _route(
         component,
-        to_route,
+        route_ports,
         gc_ports,
         match_fibers=port_type != "electrical",
         cross_section=xs,
