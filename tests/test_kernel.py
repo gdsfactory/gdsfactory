@@ -72,6 +72,9 @@ def test_filters_selectors_and_transforms() -> None:
         [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (2, 5), (5, 2)]]
     )
     assert kernel.Region([hole_poly]).to_s() == "(0,0;0,10;10,10;10,0/2,2;5,2;2,5)"
+    assert hole_poly.to_s() == "(0,0;0,10;10,10;10,0/2,2;5,2;2,5)"
+    assert str(hole_poly) == hole_poly.to_s()
+    assert repr(hole_poly) == hole_poly.to_s()
 
     assert str(kernel.Region([box(0, 0, 10, 20)]).bbox()) == "(0,0;10,20)"
     bb = kernel.Region([box(0, 0, 10, 20)]).bbox()

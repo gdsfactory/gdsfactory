@@ -4099,7 +4099,7 @@ fn klayout_polygon_text(polygon: &ModelPolygon) -> String {
     }
 }
 
-fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
+fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
     if bbox.is_empty() {
         return None;
     }

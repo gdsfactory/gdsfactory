@@ -597,6 +597,12 @@ def check_drc_fixtures(mismatches):
         or repr(ts_m) != ts_m.to_s()
     ):
         mismatches.append(("region_to_s_raw", (ts_k.to_s(), ts_m.to_s())))
+    if (
+        hole_ts_k.to_s() != hole_ts_m.to_s()
+        or str(hole_ts_m) != hole_ts_m.to_s()
+        or repr(hole_ts_m) != hole_ts_m.to_s()
+    ):
+        mismatches.append(("polygon_to_s", 0))
     if db.Region(hole_ts_k).to_s() != K.Region([hole_ts_m]).to_s():
         mismatches.append(
             (
