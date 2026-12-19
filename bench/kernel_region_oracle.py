@@ -293,6 +293,21 @@ def check_drc_fixtures(mismatches):
         ):
             mismatches.append(("delaunay_triangle", (args, kd.count(), md.count())))
 
+    # Incremental size_inside/outside distribute the target with ceiling
+    # rounding per step, matching KLayout mode-0 corner quantization.
+    outer_kl, outer_my = boxes([(0, 0, 100, 100)])
+    inner_kl, inner_my = boxes([(20, 20, 80, 80)])
+    for steps in (1, 2, 3, 5):
+        for mode in (0, 2):
+            kres = outer_kl.sized_outside(inner_kl, 5, steps, mode)
+            mres = outer_my.sized_outside(inner_my, 5, steps, mode)
+            if (kres.area(), kres.count()) != (mres.area(), mres.count()):
+                mismatches.append(("size_outside_steps", (steps, mode)))
+            kres = outer_kl.sized_inside(inner_kl, 5, steps, mode)
+            mres = outer_my.sized_inside(inner_my, 5, steps, mode)
+            if (kres.area(), kres.count()) != (mres.area(), mres.count()):
+                mismatches.append(("size_inside_steps", (steps, mode)))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])
