@@ -242,9 +242,9 @@ corner queries
 `strict_handling`, `join_properties_on_merge` and `base_verbosity` are stored;
 The default minimum-coherence merge joins corner-touching and vertex-on-edge
 components into one self-touching contour (the touch point repeated), matching
-KLayout's public behaviour; components carrying holes that touch only at a
-point remain separate, and `min_coherence` does not yet change output, which
-currently follows the OGC separate-component behaviour (to improve).
+KLayout's public behaviour, and preserves holes when hole-bearing components
+are joined. The explicit `min_coherence` flag is stored but does not yet change
+the merge output (to improve).
 
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
