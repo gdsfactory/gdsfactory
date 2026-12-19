@@ -1717,9 +1717,13 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 `port_type`, `port_types`, or a primary `Section.port_types` when `domain=` is
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
-(`get_default_bend`) reads the cross-section's domain: an electrical one takes
-`wire_corner`. Wire corners resolve the default `metal_routing` by name
-in the build's process only when needed. A complete layer/width pair
+(`get_default_bend`) selects `wire_corner` for single-band electrical
+profiles and `wire_corner_sections` for multiband electrical profiles.
+An explicit `wire_corner` draws a square on the first designated core.
+For a multiband input its ports carry just that centred band with the original
+domain, minimum radius and core simplification tolerance. A single-band
+input retains its factory binding. Wire corners resolve the default
+`metal_routing` by name in the build's process only when needed. A complete layer/width pair
 needs no default; partial overrides, wire corners and taper helpers read
 the first designated core, not necessarily band zero. Straight metal
 heaters also take profile names as defaults and only resolve the undercut
