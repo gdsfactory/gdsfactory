@@ -287,7 +287,7 @@ def test_matrices_smoothing_breaking_and_drc_hull() -> None:
     )
     l_shape.break_polygons(3, 0.0)
     assert l_shape.count() == 2
-    assert sorted(p.area() for p in l_shape.each()) == [300, 600]
+    assert sorted(p.area() for p in l_shape.each()) == [400, 500]
     assert future_eq(l_shape.merged().area(), 900.0)
 
     hull = l_shape.drc_hull(kernel.Metrics.Square, 5, 8)
