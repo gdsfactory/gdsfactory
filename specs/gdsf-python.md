@@ -772,7 +772,9 @@ leaving sibling references live: `levels=0` bakes its whole subtree, and
 `levels=k>0` promotes its sub-instances up `k` levels, so `levels=1` replaces
 the reference with its child's contents. A sibling
 `Instance` handle stays valid (`ref in component.insts`), because a removed
-reference is tombstoned rather than renumbered. `Instance.to_component(levels=0)`
+reference is tombstoned rather than renumbered. A later `flatten` or
+`boolean` uses the baked shapes once and visits only live references.
+`Instance.to_component(levels=0)`
 is the parent-untouched form: this reference as a new flat component, with the
 same `levels`.
 
