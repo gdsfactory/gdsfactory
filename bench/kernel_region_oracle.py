@@ -485,6 +485,27 @@ def check_drc_fixtures(mismatches):
     ):
         mismatches.append(("bbox_accessors", 0))
 
+    # merged(min_wc) overlap-wrap selection.
+    wrap_k = db.Region(
+        [
+            db.Box(0, 0, 20, 20),
+            db.Box(10, 0, 30, 20),
+            db.Box(5, 5, 15, 25),
+        ]
+    )
+    wrap_m = K.Region(
+        [
+            K.Polygon([(0, 0), (20, 0), (20, 20), (0, 20)]),
+            K.Polygon([(10, 0), (30, 0), (30, 20), (10, 20)]),
+            K.Polygon([(5, 5), (15, 5), (15, 25), (5, 25)]),
+        ]
+    )
+    for wc in (0, 1, 2, 3, 4):
+        kw = wrap_k.merged(wc)
+        mw = wrap_m.merged(wc)
+        if (kw.count(), kw.area()) != (mw.count(), mw.area()):
+            mismatches.append(("merged_min_wc", (wc, kw.area(), mw.area())))
+
     # Raw (merged_semantics=False) selector behavior on overlapping inputs.
     raw_k1 = db.Region([db.Box(0, 0, 20, 20), db.Box(10, 10, 30, 30)])
     raw_m1 = K.Region(
