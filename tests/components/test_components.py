@@ -130,6 +130,7 @@ SLIVER_DIVERGENCE = frozenset(
         "taper_meander_section",
         "text_freetype",
         "version_stamp",
+        "wire_corner45",
     }
 )
 # gen:divergences:gds:end

@@ -114,6 +114,7 @@ _TIME_DEPENDENT = frozenset(
         "text_freetype",
         "torus_wave",
         "version_stamp",
+        "wire_corner45",
     }
 )
 # gen:divergences:parity:end

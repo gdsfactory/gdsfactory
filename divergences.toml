@@ -278,3 +278,8 @@ reason = "its geometry is the live clock (datetime.now() to the second), so two 
 kind = "netlist"
 checks = ["netlist"]
 reason = "gdsfactory9 get_netlist errors"
+
+[cells.wire_corner45]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The acute tips are squared off and e1/e2 sit at the metal ends (gdsfactory #4954); v9.51 draws a parallelogram whose tips reach sqrt(2)*width past its ports"
