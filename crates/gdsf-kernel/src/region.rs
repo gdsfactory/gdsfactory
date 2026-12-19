@@ -676,7 +676,9 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
     }
     let mut parent: Vec<usize> = (0..n).collect();
     let mut joined_any = false;
-    let mut vertex_owner: std::collections::HashMap<Vec2, usize> = std::collections::HashMap::new();
+    let vertex_capacity: usize = polygons.iter().map(|polygon| polygon.outer.0.len()).sum();
+    let mut vertex_owner: std::collections::HashMap<Vec2, usize> =
+        std::collections::HashMap::with_capacity(vertex_capacity);
     for (index, polygon) in polygons.iter().enumerate() {
         for &point in polygon.outer.points() {
             if let Some(&other) = vertex_owner.get(&point) {
