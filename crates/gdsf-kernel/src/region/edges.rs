@@ -1472,11 +1472,72 @@ impl Region {
         self.single_layer_check(d, options, SingleLayerKind::Notch)
     }
 
+    fn point_on_region_boundary(region: &Region, point: Vec2) -> bool {
+        let px = i128::from(point.x);
+        let py = i128::from(point.y);
+        for polygon in region.each_merged() {
+            for contour in polygon.contours() {
+                let points = contour.points();
+                let count = points.len();
+                for index in 0..count {
+                    let a = points[index];
+                    let b = points[(index + 1) % count];
+                    let ax = i128::from(a.x);
+                    let ay = i128::from(a.y);
+                    let bx = i128::from(b.x);
+                    let by = i128::from(b.y);
+                    if (bx - ax) * (py - ay) - (by - ay) * (px - ax) != 0 {
+                        continue;
+                    }
+                    if (px - ax) * (px - bx) + (py - ay) * (py - by) <= 0 {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     fn overlap_segment_midpoint_inside_both(&self, other: &Region, e1: Edge, e2: Edge) -> bool {
+        let inside_both = |point: Vec2| -> bool {
+            self.point_in_region(point) == crate::geometry::PointLocation::Inside
+                && other.point_in_region(point) == crate::geometry::PointLocation::Inside
+        };
         let a0 = [e1.start.x as f64, e1.start.y as f64];
         let a1 = [e1.end.x as f64, e1.end.y as f64];
         let b0 = [e2.start.x as f64, e2.start.y as f64];
         let b1 = [e2.end.x as f64, e2.end.y as f64];
+        let da = [a1[0] - a0[0], a1[1] - a0[1]];
+        let db = [b1[0] - b0[0], b1[1] - b0[1]];
+        let len_a2 = da[0] * da[0] + da[1] * da[1];
+        let len_b2 = db[0] * db[0] + db[1] * db[1];
+        if len_a2 > 0.0 && len_b2 > 0.0 && (da[0] * db[1] - da[1] * db[0]).abs() < 1e-9 {
+            let t_b0 = ((b0[0] - a0[0]) * da[0] + (b0[1] - a0[1]) * da[1]) / len_a2;
+            let t_b1 = ((b1[0] - a0[0]) * da[0] + (b1[1] - a0[1]) * da[1]) / len_a2;
+            let overlap_lo = 0.0_f64.max(t_b0.min(t_b1));
+            let overlap_hi = 1.0_f64.min(t_b0.max(t_b1));
+            if overlap_lo <= overlap_hi {
+                let t_mid = (overlap_lo + overlap_hi) / 2.0;
+                let pa = [a0[0] + da[0] * t_mid, a0[1] + da[1] * t_mid];
+                let t_b = ((pa[0] - b0[0]) * db[0] + (pa[1] - b0[1]) * db[1]) / len_b2;
+                let tb = t_b.clamp(0.0, 1.0);
+                let pb = [b0[0] + db[0] * tb, b0[1] + db[1] * tb];
+                let pa_i = Vec2::new(pa[0].round() as Scalar, pa[1].round() as Scalar);
+                let pb_i = Vec2::new(pb[0].round() as Scalar, pb[1].round() as Scalar);
+                if Self::point_on_region_boundary(other, pa_i)
+                    || Self::point_on_region_boundary(self, pb_i)
+                {
+                    return false;
+                }
+                let mid = Vec2::new(
+                    ((pa[0] + pb[0]) / 2.0).round() as Scalar,
+                    ((pa[1] + pb[1]) / 2.0).round() as Scalar,
+                );
+                if inside_both(mid) {
+                    return true;
+                }
+            }
+        }
         let project = |p: [f64; 2], s0: [f64; 2], s1: [f64; 2]| -> ([f64; 2], f64) {
             let dx = s1[0] - s0[0];
             let dy = s1[1] - s0[1];
@@ -1509,13 +1570,18 @@ impl Region {
             if d2 > min_d2 + 1e-6 {
                 continue;
             }
+            let p_i = Vec2::new(p[0].round() as Scalar, p[1].round() as Scalar);
+            let q_i = Vec2::new(q[0].round() as Scalar, q[1].round() as Scalar);
+            if Self::point_on_region_boundary(other, p_i)
+                || Self::point_on_region_boundary(self, q_i)
+            {
+                return false;
+            }
             let mid = Vec2::new(
                 ((p[0] + q[0]) / 2.0).round() as Scalar,
                 ((p[1] + q[1]) / 2.0).round() as Scalar,
             );
-            if self.point_in_region(mid) != crate::geometry::PointLocation::Outside
-                && other.point_in_region(mid) != crate::geometry::PointLocation::Outside
-            {
+            if inside_both(mid) {
                 return true;
             }
         }
