@@ -1,7 +1,5 @@
 # Validate scalars, containers and arrays
 
-*Generated from [`notebooks/validate.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/validate.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 Use `typing.Annotated` to declare a unit and the conditions a number must satisfy. **`@gf.xsection`, `@gf.cell` and `@gf.materializer` check these conditions automatically.** No second decorator is needed.
 
 We'll define a waveguide profile, draw a straight section, then route a span with the same profile. Run the cells in order.

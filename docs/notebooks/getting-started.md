@@ -1,7 +1,5 @@
 # Getting started
 
-*Generated from [`notebooks/getting-started.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/getting-started.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 Build a straight optical waveguide with two ports, view it in the notebook, and
 export it to a GDS file.
 

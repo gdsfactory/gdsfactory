@@ -1,7 +1,5 @@
 # gdsfactory10 quickstart
 
-*Generated from [`notebooks/quickstart.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/quickstart.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 gdsfactory10 is a Python SDK for chip layouts. You author components in Python; the
 geometry lands in one shared Rust model and store, and every length is in
 **microns**.

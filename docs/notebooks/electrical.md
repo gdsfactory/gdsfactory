@@ -1,7 +1,5 @@
 # Single-layer electrical routing: polygons on spines
 
-*Generated from [`notebooks/electrical.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/electrical.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 The electrical polygon materializer reuses the same work-list spine passes, with the one addition that a pass **places polygons** instead of instances. A uniform run is an `extrude` sweep; a width change is a bounded, fixed-slope **real taper**, not the `gdsf.builtin.polygons` neck-to-narrowest hack.
 
 ```gdsf

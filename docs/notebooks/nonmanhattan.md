@@ -1,7 +1,5 @@
 # Non-Manhattan materialization
 
-*Generated from [`notebooks/nonmanhattan.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/nonmanhattan.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 The same work-list paradigm as `manhattan.ipynb`, but the corners are at arbitrary angles and the references are placed **off grid**: `bend(angle)` is an adapter, and every pass writes with `add_ref_off_grid` so a chain of joints rounds once, at the single flatten before staging.
 
 ```gdsf
