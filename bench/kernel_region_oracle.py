@@ -633,6 +633,25 @@ def check_geometry_fixtures(mismatches, known_partial):
         if kp_set != mp_set:
             mismatches.append(("smooth_curve", (d, len(kp_set), len(mp_set))))
 
+    # min_coherence flag and per-call merge options control corner joining.
+    for flag in (False, True):
+        ck = db.Region([db.Box(0, 0, 10, 10), db.Box(10, 10, 20, 20)])
+        cm = K.Region(
+            [
+                K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)]),
+                K.Polygon([(10, 10), (20, 10), (20, 20), (10, 20)]),
+            ]
+        )
+        ck.min_coherence = flag
+        cm.min_coherence = flag
+        if len(list(ck.merged().each_merged())) != cm.merged().count():
+            mismatches.append(("min_coherence_property", flag))
+        for call_flag in (False, True):
+            kopt = ck.merged(call_flag, 1)
+            mopt = cm.merged(call_flag, 1)
+            if len(list(kopt.each_merged())) != mopt.count():
+                mismatches.append(("merge_min_coherence_option", (flag, call_flag)))
+
     # Hole-bearing components touching at a point still join their outer
     # contours and keep both holes.
     da_k = db.Polygon(db.Box(0, 0, 10, 10))
