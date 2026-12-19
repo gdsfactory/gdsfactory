@@ -1901,6 +1901,35 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
     assert_eq!(out_port.position, [200, 0]);
     assert_eq!(out_port.angle, 0.0);
 
+    // A promoted port and a routed interface must inherit the aperture
+    // of the placed instance, including its magnification.
+    let mut magnified = module.clone();
+    magnified.body.instances[0].layout.as_mut().unwrap().strans = Some(gdsf_types::Strans {
+        mag: 2.0,
+        ..Default::default()
+    });
+    magnified.interface.ports[1].cross_section = gdsf_types::PortBinding::InheritFrom {
+        instance: "c1".into(),
+        port: "o2".into(),
+    };
+    let scaled = session
+        .compose_layout(&magnified, "scaled")
+        .unwrap()
+        .unwrap();
+    assert_eq!(scaled.ports.len(), 2);
+    for port in &scaled.ports {
+        assert_eq!(port.cross_section.primary().width(), 20);
+    }
+    assert_eq!(
+        scaled
+            .ports
+            .iter()
+            .find(|p| p.name == "out")
+            .unwrap()
+            .position,
+        [300, 0]
+    );
+
     // A literal is an assertion, not permission to silently substitute
     // whatever terminal happens to be first on the net.
     module.interface.ports[1].cross_section = gdsf_types::PortBinding::rectangle(1, 0, 0);

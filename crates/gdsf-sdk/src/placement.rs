@@ -7,7 +7,8 @@
 //! floating-point transform: rounding to the grid happens once, where a
 //! position leaves the builder (a port, the stored reference).
 
-use gdsf_types::{Bbox, Port, Strans};
+use crate::ComponentError;
+use gdsf_types::{Bbox, Port, Profile, Strans};
 
 /// A reference's transform: `p' = R(angle) · M(mirror) · p · mag + origin`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,6 +68,34 @@ pub fn on_grid(value: f64) -> i32 {
 #[must_use]
 pub fn is_on_grid(value: f64) -> bool {
     (value - value.round()).abs() < 1e-6
+}
+
+/// Scale the signed edges in the port frame. Reflection lives on the port,
+/// and the process rules (minimum radius and simplification) stay in DBU.
+pub(crate) fn magnify_aperture(profile: &mut Profile, mag: f64) -> Result<(), ComponentError> {
+    if mag == 1.0 {
+        return Ok(());
+    }
+    if !mag.is_finite() || mag <= 0.0 {
+        return Err(ComponentError::InvalidPortScale);
+    }
+    let edge = |value: i32| {
+        let scaled = (f64::from(value) * mag).round();
+        if scaled.abs() > f64::from(i32::MAX) {
+            return Err(ComponentError::InvalidPortScale);
+        }
+        Ok(scaled as i32)
+    };
+    let mut value = profile.value().clone();
+    for band in &mut value.bands {
+        band.min = edge(band.min)?;
+        band.max = edge(band.max)?;
+    }
+    if &value != profile.value() {
+        *profile = Profile::new(value, profile.label().to_owned(), None)
+            .map_err(|_| ComponentError::InvalidPortScale)?;
+    }
+    Ok(())
 }
 
 impl Placement {
@@ -253,12 +282,24 @@ impl Placement {
         }
     }
 
-    /// A port placed by this transform: its position on the grid, its angle
-    /// turned (and reflected) in `[0, 360)`, its name and profile kept. A
-    /// port that lands off the grid keeps its exact position (issue #29), so a parent joins it exactly; one that lands on the grid
-    /// is rounded, as before.
+    /// Place a port, retaining its exact position if it lands off grid.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the magnification or resulting aperture is invalid.
+    /// Use [`Self::try_port`] for a transform supplied by a caller or a file.
     #[must_use]
     pub fn port(&self, port: &Port) -> Port {
+        self.try_port(port).expect("valid placed port profile")
+    }
+
+    /// Place a port and scale its cross-section about its own centre.
+    ///
+    /// # Errors
+    ///
+    /// [`ComponentError::InvalidPortScale`] for a nonpositive or nonfinite
+    /// magnification or an aperture that does not fit the database grid.
+    pub fn try_port(&self, port: &Port) -> Result<Port, ComponentError> {
         let position = self.apply(port.exact_position());
         let angle = if self.mirror {
             self.angle - port.angle
@@ -267,13 +308,15 @@ impl Placement {
         };
         let snapped = [on_grid(position[0]), on_grid(position[1])];
         let on_grid = position.iter().all(|value| is_on_grid(*value));
-        Port {
+        let mut placed = Port {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle: normalized(angle),
             mirror: self.mirror ^ port.mirror,
             ..port.clone()
-        }
+        };
+        magnify_aperture(&mut placed.cross_section, self.mag)?;
+        Ok(placed)
     }
 
     /// `bbox` placed by this transform: the box of its four corners, each
@@ -407,6 +450,20 @@ mod tests {
         let noisy = Placement::translation([299.999_999_999_999_94, 0.0]);
         assert!(noisy.is_grid());
         assert_eq!(noisy.cleaned().origin, [300.0, 0.0]);
+    }
+
+    #[test]
+    fn invalid_aperture_scales_leave_the_binding_intact() {
+        let original = Profile::rectangle(1, 0, 1000);
+        // At 4e6 both edges fit in i32 but their difference does not.
+        for mag in [0.0, -1.0, f64::NAN, f64::INFINITY, 4e6, 5e6] {
+            let mut profile = original.clone();
+            assert_eq!(
+                magnify_aperture(&mut profile, mag),
+                Err(ComponentError::InvalidPortScale)
+            );
+            assert_eq!(profile, original);
+        }
     }
 
     #[test]

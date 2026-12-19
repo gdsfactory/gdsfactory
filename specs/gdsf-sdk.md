@@ -462,9 +462,15 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
 - **`Placement`** (`src/placement.rs`) is the transform: reflect about the x
   axis, turn `angle` degrees, scale by `mag`, translate by an unrounded
   `origin` in database units. It provides `compose`, `inverse`, `apply`, and
-  ports and bounds placed. Quarter turns are exact. `port` places a port
-  rounded to the grid (half away from zero), its angle kept in `[0, 360)`;
-  `dport` keeps the position unrounded in `Port::exact`. Placed
+  ports and bounds placed. Quarter turns are exact. A placed port retains
+  an off-grid position in `Port::exact` and its angle lies in `[0, 360)`.
+  Magnification scales each signed band edge in the port frame and rounds
+  it once, half away from zero. Reflection changes the frame. Core indices,
+  layers, domain, selection label, minimum radius and simplification rules
+  stay unchanged. A changed aperture drops its producer origin. This applies
+  to array elements and inherited circuit profiles as well. `try_port`
+  reports invalid scales and unrepresentable profiles as `InvalidPortScale`.
+  Placed
   bounds are the box of the four placed corners, each rounded to the grid,
   as KLayout rounds a transformed shape's vertices. `strans()` is `None` for
   a plain translation.
