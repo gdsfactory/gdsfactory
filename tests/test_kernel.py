@@ -75,6 +75,9 @@ def test_filters_selectors_and_transforms() -> None:
     assert moved_into.bbox().min == (3, -4)
     assert kernel.Region([box(0, 0, 10, 10)]).sized((2, 3)).area() == 224
     assert kernel.Region([box(0, 0, 10, 10)]).sized(0).area() == 100
+    assert kernel.Region([box(0, 0, 10, 10)]).sized((0, 2)).area() == 140
+    assert kernel.Region([box(0, 0, 10, 10)]).sized((0, -2)).area() == 60
+    assert kernel.Region([box(0, 0, 10, 10)]).sized((2, 0)).area() == 140
     assert kernel.Region([box(0, 0, 10, 10)]).sized((0, 0)).area() == 100
 
     count_region = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
