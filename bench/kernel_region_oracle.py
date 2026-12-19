@@ -310,6 +310,69 @@ def check_drc_fixtures(mismatches):
         ):
             mismatches.append(("axis_zero_l_shape", (dx, dy)))
 
+    # Corner selectors (angle/perimeter/area selectors) and rounded corners.
+    l_corner_pts = [(0, 0), (10, 0), (10, 5), (5, 5), (5, 10), (0, 10)]
+    lc_k = db.Region(db.Polygon([db.Point(x, y) for x, y in l_corner_pts]))
+    lc_m = K.Region([K.Polygon(l_corner_pts)])
+    for amin, amax in [(-180, 180), (0, 180), (-180, 0), (80, 100), (-100, -80)]:
+        for dim in (1, 2):
+            for incmin, incmax in [(True, True), (False, True), (True, False)]:
+                for inverse in (False, True):
+                    for absolute in (False, True):
+                        kr = lc_k.corners(
+                            amin, amax, dim, incmin, incmax, inverse, absolute
+                        )
+                        mr = lc_m.corners(
+                            amin, amax, dim, incmin, incmax, inverse, absolute
+                        )
+                        if (kr.count(), kr.area()) != (mr.count(), mr.area()):
+                            mismatches.append(
+                                (
+                                    "corners",
+                                    (
+                                        amin,
+                                        amax,
+                                        dim,
+                                        incmin,
+                                        incmax,
+                                        inverse,
+                                        absolute,
+                                    ),
+                                )
+                            )
+                        kd = lc_k.corners_dots(
+                            amin, amax, incmin, incmax, inverse, absolute
+                        )
+                        md = lc_m.corners_dots(
+                            amin, amax, incmin, incmax, inverse, absolute
+                        )
+                        if kd.count() != md.count():
+                            mismatches.append(("corners_dots", (amin, amax)))
+                        ke = lc_k.corners_edge_pairs(
+                            amin, amax, incmin, incmax, inverse, absolute
+                        )
+                        me = lc_m.corners_edge_pairs(
+                            amin, amax, incmin, incmax, inverse, absolute
+                        )
+                        if ke.count() != me.count():
+                            mismatches.append(("corners_edge_pairs", (amin, amax)))
+    for pts in [
+        [(0, 0), (100, 0), (100, 50), (0, 50)],
+        [(0, 0), (100, 0), (100, 50), (40, 50), (40, 100), (0, 100)],
+        [(0, 0), (80, 0), (50, 80)],
+    ]:
+        rk = db.Region(db.Polygon([db.Point(x, y) for x, y in pts]))
+        rm = K.Region([K.Polygon(pts)])
+        for rin, rout, n in [(0, 5, 8), (5, 10, 16), (2, 0, 8), (10, 10, 4)]:
+            kr = rk.rounded_corners(rin, rout, n)
+            mr = rm.rounded_corners(rin, rout, n)
+            if (kr.area(), kr.count(), kr.perimeter()) != (
+                mr.area(),
+                mr.count(),
+                mr.perimeter(),
+            ):
+                mismatches.append(("rounded_corners", (rin, rout, n)))
+
     # Incremental size_inside/outside distribute the target with ceiling
     # rounding per step, matching KLayout mode-0 corner quantization.
     zero_k, zero_m = boxes([(0, 0, 10, 10)])
