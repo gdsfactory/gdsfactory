@@ -280,6 +280,19 @@ def check_drc_fixtures(mismatches):
         if kp != mp:
             mismatches.append(("break_lshape", (vc, kp, mp)))
 
+    # Delaunay overloads: raw-mode output and midpoint refinement counts/area.
+    tri_kl = db.Region(db.Polygon([db.Point(0, 0), db.Point(100, 0), db.Point(0, 100)]))
+    tri_my = K.Region([K.Polygon([(0, 0), (100, 0), (0, 100)])])
+    for args in [(), (0,), (0, 0), (500, 1)]:
+        kd = tri_kl.delaunay(*args)
+        md = tri_my.delaunay(*args)
+        if (
+            kd.count() != md.count()
+            or kd.area() != md.area()
+            or kd.merged_semantics != md.merged_semantics
+        ):
+            mismatches.append(("delaunay_triangle", (args, kd.count(), md.count())))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])

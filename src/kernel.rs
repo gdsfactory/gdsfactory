@@ -3561,8 +3561,23 @@ impl PyRegion {
     }
 
     /// Constrained Delaunay triangulation.
-    fn delaunay(&self) -> Self {
-        Self(self.0.delaunay())
+    #[pyo3(signature = (*args))]
+    fn delaunay(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            0 => Ok(Self(self.0.delaunay())),
+            1 | 2 => {
+                let max_area = args.get_item(0)?.extract::<f64>()?;
+                let min_b = if args.len() == 2 {
+                    args.get_item(1)?.extract::<f64>()?
+                } else {
+                    1.0
+                };
+                Ok(Self(self.0.delaunay_refined(max_area, min_b)))
+            }
+            _ => Err(PyValueError::new_err(
+                "delaunay expects () or (max_area[, min_b])",
+            )),
+        }
     }
 
     /// Breaks polygons into smaller pieces in place.

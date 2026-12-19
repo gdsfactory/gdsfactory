@@ -297,6 +297,17 @@ def test_matrices_smoothing_breaking_and_drc_hull() -> None:
     l_shape = kernel.Region(
         [kernel.Polygon([(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)])]
     )
+    tri = kernel.Region([kernel.Polygon([(0, 0), (100, 0), (0, 100)])])
+    assert tri.delaunay().merged_semantics is False
+    refined = tri.delaunay(500, 1)
+    assert refined.merged_semantics is False
+    assert refined.count() == 16
+    assert refined.area() == 4992
+    square = kernel.Region([box(0, 0, 100, 100)])
+    square_refined = square.delaunay(100, 1)
+    assert square_refined.count() == 128
+    assert square_refined.area() == 9984
+
     l_shape.break_polygons(3, 0.0)
     assert l_shape.count() == 2
     assert sorted(p.area() for p in l_shape.each()) == [400, 500]

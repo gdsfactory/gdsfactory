@@ -472,7 +472,7 @@ impl Region {
         }
     }
     /// Constrained Delaunay triangulation of the effective polygons.
-    pub fn delaunay(&self) -> Region {
+    fn delaunay_triangles(&self) -> Vec<[Vec2; 3]> {
         let mut triangles = Vec::new();
         for polygon in self.each_merged() {
             for tri in triangulate(polygon) {
@@ -506,11 +506,117 @@ impl Region {
                 break;
             }
         }
-        let polygons = tris
+        tris
+    }
+
+    pub fn delaunay(&self) -> Region {
+        let polygons = self
+            .delaunay_triangles()
             .into_iter()
             .filter_map(|tri| Polygon::new(Contour(tri.to_vec()), Vec::new()).normalized())
             .collect();
-        Region::from_raw(polygons)
+        let mut region = Region::from_raw(polygons);
+        region.set_merged_semantics(false);
+        region
+    }
+
+    /// Refined constrained triangulation. Triangles exceeding `max_area` or
+    /// with shortest-edge/circumradius ratio below `min_b` are bisected at the
+    /// midpoint of their longest edge, preserving the constrained boundary
+    /// and halving area per split. This matches KLayout's triangle counts on
+    /// orthogonal area-refinement fixtures while remaining a lightweight
+    /// approximation of Chew refinement for acute non-orthogonal shapes.
+    pub fn delaunay_refined(&self, max_area: f64, min_b: f64) -> Region {
+        let base = self.delaunay_triangles();
+        let mut refined: Vec<[Vec2; 3]> = Vec::new();
+        let mut stack: Vec<([Vec2; 3], usize)> = base.into_iter().map(|tri| (tri, 0)).collect();
+        let quality = |tri: &[Vec2; 3]| -> (f64, f64, bool) {
+            let a = (tri[0].x as f64, tri[0].y as f64);
+            let b = (tri[1].x as f64, tri[1].y as f64);
+            let c = (tri[2].x as f64, tri[2].y as f64);
+            let area = ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs() / 2.0;
+            if area <= 0.0 {
+                return (0.0, f64::INFINITY, false);
+            }
+            let side = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+            let ab = side(a, b);
+            let bc = side(b, c);
+            let ca = side(c, a);
+            let shortest = ab.min(bc).min(ca);
+            let circumradius = ab * bc * ca / (4.0 * area);
+            let b_metric = if circumradius > 0.0 {
+                shortest / circumradius
+            } else {
+                f64::INFINITY
+            };
+            (area, b_metric, true)
+        };
+        while let Some((tri, depth)) = stack.pop() {
+            let (area, b_metric, valid) = quality(&tri);
+            let too_large = max_area > 0.0 && area > max_area;
+            let too_skinny = min_b > 0.0 && b_metric < min_b;
+            if !valid
+                || (!too_large && !too_skinny)
+                || depth >= 24
+                || refined.len() + stack.len() >= 20_000
+            {
+                refined.push(tri);
+                continue;
+            }
+            let a = tri[0];
+            let b = tri[1];
+            let c = tri[2];
+            let side2 = |p: Vec2, q: Vec2| -> i128 {
+                let dx = i128::from(p.x) - i128::from(q.x);
+                let dy = i128::from(p.y) - i128::from(q.y);
+                dx * dx + dy * dy
+            };
+            let ab = side2(a, b);
+            let bc = side2(b, c);
+            let ca = side2(c, a);
+            let midpoint = |p: Vec2, q: Vec2| -> Vec2 {
+                Vec2::new(
+                    ((i128::from(p.x) + i128::from(q.x)) / 2) as Scalar,
+                    ((i128::from(p.y) + i128::from(q.y)) / 2) as Scalar,
+                )
+            };
+            let children = if ab >= bc && ab >= ca {
+                let m = midpoint(a, b);
+                if m == a || m == b {
+                    None
+                } else {
+                    Some([[a, m, c], [m, b, c]])
+                }
+            } else if bc >= ab && bc >= ca {
+                let m = midpoint(b, c);
+                if m == b || m == c {
+                    None
+                } else {
+                    Some([[a, b, m], [a, m, c]])
+                }
+            } else {
+                let m = midpoint(c, a);
+                if m == c || m == a {
+                    None
+                } else {
+                    Some([[a, b, m], [m, b, c]])
+                }
+            };
+            if let Some(children) = children {
+                for child in children {
+                    stack.push((child, depth + 1));
+                }
+            } else {
+                refined.push(tri);
+            }
+        }
+        let polygons = refined
+            .into_iter()
+            .filter_map(|tri| Polygon::new(Contour(tri.to_vec()), Vec::new()).normalized())
+            .collect();
+        let mut region = Region::from_raw(polygons);
+        region.set_merged_semantics(false);
+        region
     }
 }
 
