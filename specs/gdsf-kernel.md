@@ -327,3 +327,5 @@ Incremental `size_inside`/`sized_inside`/`size_outside`/`sized_outside` distribu
 A zero sizing delta (`size(0)`, `sized(0)`, `sized((0,0))`) is a no-op, including intermediate zero steps in incremental sizing.
 
 One-axis sizing (`sized((0, dy))`/`sized((dx, 0))`) uses a Minkowski sum with the axis segment for positive growth and shifted-line erosion for negative shrinkage, matching KLayout on box/triangle/L fixtures while concave reflex corners remain approximate.
+
+Python mutating `clear()` and `assign()` return the same region instance, and `not_with()` returns a fresh merged copy while modifying the receiver, matching KLayout.

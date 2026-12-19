@@ -80,6 +80,15 @@ def test_filters_selectors_and_transforms() -> None:
     assert kernel.Region([box(0, 0, 10, 10)]).sized((2, 0)).area() == 140
     assert kernel.Region([box(0, 0, 10, 10)]).sized((0, 0)).area() == 100
 
+    chain = kernel.Region([box(0, 0, 10, 10)])
+    assert chain.clear() is chain and chain.count() == 0
+    chain.insert(box(0, 0, 10, 10))
+    target = kernel.Region([box(0, 0, 5, 5)])
+    assert chain.assign(target) is chain and chain.area() == 25
+    chain = kernel.Region([box(0, 0, 10, 10)])
+    result = chain.not_with(target)
+    assert result.area() == 75 and chain.area() == 75 and result is not chain
+
     count_region = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
     assert count_region.size() == 2
     assert count_region.size(2) is count_region

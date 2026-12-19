@@ -1863,8 +1863,9 @@ impl PyRegion {
         self.0.join_with(&other.0);
     }
 
-    fn clear(&mut self) {
-        self.0.clear();
+    fn clear<'py>(mut slf: PyRefMut<'py, Self>) -> PyRefMut<'py, Self> {
+        slf.0.clear();
+        slf
     }
 
     /// The raw polygons (`each()` in KLayout).
@@ -3689,14 +3690,14 @@ impl PyRegion {
         slf
     }
     #[pyo3(signature = (other, property_constraint=None))]
-    fn not_with<'py>(
-        mut slf: PyRefMut<'py, Self>,
+    fn not_with(
+        &mut self,
         other: &PyRegion,
         property_constraint: Option<&Bound<'_, PyAny>>,
-    ) -> PyRefMut<'py, Self> {
+    ) -> Self {
         let _ = property_constraint;
-        slf.0.not_with(&other.0);
-        slf
+        self.0.not_with(&other.0);
+        Self(self.0.clone())
     }
     fn xor_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
         slf.0.xor_with(&other.0);
@@ -3736,8 +3737,9 @@ impl PyRegion {
             Self(self.0.difference(&other.0)),
         )
     }
-    fn assign(&mut self, other: &PyRegion) {
-        *self = other.clone();
+    fn assign<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0 = other.0.clone();
+        slf
     }
     fn create(&self) {}
     fn destroy(&self) {}

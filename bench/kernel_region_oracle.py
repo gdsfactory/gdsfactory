@@ -343,6 +343,19 @@ def check_drc_fixtures(mismatches):
             if (kres.area(), kres.count()) != (mres.area(), mres.count()):
                 mismatches.append(("size_inside_steps", (steps, mode)))
 
+    # Mutating clear/assign return self; not_with returns a new copy while
+    # modifying the receiver.
+    ck, cm = boxes([(0, 0, 10, 10)])
+    ok_reg, om_reg = boxes([(0, 0, 5, 5)])
+    if ck.assign(ok_reg) is not ck:
+        mismatches.append(("assign_identity_kl", 0))
+    if cm.assign(om_reg) is not cm:
+        mismatches.append(("assign_identity_my", 0))
+    if ck.clear() is not ck:
+        mismatches.append(("clear_identity_kl", 0))
+    if cm.clear() is not cm:
+        mismatches.append(("clear_identity_my", 0))
+
     # Deprecated size() overload returns the raw polygon count while size(d)
     # sizes in place.
     size_k, size_m = boxes([(0, 0, 10, 10), (20, 0, 30, 10)])
