@@ -50,6 +50,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `straight_heater_doped_strip` | Model | gds, parity | gdsfactory9 pairs transition sections by name, gdsfactory10's cross-sections keep bands only and pair by layer, so gdsfactory10 draws the doped heater bands across the taper where gdsfactory9 drops them |
 | `switch_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `text_freetype` | Model | gds, parity | licensing: the default font is a public-domain OCR-A, not gdsfactory9's proprietary Monotype OCR-A, so the glyphs differ |
+| `wire_corner45` | Model | gds, parity | The acute tips are squared off and e1/e2 sit at the metal ends (gdsfactory #4954); v9.51 draws a parallelogram whose tips reach sqrt(2)*width past its ports |
 | `add_fiber_array_optical_south_electrical_north` | Netlist | netlist, parity | gdsfactory9 get_netlist errors; its route_bundle also collides and marks error paths, which gdsfactory10's router does not |
 | `array_polar` | Netlist | gds, netlist, parity | gdsfactory9 ports seem wrong; gdsfactory9 also snaps each all-angle item's origin, gdsfactory10 bakes the items once from their exact placement (under 1 nm, issue #29) |
 | `inductor` | Netlist | netlist | gdsfactory9 invents 2 nets from stacked rectangles whose ports share a centre; nothing connects them, so gdsfactory10's empty netlist is correct ([more](recorded-nets.md)) |
@@ -64,4 +65,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-47 cells: 11 rounding, 1 labels, 22 model, 9 netlist, 4 uncomparable.
+48 cells: 11 rounding, 1 labels, 23 model, 9 netlist, 4 uncomparable.
