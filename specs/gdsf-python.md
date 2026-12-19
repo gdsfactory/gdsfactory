@@ -661,7 +661,9 @@ raise `ValueError`; selection names are not Boolean operations.
 ### Path (Python)
 
 `gf.path.Path` is a polyline with `points` (an `(N, 2)` float64 array),
-`start_angle`, `end_angle`, `append`, `length()` and `copy()` — gdsfactory10's stand-in
+`start_angle`, `end_angle`, `append`, `length()`, `copy()` and `plot()` (a
+matplotlib line plot of the points, importing matplotlib lazily) —
+gdsfactory10's stand-in
 for gdsfactory9's kfactory `UMGeometricObject`. Equality compares the exact
 points and both endpoint angles; hashing uses the rounded points, so distinct
 paths can have the same hash. Do not mutate a path while using it as a key.
