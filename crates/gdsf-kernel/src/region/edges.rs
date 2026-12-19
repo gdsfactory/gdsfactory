@@ -1600,11 +1600,17 @@ impl Region {
                             }
                         }
                         TwoLayerKind::Overlap => {
-                            if distance > 0.0
-                                && !self
+                            if distance > 0.0 {
+                                let self_polys = self.each_merged();
+                                let other_polys = other.each_merged();
+                                if self_polys.get(e1.polygon) == other_polys.get(e2.polygon) {
+                                    continue;
+                                }
+                                if !self
                                     .overlap_segment_midpoint_inside_both(other, e1.edge, e2.edge)
-                            {
-                                continue;
+                                {
+                                    continue;
+                                }
                             }
                         }
                     }
