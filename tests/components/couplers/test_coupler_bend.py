@@ -40,6 +40,18 @@ def test_component_function_keeps_its_direct_call() -> None:
     )
 
 
+def test_parallel_bus_respects_the_radius_override() -> None:
+    # The offset of the 10 um Euler quarter turn still has a local
+    # radius below 8.5 um. The separate 10 um escape bend is allowed.
+    xs = gf.cross_section.strip(radius_min=8.5)
+    with pytest.raises(ValueError, match="min_bend_radius"):
+        gf.c.coupler_bend(bend=gf.c.bend_euler_all_angle, cross_section_outer=xs)
+    relaxed = partial(gf.c.bend_euler_all_angle, allow_min_radius_violation=True)
+    c = gf.c.coupler_bend(bend=relaxed, cross_section_outer=xs)
+    assert c["o3"].width == xs.width
+    assert len(c.get_netlist()["nets"]) == 1
+
+
 def test_coupler_bend_rejects_invalid_geometry() -> None:
     euler = gf.c.bend_euler_all_angle
     with pytest.raises(ValueError, match="coverage"):
@@ -50,10 +62,6 @@ def test_coupler_bend_rejects_invalid_geometry() -> None:
         gf.c.coupler_bend(bend=partial(gf.c.bend_topic_all_angle, npoints=10))
     with pytest.raises(ValueError, match="with_arc_floorplan"):
         gf.c.coupler_bend(bend=partial(euler, with_arc_floorplan=False))
-    with pytest.raises(ValueError, match="min_bend_radius"):
-        gf.c.coupler_bend(
-            bend=euler, cross_section_outer=gf.cross_section.strip(radius_min=8.5)
-        )
     with pytest.raises(ValueError, match="closes on the database grid"):
         gf.c.coupler_bend(bend=euler, coupler_gap=0.0001)
     with pytest.raises(ValueError, match="too small"):
