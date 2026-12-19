@@ -677,6 +677,19 @@ def check_drc_fixtures(mismatches):
                     )
                 )
 
+    # Identical overlapping polygons from separate regions are shielded;
+    # unshielded output still reports the opposite-side pairs.
+    id_k1 = db.Region(db.Box(0, 0, 10, 10))
+    id_k2 = db.Region(db.Box(0, 0, 10, 10))
+    id_m1 = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])])
+    id_m2 = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])])
+    for shielded in (True, False):
+        if (
+            id_k1.overlap_check(id_k2, 20, shielded=shielded).count()
+            != id_m1.overlap_check(id_m2, 20, shielded=shielded).count()
+        ):
+            mismatches.append(("overlap_identical", shielded))
+
     # Nested triangular polygons are shielded when the closest-point segment
     # midpoint is not in both regions.
     tri_outer_k, tri_outer_m = (
