@@ -2756,16 +2756,21 @@ impl PyRegion {
         PyPropertyConstraint::DifferentPropertiesConstraintDrop;
 
     /// Moves the region in place and returns it.
-    #[pyo3(name = "move", signature = (dx=0, dy=0))]
-    fn move_<'py>(mut slf: PyRefMut<'py, Self>, dx: Scalar, dy: Scalar) -> PyRefMut<'py, Self> {
+    #[pyo3(name = "move", signature = (*args))]
+    fn move_<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        args: &Bound<'_, PyTuple>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let (dx, dy) = parse_translation_args(args)?;
         slf.0.move_by(dx, dy);
-        slf
+        Ok(slf)
     }
 
     /// Returns a translated copy.
-    #[pyo3(signature = (dx=0, dy=0))]
-    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
-        Self(self.0.moved_by(dx, dy))
+    #[pyo3(signature = (*args))]
+    fn moved(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let (dx, dy) = parse_translation_args(args)?;
+        Ok(Self(self.0.moved_by(dx, dy)))
     }
 
     /// Snaps to the grid in place and returns the region.
@@ -3372,16 +3377,16 @@ impl PyRegion {
     fn rasterize(&self, args: &Bound<'_, PyTuple>) -> PyResult<Vec<Vec<f64>>> {
         match args.len() {
             4 => {
-                let origin = args.get_item(0)?.extract::<(Scalar, Scalar)>()?;
-                let size = args.get_item(1)?.extract::<(f64, f64)>()?;
+                let origin = parse_scalar_vector(args.get_item(0)?.as_any())?;
+                let size = parse_float_pair(args.get_item(1)?.as_any())?;
                 let nx = args.get_item(2)?.extract::<usize>()?;
                 let ny = args.get_item(3)?.extract::<usize>()?;
                 Ok(self.0.rasterize(point(origin), size, nx, ny))
             }
             5 => {
-                let origin = args.get_item(0)?.extract::<(Scalar, Scalar)>()?;
-                let distance = args.get_item(1)?.extract::<(f64, f64)>()?;
-                let size = args.get_item(2)?.extract::<(f64, f64)>()?;
+                let origin = parse_scalar_vector(args.get_item(0)?.as_any())?;
+                let distance = parse_float_pair(args.get_item(1)?.as_any())?;
+                let size = parse_float_pair(args.get_item(2)?.as_any())?;
                 let nx = args.get_item(3)?.extract::<usize>()?;
                 let ny = args.get_item(4)?.extract::<usize>()?;
                 Ok(self
@@ -3992,6 +3997,46 @@ fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
     ))
 }
 
+fn parse_int_vector(value: &Bound<'_, PyAny>) -> PyResult<(i128, i128)> {
+    if let Ok((x, y)) = value.extract::<(i128, i128)>() {
+        return Ok((x, y));
+    }
+    if let Ok(values) = value.extract::<Vec<i128>>() {
+        if values.len() == 2 {
+            return Ok((values[0], values[1]));
+        }
+    }
+    let x = value.getattr("x")?.extract::<i128>()?;
+    let y = value.getattr("y")?.extract::<i128>()?;
+    Ok((x, y))
+}
+
+fn parse_scalar_vector(value: &Bound<'_, PyAny>) -> PyResult<(Scalar, Scalar)> {
+    let (x, y) = parse_int_vector(value)?;
+    Ok((to_scalar(x)?, to_scalar(y)?))
+}
+
+fn parse_float_pair(value: &Bound<'_, PyAny>) -> PyResult<(f64, f64)> {
+    if let Ok((x, y)) = value.extract::<(f64, f64)>() {
+        return Ok((x, y));
+    }
+    let x = value.getattr("x")?.extract::<f64>()?;
+    let y = value.getattr("y")?.extract::<f64>()?;
+    Ok((x, y))
+}
+
+fn parse_translation_args(args: &Bound<'_, PyTuple>) -> PyResult<(Scalar, Scalar)> {
+    match args.len() {
+        0 => Ok((0, 0)),
+        1 => parse_scalar_vector(args.get_item(0)?.as_any()),
+        2 => Ok((
+            to_scalar(args.get_item(0)?.extract::<i128>()?)?,
+            to_scalar(args.get_item(1)?.extract::<i128>()?)?,
+        )),
+        _ => Err(PyValueError::new_err("expected (), (vector,) or (dx, dy)")),
+    }
+}
+
 fn parse_merge_args(args: &Bound<'_, PyTuple>) -> PyResult<usize> {
     match args.len() {
         0 => Ok(1),
@@ -4023,21 +4068,31 @@ fn parse_inside_args(
     args: &Bound<'_, PyTuple>,
     offset: usize,
 ) -> PyResult<(Scalar, Scalar, usize, u32)> {
-    // args after the region: (d, steps[, mode]) or (dx, dy, steps, mode)
+    // args after the region: (d, steps[, mode]), (vector, steps[, mode]) or
+    // (dx, dy, steps, mode)
     let n = args.len() - offset;
+    let size_pair = |item: &Bound<'_, PyAny>| -> PyResult<(Scalar, Scalar)> {
+        if let Ok(d) = item.extract::<i128>() {
+            let d = to_scalar(d)?;
+            Ok((d, d))
+        } else {
+            parse_scalar_vector(item.as_any())
+        }
+    };
     match n {
-        2 => Ok((
-            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
-            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
-            args.get_item(offset + 1)?.extract::<usize>()?,
-            2,
-        )),
-        3 => Ok((
-            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
-            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
-            args.get_item(offset + 1)?.extract::<usize>()?,
-            args.get_item(offset + 2)?.extract::<u32>()?,
-        )),
+        2 => {
+            let (dx, dy) = size_pair(&args.get_item(offset)?)?;
+            Ok((dx, dy, args.get_item(offset + 1)?.extract::<usize>()?, 2))
+        }
+        3 => {
+            let (dx, dy) = size_pair(&args.get_item(offset)?)?;
+            Ok((
+                dx,
+                dy,
+                args.get_item(offset + 1)?.extract::<usize>()?,
+                args.get_item(offset + 2)?.extract::<u32>()?,
+            ))
+        }
         4 => Ok((
             to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
             to_scalar(args.get_item(offset + 1)?.extract::<i128>()?)?,
@@ -4045,7 +4100,7 @@ fn parse_inside_args(
             args.get_item(offset + 3)?.extract::<u32>()?,
         )),
         _ => Err(PyValueError::new_err(
-            "expected (inside, d, steps[, mode]) or (inside, dx, dy, steps, mode)",
+            "expected (inside, d|vector, steps[, mode]) or (inside, dx, dy, steps, mode)",
         )),
     }
 }
@@ -4053,13 +4108,25 @@ fn parse_inside_args(
 fn parse_size_args(args: &Bound<'_, PyTuple>) -> PyResult<(Scalar, Scalar, u32)> {
     match args.len() {
         1 => {
-            let d = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
-            Ok((d, d, 2))
+            let item = args.get_item(0)?;
+            if let Ok(d) = item.extract::<i128>() {
+                let d = to_scalar(d)?;
+                Ok((d, d, 2))
+            } else {
+                let (dx, dy) = parse_scalar_vector(item.as_any())?;
+                Ok((dx, dy, 2))
+            }
         }
         2 => {
-            let d = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
+            let first = args.get_item(0)?;
             let mode = args.get_item(1)?.extract::<u32>()?;
-            Ok((d, d, mode))
+            if let Ok(d) = first.extract::<i128>() {
+                let d = to_scalar(d)?;
+                Ok((d, d, mode))
+            } else {
+                let (dx, dy) = parse_scalar_vector(first.as_any())?;
+                Ok((dx, dy, mode))
+            }
         }
         3 => Ok((
             to_scalar(args.get_item(0)?.extract::<i128>()?)?,
@@ -4067,7 +4134,7 @@ fn parse_size_args(args: &Bound<'_, PyTuple>) -> PyResult<(Scalar, Scalar, u32)>
             args.get_item(2)?.extract::<u32>()?,
         )),
         _ => Err(PyValueError::new_err(
-            "expected (d[, mode]) or (dx, dy, mode)",
+            "expected (d[, mode]) or (vector[, mode]) or (dx, dy, mode)",
         )),
     }
 }

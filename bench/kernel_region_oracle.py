@@ -266,6 +266,28 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"negative_separation_{name}", (kp.count(), mp.count())))
 
+    # Vector overloads accept tuples/lists or objects exposing x/y (including
+    # KLayout's own db.Vector/db.Point instances).
+    box_k, box_m = boxes([(0, 0, 10, 10)])
+    vk = box_k.moved(db.Vector(3, -4))
+    vm = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]).moved(
+        db.Vector(3, -4)
+    )
+    if len(list(vk.each_merged())) != len(list(vm.each_merged())):
+        mismatches.append(("vector_moved", 0))
+    sk = box_k.sized(db.Vector(2, 3))
+    sm = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]).sized(
+        db.Vector(2, 3)
+    )
+    if sk.area() != sm.area() or sk.perimeter() != sm.perimeter():
+        mismatches.append(("vector_sized", (sk.area(), sm.area())))
+    rk = box_k.rasterize(db.Point(0, 0), db.Vector(4, 4), 3, 3)
+    rm = K.Region([K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]).rasterize(
+        db.Point(0, 0), db.Vector(4, 4), 3, 3
+    )
+    if rk != rm:
+        mismatches.append(("vector_rasterize", 0))
+
     # KLayout positional option order including property_constraint and
     # zero_distance_mode for single- and two-layer checks.
     center_k, center_m = boxes([(0, 0, 100, 100)])

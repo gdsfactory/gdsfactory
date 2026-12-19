@@ -55,6 +55,18 @@ def test_filters_selectors_and_transforms() -> None:
     assert isinstance(region.not_(region, pc), kernel.Region)
     assert isinstance(region.andnot(region, pc), list)
     assert split_yes.count() == 1 and split_no.count() == 1
+    moved_tuple = kernel.Region([box(0, 0, 10, 10)]).moved((3, -4))
+    assert moved_tuple.bbox().min == (3, -4)
+    moved_list = kernel.Region([box(0, 0, 10, 10)]).moved([3, -4])
+    assert moved_list.bbox().min == (3, -4)
+    moved_into = kernel.Region([box(0, 0, 10, 10)])
+    moved_into.move((3, -4))
+    assert moved_into.bbox().min == (3, -4)
+    assert kernel.Region([box(0, 0, 10, 10)]).sized((2, 3)).area() == 224
+    sized_into = kernel.Region([box(0, 0, 10, 10)])
+    sized_into.size((2, 3))
+    assert sized_into.area() == kernel.Region([box(0, 0, 10, 10)]).sized((2, 3)).area()
+
     corner_touch = kernel.Region([box(0, 0, 10, 10), box(10, 10, 20, 20)]).merged()
     assert corner_touch.count() == 1
     assert corner_touch.area() == 200
