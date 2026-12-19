@@ -2351,6 +2351,13 @@ its own, so they are dropped with a `GdsfDivergenceWarning`.
 
 ### Layout utilities (Python)
 
+`labels.write_test_manifest` writes one CSV row per `kfnetlist` instance.
+The bounding box centre and the JSON `ports` map use the parent layout's
+micron coordinates. Each entry carries the placed port's centre, width
+in microns, orientation in degrees, type and cross-section name. An array
+uses one-based `name_row_column` keys to distinguish repeated port names.
+A row without a reference has blank coordinates and an empty port map.
+
 `gf.grid(components, spacing, shape, align_x, align_y, rotation, mirror,
 flex)` places as kfactory's `grid`/`flexgrid` that gdsfactory 9.51 calls: each
 child is rotated and mirrored, then aligned (`origin`, `xmin`, `x`, `xmax`,
