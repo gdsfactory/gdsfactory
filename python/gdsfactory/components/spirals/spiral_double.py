@@ -12,16 +12,16 @@ def _spiral_archimedean(
     number_of_loops: float = 3.0,
     npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    inner_bend: gt.ComponentSpecOrComponent | None = None,
+    straight_length: float | None = None,
 ) -> gf.Component:
-    """Sweep a spiral arm, fitting parallel turns when given the central bend."""
+    """Sweep an Archimedean arm, or parallel turns with a given straight run."""
     return cf._spiral_archimedean(
         min_bend_radius=min_bend_radius,
         separation=separation,
         number_of_loops=number_of_loops,
         npoints=npoints,
         cross_section=cross_section,
-        inner_bend=inner_bend,
+        straight_length=straight_length,
     )
 
 

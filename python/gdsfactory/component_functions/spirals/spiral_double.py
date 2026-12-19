@@ -50,21 +50,15 @@ def _arm_size(
 
 
 def _winding(
-    bend: gf.Component,
-    xs: gf.CrossSection,
-    separation: float,
+    span: float,
+    run: float,
+    pitch: float,
     loops: float,
     npoints: int,
 ) -> np.ndarray:
     """Interleave parallel half-turns around the centre bends."""
-    if separation <= xs.width:
-        raise ValueError("spiral separation must exceed the core width")
     if loops <= 0 or npoints < 2:
         raise ValueError("a spiral needs positive loops and at least two points")
-    # Between two equal-angle tangents the normal spacing is the difference
-    # of their distances. Allow one dbu per facing edge for grid rounding.
-    pitch = separation + 2 * bend.kcl.dbu
-    span, run = _arm_size(bend, xs, pitch)
     halves = 2 * loops
     full = int(halves)
     tail = (halves - full) * np.pi
@@ -103,20 +97,18 @@ def _spiral_archimedean(
     number_of_loops: float = 3.0,
     npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    inner_bend: gt.ComponentSpecOrComponent | None = None,
+    straight_length: float | None = None,
 ) -> gf.Component:
-    """Sweep a spiral arm, fitting parallel turns when given the central bend."""
+    """Sweep an Archimedean arm, or parallel turns with a given straight run."""
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("_spiral_archimedean")
-    if inner_bend is not None:
-        bend = gf.get_component(
-            inner_bend,
-            radius=min_bend_radius / 2,
-            angle=180.0,
-            cross_section=cross_section,
+    if straight_length is not None:
+        path = _winding(
+            min_bend_radius, straight_length, separation, number_of_loops, npoints
         )
-        path = _winding(bend, cross_section, separation, number_of_loops, npoints)
-        geometry.sweep(c, path, cross_section, 0, -360 * number_of_loops)
+        # sweep walks the points in Python. Convert the array once instead
+        # of unpacking NumPy scalars in every offset calculation.
+        geometry.sweep(c, path.tolist(), cross_section, 0, -360 * number_of_loops)
         return c
     theta = np.linspace(0, number_of_loops * 2 * np.pi, int(npoints))
     radius = separation / np.pi * theta + min_bend_radius
@@ -154,19 +146,25 @@ def spiral_double(
         rounding. The result is flat.
     """
     cross_section = gf.get_cross_section(cross_section)
+    if separation <= cross_section.width:
+        raise ValueError("spiral separation must exceed the core width")
     c = gf.Component("spiral_double")
     bend_component = gf.get_component(
         bend, radius=min_bend_radius / 2, angle=180.0, cross_section=cross_section
     )
     bend1 = c << bend_component
     bend2 = (c << bend_component).connect("o2", bend1["o1"], mirror=True)
+    # Leave one database unit per facing edge for grid rounding. The arm
+    # depends on just the span and run, so it can be shared between bends.
+    pitch = separation + 2 * bend_component.kcl.dbu
+    span, run = _arm_size(bend_component, cross_section, pitch)
     spiral = gf.get_cell(_spiral_archimedean)(
-        min_bend_radius=min_bend_radius,
-        separation=separation,
+        min_bend_radius=span,
+        separation=pitch,
         number_of_loops=number_of_loops,
         npoints=npoints,
         cross_section=cross_section,
-        inner_bend=bend,
+        straight_length=run,
     )
     spiral1 = c << spiral
     spiral2 = (c << spiral).mirror()
