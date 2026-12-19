@@ -73,6 +73,14 @@ def test_add_pads_top_routes_above_the_heater(fanout_length: float | None) -> No
     assert fanout.bounds[1] >= device.ymax
 
 
+@pytest.mark.parametrize("add_pads", [gf.routing.add_pads_bot, gf.routing.add_pads_top])
+def test_no_electrical_contacts(
+    add_pads: collections.abc.Callable[..., gf.Component],
+) -> None:
+    with pytest.raises(ValueError, match="did not match any ports"):
+        add_pads(gf.c.straight())
+
+
 def test_add_pads_top_selects_before_reflection() -> None:
     device = gf.c.straight_heater_metal()
     c = gf.routing.add_pads_top(
