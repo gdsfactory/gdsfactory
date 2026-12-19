@@ -1576,11 +1576,11 @@ def topic(
         raise ValueError("The bend's total angle should be larger than 1e-6.")
     if p < 1e-4:
         path = arc(radius=radius, angle=angle, npoints=npoints)
-        path.end_angle = angle
+        path.end_angle = angle % 360
         path.info["Rmin"] = radius
         return path
 
-    theta_t = np.radians(angle)
+    theta_t = np.radians(abs(angle))
     theta_p = p * theta_t
 
     def constraint(Rc: float) -> float:
@@ -1614,9 +1614,12 @@ def topic(
             np.concatenate([y_top, y_arc, y_top_prime]),
         )
     )
+    if angle < 0:
+        # A negative angle mirrors the path about the x axis, as in euler.
+        points[:, 1] *= -1
     path = Path()
     path.points = points
-    path.end_angle = angle
+    path.end_angle = angle % 360
     path.info["Rmin"] = Rc
     return path
 
