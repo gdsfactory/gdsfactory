@@ -295,7 +295,7 @@ fn shortened(name: &str, limit: usize) -> String {
 /// boundary: a generated name is ASCII by then, but a project prefix (and so a
 /// collision suffix on it) is only whoever wrote it.
 fn truncated(name: &str, limit: usize) -> &str {
-    let mut keep = limit;
+    let mut keep = limit.min(name.len());
     while !name.is_char_boundary(keep) {
         keep -= 1;
     }
