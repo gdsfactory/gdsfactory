@@ -194,6 +194,9 @@ sweep reports.
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
+- `spiral_racetrack_fixed_length` starts its length search at the shortest
+  sampled inner S-bend that meets the S-bend profile's `radius_min`. The
+  length probes and the final spiral use that profile and validate the bends.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
