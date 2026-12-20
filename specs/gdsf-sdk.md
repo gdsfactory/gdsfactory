@@ -588,9 +588,10 @@ because gdsfactory justifies the already-quantized glyph components.
 
 ### Flatten
 
-`Component::flatten_with(resolve, merge)` bakes each referenced child's
-geometry in, recursively, and drops the references, keeping the component's
-`dependencies`;
+`Component::flatten_with(resolve, merge)` recursively bakes each live
+reference and drops the references, keeping the component's `dependencies`.
+It skips tombstones before looking up elements because another reference
+can now occupy a removed reference's element index.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
 baked boundaries per layer, so a flattened cell is the region
 a GDS reader sees; the default is `merge = false`, which keeps the separate

@@ -2933,7 +2933,9 @@ impl Component {
             }
         }
         let placed = std::mem::take(&mut self.placed);
-        for reference in &placed {
+        // An absorbed or removed handle keeps its slot, but its old
+        // element index may now belong to a different child.
+        for reference in placed.iter().filter(|reference| !reference.removed) {
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
@@ -4346,6 +4348,22 @@ mod tests {
             .filter(|element| matches!(element, Element::Boundary(_)))
             .count();
         assert_eq!(boundaries, 6);
+    }
+
+    #[test]
+    fn flatten_does_not_repeat_a_live_sibling_at_a_removed_array() {
+        let mut child = Component::new("tile");
+        child.add_rectangle((1, 0), [0, 0], [10, 10]);
+        let mut parent = Component::new("parent");
+        let array = parent.add_ref_array(&child, [0, 0], 0.0, false, 1.0, 3, 2, 20.0, 15.0);
+        parent.add_ref(&child, [100, 0], 0.0, false, 1.0);
+        parent.remove_instance(array).unwrap();
+
+        parent
+            .flatten_with(&mut |_| Ok(child.to_cell()), false)
+            .unwrap();
+        assert_eq!(parent.element_count(), 1);
+        assert_eq!(parent.bbox().min, [100, 0]);
     }
 
     #[test]
