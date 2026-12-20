@@ -2188,7 +2188,9 @@ route without a unique grating match raises `ValueError`. This corrects
 gdsfactory9's list-order pairing in optical arrays, including
 `grating_coupler_tree`. On the default tree, the symbol and layout both
 label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
-Electrical fanout retains its positional pairing.
+Electrical pad rows use the same endpoint matching. The router takes the
+placed device instance so the routes and the unselected ports link to its
+terminals in the parent circuit.
 Built-in component cells import `gdsfactory.routing` as
 `import gdsfactory.routing as routing` so their factory fingerprints include
 the routing submodules whose symbols they call.
