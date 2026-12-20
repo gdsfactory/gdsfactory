@@ -413,6 +413,27 @@ class Path:
         self.points = self.centerpoint_offset_curve(self.points, offset)
         return self
 
+    def plot(self) -> None:
+        """Plot the path's points in matplotlib, as gdsfactory9's.
+
+        Imports matplotlib only when called (it is never a gdsfactory10
+        dependency); the docs runtime loads it on demand.
+
+        Example:
+            ```gdsf
+            import gdsfactory as gf
+
+            p = gf.path.topic(radius=10, angle=90, p=0.1)
+            p.plot()
+            ```
+        """
+        import matplotlib.pyplot as plt  # ty: ignore[import-not-found] - optional, not a dependency
+
+        plt.plot(self.points[:, 0], self.points[:, 1])
+        plt.axis("equal")
+        plt.grid(True)
+        plt.show()
+
     def __len__(self) -> int:
         return len(self.points)
 
@@ -1576,11 +1597,11 @@ def topic(
         raise ValueError("The bend's total angle should be larger than 1e-6.")
     if p < 1e-4:
         path = arc(radius=radius, angle=angle, npoints=npoints)
-        path.end_angle = angle
+        path.end_angle = angle % 360
         path.info["Rmin"] = radius
         return path
 
-    theta_t = np.radians(angle)
+    theta_t = np.radians(abs(angle))
     theta_p = p * theta_t
 
     def constraint(Rc: float) -> float:
@@ -1614,9 +1635,12 @@ def topic(
             np.concatenate([y_top, y_arc, y_top_prime]),
         )
     )
+    if angle < 0:
+        # A negative angle mirrors the path about the x axis, as in euler.
+        points[:, 1] *= -1
     path = Path()
     path.points = points
-    path.end_angle = angle
+    path.end_angle = angle % 360
     path.info["Rmin"] = Rc
     return path
 

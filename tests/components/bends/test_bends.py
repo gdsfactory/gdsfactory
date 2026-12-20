@@ -31,6 +31,15 @@ def test_bend_topic_allow_min_radius_violation() -> None:
     assert len(c.ports) == 2
 
 
+def test_bend_topic_negative_angle_mirrors_positive() -> None:
+    left = bend_topic(radius=10, angle=90)
+    right = bend_topic(radius=10, angle=-90)
+    (xmin, ymin), (xmax, ymax) = left.bbox()
+    assert right.bbox() == ((xmin, -ymax), (xmax, -ymin))
+    assert (right["o1"].x, right["o1"].y, right["o1"].angle) == (0, 0, 180)
+    assert (right["o2"].x, right["o2"].y, right["o2"].angle) == (10, -10, 270)
+
+
 def test_bend_modified_hermite180() -> None:
     c = bend_modified_hermite180(radius=15, width1=0.6, width2=0.4)
     assert np.isclose(c["o1"].width, 0.6)
