@@ -1,5 +1,5 @@
 info: {}
-name: resistance_meander_PS50_50_NS1000_W1_RLMTOP_PLMTOP
+name: resistance_meander_PS50_ce0d5914
 settings:
   num_squares: 1000
   pad_layer: MTOP

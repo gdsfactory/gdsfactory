@@ -1,5 +1,5 @@
 info: {}
-name: bend_euler_all_angle_R10_A90_P0p5_WAFTrue_N0_CSNone_LNone_WNone_ASNone_AMRVFalse
+name: bend_euler_all_angle_R1_a4e51e5a
 settings:
   allow_min_radius_violation: false
   angle: 90

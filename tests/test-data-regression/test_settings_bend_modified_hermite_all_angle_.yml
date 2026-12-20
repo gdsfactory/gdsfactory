@@ -1,5 +1,5 @@
 info: {}
-name: bend_modified_hermite_all_angle_R15_A90_ITM26p5_OTM30_N100_WNone_WNone_CSNone_LNone_Po1_Po2_AMRVFalse
+name: bend_modified_hermite_a_a2bfdaee
 settings:
   allow_min_radius_violation: false
   angle: 90

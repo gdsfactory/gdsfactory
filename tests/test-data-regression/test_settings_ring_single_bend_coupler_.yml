@@ -1,5 +1,5 @@
 info: {}
-name: ring_single_bend_coupler_R5_G0p2_CAC180_BAAbend_circular_all_angle_Bbend_circular_BObend_euler_LX0p6_LY0p6_CSIstrip_CSOstrip
+name: ring_single_bend_couple_c35761c6
 settings:
   bend: bend_circular
   bend_all_angle: bend_circular_all_angle

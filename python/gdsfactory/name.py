@@ -57,6 +57,12 @@ def clean_name(
 ) -> str:
     """Return a cell-name-safe string, as `gf.name.clean_name`.
 
+    This is the map `gdsfactory10`'s naming path applies to a generated name:
+    the Rust encoder (`crates/gdsf-types/src/export.rs`) spells a value the same
+    way, so a name this function would clean is the name a factory-built cell
+    carries. A minus reads `m`, a dot `p`, `@` reads `_`, and other punctuation
+    reads `_` or is dropped.
+
     Args:
         name: The name to clean.
         remove_dots: Whether to remove dots from the name. Defaults to False.
