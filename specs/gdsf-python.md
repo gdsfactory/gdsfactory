@@ -2586,6 +2586,8 @@ layout, and a render that fails falls back to the plain `repr`. The layout is dr
 A drawn layer that the technology's layer map names but no view styles gets a
 bare view under the map's name (the first name, where the map aliases a
 layer), so every named layer reaches the render options by name.
+Each plot selects the technology once. Resolving named and derived stack
+layers reuses that selection without repeating source discovery.
 
 `gdsfactory.difftest` adds `classify(ref_file, run_file)` (the sliver-tolerant
 `identical`/`diverged`/`different` verdict) and `xor_metrics(a, b)`, a dict of

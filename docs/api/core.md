@@ -240,7 +240,7 @@ c.plot()
 def show(component: _gdsf.Component | str | os.PathLike[str], *, target: Annotated[Literal['gdsf', 'klayout', 'matplotlib'], MirrorAdded] = 'gdsf', layer_stack: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None, wait: Annotated[bool, MirrorAdded] = False, connectivity: Annotated[bool | None, MirrorAdded] = None, lyrdb: Annotated[str | os.PathLike | None, MirrorTypeDivergence('a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save')] = None, l2n: Annotated[str | os.PathLike | None, MirrorTypeDivergence('a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save')] = None, technology: str | None = None, keep_position: bool = True, set_technology: bool = True, file_format: Annotated[Literal['gds', 'oas'], MirrorTypeDivergence("default 'gds', a deliberate divergence: gdsfactory10's GDS writer is its reference stream; gdsfactory9 defaults to 'oas', still available as file_format='oas'")] = 'gds') -> str | bytes
 ```
 
-*Source: [`python/gdsfactory/_show.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_show.py#L35)*
+*Source: [`python/gdsfactory/_show.py:36`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_show.py#L36)*
 
 Show a component (or a `.gds` path).
 
