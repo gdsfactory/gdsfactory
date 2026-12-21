@@ -612,9 +612,18 @@ converts microns to database units and back, and holds no geometry logic:
   wrapper from the call; a hand-built or imported cell's is empty. Writing
   raises `TypeError`. `write_gds` writes them into the
   `$$$CONTEXT_INFO$$$` structure as `kfactory:settings`.
-- `Component.write`, `gf.write_gds` and `gf.write_oas` accept
-  `max_name_length` (default `None`), `on_name_collision` (default
-  `"suffix"`, or `"error"`) and `with_metadata` (default `True`). For
+- `Component.write`, `Component.write_oas`, `gf.write_gds` and `gf.write_oas`
+  accept `max_name_length` (default `None`), `on_name_collision` (default
+  `"suffix"`, or `"error"`) and `with_metadata` (default `True`).
+  `Component.write_gds` keeps gdsfactory9's spelling too: it maps
+  `save_options.write_context_info=False` to `with_metadata=False` and
+  `save_options.gds2_max_cellname_length` (other than KLayout's 32000 default)
+  to `max_name_length`, accepting a value of at least 10 and ignoring a
+  smaller one with a `GdsfDivergenceWarning`. It accepts `max_name_length`
+  directly, and warns with `GdsfDivergenceWarning` when `exclude_layers`,
+  `no_empty_cells` or `deduplicate_cell_names=False` is passed because those
+  are not implemented.
+  For
   example, `c.write("mask.gds", max_name_length=64, with_metadata=False)`
   writes geometry without the reserved metadata structure and restricts
   structure names to at most 64 ASCII letters, digits or underscores,

@@ -118,13 +118,24 @@ def _component_write_gds(
     exclude_layers: Sequence[gt.LayerSpec] | None = None,
     no_empty_cells: bool = False,
     deduplicate_cell_names: bool = True,
+    max_name_length: int | None = None,
 ) -> pathlib.Path:
     """gdsfactory9's `Component.write_gds(gdspath=None, gdsdir=None, ...)`: write
     this component as GDSII and return the path, delegating to
-    `Component.write`. The save options are not honored."""
+    `Component.write`.
+
+    `save_options.write_context_info=False` maps to `with_metadata=False`, and
+    `save_options.gds2_max_cellname_length` (other than KLayout's 32000 default)
+    maps to `max_name_length`; a value below 10 is ignored with a
+    `GdsfDivergenceWarning`. `exclude_layers`, `no_empty_cells` and
+    `deduplicate_cell_names=False` are not implemented by gdsfactory10 and warn
+    with `GdsfDivergenceWarning` when passed. `max_name_length` is
+    gdsfactory10's spelling for the structure-name budget."""
     import pathlib
     import tempfile
     import warnings
+
+    from gdsfactory._migration import GdsfDivergenceWarning
 
     if gdspath is not None and gdsdir is not None:
         warnings.warn("gdspath and gdsdir have both been specified; gdsdir is ignored")
@@ -134,18 +145,76 @@ def _component_write_gds(
         path = pathlib.Path(gdsdir) / f"{self.name}.gds"
     else:
         path = pathlib.Path(tempfile.gettempdir()) / f"{self.name}.gds"
+
+    def option(name: str, default: object) -> object:
+        if save_options is None:
+            return default
+        if isinstance(save_options, Mapping):
+            return save_options.get(name, default)
+        return getattr(save_options, name, default)
+
+    warned: set[str] = set()
+
+    def warn_ignored(name: str) -> None:
+        if name not in warned:
+            warned.add(name)
+            warnings.warn(
+                f"Component.write_gds: {name} is not implemented by gdsfactory10 yet; ignoring it",
+                GdsfDivergenceWarning,
+                stacklevel=3,
+            )
+
+    if exclude_layers:
+        warn_ignored("exclude_layers")
+    if no_empty_cells:
+        warn_ignored("no_empty_cells")
+    if not deduplicate_cell_names:
+        warn_ignored("deduplicate_cell_names=False")
+    if save_options is not None:
+        if option("no_empty_cells", False):
+            warn_ignored("no_empty_cells")
+        if not option("write_context_info", True):
+            with_metadata = False
+        option_length = option("gds2_max_cellname_length", None)
+        if (
+            max_name_length is None
+            and isinstance(option_length, int)
+            and not isinstance(option_length, bool)
+            and 0 < option_length < 32000
+        ):
+            if option_length < 10:
+                warnings.warn(
+                    f"Component.write_gds: save_options.gds2_max_cellname_length={option_length} "
+                    "is below gdsfactory10's minimum 10; ignoring it",
+                    GdsfDivergenceWarning,
+                    stacklevel=3,
+                )
+            else:
+                max_name_length = option_length
     _warn_oasis_through_gds(path)
-    return _component_write(self, path, format="gds", with_metadata=with_metadata)
+    return _component_write(
+        self,
+        path,
+        format="gds",
+        max_name_length=max_name_length,
+        with_metadata=with_metadata,
+    )
 
 
 def _component_write_oas(
     self: Component,
     oaspath: str | pathlib.Path | None = None,
     oasdir: str | pathlib.Path | None = None,
-    **kwargs: object,
+    *,
+    parameterized_names: bool = True,
+    project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
+    strict_foreign: bool = False,
 ) -> pathlib.Path:
     """Write this component as OASIS and return the path (a gdsfactory10 addition),
-    delegating to `Component.write`."""
+    delegating to `Component.write` with the same naming and metadata options."""
     import pathlib
     import tempfile
     import warnings
@@ -159,7 +228,15 @@ def _component_write_oas(
     else:
         path = pathlib.Path(tempfile.gettempdir()) / f"{self.name}.oas"
     return _component_write(
-        self, path, format="oas", with_metadata=bool(kwargs.get("with_metadata", True))
+        self,
+        path,
+        format="oas",
+        parameterized_names=parameterized_names,
+        project_prefix=project_prefix,
+        max_name_length=max_name_length,
+        on_name_collision=on_name_collision,
+        with_metadata=with_metadata,
+        strict_foreign=strict_foreign,
     )
 
 
