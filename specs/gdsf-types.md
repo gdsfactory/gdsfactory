@@ -24,8 +24,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
 - `contours` — each `Boundary.geometry` owns an exterior and zero or more
-  direct interiors in contiguous DBU coordinates with hole offsets. An island
-  is a separate boundary. Borrowed contours expose closed grid coordinates
+  direct interiors in contiguous DBU coordinates with hole offsets. A single
+  closed contour of up to five points is stored inline instead of in a heap
+  buffer. An island is a separate boundary. Borrowed contours expose closed grid coordinates
   and optional exact samples. Authored openings must be simple, strictly
   contained and disjoint; an envelope index narrows the intersection tests.
   Low-level file libraries retain their original walks. SDK admission resolves
@@ -855,8 +856,9 @@ carries over.
 1. Streams `gdsii::parser::GdsParser` once, building cells and elements and
    attaching `Property` events to the preceding element. GDS files with at
    least two structures and 64 KiB of records are sliced at structure record
-   boundaries and each structure is parsed on Rayon's pool; wasm and smaller
-   files take the serial stream. Structures holding only boundaries and paths
+   boundaries; each completed range is handed to Rayon's pool while the scan
+   continues, so scanning and parsing overlap. wasm and smaller files take
+   the serial stream. Structures holding only boundaries and paths
    are decoded directly from their records, with other structures falling back
    to the event parser.
 2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,
@@ -869,9 +871,12 @@ carries over.
    malformed non-quarter-turn angle would make it conservative); fractional
    extremes are rounded outward. For an `Aref`, the four child box corners are
    transformed once and translated by the per-axis extremes of the row and
-   column offsets before rounding, independent of array size. `compute_bboxes`
-   is public, so a caller that builds a cell outside this path — the SDK's
-   composed circuit — computes its box the same way instead of leaving it empty.
+   column offsets before rounding, independent of array size. For a
+   reference-free library whose cells all came from the raw boundary and path
+   reader, each leaf box is accumulated while decoding and the separate leaf
+   pass is skipped. `compute_bboxes` is public, so a caller that builds a cell
+   outside this path — the SDK's composed circuit — computes its box the same
+   way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
@@ -983,7 +988,7 @@ them with `gdsii::writer::GdsWriter`:
   cleaned name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
-- The `@<16 hex>` code fingerprint a fingerprinted callback's definition
+-- The `@<16 hex>` code fingerprint a fingerprinted callback's definition
   carries stays out of the structure name, and needs no metadata entry of its
   own: it is part of the **parameter** the name spells, so the frozen
   `settings` (`kfactory:settings`) already carry it, and the store key
@@ -1038,10 +1043,12 @@ counterparts of export and ingest, over the same [`Library`].
   types; only a lattice (or placement) repetition becomes an array reference,
   others expand to one element per position; `S_GDS_PROPERTY` becomes element
   properties and `KLAYOUT_CONTEXT` a cell's `info` and ports. The library name
-  is `LIB` and its version 600. A cell's metadata is attached by the shared
-  `assemble_with_references` step. Libraries with at least 4096 elements convert cells to
-  model elements on Rayon's pool and concatenate them in file order; smaller
-  libraries and wasm use the serial loop.
+  is `LIB` and its version 600. Polygon and path point lists are appended to
+  one per-cell arena and referenced by spans, so a modal point list is reused
+  without copying it. A cell's metadata is attached by the shared
+  `assemble_with_references` step. Libraries with at least 4096 elements
+  convert cells to model elements on Rayon's pool and concatenate them in file
+  order; smaller libraries and wasm use the serial loop.
 
 ## Example: `inspect`
 

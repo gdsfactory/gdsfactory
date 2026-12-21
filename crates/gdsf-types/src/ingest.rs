@@ -19,6 +19,7 @@ use crate::model::{
 };
 use crate::ports::{port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX};
 use crate::transform::Transform;
+use crate::Contours;
 
 /// Parses GDSII bytes into a [`Library`].
 ///
@@ -48,61 +49,6 @@ pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, Ing
 // Below this size, slicing and thread-pool setup cost more than one streaming pass.
 #[cfg(not(target_family = "wasm"))]
 const GDS_PARALLEL_MIN_BYTES: usize = 64 * 1024;
-
-#[cfg(not(target_family = "wasm"))]
-struct StructureRanges {
-    first_structure: usize,
-    ranges: Vec<(usize, usize)>,
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn scan_gds_structures(bytes: &[u8]) -> Option<StructureRanges> {
-    let mut rest = bytes;
-    let mut offset = 0usize;
-    let mut first = None;
-    let mut current: Option<usize> = None;
-    let mut ranges = Vec::new();
-    let mut ended = false;
-    while let Some(header) = rest.first_chunk::<4>() {
-        let length = usize::from(u16::from_be_bytes([header[0], header[1]]));
-        if length < 4 || length > rest.len() {
-            return None;
-        }
-        let kind = header[2];
-        if let Some(start) = current {
-            if kind == 0x07 {
-                ranges.push((start, offset + length));
-                current = None;
-            } else if kind == 0x05 || kind == 0x04 {
-                return None;
-            }
-        } else {
-            match kind {
-                0x05 => {
-                    if first.is_none() {
-                        first = Some(offset);
-                    }
-                    current = Some(offset);
-                }
-                0x04 => {
-                    ended = true;
-                    break;
-                }
-                _ if first.is_some() => return None,
-                _ => {}
-            }
-        }
-        rest = &rest[length..];
-        offset += length;
-    }
-    if !ended || current.is_some() || ranges.len() < 2 {
-        return None;
-    }
-    Some(StructureRanges {
-        first_structure: first?,
-        ranges,
-    })
-}
 
 #[cfg(not(target_family = "wasm"))]
 struct RawRecords<'a> {
@@ -209,6 +155,41 @@ fn raw_read_xy(records: &mut RawRecords<'_>) -> Option<Vec<i32>> {
 }
 
 #[cfg(not(target_family = "wasm"))]
+fn raw_read_xy_contours(records: &mut RawRecords<'_>) -> Option<Contours> {
+    let mut inline = [0i32; 10];
+    let mut len = 0usize;
+    let mut heap: Option<Vec<i32>> = None;
+    loop {
+        let body = records.take(0x10, 0x03)?;
+        let (chunks, rest) = body.as_chunks::<4>();
+        if !rest.is_empty() {
+            return None;
+        }
+        for &[a, b, c, d] in chunks {
+            let value = i32::from_be_bytes([a, b, c, d]);
+            if let Some(vec) = &mut heap {
+                vec.push(value);
+            } else if len < inline.len() {
+                inline[len] = value;
+                len += 1;
+            } else {
+                let mut vec = Vec::with_capacity(20);
+                vec.extend_from_slice(&inline);
+                vec.push(value);
+                heap = Some(vec);
+            }
+        }
+        if !records.peek_is(0x10) {
+            break;
+        }
+    }
+    Some(match heap {
+        Some(vec) => Contours::from(vec),
+        None => Contours::from_xy_slice(&inline[..len]),
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
     if records.peek_is(0x11) {
         records.take(0x11, 0x00)?;
@@ -235,6 +216,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
         .trim_end_matches('\0')
         .to_owned();
     let mut elements = Vec::with_capacity(structure.len() / 64);
+    let mut bbox = Bbox::EMPTY;
     loop {
         match records.peek_kind()? {
             0x07 => {
@@ -250,14 +232,15 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                 };
                 let layer = raw_i16(records.take(0x0D, 0x02)?)?;
                 let datatype = raw_i16(records.take(0x0E, 0x02)?)?;
-                let xy = raw_read_xy(&mut records)?;
+                let geometry = raw_read_xy_contours(&mut records)?;
                 raw_finish_element(&mut records)?;
+                include_xy(&mut bbox, geometry.exterior().xy);
                 elements.push(Element::Boundary(Boundary {
                     elflags,
                     plex,
                     layer,
                     datatype,
-                    geometry: xy.into(),
+                    geometry,
                     props: Vec::new(),
                 }));
             }
@@ -272,7 +255,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                 let end_extn = raw_optional_i32(&mut records, 0x31)?;
                 let xy = raw_read_xy(&mut records)?;
                 raw_finish_element(&mut records)?;
-                elements.push(Element::Path(Path {
+                let path = Path {
                     elflags,
                     plex,
                     layer,
@@ -283,7 +266,9 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                     end_extn,
                     xy,
                     props: Vec::new(),
-                }));
+                };
+                bbox = bbox.union(path.stroked_bbox());
+                elements.push(Element::Path(path));
             }
             _ => return None,
         }
@@ -293,6 +278,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
         timestamps,
         elements,
         has_references: false,
+        bbox: Some(bbox),
     })
 }
 
@@ -329,30 +315,101 @@ fn ingest_parallel(bytes: &[u8]) -> Option<Builder> {
     if bytes.len() < GDS_PARALLEL_MIN_BYTES || rayon::current_num_threads() <= 1 {
         return None;
     }
-    let scan = scan_gds_structures(bytes)?;
-    let prefix = &bytes[..scan.first_structure];
-    let mut header = parser::GdsParser::new(prefix);
-    let mut builder = Builder::default();
-    match header.next() {
-        Some(Ok(GdsEvent::LibraryBegin(library))) => {
-            builder.push(GdsEvent::LibraryBegin(library));
+    use std::sync::mpsc;
+    let (tx, rx) = mpsc::channel::<(usize, Result<CellBuilder, IngestError>)>();
+    let mut prefix_builder: Option<Builder> = None;
+    let mut count = 0usize;
+    let mut ok = true;
+    rayon::scope(|scope| {
+        let mut rest = bytes;
+        let mut offset = 0usize;
+        let mut first: Option<usize> = None;
+        let mut current: Option<usize> = None;
+        let mut ended = false;
+        while let Some(header) = rest.first_chunk::<4>() {
+            let length = usize::from(u16::from_be_bytes([header[0], header[1]]));
+            if length < 4 || length > rest.len() {
+                ok = false;
+                break;
+            }
+            let kind = header[2];
+            if let Some(structure_start) = current {
+                if kind == 0x07 {
+                    let end = offset + length;
+                    let Some(start) = first else {
+                        ok = false;
+                        break;
+                    };
+                    let prefix = &bytes[..start];
+                    let index = count;
+                    count += 1;
+                    let tx = tx.clone();
+                    let structure = &bytes[structure_start..end];
+                    scope.spawn(move |_| {
+                        let result = parse_structure(prefix, structure);
+                        let _ = tx.send((index, result));
+                    });
+                    current = None;
+                } else if kind == 0x05 || kind == 0x04 {
+                    ok = false;
+                    break;
+                }
+            } else {
+                match kind {
+                    0x05 => {
+                        if first.is_none() {
+                            let prefix = &bytes[..offset];
+                            let mut header_parser = parser::GdsParser::new(prefix);
+                            let mut builder = Builder::default();
+                            let valid = match header_parser.next() {
+                                Some(Ok(GdsEvent::LibraryBegin(library))) => {
+                                    builder.push(GdsEvent::LibraryBegin(library));
+                                    matches!(
+                                        header_parser.next(),
+                                        Some(Err(parser::ParseError::UnexpectedEof { .. }))
+                                    )
+                                }
+                                _ => false,
+                            };
+                            if !valid {
+                                ok = false;
+                                break;
+                            }
+                            prefix_builder = Some(builder);
+                            first = Some(offset);
+                        }
+                        current = Some(offset);
+                    }
+                    0x04 => {
+                        ended = true;
+                        break;
+                    }
+                    _ if first.is_some() => {
+                        ok = false;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            rest = &rest[length..];
+            offset += length;
         }
-        _ => return None,
-    }
-    if !matches!(
-        header.next(),
-        Some(Err(parser::ParseError::UnexpectedEof { .. }))
-    ) {
+        if !ended || current.is_some() || count < 2 {
+            ok = false;
+        }
+    });
+    drop(tx);
+    if !ok {
         return None;
     }
-    use rayon::prelude::*;
-    let cells = scan
-        .ranges
-        .par_iter()
-        .map(|&(start, end)| parse_structure(prefix, &bytes[start..end]))
-        .collect::<Result<Vec<_>, _>>()
-        .ok()?;
-    builder.cells = cells;
+    let mut cells: Vec<Option<CellBuilder>> = (0..count).map(|_| None).collect();
+    for (index, result) in rx {
+        cells[index] = Some(result.ok()?);
+    }
+    let mut builder = prefix_builder?;
+    for cell in cells {
+        builder.cells.push(cell?);
+    }
     Some(builder)
 }
 
@@ -362,6 +419,7 @@ struct CellBuilder {
     timestamps: [i16; 12],
     elements: Vec<Element>,
     has_references: bool,
+    bbox: Option<Bbox>,
 }
 
 #[derive(Default)]
@@ -400,6 +458,7 @@ impl Builder {
                     timestamps: timestamps(structure.timestamps),
                     elements: Vec::new(),
                     has_references: false,
+                    bbox: None,
                 });
                 self.current = Some(self.cells.len() - 1);
             }
@@ -432,6 +491,7 @@ impl Builder {
         // leave it out of the library.
         let mut context: Vec<Element> = Vec::new();
         let mut cells: Vec<(String, [i16; 12], Vec<Element>)> = Vec::new();
+        let mut leaf_bboxes = Some(Vec::new());
         let mut has_references = false;
         for cell in self.cells {
             if cell.name == CONTEXT_CELL {
@@ -440,6 +500,10 @@ impl Builder {
                 }
             } else {
                 has_references |= cell.has_references;
+                match (leaf_bboxes.as_mut(), cell.bbox) {
+                    (Some(bboxes), Some(bbox)) => bboxes.push(bbox),
+                    _ => leaf_bboxes = None,
+                }
                 cells.push((cell.name, cell.timestamps, cell.elements));
             }
         }
@@ -486,7 +550,7 @@ impl Builder {
             metadata,
             cells,
             has_references,
-            None,
+            leaf_bboxes,
         )?;
         library.discarded_origins = discarded;
         Ok(library)
