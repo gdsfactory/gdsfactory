@@ -17,7 +17,10 @@ use gdsii::parser::{
     Sref as PSref, Strans as PStrans, StructureBegin as PStructureBegin, Text as PText, XyCoords,
 };
 use gdsii::writer::GdsWriter;
-use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
+use gdsii::{
+    DataType, GdsEightByteReal, RecordType, I16, I32, MAX_XY_POINTS_PER_RECORD,
+    PORTABLE_XY_POINTS_PER_RECORD,
+};
 use rayon::prelude::*;
 
 use std::borrow::Cow;
@@ -28,7 +31,9 @@ use crate::definition::{parse_cell_name, ParamValue, Params};
 use crate::fracture::fracture;
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
-use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
+use crate::model::{
+    Boundary, Cell, CellId, Element, Library, LibraryParts, Path, Property, Strans,
+};
 use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
 /// The default cap on a **generated** structure name, in characters: the GDSII
@@ -552,12 +557,20 @@ pub fn to_gds_with_options(
     let cells = library.cells();
     let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
     if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
-        let mut scratch = Vec::new();
+        let mut bytes = writer.into_inner();
         for cell in cells {
-            write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+            let chunk = ElementChunk {
+                cell,
+                elements: &cell.elements,
+                first: true,
+                last: true,
+            };
+            bytes.extend_from_slice(&chunk.write(options.max_points)?);
         }
-        writer.write_event(&GdsEvent::LibraryEnd)?;
-        return Ok(writer.into_inner());
+        let mut trailer = GdsWriter::new(Vec::new());
+        trailer.write_event(&GdsEvent::LibraryEnd)?;
+        bytes.extend_from_slice(&trailer.into_inner());
+        return Ok(bytes);
     }
     let chunks = element_chunks(cells);
     let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
@@ -612,10 +625,200 @@ struct ElementChunk<'a> {
     last: bool,
 }
 
+fn fast_boundary(element: &Element, max_points: usize) -> Option<&Boundary> {
+    let Element::Boundary(b) = element else {
+        return None;
+    };
+    if b.elflags.is_some()
+        || b.plex.is_some()
+        || !b.props.is_empty()
+        || b.geometry.hole_count() != 0
+    {
+        return None;
+    }
+    let xy = b.geometry.exterior().xy;
+    (xy.len().is_multiple_of(2) && xy.len() <= max_points * 2).then_some(b)
+}
+
+fn boundary_header(layer: i16, datatype: i16, coords: usize) -> [u8; 20] {
+    let length = u16::try_from(4 + coords * 4).expect("bounded boundary XY record");
+    let [x0, x1] = length.to_be_bytes();
+    let [l0, l1] = layer.to_be_bytes();
+    let [d0, d1] = datatype.to_be_bytes();
+    [
+        0,
+        4,
+        RecordType::Boundary as u8,
+        DataType::NoData as u8,
+        0,
+        6,
+        RecordType::Layer as u8,
+        DataType::TwoByteSignedInt as u8,
+        l0,
+        l1,
+        0,
+        6,
+        RecordType::Datatype as u8,
+        DataType::TwoByteSignedInt as u8,
+        d0,
+        d1,
+        x0,
+        x1,
+        RecordType::Xy as u8,
+        DataType::FourByteSignedInt as u8,
+    ]
+}
+
+fn fast_path(element: &Element) -> Option<&Path> {
+    let Element::Path(p) = element else {
+        return None;
+    };
+    if p.elflags.is_some()
+        || p.plex.is_some()
+        || !p.props.is_empty()
+        || !p.xy.len().is_multiple_of(2)
+        || p.xy.len() > MAX_XY_POINTS_PER_RECORD * 2
+    {
+        return None;
+    }
+    Some(p)
+}
+
+fn append_i16_record(bytes: &mut Vec<u8>, record: RecordType, value: i16) {
+    let [hi, lo] = value.to_be_bytes();
+    bytes.extend_from_slice(&[0, 6, record as u8, DataType::TwoByteSignedInt as u8, hi, lo]);
+}
+
+fn append_i32_record(bytes: &mut Vec<u8>, record: RecordType, value: i32) {
+    let [a, b, c, d] = value.to_be_bytes();
+    bytes.extend_from_slice(&[
+        0,
+        8,
+        record as u8,
+        DataType::FourByteSignedInt as u8,
+        a,
+        b,
+        c,
+        d,
+    ]);
+}
+
+#[inline(never)]
+fn append_path(bytes: &mut Vec<u8>, p: &Path) {
+    bytes.extend_from_slice(&[0, 4, RecordType::Path as u8, DataType::NoData as u8]);
+    append_i16_record(bytes, RecordType::Layer, p.layer);
+    append_i16_record(bytes, RecordType::Datatype, p.datatype);
+    if let Some(pathtype) = p.pathtype {
+        append_i16_record(bytes, RecordType::Pathtype, pathtype);
+    }
+    if let Some(width) = p.width {
+        append_i32_record(bytes, RecordType::Width, width);
+    }
+    if let Some(bgn_extn) = p.bgn_extn {
+        append_i32_record(bytes, RecordType::BgnExtn, bgn_extn);
+    }
+    if let Some(end_extn) = p.end_extn {
+        append_i32_record(bytes, RecordType::EndExtn, end_extn);
+    }
+    let length = u16::try_from(4 + p.xy.len() * 4).expect("bounded path XY record");
+    let [x0, x1] = length.to_be_bytes();
+    bytes.extend_from_slice(&[
+        x0,
+        x1,
+        RecordType::Xy as u8,
+        DataType::FourByteSignedInt as u8,
+    ]);
+    for &value in &p.xy {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+}
+
+fn append_boundary_xy(bytes: &mut Vec<u8>, layer: i16, datatype: i16, xy: &[i32]) {
+    let header = boundary_header(layer, datatype, xy.len());
+    if xy.len() == 10 {
+        let mut record = [0_u8; 64];
+        record[..header.len()].copy_from_slice(&header);
+        for (i, &[x, y]) in xy.as_chunks::<2>().0.iter().enumerate() {
+            let offset = header.len() + i * 8;
+            record[offset..offset + 4].copy_from_slice(&x.to_be_bytes());
+            record[offset + 4..offset + 8].copy_from_slice(&y.to_be_bytes());
+        }
+        record[60..].copy_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+        bytes.extend_from_slice(&record);
+        return;
+    }
+    bytes.extend_from_slice(&header);
+    for &v in xy {
+        bytes.extend_from_slice(&v.to_be_bytes());
+    }
+    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+}
+
+fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
+    append_boundary_xy(bytes, b.layer, b.datatype, b.geometry.exterior().xy);
+}
+
 impl ElementChunk<'_> {
     fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
-        // 48 bytes covers a typical element record and its properties.
-        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 48 + 64));
+        let capacity = self.elements.len() * 64 + 64;
+        let mut bytes = if self.first {
+            let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
+            let timestamps = timestamps(&self.cell.timestamps);
+            writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                timestamps: &timestamps,
+                name: &self.cell.name,
+            }))?;
+            writer.into_inner()
+        } else {
+            Vec::with_capacity(capacity)
+        };
+        let mut fast = true;
+        for element in self.elements {
+            if let Element::Boundary(boundary) = element {
+                if boundary.geometry.hole_count() > 0
+                    && boundary.elflags.is_none()
+                    && boundary.plex.is_none()
+                    && boundary.props.is_empty()
+                {
+                    let rings = crate::boolean::walks(&boundary.geometry)
+                        .map_err(|msg| std::io::Error::new(std::io::ErrorKind::InvalidData, msg))?;
+                    if rings.iter().any(|ring| ring.len() > max_points) {
+                        fast = false;
+                        break;
+                    }
+                    for ring in &rings {
+                        append_boundary_xy(
+                            &mut bytes,
+                            boundary.layer,
+                            boundary.datatype,
+                            ring.as_flattened(),
+                        );
+                    }
+                    continue;
+                }
+            }
+            if let Some(boundary) = fast_boundary(element, max_points) {
+                append_boundary(&mut bytes, boundary);
+                continue;
+            }
+            if let Some(path) = fast_path(element) {
+                append_path(&mut bytes, path);
+                continue;
+            }
+            fast = false;
+            break;
+        }
+        if fast {
+            if self.last {
+                bytes.extend_from_slice(&[0, 4, RecordType::EndStr as u8, DataType::NoData as u8]);
+            }
+            return Ok(bytes);
+        }
+        // A mixed chunk discards the partial fast bytes and falls back to the
+        // event writer below.
+        drop(bytes);
+        let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
         if self.first {
             let timestamps = timestamps(&self.cell.timestamps);
             writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
@@ -665,25 +868,6 @@ fn element_chunks(cells: &[Cell]) -> Vec<ElementChunk<'_>> {
         }
     }
     chunks
-}
-
-/// Writes one structure (cell) and its elements.
-fn write_cell(
-    writer: &mut GdsWriter<Vec<u8>>,
-    cell: &Cell,
-    scratch: &mut Vec<I32>,
-    max_points: usize,
-) -> Result<(), GdsWriteError> {
-    let timestamps = timestamps(&cell.timestamps);
-    writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
-        timestamps: &timestamps,
-        name: &cell.name,
-    }))?;
-    for element in &cell.elements {
-        write_element(writer, element, scratch, max_points)?;
-    }
-    writer.write_event(&GdsEvent::StructureEnd)?;
-    Ok(())
 }
 
 /// Writes the `$$$CONTEXT_INFO$$$` structure: one `SREF` per cell that has

@@ -96,15 +96,49 @@ pub fn to_oasis_with_options(
             out.context(&profiles);
         }
     }
-    for cell in library.cells() {
-        write_cell(&mut out, cell, options, library.units)?;
-    }
+    write_cells(&mut out, library.cells(), options, library.units)?;
     // END: padding so that the record is 256 bytes, validation scheme 0.
     out.byte(2);
     out.uint(252);
     out.0.extend(std::iter::repeat_n(0u8, 252));
     out.uint(0);
     Ok(out.0)
+}
+
+// Below this many elements, thread-pool setup and per-cell buffers cost more
+// than serial encoding.
+const OASIS_PARALLEL_MIN_ELEMENTS: usize = 4096;
+
+fn write_cells(
+    out: &mut Writer,
+    cells: &[Cell],
+    options: &GdsWriteOptions,
+    units: crate::Units,
+) -> Result<(), OasisWriteError> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+        if total_elements >= OASIS_PARALLEL_MIN_ELEMENTS && rayon::current_num_threads() > 1 {
+            use rayon::prelude::*;
+            let encoded: Vec<Result<Vec<u8>, OasisWriteError>> = cells
+                .par_iter()
+                .map(|cell| {
+                    let capacity = cell.elements.len().saturating_mul(16).saturating_add(16);
+                    let mut cell_out = Writer(Vec::with_capacity(capacity));
+                    write_cell(&mut cell_out, cell, options, units)?;
+                    Ok(cell_out.0)
+                })
+                .collect();
+            for bytes in encoded {
+                out.0.extend_from_slice(&bytes?);
+            }
+            return Ok(());
+        }
+    }
+    for cell in cells {
+        write_cell(out, cell, options, units)?;
+    }
+    Ok(())
 }
 
 /// Grid steps per micrometre, exact when the grid divides a micrometre.
@@ -182,22 +216,16 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
         }
         Element::Boundary(b) => {
             let (layer, datatype) = (layer(b.layer)?, layer(b.datatype)?);
-            let mut ring: Vec<[i64; 2]> = b
-                .geometry
-                .exterior()
-                .xy
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|p| [i64::from(p[0]), i64::from(p[1])])
-                .collect();
-            if ring.len() > 1 && ring.first() == ring.last() {
-                ring.pop();
-            }
+            let points = b.geometry.exterior().xy.as_chunks::<2>().0;
+            let ring = if points.len() > 1 && points.first() == points.last() {
+                &points[..points.len() - 1]
+            } else {
+                points
+            };
             if ring.is_empty() {
                 return Err(OasisWriteError("boundary without vertices".into()));
             }
-            if let Some([x0, y0, x1, y1]) = rectangle(&ring) {
+            if let Some([x0, y0, x1, y1]) = rectangle(ring) {
                 out.rectangle(layer, datatype, [x0, y0, x1, y1]);
             } else {
                 // POLYGON: P X Y D L; the first vertex is the position.
@@ -205,9 +233,9 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
                 out.byte(0b0011_1011);
                 out.uint(layer);
                 out.uint(datatype);
-                out.point_list(&ring);
-                out.sint(ring[0][0]);
-                out.sint(ring[0][1]);
+                out.point_list(ring);
+                out.sint(i64::from(ring[0][0]));
+                out.sint(i64::from(ring[0][1]));
             }
             &b.props
         }
@@ -251,12 +279,7 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
                     )))
                 }
             };
-            let points: Vec<[i64; 2]> =
-                p.xy.as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|q| [i64::from(q[0]), i64::from(q[1])])
-                    .collect();
+            let points = p.xy.as_chunks::<2>().0;
             if points.is_empty() {
                 return Err(OasisWriteError("path without vertices".into()));
             }
@@ -271,9 +294,9 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
                 out.sint(start);
                 out.sint(end);
             }
-            out.point_list(&points);
-            out.sint(points[0][0]);
-            out.sint(points[0][1]);
+            out.point_list(points);
+            out.sint(i64::from(points[0][0]));
+            out.sint(i64::from(points[0][1]));
             &p.props
         }
         Element::Text(t) => {
@@ -338,27 +361,32 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
 }
 
 /// The box of an axis-aligned four-vertex ring.
-fn rectangle(ring: &[[i64; 2]]) -> Option<[i64; 4]> {
-    if ring.len() != 4 {
+fn rectangle(ring: &[[i32; 2]]) -> Option<[i64; 4]> {
+    let [a, b, c, d] = ring else {
         return None;
+    };
+    let mut x0 = a[0];
+    let mut x1 = a[0];
+    let mut y0 = a[1];
+    let mut y1 = a[1];
+    for p in [a, b, c, d] {
+        x0 = x0.min(p[0]);
+        x1 = x1.max(p[0]);
+        y0 = y0.min(p[1]);
+        y1 = y1.max(p[1]);
     }
-    let xs = ring.iter().map(|p| p[0]);
-    let ys = ring.iter().map(|p| p[1]);
-    let (x0, x1) = (xs.clone().min()?, xs.max()?);
-    let (y0, y1) = (ys.clone().min()?, ys.max()?);
     if x0 == x1 || y0 == y1 {
         return None;
     }
     // Consecutive vertices must differ in exactly one coordinate, and every
     // vertex must be a box corner.
-    let corners = ring
+    let corners = [a, b, c, d]
         .iter()
         .all(|p| (p[0] == x0 || p[0] == x1) && (p[1] == y0 || p[1] == y1));
-    let manhattan = (0..4).all(|i| {
-        let (a, b) = (ring[i], ring[(i + 1) % 4]);
-        (a[0] == b[0]) != (a[1] == b[1])
-    });
-    (corners && manhattan).then_some([x0, y0, x1, y1])
+    let manhattan = [(a, b), (b, c), (c, d), (d, a)]
+        .iter()
+        .all(|&(p, q)| (p[0] == q[0]) != (p[1] == q[1]));
+    (corners && manhattan).then_some([i64::from(x0), i64::from(y0), i64::from(x1), i64::from(y1)])
 }
 
 fn layer(value: i16) -> Result<u64, OasisWriteError> {
@@ -427,11 +455,19 @@ impl Writer {
     }
 
     /// Point-list type 4 (general deltas) of every vertex after the first.
-    fn point_list(&mut self, points: &[[i64; 2]]) {
+    fn point_list(&mut self, points: &[[i32; 2]]) {
+        let Some(&first) = points.first() else {
+            return;
+        };
         self.uint(4);
-        self.uint(points.len() as u64 - 1);
-        for pair in points.windows(2) {
-            self.delta([pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]]);
+        self.uint((points.len() - 1) as u64);
+        let mut previous = first;
+        for &point in &points[1..] {
+            self.delta([
+                i64::from(point[0]) - i64::from(previous[0]),
+                i64::from(point[1]) - i64::from(previous[1]),
+            ]);
+            previous = point;
         }
     }
 

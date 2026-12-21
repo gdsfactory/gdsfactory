@@ -8,10 +8,22 @@
 //! boundary, without a second floating-point overlay or an area tolerance.
 
 use super::{Contours, Ring};
-use std::collections::HashMap;
 
 type Point = [i32; 2];
-type Events = HashMap<(Point, [i64; 2]), i64>;
+type Events = Vec<((Point, [i64; 2]), i64)>;
+
+fn add_event(events: &mut Events, key: (Point, [i64; 2]), delta: i64) {
+    if let Some(index) = events.iter().position(|&(existing, _)| existing == key) {
+        let total = events[index].1 + delta;
+        if total == 0 {
+            events.swap_remove(index);
+        } else {
+            events[index].1 = total;
+        }
+    } else {
+        events.push((key, delta));
+    }
+}
 
 fn accumulate(events: &mut Events, points: &[Point], weight: i64) {
     let contour = crate::Contour {
@@ -37,13 +49,26 @@ fn accumulate(events: &mut Events, points: &[Point], weight: i64) {
             u = -u
         }
         let direction = [dx / u, dy / u];
-        *events.entry((a, direction)).or_default() += sign;
-        *events.entry((b, direction)).or_default() -= sign;
+        add_event(events, (a, direction), sign);
+        add_event(events, (b, direction), -sign);
     }
 }
 
 pub(crate) fn preserves(g: &Contours, pieces: &[Ring]) -> bool {
-    let mut events = Events::new();
+    let edges = g.contours().map(|r| r.points().len()).sum::<usize>()
+        + pieces.iter().map(Vec::len).sum::<usize>();
+    if edges <= 32 {
+        let mut events = Events::with_capacity(edges.saturating_mul(2));
+        accumulate(&mut events, g.exterior().points(), 1);
+        for hole in g.holes() {
+            accumulate(&mut events, hole.points(), -1)
+        }
+        for piece in pieces {
+            accumulate(&mut events, piece, -1)
+        }
+        return events.is_empty();
+    }
+    let mut events = Events::with_capacity(edges.saturating_mul(2));
     accumulate(&mut events, g.exterior().points(), 1);
     for hole in g.holes() {
         accumulate(&mut events, hole.points(), -1)
@@ -51,7 +76,22 @@ pub(crate) fn preserves(g: &Contours, pieces: &[Ring]) -> bool {
     for piece in pieces {
         accumulate(&mut events, piece, -1)
     }
-    events.values().all(|&n| n == 0)
+    events.sort_unstable_by_key(|event| event.0);
+    let mut current: Option<((Point, [i64; 2]), i64)> = None;
+    for (key, delta) in events {
+        match &mut current {
+            Some((current_key, total)) if *current_key == key => *total += delta,
+            slot => {
+                if let Some((_, total)) = slot.take() {
+                    if total != 0 {
+                        return false;
+                    }
+                }
+                *slot = Some((key, delta));
+            }
+        }
+    }
+    current.is_none_or(|(_, total)| total == 0)
 }
 
 #[cfg(test)]

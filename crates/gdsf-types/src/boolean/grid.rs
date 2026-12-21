@@ -65,11 +65,28 @@ fn rectangle(shape: &IntShape<i64>) -> bool {
     crate::contours::validate::rectangle_grid(points.map(|p| [p.x, p.y]))
 }
 
+// Split a large rectangle batch only once it is big enough for two halves
+// to beat one overlay's own setup cost.
+const RECT_PARALLEL_MIN_SHAPES: usize = 128;
+
+fn rectangle_union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+    if shapes.len() >= RECT_PARALLEL_MIN_SHAPES {
+        let (a, b) = shapes.split_at(shapes.len() / 2);
+        #[cfg(not(target_family = "wasm"))]
+        let (left, right) = rayon::join(|| rectangle_union(a), || rectangle_union(b));
+        #[cfg(target_family = "wasm")]
+        let (left, right) = (rectangle_union(a), rectangle_union(b));
+        apply(&left, &right, OverlayRule::Union)
+    } else {
+        apply(shapes, &[], OverlayRule::Union)
+    }
+}
+
 pub(crate) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     // Exterior windings are normalized on input, so overlapping boxes
     // reinforce rather than cancel under non-zero fill.
     if shapes.len() > 2 && shapes.iter().all(rectangle) {
-        return apply(shapes, &[], OverlayRule::Union);
+        return rectangle_union(shapes);
     }
     fold(shapes, union_pair)
 }

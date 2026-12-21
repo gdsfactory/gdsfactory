@@ -13,7 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
-- `rayon` (parallel GDS element encoding, polygon unions and import validation; single-threaded fallback on wasm).
+- `rayon` (parallel GDS and OASIS encoding, boolean unions and import validation; single-threaded fallback on wasm).
 
 ## Modules
 
@@ -66,8 +66,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   with fewer than three vertices; a collapsed shell never promotes a hole.
   On native targets, independent layers with at least 128 shapes in total
   and balanced union folds of at least 64 shapes can run in parallel.
-  Grid unions of three or more rectangles with normalized winding use one
-  non-zero overlay. Replacements stay at each layer's first merged element.
+  Grid unions of three or more single-ring rectangles with normalized
+  winding use one non-zero overlay; batches of at least 128 split in two on
+  Rayon first. Replacements stay at each layer's first merged element.
   Authored coordinates, fractional unions before placement and miter
   offsets retain their own rounding. Unrounded
   unions and outlines use the floating interface with an i64 working grid.
@@ -983,11 +984,12 @@ them with `gdsii::writer::GdsWriter`:
 - When the library has at least 4096 elements, `to_gds_with_options` splits
   cells into chunks of at most 4096 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
-  writes `ENDSTR`. The writer flushes pending `ENDEL` after properties and
-  batches fixed records. Chunk buffers are copied into an exact-size output
-  buffer in parallel, in file order, after the serial header and context
-  structure. Smaller libraries and one-thread pools use the serial loop; both
-  paths produce byte-identical output.
+  writes `ENDSTR`. Chunks of plain boundaries and paths serialize directly into
+  their buffers; other chunks use the event writer, which flushes pending
+  `ENDEL` after properties and batches fixed records. Chunk buffers are copied
+  into an exact-size output buffer in parallel, in file order, after the serial
+  header and context structure. Smaller libraries and one-thread pools use the
+  serial loop; both paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
@@ -1016,6 +1018,9 @@ counterparts of export and ingest, over the same [`Library`].
   negative number, a non-integral array step — is an `OasisWriteError`, never a
   silent drop. `to_oasis_with_options(library, options)` applies the same
   `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
+  Libraries with at least 4096 elements encode cells on Rayon's pool into
+  per-cell buffers and concatenate them in file order; smaller libraries and
+  wasm use the serial loop. Both paths produce byte-identical output.
 - The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
   tables with implicit and explicit numbers and forward references, modal
   variables, relative coordinates, every point-list and repetition type,
