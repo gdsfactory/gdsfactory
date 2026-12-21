@@ -716,10 +716,35 @@ impl<'data> GdsParser<'data> {
     }
 
     fn parse_boundary(&mut self) -> Result<GdsEvent<'data>, ParseError> {
-        let rec = self.next_record("Boundary")?;
-        let (elflags, plex, layer) =
+        // The caller reaches this after `next_record`, so the peek slot is
+        // empty and the fast path can read straight from the iterator.
+        debug_assert!(self.peeked.is_none());
+        let rec = match self.records.next() {
+            Some(r) => r?,
+            None => {
+                return Err(ParseError::UnexpectedEof { context: "Boundary" });
+            }
+        };
+        let (elflags, plex, layer, datatype) =
             if rec.header.record_type() == RecordType::Layer {
-                (None, None, extract_i16(&rec.body, RecordType::Layer)?)
+                let layer = extract_i16(&rec.body, RecordType::Layer)?;
+                let datatype_rec = match self.records.next() {
+                    Some(r) => r?,
+                    None => {
+                        return Err(ParseError::UnexpectedEof {
+                            context: "Boundary",
+                        });
+                    }
+                };
+                if datatype_rec.header.record_type() != RecordType::Datatype {
+                    return Err(ParseError::UnexpectedRecord {
+                        found: datatype_rec.header.record_type(),
+                        context: "Boundary",
+                    });
+                }
+                let datatype =
+                    extract_i16(&datatype_rec.body, RecordType::Datatype)?;
+                (None, None, layer, datatype)
             } else {
                 self.unpeek(rec);
                 let (elflags, plex) = self.parse_elflags_plex()?;
@@ -727,12 +752,12 @@ impl<'data> GdsParser<'data> {
                     &self.expect_record(RecordType::Layer, "Boundary")?.body,
                     RecordType::Layer,
                 )?;
-                (elflags, plex, layer)
+                let datatype = extract_i16(
+                    &self.expect_record(RecordType::Datatype, "Boundary")?.body,
+                    RecordType::Datatype,
+                )?;
+                (elflags, plex, layer, datatype)
             };
-        let datatype = extract_i16(
-            &self.expect_record(RecordType::Datatype, "Boundary")?.body,
-            RecordType::Datatype,
-        )?;
         let xy = self.read_xy_and_finish_element("Boundary")?;
         Ok(GdsEvent::Element(Element::Boundary(Boundary {
             elflags,
