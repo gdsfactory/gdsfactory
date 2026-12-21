@@ -8,6 +8,7 @@
 //! read where a child's ports ended up and connect references by their ports
 //! the way gdsfactory does.
 
+use gdsf_types::ports::normalize_port_angle;
 use gdsf_types::{
     cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
     CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
@@ -1489,6 +1490,7 @@ impl Component {
         cross_section: gdsf_types::Profile,
     ) {
         self.changed();
+        let angle = normalize_port_angle(angle);
         let name = name.into();
         self.relink_cleared(&name, position, angle);
         self.ports.push(Port {
@@ -1554,6 +1556,7 @@ impl Component {
         cross_section: gdsf_types::Profile,
     ) {
         self.changed();
+        let angle = normalize_port_angle(angle);
         let snapped = [on_grid(position[0]), on_grid(position[1])];
         let on_grid = position.iter().all(|value| is_on_grid(*value));
         let name = name.into();

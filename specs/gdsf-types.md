@@ -204,7 +204,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
   angle and mirror) and its immutable **physical profile**; it has no
-  width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
+  width/layer/direction and no connectivity field of its own. Its heading is
+  normalized into `[0, 360)` on addition and when metadata is encoded or
+  decoded. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
   `port_type` under `info["port_type"]`.
