@@ -13,8 +13,9 @@ from __future__ import annotations
 import pathlib
 import re
 
-import gdsfactory as gf
 import pytest
+
+import gdsfactory as gf
 
 # The structure names dataprep, DRC decks and netlisters assume, inside the
 # GDSII structure-name limit.
@@ -148,3 +149,59 @@ def test_a_write_may_ask_for_another_budget(tmp_path: pathlib.Path, limit: int) 
     for cell in gf.read_gds(str(path)):
         assert len(cell.cell_name()) <= limit, cell.cell_name()
         assert re.fullmatch(r"[A-Za-z0-9_]+", cell.cell_name()), cell.cell_name()
+
+
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+def test_kept_names_are_oasis_n_strings(tmp_path: pathlib.Path, suffix: str) -> None:
+    """Whitespace, control and non-ASCII characters in a kept name become `_`.
+
+    OASIS cell names are n-strings (printable ASCII without spaces), and
+    standard GDSII/OASIS software enforces the same set when it reads a GDS
+    structure name or turns one into OASIS. Printable punctuation is kept.
+    """
+    cells = []
+    for index, name in enumerate(("A B", "tab\tname", "caf\u00e9", "tile$0")):
+        cell = gf.Component(name)
+        cell.add_rectangle((1, 0), 0, 0, index + 1, 1)
+        cells.append(cell)
+    path = tmp_path / f"names.{suffix}"
+    write = gf.write_gds if suffix == "gds" else gf.write_oas
+    write(cells, str(path))
+    names = sorted(cell.cell_name() for cell in gf.read_gds(str(path)))
+    assert names == ["A_B", "caf_", "tab_name", "tile$0"]
+    assert all(re.fullmatch(r"[\x21-\x7e]+", name) for name in names)
+
+
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+def test_a_sanitized_name_collision_is_resolved(
+    tmp_path: pathlib.Path, suffix: str
+) -> None:
+    """Sanitizing names resolves collisions deterministically, in either order."""
+    first = gf.Component("A B")
+    first.add_rectangle((1, 0), 0, 0, 1, 1)
+    second = gf.Component("A_B")
+    second.add_rectangle((1, 0), 0, 0, 2, 2)
+    write = gf.write_gds if suffix == "gds" else gf.write_oas
+    results = []
+    for order in ([first, second], [second, first]):
+        path = tmp_path / f"collision_{len(results)}.{suffix}"
+        write(order, str(path))
+        results.append(
+            {cell.cell_name(): cell.area((1, 0)) for cell in gf.read_gds(str(path))}
+        )
+    assert results[0] == results[1] == {"A_B": 4.0, "A_B$0": 1.0}
+    with pytest.raises(ValueError, match="collision.*A_B"):
+        write(
+            [first, second],
+            str(tmp_path / f"error.{suffix}"),
+            on_name_collision="error",
+        )
+
+
+def test_a_limited_name_spells_minus_as_m(tmp_path: pathlib.Path) -> None:
+    component = gf.Component("A-B")
+    component.add_rectangle((1, 0), 0, 0, 1, 1)
+    default = component.write(tmp_path / "default.gds")
+    limited = component.write(tmp_path / "limited.gds", max_name_length=64)
+    assert [cell.cell_name() for cell in gf.read_gds(str(default))] == ["A-B"]
+    assert [cell.cell_name() for cell in gf.read_gds(str(limited))] == ["AmB"]
