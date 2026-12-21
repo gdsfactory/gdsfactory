@@ -571,6 +571,53 @@ pub fn exact_walks(g: &Contours) -> Vec<Vec<[f64; 2]>> {
     walks
 }
 
+// A single rectangular hole in a rectangular plate is the common frame case;
+// its linked walk is exact and can be emitted without a general projection.
+pub(crate) fn rectangular_frame_points(g: &Contours) -> Option<[[i32; 2]; 12]> {
+    if g.has_exact() || g.hole_count() != 1 {
+        return None;
+    }
+    let exterior_contour = g.exterior();
+    let hole_contour = g.holes().next()?;
+    let exterior = exterior_contour.points();
+    let hole = hole_contour.points();
+    let [e0, e1, e2, e3, e4] = exterior else {
+        return None;
+    };
+    if e0 != e4 {
+        return None;
+    }
+    let [x0, y0] = *e0;
+    let [x1, y1] = *e2;
+    if x0 >= x1 || y0 >= y1 || *e1 != [x1, y0] || *e3 != [x0, y1] {
+        return None;
+    }
+    let [h0, h1, h2, h3, h4] = hole else {
+        return None;
+    };
+    if h0 != h4 {
+        return None;
+    }
+    let [hx0, hy0] = *h0;
+    let [hx1, hy1] = *h2;
+    if hx0 >= hx1
+        || hy0 >= hy1
+        || *h1 != [hx0, hy1]
+        || *h3 != [hx1, hy0]
+        || !(x0 < hx0 && hx1 < x1 && y0 < hy0 && hy1 < y1)
+    {
+        return None;
+    }
+    let bridge = [x0, hy0];
+    Some([
+        bridge, *h0, *h1, *h2, *h3, *h0, bridge, *e0, *e1, *e2, *e3, bridge,
+    ])
+}
+
+fn rectangular_frame_walk(g: &Contours) -> Option<Ring> {
+    rectangular_frame_points(g).map(|points| points.to_vec())
+}
+
 /// Only a point-list consumer should call this. Preserve plain walk order.
 pub fn walks(g: &Contours) -> Result<Vec<Ring>, &'static str> {
     if let Some(parts) = snapped_parts(g) {
@@ -582,6 +629,9 @@ pub fn walks(g: &Contours) -> Result<Vec<Ring>, &'static str> {
     }
     if g.hole_count() == 0 {
         return Ok(vec![g.exterior().points().to_vec()]);
+    }
+    if let Some(walk) = rectangular_frame_walk(g) {
+        return Ok(vec![walk]);
     }
     let mut walks = projection::checked_grid(std::slice::from_ref(g))?;
     for r in &mut walks {

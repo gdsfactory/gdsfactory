@@ -123,7 +123,7 @@ fn write_cells(
             let encoded: Vec<Result<Vec<u8>, OasisWriteError>> = cells
                 .par_iter()
                 .map(|cell| {
-                    let capacity = cell.elements.len().saturating_mul(16).saturating_add(16);
+                    let capacity = cell.elements.len().saturating_mul(24).saturating_add(32);
                     let mut cell_out = Writer(Vec::with_capacity(capacity));
                     write_cell(&mut cell_out, cell, options, units)?;
                     Ok(cell_out.0)
@@ -361,32 +361,27 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
 }
 
 /// The box of an axis-aligned four-vertex ring.
+#[inline]
 fn rectangle(ring: &[[i32; 2]]) -> Option<[i64; 4]> {
     let [a, b, c, d] = ring else {
         return None;
     };
-    let mut x0 = a[0];
-    let mut x1 = a[0];
-    let mut y0 = a[1];
-    let mut y1 = a[1];
-    for p in [a, b, c, d] {
-        x0 = x0.min(p[0]);
-        x1 = x1.max(p[0]);
-        y0 = y0.min(p[1]);
-        y1 = y1.max(p[1]);
-    }
-    if x0 == x1 || y0 == y1 {
+    let horizontal_first = a[1] == b[1] && b[0] == c[0] && c[1] == d[1] && d[0] == a[0];
+    let vertical_first = a[0] == b[0] && b[1] == c[1] && c[0] == d[0] && d[1] == a[1];
+    if !(horizontal_first || vertical_first) || a[0] == c[0] || a[1] == c[1] {
         return None;
     }
-    // Consecutive vertices must differ in exactly one coordinate, and every
-    // vertex must be a box corner.
-    let corners = [a, b, c, d]
-        .iter()
-        .all(|p| (p[0] == x0 || p[0] == x1) && (p[1] == y0 || p[1] == y1));
-    let manhattan = [(a, b), (b, c), (c, d), (d, a)]
-        .iter()
-        .all(|&(p, q)| (p[0] == q[0]) != (p[1] == q[1]));
-    (corners && manhattan).then_some([i64::from(x0), i64::from(y0), i64::from(x1), i64::from(y1)])
+    let (x0, x1) = if a[0] <= c[0] {
+        (a[0], c[0])
+    } else {
+        (c[0], a[0])
+    };
+    let (y0, y1) = if a[1] <= c[1] {
+        (a[1], c[1])
+    } else {
+        (c[1], a[1])
+    };
+    Some([i64::from(x0), i64::from(y0), i64::from(x1), i64::from(y1)])
 }
 
 fn layer(value: i16) -> Result<u64, OasisWriteError> {
@@ -404,11 +399,17 @@ enum Repetition {
 struct Writer(Vec<u8>);
 
 impl Writer {
+    #[inline(always)]
     fn byte(&mut self, value: u8) {
         self.0.push(value);
     }
 
+    #[inline(always)]
     fn uint(&mut self, mut value: u64) {
+        if value < 0x80 {
+            self.0.push(value as u8);
+            return;
+        }
         loop {
             let low = (value & 0x7f) as u8;
             value >>= 7;
@@ -420,6 +421,7 @@ impl Writer {
         }
     }
 
+    #[inline(always)]
     fn sint(&mut self, value: i64) {
         self.uint((value.unsigned_abs() << 1) | u64::from(value < 0));
     }
@@ -449,12 +451,14 @@ impl Writer {
     }
 
     /// A general displacement (g-delta, second form).
+    #[inline(always)]
     fn delta(&mut self, d: [i64; 2]) {
         self.uint((d[0].unsigned_abs() << 2) | (u64::from(d[0] < 0) << 1) | 1);
         self.sint(d[1]);
     }
 
     /// Point-list type 4 (general deltas) of every vertex after the first.
+    #[inline(always)]
     fn point_list(&mut self, points: &[[i32; 2]]) {
         let Some(&first) = points.first() else {
             return;
@@ -471,6 +475,7 @@ impl Writer {
         }
     }
 
+    #[inline(always)]
     fn rectangle(&mut self, layer: u64, datatype: u64, [x0, y0, x1, y1]: [i64; 4]) {
         // RECTANGLE: W H X Y D L.
         self.byte(20);

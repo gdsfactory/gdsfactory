@@ -89,7 +89,8 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   bending the edge. File and component walks check directed edge
   multiplicities on the grid. Subdivisions, internal seams and retraced
   bridges cancel, but an equal-area displacement is still an error. The exact path retains
-  fractional coordinates.
+  fractional coordinates. A single rectangular hole in an axis-aligned
+  rectangular shell emits its canonical bridged walk directly.
   `boolean::sized` is a separate grid sizing operation over polygons with
   interiors. It merges its operand like the other polygon operations, clips
   extended tangents at a multiple of the absolute distance (modes 0–5: 0,
