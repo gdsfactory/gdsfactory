@@ -69,6 +69,124 @@ impl Path {
     /// fewer than two distinct points or a non-positive width.
     #[must_use]
     pub fn stroked_bbox(&self) -> crate::Bbox {
+        if let Some(bbox) = self.manhattan_stroked_bbox() {
+            return bbox;
+        }
+        self.stroked_bbox_general()
+    }
+
+    /// Axis-aligned short paths have their stroke bounds directly from the
+    /// centreline and half width. Anything else uses the general offset chain.
+    fn manhattan_stroked_bbox(&self) -> Option<crate::Bbox> {
+        let width = self.width.unwrap_or(0);
+        if width <= 0 {
+            return Some(crate::Bbox::EMPTY);
+        }
+        const MAX_POINTS: usize = 16;
+        let mut points = [[0.0f64; 2]; MAX_POINTS];
+        let mut count = 0usize;
+        for pair in self.xy.as_chunks::<2>().0 {
+            let point = [f64::from(pair[0]), f64::from(pair[1])];
+            if count > 0 && points[count - 1] == point {
+                continue;
+            }
+            if count == MAX_POINTS {
+                return None;
+            }
+            points[count] = point;
+            count += 1;
+        }
+        if count < 2 {
+            return Some(crate::Bbox::EMPTY);
+        }
+        for segment in points[..count].windows(2) {
+            if segment[0][0] != segment[1][0] && segment[0][1] != segment[1][1] {
+                return None;
+            }
+        }
+        let half = f64::from(width) / 2.0;
+        let pathtype = self.pathtype.unwrap_or(0);
+        let (start_extension, end_extension, round_caps) = match pathtype {
+            1 => (0.0, 0.0, true),
+            2 => (half, half, false),
+            4 => (
+                f64::from(self.bgn_extn.unwrap_or(0)),
+                f64::from(self.end_extn.unwrap_or(0)),
+                false,
+            ),
+            _ => (0.0, 0.0, false),
+        };
+        let first_len = (points[1][0] - points[0][0]).abs() + (points[1][1] - points[0][1]).abs();
+        let last_len = (points[count - 1][0] - points[count - 2][0]).abs()
+            + (points[count - 1][1] - points[count - 2][1]).abs();
+        if start_extension.abs() >= first_len
+            || end_extension.abs() >= last_len
+            || (count == 2 && start_extension.abs() + end_extension.abs() >= first_len)
+        {
+            return None;
+        }
+        let axis_sign = |from: f64, to: f64| {
+            if to > from {
+                1.0
+            } else if to < from {
+                -1.0
+            } else {
+                0.0
+            }
+        };
+        if start_extension != 0.0 {
+            points[0][0] -= axis_sign(points[0][0], points[1][0]) * start_extension;
+            points[0][1] -= axis_sign(points[0][1], points[1][1]) * start_extension;
+        }
+        if end_extension != 0.0 {
+            let last = count - 1;
+            points[last][0] += axis_sign(points[last - 1][0], points[last][0]) * end_extension;
+            points[last][1] += axis_sign(points[last - 1][1], points[last][1]) * end_extension;
+        }
+        let mut min_x = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        for segment in points[..count].windows(2) {
+            let [a, b] = [segment[0], segment[1]];
+            if a[1] == b[1] {
+                min_x = min_x.min(a[0].min(b[0]));
+                max_x = max_x.max(a[0].max(b[0]));
+                min_y = min_y.min(a[1] - half);
+                max_y = max_y.max(a[1] + half);
+            } else {
+                min_y = min_y.min(a[1].min(b[1]));
+                max_y = max_y.max(a[1].max(b[1]));
+                min_x = min_x.min(a[0] - half);
+                max_x = max_x.max(a[0] + half);
+            }
+        }
+        let mut bbox = crate::Bbox::EMPTY;
+        bbox.include_f([min_x, min_y]);
+        bbox.include_f([max_x, max_y]);
+        if round_caps {
+            let last = count - 1;
+            let first_dir = [
+                axis_sign(points[0][0], points[1][0]),
+                axis_sign(points[0][1], points[1][1]),
+            ];
+            let last_dir = [
+                axis_sign(points[last - 1][0], points[last][0]),
+                axis_sign(points[last - 1][1], points[last][1]),
+            ];
+            bbox.include_f([
+                points[0][0] - first_dir[0] * half,
+                points[0][1] - first_dir[1] * half,
+            ]);
+            bbox.include_f([
+                points[last][0] + last_dir[0] * half,
+                points[last][1] + last_dir[1] * half,
+            ]);
+        }
+        Some(bbox)
+    }
+
+    fn stroked_bbox_general(&self) -> crate::Bbox {
         let Some(setup) = self.stroke_setup() else {
             return crate::Bbox::EMPTY;
         };
