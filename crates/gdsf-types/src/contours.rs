@@ -119,6 +119,13 @@ impl From<Vec<i32>> for Contours {
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
+#[cold]
+#[inline(never)]
+fn inline_len_overflow() -> ! {
+    panic!("inline contour length exceeds capacity");
+}
+
 impl Contours {
     fn from_parts(xy: Vec<i32>, holes: Vec<usize>, exact: Option<Vec<[f64; 2]>>) -> Self {
         Self {
@@ -137,6 +144,20 @@ impl Contours {
     pub(crate) fn from_xy_slice(xy: &[i32]) -> Self {
         Self {
             xy: Coords::from_slice(xy),
+            holes: Vec::new(),
+            exact: None,
+        }
+    }
+
+    /// Move decoded inline coordinates into place without a second copy.
+    #[cfg(not(target_family = "wasm"))]
+    #[inline(always)]
+    pub(crate) fn from_inline_xy(xy: [i32; INLINE_COORDS], len: usize) -> Self {
+        if len > INLINE_COORDS {
+            inline_len_overflow();
+        }
+        Self {
+            xy: Coords::Inline { len: len as u8, xy },
             holes: Vec::new(),
             exact: None,
         }

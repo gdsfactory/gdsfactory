@@ -174,10 +174,16 @@ unsafe fn decode_be_i32_neon(chunks: &[[u8; 4]], dst: &mut [i32]) {
     let out = dst.as_mut_ptr();
     let mut index = 0usize;
     unsafe {
-        while index + 4 <= words {
+        while index + 8 <= words {
+            let first = vld1q_u8(src.add(index * 4));
+            let second = vld1q_u8(src.add((index + 4) * 4));
+            vst1q_u8(out.add(index).cast::<u8>(), vrev32q_u8(first));
+            vst1q_u8(out.add(index + 4).cast::<u8>(), vrev32q_u8(second));
+            index += 8;
+        }
+        if index + 4 <= words {
             let bytes = vld1q_u8(src.add(index * 4));
-            let swapped = vrev32q_u8(bytes);
-            vst1q_u8(out.add(index).cast::<u8>(), swapped);
+            vst1q_u8(out.add(index).cast::<u8>(), vrev32q_u8(bytes));
             index += 4;
         }
         while index < words {
@@ -201,6 +207,9 @@ const fn repeat_be_shuffle<const N: usize>() -> [i8; N] {
 }
 
 #[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+const BE_SHUFFLE_128: [i8; 16] = repeat_be_shuffle::<16>();
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
 const BE_SHUFFLE_256: [i8; 32] = repeat_be_shuffle::<32>();
 
 #[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
@@ -216,9 +225,11 @@ fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
         // SAFETY: the feature checks confirm AVX-512F and AVX-512BW; the
         // lengths are equal, so each masked load and store stays in bounds.
         unsafe { decode_be_i32_avx512(chunks, dst) };
-    } else if std::arch::is_x86_feature_detected!("avx2") {
-        // SAFETY: the feature check confirms AVX2; the loop bound keeps every
-        // 32-byte load and store inside the slices.
+    } else if std::arch::is_x86_feature_detected!("avx2")
+        && std::arch::is_x86_feature_detected!("ssse3")
+    {
+        // SAFETY: the feature checks confirm AVX2 and SSSE3; the loop and
+        // tail bounds keep every load and store inside the slices.
         unsafe { decode_be_i32_avx2(chunks, dst) };
     } else {
         decode_be_i32_scalar(chunks, dst);
@@ -226,7 +237,7 @@ fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
 }
 
 #[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
-#[target_feature(enable = "avx2")]
+#[target_feature(enable = "avx2,ssse3")]
 unsafe fn decode_be_i32_avx2(chunks: &[[u8; 4]], dst: &mut [i32]) {
     use std::arch::x86_64::*;
     let words = dst.len();
@@ -240,6 +251,21 @@ unsafe fn decode_be_i32_avx2(chunks: &[[u8; 4]], dst: &mut [i32]) {
             let swapped = _mm256_shuffle_epi8(bytes, mask);
             _mm256_storeu_si256(out.add(index).cast::<__m256i>(), swapped);
             index += 8;
+        }
+        if index + 2 <= words {
+            let mask = _mm_loadu_si128(BE_SHUFFLE_128.as_ptr().cast::<__m128i>());
+            if index + 4 <= words {
+                let bytes = _mm_loadu_si128(src.add(index * 4).cast::<__m128i>());
+                let swapped = _mm_shuffle_epi8(bytes, mask);
+                _mm_storeu_si128(out.add(index).cast::<__m128i>(), swapped);
+                index += 4;
+            }
+            if index + 2 <= words {
+                let bytes = _mm_loadl_epi64(src.add(index * 4).cast::<__m128i>());
+                let swapped = _mm_shuffle_epi8(bytes, mask);
+                _mm_storel_epi64(out.add(index).cast::<__m128i>(), swapped);
+                index += 2;
+            }
         }
         while index < words {
             let p = src.add(index * 4);
@@ -333,7 +359,7 @@ fn raw_read_xy_contours(records: &mut RawRecords<'_>) -> Option<Contours> {
     }
     Some(match heap {
         Some(vec) => Contours::from(vec),
-        None => Contours::from_xy_slice(&inline[..len]),
+        None => Contours::from_inline_xy(inline, len),
     })
 }
 
@@ -1426,6 +1452,48 @@ mod tests {
             assert_eq!(decoded, expected, "len {len}");
             for (slot, chunk) in decoded.iter().zip(chunks) {
                 assert_eq!(*slot, i32::from_be_bytes(*chunk));
+            }
+        }
+    }
+
+    #[test]
+    fn boundary_coords_match_slice_construction_across_tails() {
+        use super::raw_read_xy_contours;
+        use crate::Contours;
+
+        fn xy_record(words: &[i32]) -> Vec<u8> {
+            let length = (4 + words.len() * 4) as u16;
+            let mut record = Vec::with_capacity(usize::from(length));
+            record.extend_from_slice(&length.to_be_bytes());
+            record.extend_from_slice(&[0x10, 0x03]);
+            for word in words {
+                record.extend_from_slice(&word.to_be_bytes());
+            }
+            record
+        }
+
+        for len in 0usize..=21 {
+            let coords: Vec<i32> = (0..len)
+                .map(|i| match i % 5 {
+                    0 => i32::MIN,
+                    1 => i32::MAX,
+                    2 => -1,
+                    3 => 0,
+                    _ => (i as i32) * 4096 - 30_000,
+                })
+                .collect();
+            for split in 0..=len {
+                let mut bytes = xy_record(&coords[..split]);
+                bytes.extend_from_slice(&xy_record(&coords[split..]));
+                let mut records = super::RawRecords { rest: &bytes };
+                let geometry = raw_read_xy_contours(&mut records).expect("boundary coordinates");
+                assert_eq!(
+                    geometry,
+                    Contours::from_xy_slice(&coords),
+                    "len {len} split {split}"
+                );
+                assert_eq!(geometry.exterior().xy, coords.as_slice());
+                assert_eq!(geometry.hole_count(), 0);
             }
         }
     }

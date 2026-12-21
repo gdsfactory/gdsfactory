@@ -864,6 +864,8 @@ carries over.
    are decoded directly from their records, with other structures falling back
    to the event parser. Big-endian coordinate runs are byte-swapped in vectors
    (NEON on aarch64; runtime AVX2 or AVX-512BW on x86_64; scalar elsewhere).
+   Decode loops handle short runs with vector tails, and inline boundary
+   coordinates move directly into the contour storage.
 2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,
    which handles forward references (a cell referenced before it is defined).
 3. Marks cells that nothing references as `Library::tops`.
