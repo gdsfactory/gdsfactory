@@ -856,7 +856,9 @@ carries over.
 1. Streams `gdsii::parser::GdsParser` once, building cells and elements and
    attaching `Property` events to the preceding element. GDS files with at
    least two structures and 64 KiB of records are sliced at structure record
-   boundaries; each completed range is handed to Rayon's pool while the scan
+   boundaries. A vector marker scan finds structure headers and the trailing
+   ENDLIB when the candidate ranges parse cleanly; otherwise each completed
+   range from the record scan is handed to Rayon's pool while the scan
    continues, so scanning and parsing overlap. wasm and smaller files take
    the serial stream. Structures holding only boundaries and paths
    are decoded directly from their records, with other structures falling back

@@ -273,6 +273,9 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
             _ => return None,
         }
     }
+    if !records.rest.is_empty() {
+        return None;
+    }
     Some(CellBuilder {
         name,
         timestamps,
@@ -291,16 +294,29 @@ fn parse_structure(prefix: &[u8], structure: &[u8]) -> Result<CellBuilder, Inges
     data.extend_from_slice(prefix);
     data.extend_from_slice(structure);
     let mut builder = Builder::default();
-    for event in parser::GdsParser::new(&data) {
+    let mut gds = parser::GdsParser::new(&data);
+    let mut ended = false;
+    while let Some(event) = gds.next() {
         match event? {
             GdsEvent::LibraryBegin(_) => {}
             GdsEvent::StructureEnd => {
                 builder.push(GdsEvent::StructureEnd);
+                ended = true;
                 break;
             }
             GdsEvent::LibraryEnd => break,
             other => builder.push(other),
         }
+    }
+    if ended
+        && !matches!(
+            gds.next(),
+            Some(Err(parser::ParseError::UnexpectedEof { .. }))
+        )
+    {
+        return Err(IngestError::Parse(parser::ParseError::UnexpectedEof {
+            context: "structure",
+        }));
     }
     builder
         .cells
@@ -311,10 +327,252 @@ fn parse_structure(prefix: &[u8], structure: &[u8]) -> Result<CellBuilder, Inges
 }
 
 #[cfg(not(target_family = "wasm"))]
+fn gds_prefix_builder(prefix: &[u8]) -> Option<Builder> {
+    let mut header_parser = parser::GdsParser::new(prefix);
+    let mut builder = Builder::default();
+    match header_parser.next() {
+        Some(Ok(GdsEvent::LibraryBegin(library))) => {
+            builder.push(GdsEvent::LibraryBegin(library));
+        }
+        _ => return None,
+    }
+    if !matches!(
+        header_parser.next(),
+        Some(Err(parser::ParseError::UnexpectedEof { .. }))
+    ) {
+        return None;
+    }
+    Some(builder)
+}
+
+#[cfg(not(target_family = "wasm"))]
+const GDS_BGNSTR: [u8; 4] = [0x00, 0x1c, 0x05, 0x02];
+#[cfg(not(target_family = "wasm"))]
+const GDS_ENDSTR: [u8; 4] = [0x00, 0x04, 0x07, 0x00];
+#[cfg(not(target_family = "wasm"))]
+const GDS_ENDLIB: [u8; 4] = [0x00, 0x04, 0x04, 0x00];
+
+#[cfg(not(target_family = "wasm"))]
+fn find_gds_starts_tail(
+    bytes: &[u8],
+    mut index: usize,
+    mut starts: Vec<usize>,
+) -> Option<Vec<usize>> {
+    let limit = bytes.len().saturating_sub(3);
+    while index < limit {
+        if bytes[index..index + 4] == GDS_BGNSTR {
+            starts.push(index);
+            if starts.len() >= 1 << 20 {
+                return None;
+            }
+        }
+        index += 1;
+    }
+    Some(starts)
+}
+
+#[cfg(target_arch = "aarch64")]
+fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
+    use std::arch::aarch64::*;
+    let mut starts = Vec::new();
+    let len = bytes.len();
+    let mut index = 0usize;
+    // SAFETY: aarch64 always has NEON; the loop bound keeps every 4-byte
+    // load at `index + 18` inside `bytes`.
+    unsafe {
+        let zeros = vdupq_n_u8(0);
+        let bs1 = vdupq_n_u8(GDS_BGNSTR[1]);
+        let bs2 = vdupq_n_u8(GDS_BGNSTR[2]);
+        let bs3 = vdupq_n_u8(GDS_BGNSTR[3]);
+        let ptr = bytes.as_ptr();
+        while index + 19 <= len {
+            let p = ptr.add(index);
+            let v0 = vld1q_u8(p);
+            let v1 = vld1q_u8(p.add(1));
+            let v2 = vld1q_u8(p.add(2));
+            let v3 = vld1q_u8(p.add(3));
+            let bs = vandq_u8(
+                vandq_u8(vceqq_u8(v0, zeros), vceqq_u8(v1, bs1)),
+                vandq_u8(vceqq_u8(v2, bs2), vceqq_u8(v3, bs3)),
+            );
+            let lo = vgetq_lane_u64::<0>(vreinterpretq_u64_u8(bs)) & 0x8080_8080_8080_8080;
+            let hi = vgetq_lane_u64::<1>(vreinterpretq_u64_u8(bs)) & 0x8080_8080_8080_8080;
+            let mut emit = |mut mask: u64, base: usize| {
+                while mask != 0 {
+                    let lane = (mask.trailing_zeros() as usize) / 8;
+                    starts.push(base + lane);
+                    mask &= mask - 1;
+                }
+            };
+            emit(lo, index);
+            emit(hi, index + 8);
+            if starts.len() >= 1 << 20 {
+                return None;
+            }
+            index += 16;
+        }
+    }
+    find_gds_starts_tail(bytes, index, starts)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn find_gds_starts_avx2(bytes: &[u8]) -> Option<Vec<usize>> {
+    use std::arch::x86_64::*;
+    let mut starts = Vec::new();
+    let len = bytes.len();
+    let mut index = 0usize;
+    // SAFETY: the loop bound keeps every 32-byte load at `p + 3` inside `bytes`.
+    unsafe {
+        let zero = _mm256_set1_epi8(0);
+        let bs1 = _mm256_set1_epi8(GDS_BGNSTR[1] as i8);
+        let bs2 = _mm256_set1_epi8(GDS_BGNSTR[2] as i8);
+        let bs3 = _mm256_set1_epi8(GDS_BGNSTR[3] as i8);
+        let ptr = bytes.as_ptr();
+        while index + 35 <= len {
+            let p = ptr.add(index);
+            let v0 = _mm256_loadu_si256(p.cast::<__m256i>());
+            let v1 = _mm256_loadu_si256(p.add(1).cast::<__m256i>());
+            let v2 = _mm256_loadu_si256(p.add(2).cast::<__m256i>());
+            let v3 = _mm256_loadu_si256(p.add(3).cast::<__m256i>());
+            let eq = _mm256_and_si256(
+                _mm256_and_si256(_mm256_cmpeq_epi8(v0, zero), _mm256_cmpeq_epi8(v1, bs1)),
+                _mm256_and_si256(_mm256_cmpeq_epi8(v2, bs2), _mm256_cmpeq_epi8(v3, bs3)),
+            );
+            let mut mask = _mm256_movemask_epi8(eq) as u32;
+            while mask != 0 {
+                let lane = mask.trailing_zeros() as usize;
+                starts.push(index + lane);
+                mask &= mask - 1;
+            }
+            if starts.len() >= 1 << 20 {
+                return None;
+            }
+            index += 32;
+        }
+    }
+    find_gds_starts_tail(bytes, index, starts)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx512f,avx512bw")]
+unsafe fn find_gds_starts_avx512(bytes: &[u8]) -> Option<Vec<usize>> {
+    use std::arch::x86_64::*;
+    let mut starts = Vec::new();
+    let len = bytes.len();
+    let mut index = 0usize;
+    // SAFETY: the loop bound keeps every 64-byte load at `p + 3` inside `bytes`.
+    unsafe {
+        let zero = _mm512_set1_epi8(0);
+        let bs1 = _mm512_set1_epi8(GDS_BGNSTR[1] as i8);
+        let bs2 = _mm512_set1_epi8(GDS_BGNSTR[2] as i8);
+        let bs3 = _mm512_set1_epi8(GDS_BGNSTR[3] as i8);
+        let ptr = bytes.as_ptr();
+        while index + 67 <= len {
+            let p = ptr.add(index);
+            let v0 = _mm512_loadu_si512(p.cast::<__m512i>());
+            let v1 = _mm512_loadu_si512(p.add(1).cast::<__m512i>());
+            let v2 = _mm512_loadu_si512(p.add(2).cast::<__m512i>());
+            let v3 = _mm512_loadu_si512(p.add(3).cast::<__m512i>());
+            let mut mask = _mm512_cmpeq_epi8_mask(v0, zero)
+                & _mm512_cmpeq_epi8_mask(v1, bs1)
+                & _mm512_cmpeq_epi8_mask(v2, bs2)
+                & _mm512_cmpeq_epi8_mask(v3, bs3);
+            while mask != 0 {
+                let lane = mask.trailing_zeros() as usize;
+                starts.push(index + lane);
+                mask &= mask - 1;
+            }
+            if starts.len() >= 1 << 20 {
+                return None;
+            }
+            index += 64;
+        }
+    }
+    find_gds_starts_tail(bytes, index, starts)
+}
+
+#[cfg(target_arch = "x86_64")]
+fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
+    if std::arch::is_x86_feature_detected!("avx512f")
+        && std::arch::is_x86_feature_detected!("avx512bw")
+    {
+        // SAFETY: the feature checks confirm both required AVX-512 targets.
+        return unsafe { find_gds_starts_avx512(bytes) };
+    }
+    if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the feature check confirms AVX2 support.
+        return unsafe { find_gds_starts_avx2(bytes) };
+    }
+    find_gds_starts_tail(bytes, 0, Vec::new())
+}
+
+#[cfg(all(
+    not(target_arch = "aarch64"),
+    not(target_arch = "x86_64"),
+    not(target_family = "wasm")
+))]
+fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
+    find_gds_starts_tail(bytes, 0, Vec::new())
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn ingest_parallel_fast(bytes: &[u8]) -> Option<Builder> {
+    if !bytes.ends_with(&GDS_ENDLIB) {
+        return None;
+    }
+    let endlib = bytes.len() - GDS_ENDLIB.len();
+    if endlib < 4 || bytes[endlib - 4..endlib] != GDS_ENDSTR {
+        return None;
+    }
+    let starts = find_gds_starts(bytes)?;
+    if starts.len() < 2 {
+        return None;
+    }
+    let first_index = starts
+        .iter()
+        .position(|&start| gds_prefix_builder(&bytes[..start]).is_some())?;
+    let mut prefix_builder = gds_prefix_builder(&bytes[..starts[first_index]])?;
+    let mut kept = Vec::with_capacity(starts.len());
+    let first = starts[first_index];
+    kept.push(first);
+    for &start in &starts[first_index + 1..] {
+        if start < endlib && start >= 4 && bytes[start - 4..start] == GDS_ENDSTR {
+            kept.push(start);
+        }
+    }
+    if kept.len() < 2 {
+        return None;
+    }
+    let prefix = &bytes[..first];
+    let mut ranges = Vec::with_capacity(kept.len());
+    for pair in kept.windows(2) {
+        ranges.push((pair[0], pair[1]));
+    }
+    ranges.push((*kept.last()?, endlib));
+    use rayon::prelude::*;
+    let cells = ranges
+        .par_iter()
+        .map(|&(start, end)| parse_structure(prefix, &bytes[start..end]))
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    prefix_builder.cells = cells;
+    Some(prefix_builder)
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn ingest_parallel(bytes: &[u8]) -> Option<Builder> {
     if bytes.len() < GDS_PARALLEL_MIN_BYTES || rayon::current_num_threads() <= 1 {
         return None;
     }
+    if let Some(builder) = ingest_parallel_fast(bytes) {
+        return Some(builder);
+    }
+    ingest_parallel_streaming(bytes)
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn ingest_parallel_streaming(bytes: &[u8]) -> Option<Builder> {
     use std::sync::mpsc;
     let (tx, rx) = mpsc::channel::<(usize, Result<CellBuilder, IngestError>)>();
     let mut prefix_builder: Option<Builder> = None;
@@ -1000,4 +1258,45 @@ fn include_xy(bbox: &mut Bbox, xy: &[i32]) {
     }
     bbox.min = [min_x, min_y];
     bbox.max = [max_x, max_y];
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use super::{find_gds_starts, find_gds_starts_tail, GDS_BGNSTR};
+
+    #[test]
+    fn marker_scan_matches_scalar_across_vector_boundaries() {
+        for len in 0usize..=160 {
+            let mut bytes: Vec<u8> = (0..len).map(|i| (i * 73 + 19) as u8).collect();
+            let positions = [
+                0,
+                1,
+                7,
+                8,
+                15,
+                16,
+                17,
+                31,
+                32,
+                33,
+                34,
+                63,
+                64,
+                65,
+                66,
+                len.saturating_sub(4),
+                len / 2,
+            ];
+            for pos in positions {
+                if pos + 4 <= len {
+                    bytes[pos..pos + 4].copy_from_slice(&GDS_BGNSTR);
+                }
+            }
+            assert_eq!(
+                find_gds_starts(&bytes),
+                find_gds_starts_tail(&bytes, 0, Vec::new()),
+                "len {len}"
+            );
+        }
+    }
 }
