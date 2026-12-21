@@ -522,16 +522,23 @@ impl<'data> GdsParser<'data> {
         &mut self,
         expected: RecordType,
     ) -> Result<Option<Record<'data>>, ParseError> {
-        match self.peeked.take().map(Ok).or_else(|| self.records.next()) {
-            Some(r) => {
-                let r = r?;
-                if r.header.record_type() == expected {
-                    Ok(Some(r))
-                } else {
-                    self.unpeek(r);
-                    Ok(None)
-                }
+        if self
+            .peeked
+            .as_ref()
+            .is_some_and(|r| r.header.record_type() != expected)
+        {
+            return Ok(None);
+        }
+        if let Some(r) = self.peeked.take() {
+            return Ok(Some(r));
+        }
+        match self.records.next() {
+            Some(Ok(r)) if r.header.record_type() == expected => Ok(Some(r)),
+            Some(Ok(r)) => {
+                self.unpeek(r);
+                Ok(None)
             }
+            Some(Err(e)) => Err(e.into()),
             None => Ok(None),
         }
     }
