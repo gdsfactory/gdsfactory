@@ -182,6 +182,7 @@ impl<'data> RecordIter<'data> {
 impl<'data> Iterator for RecordIter<'data> {
     type Item = Result<Record<'data>, RecordError>;
 
+    #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
         let Ok((header, rest)) =
             RecordHeader::try_ref_from_prefix(&self.input[self.offset..])
