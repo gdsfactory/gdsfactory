@@ -130,17 +130,164 @@ fn raw_elflags_plex(records: &mut RawRecords<'_>) -> Option<(Option<u16>, Option
     Some((elflags, plex))
 }
 
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(test, not(all(target_arch = "aarch64", target_endian = "little")))
+))]
+fn decode_be_i32_scalar(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    for (slot, &[a, b, c, d]) in dst.iter_mut().zip(chunks) {
+        *slot = i32::from_be_bytes([a, b, c, d]);
+    }
+}
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    not(target_arch = "x86_64"),
+    not(all(target_arch = "aarch64", target_endian = "little"))
+))]
+fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    assert_eq!(chunks.len(), dst.len());
+    decode_be_i32_scalar(chunks, dst);
+}
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    target_arch = "aarch64",
+    target_endian = "little"
+))]
+fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    assert_eq!(chunks.len(), dst.len());
+    // SAFETY: aarch64 always has NEON; the loop bounds keep every 16-byte
+    // load and store inside `chunks` and `dst`.
+    unsafe { decode_be_i32_neon(chunks, dst) }
+}
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    target_arch = "aarch64",
+    target_endian = "little"
+))]
+unsafe fn decode_be_i32_neon(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    use std::arch::aarch64::*;
+    let words = dst.len();
+    let src = chunks.as_ptr().cast::<u8>();
+    let out = dst.as_mut_ptr();
+    let mut index = 0usize;
+    unsafe {
+        while index + 4 <= words {
+            let bytes = vld1q_u8(src.add(index * 4));
+            let swapped = vrev32q_u8(bytes);
+            vst1q_u8(out.add(index).cast::<u8>(), swapped);
+            index += 4;
+        }
+        while index < words {
+            let p = src.add(index * 4);
+            *out.add(index) = i32::from_be_bytes([*p, *p.add(1), *p.add(2), *p.add(3)]);
+            index += 1;
+        }
+    }
+}
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+const fn repeat_be_shuffle<const N: usize>() -> [i8; N] {
+    const PATTERN: [i8; 16] = [3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12];
+    let mut mask = [0i8; N];
+    let mut index = 0;
+    while index < N {
+        mask[index] = PATTERN[index & 15];
+        index += 1;
+    }
+    mask
+}
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+const BE_SHUFFLE_256: [i8; 32] = repeat_be_shuffle::<32>();
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+const BE_SHUFFLE_512: [i8; 64] = repeat_be_shuffle::<64>();
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    assert_eq!(chunks.len(), dst.len());
+    if chunks.len() >= 16
+        && std::arch::is_x86_feature_detected!("avx512f")
+        && std::arch::is_x86_feature_detected!("avx512bw")
+    {
+        // SAFETY: the feature checks confirm AVX-512F and AVX-512BW; the
+        // lengths are equal, so each masked load and store stays in bounds.
+        unsafe { decode_be_i32_avx512(chunks, dst) };
+    } else if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the feature check confirms AVX2; the loop bound keeps every
+        // 32-byte load and store inside the slices.
+        unsafe { decode_be_i32_avx2(chunks, dst) };
+    } else {
+        decode_be_i32_scalar(chunks, dst);
+    }
+}
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+#[target_feature(enable = "avx2")]
+unsafe fn decode_be_i32_avx2(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    use std::arch::x86_64::*;
+    let words = dst.len();
+    let src = chunks.as_ptr().cast::<u8>();
+    let out = dst.as_mut_ptr();
+    let mut index = 0usize;
+    unsafe {
+        let mask = _mm256_loadu_si256(BE_SHUFFLE_256.as_ptr().cast::<__m256i>());
+        while index + 8 <= words {
+            let bytes = _mm256_loadu_si256(src.add(index * 4).cast::<__m256i>());
+            let swapped = _mm256_shuffle_epi8(bytes, mask);
+            _mm256_storeu_si256(out.add(index).cast::<__m256i>(), swapped);
+            index += 8;
+        }
+        while index < words {
+            let p = src.add(index * 4);
+            *out.add(index) = i32::from_be_bytes([*p, *p.add(1), *p.add(2), *p.add(3)]);
+            index += 1;
+        }
+    }
+}
+
+#[cfg(all(not(target_family = "wasm"), target_arch = "x86_64"))]
+#[target_feature(enable = "avx512f,avx512bw")]
+unsafe fn decode_be_i32_avx512(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    use std::arch::x86_64::*;
+    let words = dst.len();
+    let src = chunks.as_ptr().cast::<u8>();
+    let out = dst.as_mut_ptr();
+    let mut index = 0usize;
+    unsafe {
+        let mask = _mm512_loadu_si512(BE_SHUFFLE_512.as_ptr().cast::<__m512i>());
+        while index < words {
+            let take = (words - index).min(16);
+            let byte_mask: u64 = if take == 16 {
+                u64::MAX
+            } else {
+                (1u64 << (take * 4)) - 1
+            };
+            let word_mask: u16 = if take == 16 {
+                0xffff
+            } else {
+                (1u16 << take) - 1
+            };
+            let bytes = _mm512_maskz_loadu_epi8(byte_mask, src.add(index * 4).cast::<i8>());
+            let swapped = _mm512_shuffle_epi8(bytes, mask);
+            _mm512_mask_storeu_epi32(out.add(index), word_mask, swapped);
+            index += take;
+        }
+    }
+}
+
 #[cfg(not(target_family = "wasm"))]
 fn raw_append_xy(body: &[u8], xy: &mut Vec<i32>) -> Option<()> {
     let (chunks, rest) = body.as_chunks::<4>();
     if !rest.is_empty() {
         return None;
     }
-    xy.extend(
-        chunks
-            .iter()
-            .map(|&[a, b, c, d]| i32::from_be_bytes([a, b, c, d])),
-    );
+    let start = xy.len();
+    xy.resize(start + chunks.len(), 0);
+    decode_be_i32(chunks, &mut xy[start..]);
     Some(())
 }
 
@@ -165,19 +312,20 @@ fn raw_read_xy_contours(records: &mut RawRecords<'_>) -> Option<Contours> {
         if !rest.is_empty() {
             return None;
         }
-        for &[a, b, c, d] in chunks {
-            let value = i32::from_be_bytes([a, b, c, d]);
-            if let Some(vec) = &mut heap {
-                vec.push(value);
-            } else if len < inline.len() {
-                inline[len] = value;
-                len += 1;
-            } else {
-                let mut vec = Vec::with_capacity(20);
-                vec.extend_from_slice(&inline);
-                vec.push(value);
-                heap = Some(vec);
-            }
+        if let Some(vec) = &mut heap {
+            let start = vec.len();
+            vec.resize(start + chunks.len(), 0);
+            decode_be_i32(chunks, &mut vec[start..]);
+        } else if len + chunks.len() <= inline.len() {
+            decode_be_i32(chunks, &mut inline[len..len + chunks.len()]);
+            len += chunks.len();
+        } else {
+            let mut vec = Vec::with_capacity((len + chunks.len()).max(20));
+            vec.extend_from_slice(&inline[..len]);
+            let start = vec.len();
+            vec.resize(start + chunks.len(), 0);
+            decode_be_i32(chunks, &mut vec[start..]);
+            heap = Some(vec);
         }
         if !records.peek_is(0x10) {
             break;
@@ -1262,7 +1410,25 @@ fn include_xy(bbox: &mut Bbox, xy: &[i32]) {
 
 #[cfg(all(test, not(target_family = "wasm")))]
 mod tests {
-    use super::{find_gds_starts, find_gds_starts_tail, GDS_BGNSTR};
+    use super::{
+        decode_be_i32, decode_be_i32_scalar, find_gds_starts, find_gds_starts_tail, GDS_BGNSTR,
+    };
+
+    #[test]
+    fn coordinate_decode_matches_scalar_across_lengths() {
+        for len in 0usize..=65 {
+            let bytes: Vec<u8> = (0..len * 4).map(|i| (i * 37 + 11) as u8).collect();
+            let chunks = bytes.as_chunks::<4>().0;
+            let mut decoded = vec![0i32; len];
+            decode_be_i32(chunks, &mut decoded);
+            let mut expected = vec![0i32; len];
+            decode_be_i32_scalar(chunks, &mut expected);
+            assert_eq!(decoded, expected, "len {len}");
+            for (slot, chunk) in decoded.iter().zip(chunks) {
+                assert_eq!(*slot, i32::from_be_bytes(*chunk));
+            }
+        }
+    }
 
     #[test]
     fn marker_scan_matches_scalar_across_vector_boundaries() {
