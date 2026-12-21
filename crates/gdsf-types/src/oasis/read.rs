@@ -175,18 +175,38 @@ impl Cursor<'_> {
 
     #[inline(always)]
     fn uint(&mut self) -> Result<u64> {
-        let Some(&first) = self.data.get(self.pos) else {
+        let data = self.data;
+        let pos = self.pos;
+        let Some(&first) = data.get(pos) else {
             return Err(uint_error("unexpected end of data"));
         };
         if first < 0x80 {
-            self.pos += 1;
+            self.pos = pos + 1;
             return Ok(u64::from(first));
         }
         let mut value = u64::from(first & 0x7f);
-        let mut shift = 7u32;
-        let mut pos = self.pos + 1;
+        let Some(&second) = data.get(pos + 1) else {
+            self.pos = data.len();
+            return Err(uint_error("unexpected end of data"));
+        };
+        if second < 0x80 {
+            self.pos = pos + 2;
+            return Ok(value | (u64::from(second) << 7));
+        }
+        value |= u64::from(second & 0x7f) << 7;
+        let Some(&third) = data.get(pos + 2) else {
+            self.pos = data.len();
+            return Err(uint_error("unexpected end of data"));
+        };
+        if third < 0x80 {
+            self.pos = pos + 3;
+            return Ok(value | (u64::from(third) << 14));
+        }
+        value |= u64::from(third & 0x7f) << 14;
+        let mut shift = 21u32;
+        let mut pos = pos + 3;
         loop {
-            let Some(&b) = self.data.get(pos) else {
+            let Some(&b) = data.get(pos) else {
                 self.pos = pos;
                 return Err(uint_error("unexpected end of data"));
             };
