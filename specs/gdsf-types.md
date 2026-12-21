@@ -1046,9 +1046,15 @@ counterparts of export and ingest, over the same [`Library`].
   is `LIB` and its version 600. Polygon and path point lists are appended to
   one per-cell arena and referenced by spans, so a modal point list is reused
   without copying it. A cell's metadata is attached by the shared
-  `assemble_with_references` step. Libraries with at least 4096 elements
-  convert cells to model elements on Rayon's pool and concatenate them in file
-  order; smaller libraries and wasm use the serial loop.
+  `assemble_with_references` step. After parsing, libraries with at least 4096
+  elements convert remaining cells to model elements on Rayon's pool and
+  concatenate them in file order; smaller libraries and wasm use the serial
+  loop. For non-wasm callers on multiple threads with at least 64 KiB of input,
+  completed cells that do not reference name tables or carry properties are
+  handed to Rayon for conversion as soon as the next cell starts, overlapping
+  parsing with conversion; any cell that references name tables or carries
+  properties stops the handoff and the remaining cells convert in file order
+  after parsing.
 
 ## Example: `inspect`
 
