@@ -754,7 +754,7 @@ impl State {
                 16 => self.modal.relative = true,
                 17 | 18 => self.placement(c, id == 18)?,
                 19 => self.text(c)?,
-                20 => self.rectangle(c)?,
+                20 => self.rectangles(c)?,
                 21 => self.polygon(c)?,
                 22 => self.path(c)?,
                 23..=25 => self.trapezoid(c, id)?,
@@ -1055,32 +1055,66 @@ impl State {
         )
     }
 
-    fn rectangle(&mut self, c: &mut Cursor<'_>) -> Result<()> {
-        let info = c.byte()?;
-        if info == 0x7B && !self.modal.relative {
-            let layer = c.uint()?;
-            let datatype = c.uint()?;
-            let width = magnitude(c.uint()?)?;
-            let height = magnitude(c.uint()?)?;
-            let x = c.sint()?;
-            let y = c.sint()?;
-            self.modal.layer = Some(layer);
-            self.modal.datatype = Some(datatype);
-            self.modal.geometry_w = Some(width);
-            self.modal.geometry_h = Some(height);
-            self.modal.geometry_x = x;
-            self.modal.geometry_y = y;
-            return self.push(
-                Shape::Rectangle {
-                    layer,
-                    datatype,
-                    width,
-                    height,
-                },
-                [x, y],
-                None,
-            );
+    fn rectangles(&mut self, c: &mut Cursor<'_>) -> Result<()> {
+        let mut info = c.byte()?;
+        if info != 0x7B || self.modal.relative {
+            return self.rectangle_after_info(c, info);
         }
+        let mut layer;
+        let mut datatype;
+        let mut width;
+        let mut height;
+        let mut x;
+        let mut y;
+        let mut fallback = None;
+        {
+            let cell = self.cell()?;
+            loop {
+                layer = c.uint()?;
+                datatype = c.uint()?;
+                width = magnitude(c.uint()?)?;
+                height = magnitude(c.uint()?)?;
+                x = c.sint()?;
+                y = c.sint()?;
+                cell.elements.push(RawElement {
+                    shape: Shape::Rectangle {
+                        layer,
+                        datatype,
+                        width,
+                        height,
+                    },
+                    at: [x, y],
+                    repetition: None,
+                    properties: Vec::new(),
+                });
+                let Some(&next) = c.data.get(c.pos) else {
+                    break;
+                };
+                if next != 20 {
+                    break;
+                }
+                c.pos += 1;
+                info = c.byte()?;
+                if info != 0x7B {
+                    fallback = Some(info);
+                    break;
+                }
+            }
+        }
+        self.modal.layer = Some(layer);
+        self.modal.datatype = Some(datatype);
+        self.modal.geometry_w = Some(width);
+        self.modal.geometry_h = Some(height);
+        self.modal.geometry_x = x;
+        self.modal.geometry_y = y;
+        self.target = Target::Element;
+        if let Some(info) = fallback {
+            return self.rectangle_after_info(c, info);
+        }
+        Ok(())
+    }
+
+    fn rectangle_after_info(&mut self, c: &mut Cursor<'_>, info: u8) -> Result<()> {
         let (layer, datatype) = self.layer_pair(c, info)?;
         if info & 0x40 != 0 {
             self.modal.geometry_w = Some(magnitude(c.uint()?)?);
