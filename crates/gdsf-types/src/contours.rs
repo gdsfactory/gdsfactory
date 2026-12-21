@@ -55,12 +55,8 @@ impl Coords {
 #[derive(Clone, Debug)]
 pub struct Contours {
     xy: Coords,
-    holes: Vec<usize>,
-    #[expect(
-        clippy::box_collection,
-        reason = "keeps Contours small; exact samples are rare"
-    )]
-    exact: Option<Box<Vec<[f64; 2]>>>,
+    holes: Box<[usize]>,
+    exact: Option<Box<[[f64; 2]]>>,
 }
 
 impl PartialEq for Contours {
@@ -113,7 +109,7 @@ impl From<Vec<i32>> for Contours {
     fn from(xy: Vec<i32>) -> Self {
         Self {
             xy: Coords::from_vec(xy),
-            holes: Vec::new(),
+            holes: Vec::new().into_boxed_slice(),
             exact: None,
         }
     }
@@ -130,21 +126,21 @@ impl Contours {
     fn from_parts(xy: Vec<i32>, holes: Vec<usize>, exact: Option<Vec<[f64; 2]>>) -> Self {
         Self {
             xy: Coords::from_vec(xy),
-            holes,
-            exact: exact.map(Box::new),
+            holes: holes.into_boxed_slice(),
+            exact: exact.map(Vec::into_boxed_slice),
         }
     }
 
     #[inline]
     fn exact_vec(&self) -> Option<&[[f64; 2]]> {
-        self.exact.as_deref().map(Vec::as_slice)
+        self.exact.as_deref()
     }
 
     /// Construct a fill from already closed database-unit coordinates.
     pub(crate) fn from_xy_slice(xy: &[i32]) -> Self {
         Self {
             xy: Coords::from_slice(xy),
-            holes: Vec::new(),
+            holes: Vec::new().into_boxed_slice(),
             exact: None,
         }
     }
@@ -158,7 +154,7 @@ impl Contours {
         }
         Self {
             xy: Coords::Inline { len: len as u8, xy },
-            holes: Vec::new(),
+            holes: Vec::new().into_boxed_slice(),
             exact: None,
         }
     }
@@ -200,7 +196,7 @@ impl Contours {
 
     #[inline]
     fn contour(&self, index: usize) -> Contour<'_> {
-        let holes = self.holes.as_slice();
+        let holes = &self.holes[..];
         let all = self.xy.as_slice();
         let start = if index == 0 { 0 } else { holes[index - 1] };
         let end = holes.get(index).copied().unwrap_or(all.len());
@@ -254,7 +250,9 @@ impl Contours {
 
     pub fn set_exact(&mut self, exact: Option<Vec<[f64; 2]>>) {
         let xy = self.xy.as_slice();
-        self.exact = exact.filter(|v| Self::matches(xy, v)).map(Box::new);
+        self.exact = exact
+            .filter(|v| Self::matches(xy, v))
+            .map(Vec::into_boxed_slice);
     }
 
     /// Build a trusted overlay result. Backends omit the closing point,
@@ -296,7 +294,7 @@ impl Contours {
             .flatten()
             .any(|x| (x.round() - x).abs() >= 1e-6)
         {
-            result.exact = Some(Box::new(precise));
+            result.exact = Some(precise.into_boxed_slice());
         }
         result
     }
@@ -335,13 +333,17 @@ impl Contours {
                 }
                 placed[index] = value;
             }
-            let exact = off_grid.then(|| Box::new(placed.to_vec()));
+            let exact: Option<Box<[[f64; 2]]>> = if off_grid {
+                Some(Box::new(placed))
+            } else {
+                None
+            };
             return Self {
                 xy: Coords::Inline {
                     len: INLINE_COORDS as u8,
                     xy: inline,
                 },
-                holes: Vec::new(),
+                holes: Vec::new().into_boxed_slice(),
                 exact,
             };
         }
@@ -364,8 +366,7 @@ impl Contours {
             .flatten()
             .any(|v| (v - v.round()).abs() >= 1e-6);
         let exact = off_grid.then_some(placed);
-        let holes = self.holes.clone();
-        Self::from_parts(xy, holes, exact)
+        Self::from_parts(xy, self.holes.to_vec(), exact)
     }
 
     pub fn twice_area(&self) -> i128 {
@@ -375,5 +376,110 @@ impl Contours {
                 .skip(1)
                 .map(|r| r.twice_area().abs())
                 .sum::<i128>()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_points_survive_clone_and_rebuild() {
+        let shell = vec![[0.0, 0.0], [10.4, 0.0], [10.4, 5.0], [0.0, 5.0]];
+        let hole = vec![[1.0, 1.0], [1.25, 1.0], [1.25, 2.0], [1.0, 2.0]];
+        let mut g = Contours::from_float(vec![shell, hole]);
+        assert_eq!(g.hole_count(), 1);
+        assert!(g.has_exact());
+        let exterior = g.exterior().exact.unwrap();
+        assert_eq!(exterior.len(), 5);
+        assert_eq!(exterior[0], [0.0, 0.0]);
+        assert_eq!(exterior[1], [10.4, 0.0]);
+        assert_eq!(exterior[4], [0.0, 0.0]);
+        let hole = g.holes().next().unwrap().exact.unwrap();
+        assert_eq!(hole.len(), 5);
+        assert_eq!(hole[1], [1.25, 1.0]);
+
+        let clone = g.clone();
+        assert_eq!(clone, g);
+        g.set_exact(None);
+        assert!(!g.has_exact());
+        assert_eq!(g.exterior().exact, None);
+        assert!(clone.has_exact());
+        assert_eq!(clone.holes().next().unwrap().exact.unwrap()[1], [1.25, 1.0]);
+
+        let rebuilt = Contours::from_contours(clone.contours()).unwrap();
+        assert_eq!(rebuilt, clone);
+    }
+
+    #[test]
+    fn transform_keeps_exact_points_on_inline_and_exact_sources() {
+        let square =
+            Contours::from_float(vec![vec![[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]]]);
+        assert!(!square.has_exact());
+        let shifted = square.transform(|p| [p[0] + 0.25, p[1] + 0.75]);
+        assert_eq!(shifted.exterior().xy, &[0, 1, 4, 1, 4, 4, 0, 4, 0, 1]);
+        let exact = shifted.exterior().exact.unwrap();
+        assert_eq!(exact.len(), 5);
+        assert_eq!(exact[1], [4.25, 0.75]);
+        assert_eq!(exact[4], [0.25, 0.75]);
+        let same = shifted.transform(|p| p);
+        assert_eq!(same, shifted);
+
+        let frame = Contours::from_float(vec![
+            vec![[0.0, 0.0], [8.4, 0.0], [8.4, 6.0], [0.0, 6.0]],
+            vec![[1.2, 1.2], [3.2, 1.2], [3.2, 3.2], [1.2, 3.2]],
+        ]);
+        let moved = frame.transform(|p| [p[0] + 0.125, p[1] - 0.25]);
+        let exterior = moved.exterior().exact.unwrap();
+        assert_eq!(exterior.len(), 5);
+        assert_eq!(exterior[1], [8.4 + 0.125, -0.25]);
+        let hole = moved.holes().next().unwrap();
+        assert_eq!(hole.xy, &[1, 1, 3, 1, 3, 3, 1, 3, 1, 1]);
+        let hole_exact = hole.exact.unwrap();
+        assert_eq!(hole_exact.len(), 5);
+        assert_eq!(hole_exact[1], [3.2 + 0.125, 1.2 - 0.25]);
+    }
+
+    #[test]
+    fn set_exact_validates_and_participates_in_equality() {
+        let xy = vec![0, 0, 10, 0, 10, 5, 0, 5, 0, 0];
+        let mut g = Contours::from(xy.clone());
+        assert_eq!(g.exterior().exact, None);
+        let points = vec![[0.0, 0.0], [10.4, 0.0], [10.4, 5.0], [0.0, 5.0], [0.0, 0.0]];
+        g.set_exact(Some(points.clone()));
+        assert!(g.has_exact());
+        assert_eq!(g.exterior().exact, Some(points.as_slice()));
+
+        let mut other = Contours::from(xy);
+        assert_ne!(other, g);
+        other.set_exact(Some(points.clone()));
+        assert_eq!(other, g);
+        let mut shifted = points;
+        shifted[1] = [10.3, 0.0];
+        other.set_exact(Some(shifted));
+        assert_ne!(other, g, "exact samples are part of equality");
+        assert_eq!(other.exterior().exact.unwrap()[1], [10.3, 0.0]);
+
+        g.set_exact(Some(vec![
+            [0.0, 0.0],
+            [11.0, 0.0],
+            [10.0, 5.0],
+            [0.0, 5.0],
+            [0.0, 0.0],
+        ]));
+        assert_eq!(g.exterior().exact, None, "points must round to xy");
+        g.set_exact(Some(vec![[0.0, 0.0], [10.4, 0.0]]));
+        assert_eq!(g.exterior().exact, None, "length must match xy");
+        g.set_exact(Some(vec![
+            [0.0, 0.0],
+            [10.4, 0.0],
+            [10.4, 5.0],
+            [0.0, 5.0],
+            [0.0, 0.0],
+        ]));
+        assert!(g.has_exact());
+        g.set_exact(None);
+        assert!(!g.has_exact());
+        assert_eq!(g.exterior().exact, None);
     }
 }

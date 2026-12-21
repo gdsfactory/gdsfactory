@@ -505,14 +505,10 @@ enum Extension {
     Explicit(i64),
 }
 
+// Keep RawElement within one cache line: the large variants live behind boxes.
 #[derive(Debug)]
 enum Shape {
-    Placement {
-        cell: Name,
-        mag: f64,
-        angle: f64,
-        flip: bool,
-    },
+    Placement(Box<PlacementShape>),
     Rectangle {
         layer: u64,
         datatype: u64,
@@ -524,32 +520,84 @@ enum Shape {
         datatype: u64,
         points: PointSpan,
     },
-    Path {
-        layer: u64,
-        datatype: u64,
-        half_width: i64,
-        start: Extension,
-        end: Extension,
-        points: PointSpan,
-    },
+    Path(Box<PathShape>),
     Circle {
         layer: u64,
         datatype: u64,
         radius: i64,
     },
-    Text {
-        layer: u64,
-        texttype: u64,
-        string: Name,
-    },
+    Text(Box<TextShape>),
+}
+
+#[derive(Debug)]
+struct PlacementShape {
+    cell: Name,
+    mag: f64,
+    angle: f64,
+    flip: bool,
+}
+
+#[derive(Debug)]
+struct PathShape {
+    layer: u64,
+    datatype: u64,
+    half_width: i64,
+    start: Extension,
+    end: Extension,
+    points: PointSpan,
+}
+
+#[derive(Debug)]
+struct TextShape {
+    layer: u64,
+    texttype: u64,
+    string: Name,
+}
+
+#[derive(Debug)]
+struct RawExtras {
+    repetition: Option<Box<Repetition>>,
+    properties: Vec<RawProperty>,
 }
 
 #[derive(Debug)]
 struct RawElement {
     shape: Shape,
     at: [i64; 2],
-    repetition: Option<Box<Repetition>>,
-    properties: Vec<RawProperty>,
+    extras: Option<Box<RawExtras>>,
+}
+
+impl RawElement {
+    #[inline]
+    fn new(shape: Shape, at: [i64; 2], repetition: Option<Repetition>) -> Self {
+        let extras = repetition.map(|repetition| {
+            Box::new(RawExtras {
+                repetition: Some(Box::new(repetition)),
+                properties: Vec::new(),
+            })
+        });
+        Self { shape, at, extras }
+    }
+
+    fn repetition(&self) -> Option<&Repetition> {
+        self.extras.as_ref()?.repetition.as_deref()
+    }
+
+    fn properties(&self) -> &[RawProperty] {
+        self.extras
+            .as_ref()
+            .map_or(&[], |extras| extras.properties.as_slice())
+    }
+
+    fn push_property(&mut self, property: RawProperty) {
+        let extras = self.extras.get_or_insert_with(|| {
+            Box::new(RawExtras {
+                repetition: None,
+                properties: Vec::new(),
+            })
+        });
+        extras.properties.push(property);
+    }
 }
 
 #[derive(Debug)]
@@ -916,12 +964,9 @@ impl State {
 
     #[inline(always)]
     fn push(&mut self, shape: Shape, at: [i64; 2], repetition: Option<Repetition>) -> Result<()> {
-        self.cell()?.elements.push(RawElement {
-            shape,
-            at,
-            repetition: repetition.map(Box::new),
-            properties: Vec::new(),
-        });
+        self.cell()?
+            .elements
+            .push(RawElement::new(shape, at, repetition));
         self.target = Target::Element;
         Ok(())
     }
@@ -974,12 +1019,12 @@ impl State {
         let repetition = self.repetition(c, info & 0x08 != 0)?;
         self.has_references = true;
         self.push(
-            Shape::Placement {
+            Shape::Placement(Box::new(PlacementShape {
                 cell,
                 mag,
                 angle,
                 flip: info & 1 != 0,
-            },
+            })),
             [x, y],
             repetition,
         )
@@ -1010,11 +1055,11 @@ impl State {
         let y = self.coordinate(c, info & 0x08 != 0, Axis::TextY)?;
         let repetition = self.repetition(c, info & 0x04 != 0)?;
         self.push(
-            Shape::Text {
+            Shape::Text(Box::new(TextShape {
                 layer,
                 texttype,
                 string,
-            },
+            })),
             [x, y],
             repetition,
         )
@@ -1076,17 +1121,16 @@ impl State {
                 height = magnitude(c.uint()?)?;
                 x = c.sint()?;
                 y = c.sint()?;
-                cell.elements.push(RawElement {
-                    shape: Shape::Rectangle {
+                cell.elements.push(RawElement::new(
+                    Shape::Rectangle {
                         layer,
                         datatype,
                         width,
                         height,
                     },
-                    at: [x, y],
-                    repetition: None,
-                    properties: Vec::new(),
-                });
+                    [x, y],
+                    None,
+                ));
                 let Some(&next) = c.data.get(c.pos) else {
                     break;
                 };
@@ -1218,14 +1262,14 @@ impl State {
         let at = self.geometry_position(c, info)?;
         let repetition = self.repetition(c, info & 0x04 != 0)?;
         self.push(
-            Shape::Path {
+            Shape::Path(Box::new(PathShape {
                 layer,
                 datatype,
                 half_width,
                 start,
                 end,
                 points,
-            },
+            })),
             at,
             repetition,
         )
@@ -1417,7 +1461,7 @@ impl State {
             Target::Element => {
                 self.cell_requires_state = true;
                 if let Some(element) = self.cells.last_mut().and_then(|c| c.elements.last_mut()) {
-                    element.properties.push(property);
+                    element.push_property(property);
                 }
             }
             Target::Ignored => {}
@@ -1642,15 +1686,15 @@ impl State {
         out: &mut Vec<Element>,
         bbox: &mut Bbox,
     ) -> Result<()> {
-        let props = self.element_properties(&element.properties)?;
+        let props = self.element_properties(element.properties())?;
         let [x, y] = element.at;
-        if let Shape::Placement {
-            cell,
-            mag,
-            angle,
-            flip,
-        } = &element.shape
-        {
+        if let Shape::Placement(placement) = &element.shape {
+            let PlacementShape {
+                cell,
+                mag,
+                angle,
+                flip,
+            } = &**placement;
             let sname = Self::name(&self.cell_names, cell, "cell name")?.to_owned();
             let strans = (*flip || *angle != 0.0 || *mag != 1.0).then_some(Strans {
                 reflection: *flip,
@@ -1659,7 +1703,7 @@ impl State {
                 mag: *mag,
                 angle: *angle,
             });
-            let lattice = match element.repetition.as_deref() {
+            let lattice = match element.repetition() {
                 Some(Repetition::Lattice(n, m, a, b))
                     if (*n > 1 || *m > 1)
                         && *n <= i64::from(i16::MAX)
@@ -1723,7 +1767,7 @@ impl State {
             Ok(xy)
         };
         Ok(match &element.shape {
-            Shape::Placement { .. } => unreachable!("placements handled above"),
+            Shape::Placement(_) => unreachable!("placements handled above"),
             Shape::Rectangle {
                 layer,
                 datatype,
@@ -1801,14 +1845,15 @@ impl State {
                 });
                 (converted, bbox)
             }
-            Shape::Path {
-                layer,
-                datatype,
-                half_width,
-                start,
-                end,
-                points,
-            } => {
+            Shape::Path(path) => {
+                let PathShape {
+                    layer,
+                    datatype,
+                    half_width,
+                    start,
+                    end,
+                    points,
+                } = &**path;
                 let points = &arena[points.start as usize..][..points.len as usize];
                 let (pathtype, bgn_extn, end_extn) = match (*start, *end) {
                     (Extension::Flush, Extension::Flush) => (0, None, None),
@@ -1861,11 +1906,12 @@ impl State {
                 let bbox = path.stroked_bbox();
                 (Element::Path(path), bbox)
             }
-            Shape::Text {
-                layer,
-                texttype,
-                string,
-            } => {
+            Shape::Text(text) => {
+                let TextShape {
+                    layer,
+                    texttype,
+                    string,
+                } = &**text;
                 let origin = [coordinate(ox)?, coordinate(oy)?];
                 let converted = Element::Text(Text {
                     elflags: None,
@@ -1890,7 +1936,7 @@ impl State {
     }
 
     fn positions<'a>(&self, element: &'a RawElement) -> Cow<'a, [[i64; 2]]> {
-        match element.repetition.as_deref() {
+        match element.repetition() {
             None => Cow::Borrowed(&ORIGIN),
             Some(Repetition::Positions(positions)) => Cow::Borrowed(positions),
             Some(repetition) => Cow::Owned(repetition.positions()),
@@ -1961,4 +2007,17 @@ fn number(value: u64) -> Result<i16> {
 #[inline(never)]
 fn number_overflow(value: u64) -> Box<OasisReadError> {
     invalid_error(format!("layer or type number {value} exceeds 16 bits"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::mem::size_of;
+
+    use super::{RawElement, Shape};
+
+    #[test]
+    fn raw_element_is_compact() {
+        assert!(size_of::<RawElement>() <= 64);
+        assert!(size_of::<Shape>() <= 40);
+    }
 }
