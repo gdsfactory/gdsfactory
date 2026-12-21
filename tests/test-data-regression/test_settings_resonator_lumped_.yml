@@ -4,7 +4,7 @@ info:
   inductor_radius: 20
   inductor_turns: 3
   resonator_type: lumped
-name: resonator_lumped_CF4_CFL20_CFG2_CT5_IW2_IT3_IR20_IR60_CG5_LM1_0_PTelectrical
+name: resonator_lumped_CF4_CF_96108787
 settings:
   capacitor_finger_gap: 2
   capacitor_finger_length: 20

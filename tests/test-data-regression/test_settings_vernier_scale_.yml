@@ -1,5 +1,5 @@
 info: {}
-name: vernier_scale_ND10_PM10_PV9p8_MW1_MHM20_MHV15_LMWG_LVSLAB150
+name: vernier_scale_ND10_PM10_66a2681e
 settings:
   layer_main: WG
   layer_vernier: SLAB150

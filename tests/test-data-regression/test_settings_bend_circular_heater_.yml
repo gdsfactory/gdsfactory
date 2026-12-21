@@ -1,5 +1,5 @@
 info: {}
-name: bend_circular_heater_R10_A90_N0_HTWD1p2_HW0p5_LHHEATER_CSstrip_AMRVFalse
+name: bend_circular_heater_R1_68d7541f
 settings:
   allow_min_radius_violation: false
   angle: 90

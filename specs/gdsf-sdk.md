@@ -232,7 +232,9 @@ units.
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
   is omitted.
 - **Identity:** `new(name)`; `name()` (the gdsfactory name, `<leaf>_<params>`,
-  when `display_name` is set, else the raw name), `factory_name()` (the
+  when `display_name` is set, else the raw name; a display name is a structure
+  name, encoded and capped at `gdsf_types::export::DEFAULT_NAME_LENGTH`,
+  see `Session::display_name`), `factory_name()` (the
   qualified factory), `function_name()` (its leaf, `None` for an anonymous
   cell), `display_name()`/`set_display_name`;
   `set_name`/`set_key` (the backend's setters: `name` is the identity half of
@@ -586,9 +588,10 @@ because gdsfactory justifies the already-quantized glyph components.
 
 ### Flatten
 
-`Component::flatten_with(resolve, merge)` bakes each referenced child's
-geometry in, recursively, and drops the references, keeping the component's
-`dependencies`;
+`Component::flatten_with(resolve, merge)` recursively bakes each live
+reference and drops the references, keeping the component's `dependencies`.
+It skips tombstones before looking up elements because another reference
+can now occupy a removed reference's element index.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
 baked boundaries per layer, so a flattened cell is the region
 a GDS reader sees; the default is `merge = false`, which keeps the separate

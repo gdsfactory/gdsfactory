@@ -1,7 +1,7 @@
 info:
   length: 320
   resistance: 0
-name: straight_heater_metal_L320_CSstrip_CSHheater_metal_CSWHstrip_heater_metal_CSHUstrip_heater_metal_undercut_VSvia_stack_heater_mtop
+name: straight_heater_metal_L_c2c47b0f
 settings:
   cross_section: strip
   cross_section_heater: heater_metal

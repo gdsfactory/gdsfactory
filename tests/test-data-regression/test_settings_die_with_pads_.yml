@@ -1,5 +1,5 @@
 info: {}
-name: die_with_pads_S11470_4900_N14_N31_GP250_PP300_GCgrating_coupler_te_CSstrip_Ppad_LFFLOORPLAN_ETPD150_ETGD150_WLTrue_LR0_PPNTe4_PPNBe2
+name: die_with_pads_S11470_49_048fb321
 settings:
   cross_section: strip
   edge_to_grating_distance: 150

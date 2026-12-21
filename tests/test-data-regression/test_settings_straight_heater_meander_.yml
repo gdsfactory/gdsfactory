@@ -1,5 +1,5 @@
 info: {}
-name: straight_heater_meander_L300_S2_CSstrip_HW2p5_EL15_LHHEATER_R0_VSvia_stack_heater_mtop_PO-1_PO-1_HTL10_SW_TL10_N3
+name: straight_heater_meander_f0f9970a
 settings:
   cross_section: strip
   extension_length: 15

@@ -194,6 +194,9 @@ sweep reports.
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
+- `spiral_racetrack_fixed_length` starts its length search at the shortest
+  sampled inner S-bend that meets the S-bend profile's `radius_min`. The
+  length probes and the final spiral use that profile and validate the bends.
 - For the built-in all-angle Euler and TOPIC bends, `coupler_bend`
   offsets the inner quarter turn by the gap plus half of each core width.
   It clips at half the coverage angle measured along the tangent, then
@@ -237,6 +240,9 @@ sweep reports.
   `gf.get_cell(via)`: a PDK's own via name (`via12`) or
   the cell function itself fills the stack, with no private table of allowed via
   names (`via_stack`, `via_stack_with_offset`).
+- `via_stack` and `via_stack_corner45` accept one via entry per gap or
+  one per layer. Omitting the final `None` leaves the top plate unchanged.
+  Other via counts and mismatched layer offset counts still warn.
 
 ### `Component` (Rust)
 
@@ -623,7 +629,15 @@ converts microns to database units and back, and holds no geometry logic:
   example, `c.write("mask.gds", max_name_length=64, with_metadata=False)`
   writes geometry without the reserved metadata structure and restricts
   structure names to at most 64 ASCII letters, digits or underscores,
-  hashing overlong names. Names change only at export, not in the store.
+  hashing overlong names. A **generated** name — the `<project>.<leaf>_<P><value>…`
+  of a realization — is a structure name either way: encoded (`m` for a
+  minus, `p` for a dot) and capped at 32 characters, the GDSII structure-name
+  limit, unless `max_name_length` asks for another budget (at least 10). A
+  cell that keeps its own name changes only when `max_name_length` is passed.
+  `project_prefix` (default true) keeps KLayout's `library.cell` dot, which is
+  outside `[A-Za-z0-9_]`; `project_prefix=False`, or an explicit
+  `max_name_length`, writes a name inside it. `max_name_length` shapes the file
+  only: the component's `.name` keeps the default cap.
 - File readers return editable roots named as in the file. `import_gds`
   selects a unique top from the same parse that established uniqueness,
   without reopening the path. An unchanged
@@ -783,7 +797,9 @@ leaving sibling references live: `levels=0` bakes its whole subtree, and
 `levels=k>0` promotes its sub-instances up `k` levels, so `levels=1` replaces
 the reference with its child's contents. A sibling
 `Instance` handle stays valid (`ref in component.insts`), because a removed
-reference is tombstoned rather than renumbered. `Instance.to_component(levels=0)`
+reference is tombstoned rather than renumbered. A later `flatten` or
+`boolean` uses the baked shapes once and visits only live references.
+`Instance.to_component(levels=0)`
 is the parent-untouched form: this reference as a new flat component, with the
 same `levels`.
 
@@ -2186,7 +2202,9 @@ route without a unique grating match raises `ValueError`. This corrects
 gdsfactory9's list-order pairing in optical arrays, including
 `grating_coupler_tree`. On the default tree, the symbol and layout both
 label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
-Electrical fanout retains its positional pairing.
+Electrical pad rows use the same endpoint matching. The router takes the
+placed device instance so the routes and the unselected ports link to its
+terminals in the parent circuit.
 Built-in component cells import `gdsfactory.routing` as
 `import gdsfactory.routing as routing` so their factory fingerprints include
 the routing submodules whose symbols they call.
@@ -2579,6 +2597,8 @@ layout, and a render that fails falls back to the plain `repr`. The layout is dr
 A drawn layer that the technology's layer map names but no view styles gets a
 bare view under the map's name (the first name, where the map aliases a
 layer), so every named layer reaches the render options by name.
+Each plot selects the technology once. Resolving named and derived stack
+layers reuses that selection without repeating source discovery.
 
 `gdsfactory.difftest` adds `classify(ref_file, run_file)` (the sliver-tolerant
 `identical`/`diverged`/`different` verdict) and `xor_metrics(a, b)`, a dict of

@@ -35,6 +35,20 @@ def test_absorb_is_surgical_and_keeps_siblings() -> None:
     assert len(parent.insts) == 1
 
 
+def test_boolean_after_absorb_keeps_each_shape_at_its_own_placement() -> None:
+    parent = Component("parent")
+    small = parent << _rect(1, 1, "small")
+    large = parent << _rect(4, 3, "large")
+    large.move((10, 0))
+    parent.absorb(small)
+
+    # The large rectangle now occupies the first element slot. A boolean
+    # must not also place it at the absorbed rectangle's origin.
+    union = boolean(parent, Component("empty"), operation="or", layer=LAYER)
+    assert union.area(LAYER) == 13
+    assert large in parent.insts
+
+
 def test_absorb_promotes_one_level() -> None:
     leaf = _rect(2, 2, "leaf")
     mid = Component("mid")

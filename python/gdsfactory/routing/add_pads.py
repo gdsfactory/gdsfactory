@@ -236,7 +236,7 @@ def add_pads_bot(
 
     route_fiber_array(
         component_new,
-        component,
+        reference,
         grating_coupler=pad,
         gc_port_name=gc_port_name,
         cross_section=cross_section,

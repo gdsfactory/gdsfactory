@@ -1,5 +1,5 @@
 info: {}
-name: cutback_splitter_Cmmi1x2_C4_R5_Po1_Po2_Po3_Bbend_euler180_MFalse_Sstraight_SLNone_CSstrip
+name: cutback_splitter_Cmmi1x_5e5111a9
 settings:
   bend180: bend_euler180
   cols: 4

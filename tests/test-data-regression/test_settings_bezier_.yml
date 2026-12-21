@@ -1,7 +1,7 @@
 info:
   length: 10.226
   min_bend_radius: 10.885
-name: bezier_CP0_0_5_0_5_1p8_10_1p8_N201_WMFATrue_SANone_EANone_CSNone_BRETNone_AMRVFalse_WNone_WFNone
+name: bezier_CP0_0_5_0_5_1p8__fa78b9e1
 settings:
   allow_min_radius_violation: false
   control_points:
