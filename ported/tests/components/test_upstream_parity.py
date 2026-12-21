@@ -60,11 +60,12 @@ if not upstream.available():
 from collections.abc import Mapping
 from typing import TypedDict
 
-import gdsfactory as gf
 import hypothesis.strategies as st
 import kfactory as kf
 from hypothesis import HealthCheck, given, settings
 from hypothesis.strategies import DataObject, SearchStrategy
+
+import gdsfactory as gf
 
 kf.config.write_kfactory_settings = False
 from gdsfactory.difftest import classify
@@ -99,6 +100,7 @@ _TIME_DEPENDENT = frozenset(
         "cutback_component",
         "cutback_component_mirror",
         "cutback_splitter",
+        "dash",
         "delay_snake",
         "delay_snake2",
         "grating_coupler_loss",
@@ -317,8 +319,9 @@ def _ports_close(up: list[_Port], local: list[_Port]) -> bool:
 
 
 def _write_gdsf(component: gf.Component, path: str | pathlib.Path) -> None:
-    from gdsfactory import _store
     from gdsfactory._gdsf import write_gds
+
+    from gdsfactory import _store
 
     write_gds(_store(), [component], str(path))
 
