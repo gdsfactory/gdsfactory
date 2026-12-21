@@ -20,6 +20,7 @@ pub struct Contour<'a> {
 }
 
 impl Contour<'_> {
+    #[inline]
     pub fn points(&self) -> &[[i32; 2]] {
         self.xy.as_chunks::<2>().0
     }
@@ -67,20 +68,24 @@ impl Contours {
         Ok(Self::from_float(rings))
     }
 
+    #[inline]
     pub fn hole_count(&self) -> usize {
         self.holes.len()
     }
 
+    #[inline]
     pub fn exterior(&self) -> Contour<'_> {
         self.contour(0)
     }
 
+    #[inline]
     pub fn contours(&self) -> impl ExactSizeIterator<Item = Contour<'_>> {
         (0..self.holes.len() + 1).map(|i| self.contour(i))
     }
 
+    #[inline]
     pub fn holes(&self) -> impl ExactSizeIterator<Item = Contour<'_>> {
-        self.contours().skip(1)
+        (1..self.holes.len() + 1).map(|i| self.contour(i))
     }
 
     /// Every physical edge, including the closing segment of each ring.
@@ -91,6 +96,7 @@ impl Contours {
         })
     }
 
+    #[inline]
     fn contour(&self, index: usize) -> Contour<'_> {
         let start = if index == 0 { 0 } else { self.holes[index - 1] };
         let end = self.holes.get(index).copied().unwrap_or(self.xy.len());
@@ -202,11 +208,88 @@ impl Contours {
     }
 
     pub fn transform(&self, mut apply: impl FnMut([f64; 2]) -> [f64; 2]) -> Self {
-        let mut placed = Vec::with_capacity(self.xy.len() / 2);
-        for r in self.contours() {
-            placed.extend(r.coordinates().map(&mut apply));
+        let mut xy = Vec::<i32>::with_capacity(self.xy.len());
+        let points = self.xy.as_chunks::<2>().0;
+        // Kept separate so the fixed five-point array unrolls and uses a smaller stack buffer.
+        if self.exact.is_none() && self.holes.is_empty() && self.xy.len() == 10 {
+            let points: &[[i32; 2]; 5] = points.try_into().unwrap();
+            let mut placed = [std::mem::MaybeUninit::<[f64; 2]>::uninit(); 5];
+            let mut off_grid = false;
+            let dst = xy.as_mut_ptr();
+            for (index, &point) in points.iter().enumerate() {
+                let value = apply([f64::from(point[0]), f64::from(point[1])]);
+                let [rx, ry] = [value[0].round(), value[1].round()];
+                // SAFETY: `xy` reserves two slots for every point and the loop
+                // writes each slot once before `set_len` exposes them.
+                unsafe {
+                    dst.add(index * 2).write(rx as i32);
+                    dst.add(index * 2 + 1).write(ry as i32);
+                }
+                if (value[0] - rx).abs() >= 1e-6 || (value[1] - ry).abs() >= 1e-6 {
+                    off_grid = true;
+                }
+                placed[index].write(value);
+            }
+            // SAFETY: every slot up to ten was initialized above.
+            unsafe { xy.set_len(10) };
+            let exact = off_grid.then(|| {
+                // SAFETY: the loop above initialized all five entries.
+                unsafe {
+                    std::slice::from_raw_parts(placed.as_ptr().cast::<[f64; 2]>(), 5).to_vec()
+                }
+            });
+            return Self {
+                xy,
+                holes: Vec::new(),
+                exact,
+            };
         }
-        let xy = placed.iter().flatten().map(|x| x.round() as i32).collect();
+        if self.exact.is_none() && points.len() <= 16 {
+            let mut placed = [std::mem::MaybeUninit::<[f64; 2]>::uninit(); 16];
+            let mut off_grid = false;
+            let dst = xy.as_mut_ptr();
+            for (index, &point) in points.iter().enumerate() {
+                let value = apply([f64::from(point[0]), f64::from(point[1])]);
+                let [rx, ry] = [value[0].round(), value[1].round()];
+                // SAFETY: `xy` reserves two slots for every point and the loop
+                // writes each slot once before `set_len` exposes them.
+                unsafe {
+                    dst.add(index * 2).write(rx as i32);
+                    dst.add(index * 2 + 1).write(ry as i32);
+                }
+                if (value[0] - rx).abs() >= 1e-6 || (value[1] - ry).abs() >= 1e-6 {
+                    off_grid = true;
+                }
+                placed[index].write(value);
+            }
+            // SAFETY: every slot up to `points.len() * 2` was initialized above.
+            unsafe { xy.set_len(points.len() * 2) };
+            let exact = off_grid.then(|| {
+                // SAFETY: the loop above initialized every entry before `points.len()`.
+                unsafe {
+                    std::slice::from_raw_parts(placed.as_ptr().cast::<[f64; 2]>(), points.len())
+                        .to_vec()
+                }
+            });
+            return Self {
+                xy,
+                holes: self.holes.clone(),
+                exact,
+            };
+        }
+        let mut placed = Vec::with_capacity(points.len());
+        let source_exact = self.exact.as_deref();
+        for (index, &point) in points.iter().enumerate() {
+            let source = match source_exact {
+                Some(values) => values[index],
+                None => [f64::from(point[0]), f64::from(point[1])],
+            };
+            placed.push(apply(source));
+        }
+        for value in &placed {
+            xy.push(value[0].round() as i32);
+            xy.push(value[1].round() as i32);
+        }
         let off_grid = placed
             .iter()
             .flatten()

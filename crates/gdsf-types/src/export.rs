@@ -574,17 +574,62 @@ pub fn to_gds_with_options(
         return Ok(bytes);
     }
     let chunks = element_chunks(cells);
-    let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
-        .par_iter()
-        .map(|chunk| chunk.write(options.max_points))
-        .collect();
-    // Collect in chunk order so the first error wins, as in the serial path.
-    let encoded: Vec<Vec<u8>> = results.into_iter().collect::<Result<_, _>>()?;
-
     let header = writer.into_inner();
     let mut trailer_writer = GdsWriter::new(Vec::new());
     trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
     let trailer = trailer_writer.into_inner();
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use rayon::prelude::*;
+        let sizes: Option<Vec<usize>> = chunks
+            .par_iter()
+            .map(|chunk| fast_chunk_size(chunk, options.max_points))
+            .collect();
+        if let Some(sizes) = sizes {
+            let body_len = sizes
+                .iter()
+                .try_fold(0usize, |total, &size| total.checked_add(size));
+            if let Some(body_len) = body_len {
+                let total = header
+                    .len()
+                    .checked_add(body_len)
+                    .and_then(|size| size.checked_add(trailer.len()));
+                if let Some(total) = total {
+                    let mut bytes = Vec::<u8>::with_capacity(total);
+                    bytes.extend_from_slice(&header);
+                    let spare = bytes.spare_capacity_mut();
+                    let (body_slots, trailer_slots) = spare.split_at_mut(body_len);
+                    let mut slices = Vec::with_capacity(chunks.len());
+                    let mut rest = body_slots;
+                    for &size in &sizes {
+                        let (head, tail) = rest.split_at_mut(size);
+                        slices.push(head);
+                        rest = tail;
+                    }
+                    chunks.par_iter().zip(slices.into_par_iter()).try_for_each(
+                        |(chunk, dst)| {
+                            let expected = dst.len();
+                            let mut sink = SliceSink::new(dst);
+                            write_fast_chunk(chunk, options.max_points, &mut sink)?;
+                            debug_assert_eq!(sink.pos(), expected);
+                            Ok::<(), GdsWriteError>(())
+                        },
+                    )?;
+                    copy_into_uninit(trailer_slots, &trailer);
+                    // SAFETY: every byte of the spare capacity was initialized
+                    // by the parallel chunk writers and trailer copy.
+                    unsafe {
+                        bytes.set_len(total);
+                    }
+                    return Ok(bytes);
+                }
+            }
+        }
+    }
+    let encoded: Vec<Vec<u8>> = chunks
+        .par_iter()
+        .map(|chunk| chunk.write(options.max_points))
+        .collect::<Result<_, _>>()?;
     let body_len: usize = encoded.iter().map(Vec::len).sum();
     let total = header
         .len()
@@ -715,14 +760,81 @@ fn fast_path(element: &Element) -> Option<&Path> {
     Some(p)
 }
 
-fn append_i16_record(bytes: &mut Vec<u8>, record: RecordType, value: i16) {
-    let [hi, lo] = value.to_be_bytes();
-    bytes.extend_from_slice(&[0, 6, record as u8, DataType::TwoByteSignedInt as u8, hi, lo]);
+trait ByteSink {
+    fn put(&mut self, bytes: &[u8]);
+    #[inline(always)]
+    fn put_byte(&mut self, byte: u8) {
+        self.put(&[byte]);
+    }
+    #[inline(always)]
+    fn put_i32_be(&mut self, value: i32) {
+        self.put(&value.to_be_bytes());
+    }
 }
 
-fn append_i32_record(bytes: &mut Vec<u8>, record: RecordType, value: i32) {
+impl ByteSink for Vec<u8> {
+    #[inline(always)]
+    fn put(&mut self, bytes: &[u8]) {
+        self.extend_from_slice(bytes);
+    }
+}
+
+struct SliceSink<'a> {
+    dst: &'a mut [std::mem::MaybeUninit<u8>],
+    pos: usize,
+}
+
+impl<'a> SliceSink<'a> {
+    fn new(dst: &'a mut [std::mem::MaybeUninit<u8>]) -> Self {
+        Self { dst, pos: 0 }
+    }
+
+    fn pos(&self) -> usize {
+        self.pos
+    }
+}
+
+impl ByteSink for SliceSink<'_> {
+    #[inline(always)]
+    fn put(&mut self, bytes: &[u8]) {
+        let end = self.pos + bytes.len();
+        debug_assert!(end <= self.dst.len());
+        // SAFETY: sizing reserves enough uninitialized capacity for every
+        // chunk, and each byte is written before the final length is exposed.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                self.dst.as_mut_ptr().add(self.pos).cast::<u8>(),
+                bytes.len(),
+            );
+        }
+        self.pos = end;
+    }
+
+    #[inline(always)]
+    fn put_i32_be(&mut self, value: i32) {
+        let end = self.pos + 4;
+        debug_assert!(end <= self.dst.len());
+        // SAFETY: sizing reserves enough uninitialized capacity for every
+        // chunk, and each byte is written before the final length is exposed.
+        unsafe {
+            std::ptr::write_unaligned(
+                self.dst.as_mut_ptr().add(self.pos).cast::<u32>(),
+                u32::from_be(value as u32),
+            );
+        }
+        self.pos = end;
+    }
+}
+
+fn append_i16_record(bytes: &mut impl ByteSink, record: RecordType, value: i16) {
+    let [hi, lo] = value.to_be_bytes();
+    bytes.put(&[0, 6, record as u8, DataType::TwoByteSignedInt as u8, hi, lo]);
+}
+
+fn append_i32_record(bytes: &mut impl ByteSink, record: RecordType, value: i32) {
     let [a, b, c, d] = value.to_be_bytes();
-    bytes.extend_from_slice(&[
+    bytes.put(&[
         0,
         8,
         record as u8,
@@ -735,8 +847,8 @@ fn append_i32_record(bytes: &mut Vec<u8>, record: RecordType, value: i32) {
 }
 
 #[inline(never)]
-fn append_path(bytes: &mut Vec<u8>, p: &Path) {
-    bytes.extend_from_slice(&[0, 4, RecordType::Path as u8, DataType::NoData as u8]);
+fn append_path(bytes: &mut impl ByteSink, p: &Path) {
+    bytes.put(&[0, 4, RecordType::Path as u8, DataType::NoData as u8]);
     append_i16_record(bytes, RecordType::Layer, p.layer);
     append_i16_record(bytes, RecordType::Datatype, p.datatype);
     if let Some(pathtype) = p.pathtype {
@@ -753,26 +865,26 @@ fn append_path(bytes: &mut Vec<u8>, p: &Path) {
     }
     let length = u16::try_from(4 + p.xy.len() * 4).expect("bounded path XY record");
     let [x0, x1] = length.to_be_bytes();
-    bytes.extend_from_slice(&[
+    bytes.put(&[
         x0,
         x1,
         RecordType::Xy as u8,
         DataType::FourByteSignedInt as u8,
     ]);
     for &value in &p.xy {
-        bytes.extend_from_slice(&value.to_be_bytes());
+        bytes.put(&value.to_be_bytes());
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
 }
 
-fn append_u16_record(bytes: &mut Vec<u8>, record: RecordType, value: u16) {
+fn append_u16_record(bytes: &mut impl ByteSink, record: RecordType, value: u16) {
     let [hi, lo] = value.to_be_bytes();
-    bytes.extend_from_slice(&[0, 6, record as u8, DataType::BitArray as u8, hi, lo]);
+    bytes.put(&[0, 6, record as u8, DataType::BitArray as u8, hi, lo]);
 }
 
-fn append_real_record(bytes: &mut Vec<u8>, record: RecordType, value: GdsEightByteReal) {
+fn append_real_record(bytes: &mut impl ByteSink, record: RecordType, value: GdsEightByteReal) {
     let [a, b, c, d, e, f, g, h] = value.raw();
-    bytes.extend_from_slice(&[
+    bytes.put(&[
         0,
         12,
         record as u8,
@@ -788,22 +900,22 @@ fn append_real_record(bytes: &mut Vec<u8>, record: RecordType, value: GdsEightBy
     ]);
 }
 
-fn append_ascii_record(bytes: &mut Vec<u8>, record: RecordType, value: &str) -> bool {
+fn append_ascii_record(bytes: &mut impl ByteSink, record: RecordType, value: &str) -> bool {
     let raw = value.as_bytes();
     let body = raw.len() + usize::from(!raw.len().is_multiple_of(2));
     let Ok(length) = u16::try_from(4 + body) else {
         return false;
     };
     let [hi, lo] = length.to_be_bytes();
-    bytes.extend_from_slice(&[hi, lo, record as u8, DataType::AsciiString as u8]);
-    bytes.extend_from_slice(raw);
+    bytes.put(&[hi, lo, record as u8, DataType::AsciiString as u8]);
+    bytes.put(raw);
     if !raw.len().is_multiple_of(2) {
-        bytes.push(0);
+        bytes.put_byte(0);
     }
     true
 }
 
-fn append_xy_values(bytes: &mut Vec<u8>, xy: &[i32]) -> bool {
+fn append_xy_values(bytes: &mut impl ByteSink, xy: &[i32]) -> bool {
     let Some(body) = xy.len().checked_mul(4) else {
         return false;
     };
@@ -811,25 +923,25 @@ fn append_xy_values(bytes: &mut Vec<u8>, xy: &[i32]) -> bool {
         return false;
     };
     let [hi, lo] = length.to_be_bytes();
-    bytes.extend_from_slice(&[
+    bytes.put(&[
         hi,
         lo,
         RecordType::Xy as u8,
         DataType::FourByteSignedInt as u8,
     ]);
     for &value in xy {
-        bytes.extend_from_slice(&value.to_be_bytes());
+        bytes.put(&value.to_be_bytes());
     }
     true
 }
 
 fn append_element_header(
-    bytes: &mut Vec<u8>,
+    bytes: &mut impl ByteSink,
     record: RecordType,
     elflags: Option<u16>,
     plex: Option<i32>,
 ) {
-    bytes.extend_from_slice(&[0, 4, record as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, record as u8, DataType::NoData as u8]);
     if let Some(flags) = elflags {
         append_u16_record(bytes, RecordType::Elflags, flags);
     }
@@ -838,7 +950,7 @@ fn append_element_header(
     }
 }
 
-fn append_strans(bytes: &mut Vec<u8>, value: &Strans) -> bool {
+fn append_strans(bytes: &mut impl ByteSink, value: &Strans) -> bool {
     let mut flags = 0_u16;
     if value.reflection {
         flags |= 0x8000;
@@ -861,7 +973,7 @@ fn append_strans(bytes: &mut Vec<u8>, value: &Strans) -> bool {
     true
 }
 
-fn append_sref(bytes: &mut Vec<u8>, sref: &Sref) -> bool {
+fn append_sref(bytes: &mut impl ByteSink, sref: &Sref) -> bool {
     if !sref.props.is_empty() {
         return false;
     }
@@ -877,11 +989,11 @@ fn append_sref(bytes: &mut Vec<u8>, sref: &Sref) -> bool {
     if !append_xy_values(bytes, &sref.origin) {
         return false;
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
     true
 }
 
-fn append_aref(bytes: &mut Vec<u8>, aref: &Aref) -> bool {
+fn append_aref(bytes: &mut impl ByteSink, aref: &Aref) -> bool {
     if !aref.props.is_empty() {
         return false;
     }
@@ -896,7 +1008,7 @@ fn append_aref(bytes: &mut Vec<u8>, aref: &Aref) -> bool {
     }
     let [c0, c1] = aref.colrow.0.to_be_bytes();
     let [r0, r1] = aref.colrow.1.to_be_bytes();
-    bytes.extend_from_slice(&[
+    bytes.put(&[
         0,
         8,
         RecordType::Colrow as u8,
@@ -909,11 +1021,11 @@ fn append_aref(bytes: &mut Vec<u8>, aref: &Aref) -> bool {
     if !append_xy_values(bytes, &aref.xy) {
         return false;
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
     true
 }
 
-fn append_text(bytes: &mut Vec<u8>, text: &Text) -> bool {
+fn append_text(bytes: &mut impl ByteSink, text: &Text) -> bool {
     if !text.props.is_empty() {
         return false;
     }
@@ -940,11 +1052,11 @@ fn append_text(bytes: &mut Vec<u8>, text: &Text) -> bool {
     if !append_ascii_record(bytes, RecordType::String, &text.string) {
         return false;
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
     true
 }
 
-fn append_box(bytes: &mut Vec<u8>, gds_box: &GdsBox) -> bool {
+fn append_box(bytes: &mut impl ByteSink, gds_box: &GdsBox) -> bool {
     if !gds_box.props.is_empty() {
         return false;
     }
@@ -954,11 +1066,11 @@ fn append_box(bytes: &mut Vec<u8>, gds_box: &GdsBox) -> bool {
     if !append_xy_values(bytes, &gds_box.xy) {
         return false;
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
     true
 }
 
-fn append_node(bytes: &mut Vec<u8>, node: &Node) -> bool {
+fn append_node(bytes: &mut impl ByteSink, node: &Node) -> bool {
     if !node.props.is_empty() {
         return false;
     }
@@ -968,11 +1080,11 @@ fn append_node(bytes: &mut Vec<u8>, node: &Node) -> bool {
     if !append_xy_values(bytes, &node.xy) {
         return false;
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
     true
 }
 
-fn append_boundary_xy(bytes: &mut Vec<u8>, layer: i16, datatype: i16, xy: &[i32]) {
+fn append_boundary_xy(bytes: &mut impl ByteSink, layer: i16, datatype: i16, xy: &[i32]) {
     let header = boundary_header(layer, datatype, xy.len());
     if xy.len() == 10 {
         let mut record = [0_u8; 64];
@@ -983,36 +1095,232 @@ fn append_boundary_xy(bytes: &mut Vec<u8>, layer: i16, datatype: i16, xy: &[i32]
             record[offset + 4..offset + 8].copy_from_slice(&y.to_be_bytes());
         }
         record[60..].copy_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
-        bytes.extend_from_slice(&record);
+        bytes.put(&record);
         return;
     }
     if xy.len() <= 64 && xy.len().is_multiple_of(2) {
-        let mut record = [0_u8; 20 + 64 * 4 + 4];
-        record[..header.len()].copy_from_slice(&header);
-        for (i, &[x, y]) in xy.as_chunks::<2>().0.iter().enumerate() {
-            let offset = header.len() + i * 8;
-            record[offset..offset + 4].copy_from_slice(&x.to_be_bytes());
-            record[offset + 4..offset + 8].copy_from_slice(&y.to_be_bytes());
+        bytes.put(&header);
+        for &value in xy {
+            bytes.put_i32_be(value);
         }
-        let end = header.len() + xy.len() * 4;
-        record[end..end + 4].copy_from_slice(&[
-            0,
-            4,
-            RecordType::Endel as u8,
-            DataType::NoData as u8,
-        ]);
-        bytes.extend_from_slice(&record[..end + 4]);
+        bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
         return;
     }
-    bytes.extend_from_slice(&header);
+    bytes.put(&header);
     for &v in xy {
-        bytes.extend_from_slice(&v.to_be_bytes());
+        bytes.put(&v.to_be_bytes());
     }
-    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+    bytes.put(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
 }
 
-fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
+fn append_boundary(bytes: &mut impl ByteSink, b: &Boundary) {
     append_boundary_xy(bytes, b.layer, b.datatype, b.geometry.exterior().xy);
+}
+
+fn ascii_record_size(value: &str) -> Option<usize> {
+    let body = value.len().checked_add(value.len() & 1)?;
+    u16::try_from(4 + body).ok()?;
+    Some(4 + body)
+}
+
+fn xy_record_size(xy: &[i32]) -> Option<usize> {
+    let body = xy.len().checked_mul(4)?;
+    u16::try_from(4 + body).ok()?;
+    Some(4 + body)
+}
+
+fn strans_size(value: &Strans) -> Option<usize> {
+    GdsEightByteReal::try_from(value.mag).ok()?;
+    GdsEightByteReal::try_from(value.angle).ok()?;
+    Some(30)
+}
+
+fn flags_size(elflags: Option<u16>, plex: Option<i32>) -> usize {
+    usize::from(elflags.is_some()) * 6 + usize::from(plex.is_some()) * 8
+}
+
+fn path_size(p: &Path) -> Option<usize> {
+    let mut size = 4 + 6 + 6;
+    if p.pathtype.is_some() {
+        size += 6;
+    }
+    if p.width.is_some() {
+        size += 8;
+    }
+    if p.bgn_extn.is_some() {
+        size += 8;
+    }
+    if p.end_extn.is_some() {
+        size += 8;
+    }
+    size += xy_record_size(&p.xy)?;
+    Some(size + 4)
+}
+
+fn fast_element_size(element: &Element, max_points: usize) -> Option<usize> {
+    match element {
+        Element::Boundary(b)
+            if b.geometry.hole_count() > 0
+                && b.elflags.is_none()
+                && b.plex.is_none()
+                && b.props.is_empty() =>
+        {
+            crate::boolean::rectangular_frame_points(&b.geometry).map(|_| 120)
+        }
+        Element::Boundary(_) => {
+            let boundary = fast_boundary(element, max_points)?;
+            Some(24 + boundary.geometry.exterior().xy.len() * 4)
+        }
+        Element::Path(_) => {
+            let path = fast_path(element)?;
+            path_size(path)
+        }
+        Element::Sref(sref) if sref.props.is_empty() => {
+            let mut size = 4 + flags_size(sref.elflags, sref.plex);
+            size += ascii_record_size(&sref.sname)?;
+            if let Some(strans) = sref.strans.as_ref() {
+                size += strans_size(strans)?;
+            }
+            size += xy_record_size(&sref.origin)?;
+            Some(size + 4)
+        }
+        Element::Aref(aref) if aref.props.is_empty() => {
+            let mut size = 4 + flags_size(aref.elflags, aref.plex);
+            size += ascii_record_size(&aref.sname)?;
+            if let Some(strans) = aref.strans.as_ref() {
+                size += strans_size(strans)?;
+            }
+            size += 8 + xy_record_size(&aref.xy)?;
+            Some(size + 4)
+        }
+        Element::Text(text) if text.props.is_empty() => {
+            let mut size = 4 + flags_size(text.elflags, text.plex) + 6 + 6;
+            if text.presentation.is_some() {
+                size += 6;
+            }
+            if text.pathtype.is_some() {
+                size += 6;
+            }
+            if text.width.is_some() {
+                size += 8;
+            }
+            if let Some(strans) = text.strans.as_ref() {
+                size += strans_size(strans)?;
+            }
+            size += xy_record_size(&text.origin)?;
+            size += ascii_record_size(&text.string)?;
+            Some(size + 4)
+        }
+        Element::Box(gds_box) if gds_box.props.is_empty() => {
+            let size = 4 + flags_size(gds_box.elflags, gds_box.plex) + 6 + 6;
+            Some(size + xy_record_size(&gds_box.xy)? + 4)
+        }
+        Element::Node(node) if node.props.is_empty() => {
+            let size = 4 + flags_size(node.elflags, node.plex) + 6 + 6;
+            Some(size + xy_record_size(&node.xy)? + 4)
+        }
+        _ => None,
+    }
+}
+
+fn fast_chunk_size(chunk: &ElementChunk<'_>, max_points: usize) -> Option<usize> {
+    let mut size = 0usize;
+    if chunk.first {
+        size += 28 + ascii_record_size(&chunk.cell.name)?;
+    }
+    for element in chunk.elements {
+        size = size.checked_add(fast_element_size(element, max_points)?)?;
+    }
+    if chunk.last {
+        size = size.checked_add(4)?;
+    }
+    Some(size)
+}
+
+fn append_structure_begin(bytes: &mut impl ByteSink, cell: &Cell) {
+    bytes.put(&[
+        0,
+        28,
+        RecordType::BgnStr as u8,
+        DataType::TwoByteSignedInt as u8,
+    ]);
+    for value in cell.timestamps {
+        bytes.put(&value.to_be_bytes());
+    }
+    let raw = cell.name.as_bytes();
+    let length = u16::try_from(4 + raw.len() + (raw.len() & 1)).expect("bounded structure name");
+    let [hi, lo] = length.to_be_bytes();
+    bytes.put(&[
+        hi,
+        lo,
+        RecordType::StrName as u8,
+        DataType::AsciiString as u8,
+    ]);
+    bytes.put(raw);
+    if raw.len() & 1 == 1 {
+        bytes.put_byte(0);
+    }
+}
+
+fn write_fast_chunk(
+    chunk: &ElementChunk<'_>,
+    max_points: usize,
+    bytes: &mut impl ByteSink,
+) -> Result<(), GdsWriteError> {
+    if chunk.first {
+        append_structure_begin(bytes, chunk.cell);
+    }
+    for element in chunk.elements {
+        if let Element::Boundary(boundary) = element {
+            if boundary.geometry.hole_count() > 0
+                && boundary.elflags.is_none()
+                && boundary.plex.is_none()
+                && boundary.props.is_empty()
+            {
+                if let Some(points) = crate::boolean::rectangular_frame_points(&boundary.geometry) {
+                    append_boundary_xy(
+                        bytes,
+                        boundary.layer,
+                        boundary.datatype,
+                        points.as_slice().as_flattened(),
+                    );
+                    continue;
+                }
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "unexpected holed boundary in fast chunk",
+                )
+                .into());
+            }
+        }
+        if let Some(boundary) = fast_boundary(element, max_points) {
+            append_boundary(bytes, boundary);
+            continue;
+        }
+        if let Some(path) = fast_path(element) {
+            append_path(bytes, path);
+            continue;
+        }
+        let written = match element {
+            Element::Sref(sref) => append_sref(bytes, sref),
+            Element::Aref(aref) => append_aref(bytes, aref),
+            Element::Text(text) => append_text(bytes, text),
+            Element::Box(gds_box) => append_box(bytes, gds_box),
+            Element::Node(node) => append_node(bytes, node),
+            _ => false,
+        };
+        if !written {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "unexpected element in fast chunk",
+            )
+            .into());
+        }
+    }
+    if chunk.last {
+        bytes.put(&[0, 4, RecordType::EndStr as u8, DataType::NoData as u8]);
+    }
+    Ok(())
 }
 
 impl ElementChunk<'_> {
@@ -1030,6 +1338,7 @@ impl ElementChunk<'_> {
             Vec::with_capacity(capacity)
         };
         let mut fast = true;
+        let mut holed_capacity = false;
         for element in self.elements {
             if let Element::Boundary(boundary) = element {
                 if boundary.geometry.hole_count() > 0
@@ -1037,6 +1346,10 @@ impl ElementChunk<'_> {
                     && boundary.plex.is_none()
                     && boundary.props.is_empty()
                 {
+                    if !holed_capacity {
+                        bytes.reserve(self.elements.len().saturating_mul(128));
+                        holed_capacity = true;
+                    }
                     if let Some(points) =
                         crate::boolean::rectangular_frame_points(&boundary.geometry)
                     {

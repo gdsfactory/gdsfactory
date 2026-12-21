@@ -155,7 +155,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `schematic_from_layout`: UI-agnostic symbol layout, wire geometry and the
   schematic seeded from a layout, and `routing` — the route model and the
   polygon materializer.
-- `ingest` — [`ingest`], GDSII bytes to [`Library`]; `assemble`/`LibraryHeader`,
+- `ingest` — [`ingest`], GDSII bytes to [`Library`]; `assemble_with_references`/`LibraryHeader`,
   the cell-assembly step shared with the OASIS reader.
 - `export` — [`to_gds`], a [`Library`] back to GDSII bytes.
 - `fracture` — [`fracture`] / [`fracture_for_gds`]: splits a ring with more
@@ -853,7 +853,12 @@ carries over.
 `gdsf_types::ingest(bytes) -> Result<Library, IngestError>`:
 
 1. Streams `gdsii::parser::GdsParser` once, building cells and elements and
-   attaching `Property` events to the preceding element.
+   attaching `Property` events to the preceding element. GDS files with at
+   least two structures and 64 KiB of records are sliced at structure record
+   boundaries and each structure is parsed on Rayon's pool; wasm and smaller
+   files take the serial stream. Structures holding only boundaries and paths
+   are decoded directly from their records, with other structures falling back
+   to the event parser.
 2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,
    which handles forward references (a cell referenced before it is defined).
 3. Marks cells that nothing references as `Library::tops`.
@@ -871,9 +876,10 @@ carries over.
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
 
-Steps 2–4 are the shared `assemble(header, metadata, cells)`, used by the
-OASIS reader too; `ingest` builds the header and the per-cell metadata from the
-stream.
+Steps 2–4 are the shared `assemble_with_references`, used by the OASIS reader
+too; `ingest` builds the header and the per-cell metadata from the
+stream. Both readers track whether they saw any reference while parsing, so a
+reference-free library skips the resolution scan and marks every cell as a top.
 
 ### Placement convention
 
@@ -1033,7 +1039,9 @@ counterparts of export and ingest, over the same [`Library`].
   others expand to one element per position; `S_GDS_PROPERTY` becomes element
   properties and `KLAYOUT_CONTEXT` a cell's `info` and ports. The library name
   is `LIB` and its version 600. A cell's metadata is attached by the shared
-  `assemble` step.
+  `assemble_with_references` step. Libraries with at least 4096 elements convert cells to
+  model elements on Rayon's pool and concatenate them in file order; smaller
+  libraries and wasm use the serial loop.
 
 ## Example: `inspect`
 

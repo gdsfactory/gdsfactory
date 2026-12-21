@@ -573,6 +573,7 @@ pub fn exact_walks(g: &Contours) -> Vec<Vec<[f64; 2]>> {
 
 // A single rectangular hole in a rectangular plate is the common frame case;
 // its linked walk is exact and can be emitted without a general projection.
+#[inline(always)]
 pub(crate) fn rectangular_frame_points(g: &Contours) -> Option<[[i32; 2]; 12]> {
     if g.has_exact() || g.hole_count() != 1 {
         return None;

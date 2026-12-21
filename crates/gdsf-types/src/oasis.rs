@@ -79,8 +79,9 @@ pub fn to_oasis_with_options(
 ) -> Result<Vec<u8>, OasisWriteError> {
     let renamed = rename_for_export(library, options).map_err(OasisWriteError)?;
     let (library, options) = (&*renamed.library, &*renamed.options);
-    let mut out = Writer(Vec::new());
-    out.0.extend_from_slice(MAGIC);
+    let mut out = Writer::new();
+    out.ensure(MAGIC.len() + 128);
+    out.extend_raw(MAGIC);
     // START: version, unit (grid steps per micrometre), table offsets in START
     // (offset-flag 0), all six tables absent.
     out.byte(1);
@@ -93,18 +94,19 @@ pub fn to_oasis_with_options(
     if options.metadata {
         let profiles = crate::ports::profile_lines(library);
         if !profiles.is_empty() {
+            out.ensure(context_bound(&profiles));
             out.context(&profiles);
         }
     }
     write_cells(&mut out, library.cells(), options, library.units)?;
     // END: padding so that the record is 256 bytes, validation scheme 0.
+    out.ensure(256);
     out.byte(2);
     out.uint(252);
-    out.0.extend(std::iter::repeat_n(0u8, 252));
+    out.extend_zeros(252);
     out.uint(0);
-    Ok(out.0)
+    Ok(out.into_bytes())
 }
-
 // Below this many elements, thread-pool setup and per-cell buffers cost more
 // than serial encoding.
 const OASIS_PARALLEL_MIN_ELEMENTS: usize = 4096;
@@ -124,13 +126,13 @@ fn write_cells(
                 .par_iter()
                 .map(|cell| {
                     let capacity = cell.elements.len().saturating_mul(24).saturating_add(32);
-                    let mut cell_out = Writer(Vec::with_capacity(capacity));
+                    let mut cell_out = Writer::with_capacity(capacity);
                     write_cell(&mut cell_out, cell, options, units)?;
-                    Ok(cell_out.0)
+                    Ok(cell_out.into_bytes())
                 })
                 .collect();
             for bytes in encoded {
-                out.0.extend_from_slice(&bytes?);
+                out.extend(&bytes?);
             }
             return Ok(());
         }
@@ -140,7 +142,6 @@ fn write_cells(
     }
     Ok(())
 }
-
 /// Grid steps per micrometre, exact when the grid divides a micrometre.
 fn unit(db_in_meters: f64) -> Result<f64, OasisWriteError> {
     if !(db_in_meters.is_finite() && db_in_meters > 0.0) {
@@ -163,21 +164,88 @@ fn write_cell(
     options: &GdsWriteOptions,
     units: crate::Units,
 ) -> Result<(), OasisWriteError> {
+    let lines = if options.metadata {
+        context_lines(cell, options.settings.get(&cell.name), units)
+    } else {
+        Vec::new()
+    };
+    out.ensure(
+        64usize
+            .saturating_add(cell.name.len())
+            .saturating_add(context_bound(&lines)),
+    );
     out.byte(14);
     out.string(&cell.name);
-    if options.metadata {
-        let lines = context_lines(cell, options.settings.get(&cell.name), units);
-        if !lines.is_empty() {
-            out.context(&lines);
-        }
+    if !lines.is_empty() {
+        out.context(&lines);
     }
     for element in &cell.elements {
+        match element {
+            Element::Boundary(b)
+                if b.props.is_empty()
+                    && b.layer >= 0
+                    && b.datatype >= 0
+                    && b.geometry.hole_count() == 0 =>
+            {
+                let points = b.geometry.exterior().xy.as_chunks::<2>().0;
+                let ring = if points.len() > 1 && points.first() == points.last() {
+                    &points[..points.len() - 1]
+                } else {
+                    points
+                };
+                if !ring.is_empty() {
+                    if let Some([x0, y0, x1, y1]) = rectangle(ring) {
+                        out.ensure(32);
+                        out.rectangle(b.layer as u64, b.datatype as u64, [x0, y0, x1, y1]);
+                    } else {
+                        out.ensure(64 + 12 * ring.len());
+                        out.byte(21);
+                        out.byte(0b0011_1011);
+                        out.uint(b.layer as u64);
+                        out.uint(b.datatype as u64);
+                        out.point_list(ring);
+                        out.sint(i64::from(ring[0][0]));
+                        out.sint(i64::from(ring[0][1]));
+                    }
+                    continue;
+                }
+            }
+            Element::Path(p) if p.props.is_empty() && p.layer >= 0 && p.datatype >= 0 => {
+                let width = i64::from(p.width.unwrap_or(0));
+                let scheme = match p.pathtype.unwrap_or(0) {
+                    0 => Some(0b0101),
+                    2 => Some(0b1010),
+                    4 => Some(0b1111),
+                    _ => None,
+                };
+                let points = p.xy.as_chunks::<2>().0;
+                if let (Some(scheme), true) =
+                    (scheme, width >= 0 && width % 2 == 0 && !points.is_empty())
+                {
+                    out.ensure(80 + 12 * points.len());
+                    out.byte(22);
+                    out.byte(0b1111_1011);
+                    out.uint(p.layer as u64);
+                    out.uint(p.datatype as u64);
+                    out.uint(width.unsigned_abs() / 2);
+                    out.byte(scheme);
+                    if p.pathtype == Some(4) {
+                        out.sint(i64::from(p.bgn_extn.unwrap_or(0)));
+                        out.sint(i64::from(p.end_extn.unwrap_or(0)));
+                    }
+                    out.point_list(points);
+                    out.sint(i64::from(points[0][0]));
+                    out.sint(i64::from(points[0][1]));
+                    continue;
+                }
+            }
+            _ => {}
+        }
         write_element(out, element)
             .map_err(|e| OasisWriteError(format!("cell {:?}: {}", cell.name, e.0)))?;
     }
     Ok(())
 }
-
 /// The `KLAYOUT_CONTEXT` lines a cell carries, as the GDS writer puts in
 /// `$$$CONTEXT_INFO$$$`: its `info`, its ports and its frozen settings.
 fn context_lines(
@@ -205,6 +273,7 @@ fn context_lines(
 }
 
 fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteError> {
+    out.ensure(element_bound(element));
     let props = match element {
         Element::Boundary(b) if b.geometry.hole_count() > 0 => {
             for piece in crate::boolean::project_boundary(b)
@@ -396,28 +465,91 @@ enum Repetition {
     Lattice(i64, i64, [i64; 2], [i64; 2]),
 }
 
-struct Writer(Vec<u8>);
+struct Writer {
+    buf: Vec<u8>,
+    len: usize,
+}
 
 impl Writer {
+    fn new() -> Self {
+        Self {
+            buf: Vec::with_capacity(256),
+            len: 0,
+        }
+    }
+
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            buf: Vec::with_capacity(capacity.max(256)),
+            len: 0,
+        }
+    }
+
+    fn ensure(&mut self, extra: usize) {
+        let needed = self.len.saturating_add(extra);
+        if needed > self.buf.capacity() {
+            self.buf.reserve(needed);
+        }
+    }
+
+    #[inline(always)]
+    fn push_raw(&mut self, value: u8) {
+        // SAFETY: the caller ensured capacity for the whole operation.
+        unsafe { *self.buf.as_mut_ptr().add(self.len) = value }
+        self.len += 1;
+    }
+
+    #[inline(always)]
+    fn extend_raw(&mut self, value: &[u8]) {
+        // SAFETY: the caller ensured capacity for the whole operation.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                value.as_ptr(),
+                self.buf.as_mut_ptr().add(self.len),
+                value.len(),
+            );
+        }
+        self.len += value.len();
+    }
+
+    fn extend(&mut self, value: &[u8]) {
+        self.ensure(value.len());
+        self.extend_raw(value);
+    }
+
+    fn extend_zeros(&mut self, count: usize) {
+        // SAFETY: the caller ensured capacity for the whole operation.
+        unsafe {
+            std::ptr::write_bytes(self.buf.as_mut_ptr().add(self.len), 0, count);
+        }
+        self.len += count;
+    }
+
+    fn into_bytes(mut self) -> Vec<u8> {
+        // SAFETY: len counts only initialized bytes written through this writer.
+        unsafe { self.buf.set_len(self.len) }
+        self.buf
+    }
+
     #[inline(always)]
     fn byte(&mut self, value: u8) {
-        self.0.push(value);
+        self.push_raw(value);
     }
 
     #[inline(always)]
     fn uint(&mut self, mut value: u64) {
         if value < 0x80 {
-            self.0.push(value as u8);
+            self.push_raw(value as u8);
             return;
         }
         loop {
             let low = (value & 0x7f) as u8;
             value >>= 7;
             if value == 0 {
-                self.0.push(low);
+                self.push_raw(low);
                 return;
             }
-            self.0.push(low | 0x80);
+            self.push_raw(low | 0x80);
         }
     }
 
@@ -437,13 +569,13 @@ impl Writer {
             }
         } else {
             self.uint(7);
-            self.0.extend_from_slice(&value.to_le_bytes());
+            self.extend_raw(&value.to_le_bytes());
         }
     }
 
     fn bytes(&mut self, value: &[u8]) {
         self.uint(value.len() as u64);
-        self.0.extend_from_slice(value);
+        self.extend_raw(value);
     }
 
     fn string(&mut self, value: &str) {
@@ -571,4 +703,44 @@ impl Writer {
             self.string(line);
         }
     }
+}
+
+fn properties_bound(props: &[Property]) -> usize {
+    props.iter().fold(0usize, |acc, property| {
+        acc.saturating_add(80).saturating_add(property.value.len())
+    })
+}
+
+fn element_bound(element: &Element) -> usize {
+    match element {
+        Element::Boundary(b) if b.geometry.hole_count() > 0 => 16,
+        Element::Boundary(b) => {
+            let points = b.geometry.exterior().xy.len() / 2;
+            128usize
+                .saturating_add(points.saturating_mul(20))
+                .saturating_add(properties_bound(&b.props))
+        }
+        Element::Path(p) => 128usize
+            .saturating_add((p.xy.len() / 2).saturating_mul(20))
+            .saturating_add(properties_bound(&p.props)),
+        Element::Text(t) => 128usize
+            .saturating_add(t.string.len())
+            .saturating_add(properties_bound(&t.props)),
+        Element::Sref(s) => 256usize
+            .saturating_add(s.sname.len().saturating_mul(2))
+            .saturating_add(properties_bound(&s.props)),
+        Element::Aref(a) => 320usize
+            .saturating_add(a.sname.len().saturating_mul(2))
+            .saturating_add(properties_bound(&a.props)),
+        Element::Box(b) => 128usize
+            .saturating_add(b.xy.len().saturating_mul(20))
+            .saturating_add(properties_bound(&b.props)),
+        Element::Node(_) => 16,
+    }
+}
+
+fn context_bound(lines: &[String]) -> usize {
+    lines.iter().fold(32usize, |acc, line| {
+        acc.saturating_add(20).saturating_add(line.len())
+    })
 }
