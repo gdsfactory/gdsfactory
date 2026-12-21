@@ -58,7 +58,13 @@ def bend_s(
     c = gf.Component("bend_s")
     control = ((0, 0), (size_x / 2, 0), (size_x / 2, size_y), (size_x, size_y))
     points = geometry.bezier(control, npoints)
-    geometry.sweep(c, points, cross_section, 0, 0)
+    start_angle = math.degrees(
+        math.atan2(control[1][1] - control[0][1], control[1][0] - control[0][0])
+    )
+    end_angle = math.degrees(
+        math.atan2(control[3][1] - control[2][1], control[3][0] - control[2][0])
+    )
+    geometry.sweep(c, points, cross_section, start_angle, end_angle)
     c.info["length"] = round(geometry.path_length(points), 3)
     # gdsfactory carries the Bezier's minimum bend radius (snapped to grid)
     # and its end angles in `info`.
