@@ -981,13 +981,13 @@ them with `gdsii::writer::GdsWriter`:
   `settings` (`kfactory:settings`) already carry it, and the store key
   (`<factory>$<key>`) keeps the definition.
 - When the library has at least 4096 elements, `to_gds_with_options` splits
-  cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
+  cells into chunks of at most 4096 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
-  writes `ENDSTR`. The writer flushes pending `ENDEL` after properties,
-  batches fixed records and ordinary boundary headers, and concatenates
-  chunks in bounded waves in file order after
-  the serial header and context structure. Smaller libraries and one-thread
-  pools use the serial loop; both paths produce byte-identical output.
+  writes `ENDSTR`. The writer flushes pending `ENDEL` after properties and
+  batches fixed records. Chunk buffers are copied into an exact-size output
+  buffer in parallel, in file order, after the serial header and context
+  structure. Smaller libraries and one-thread pools use the serial loop; both
+  paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
