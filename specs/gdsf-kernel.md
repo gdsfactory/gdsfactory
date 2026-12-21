@@ -178,7 +178,8 @@ forms; `with_area` uses KLayout's floored integer polygon area, while `with_peri
 `_range` and `split_` form), polygon selectors (`inside`, `outside`,
 `overlapping`, `interacting`, `covering`, `members_of`, `in_`, their `not_`
 and `pull_` forms, count-range variants and `split_` pairs), in-place
-`select_` forms, translation (`move_by`/`moved_by`), grid snapping
+`select_` forms (in-place selection keeps the caller's `merged_semantics` and
+other region state flags), translation (`move_by`/`moved_by`), grid snapping
 (`snap_grid`/`snapped_to_grid`), discrete transform (`transform_trans`), and
 join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
 `not_with`, `xor_with`). Relations use exact overlay area for interior overlap

@@ -6,7 +6,6 @@
 //! the exact segment predicate.
 
 use std::cmp::Ordering;
-use std::sync::OnceLock;
 
 use crate::geometry::boolean::{self, BooleanRule, FillRule};
 use crate::geometry::{Bbox, Contour, Edge, PointLocation, Polygon, Scalar, SegmentRelation, Vec2};
@@ -1180,67 +1179,67 @@ impl Region {
         other.overlapping(self)
     }
 
+    /// Replaces the region with a selection result while keeping the
+    /// caller's region state flags, as KLayout's in-place `select_*` does.
+    fn replace_with_selection(&mut self, mut selected: Region) -> &mut Self {
+        selected.merged_semantics = self.merged_semantics;
+        selected.merged_state = self.merged_state;
+        selected.min_coherence = self.min_coherence;
+        selected.strict_handling = self.strict_handling;
+        selected.join_properties_on_merge = self.join_properties_on_merge;
+        selected.base_verbosity = self.base_verbosity;
+        *self = selected;
+        self
+    }
     /// In-place `inside` selection.
     pub fn select_inside(&mut self, other: &Region) -> &mut Self {
         let selected = self.inside(other);
-        let mut selected = selected;
-        selected.merged_state = true;
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `not_inside` selection.
     pub fn select_not_inside(&mut self, other: &Region) -> &mut Self {
         let selected = self.not_inside(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `outside` selection.
     pub fn select_outside(&mut self, other: &Region) -> &mut Self {
         let selected = self.outside(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `not_outside` selection.
     pub fn select_not_outside(&mut self, other: &Region) -> &mut Self {
         let selected = self.not_outside(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `overlapping` selection.
     pub fn select_overlapping(&mut self, other: &Region) -> &mut Self {
         let selected = self.overlapping(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `not_overlapping` selection.
     pub fn select_not_overlapping(&mut self, other: &Region) -> &mut Self {
         let selected = self.not_overlapping(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `interacting` selection.
     pub fn select_interacting(&mut self, other: &Region) -> &mut Self {
         let selected = self.interacting(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `not_interacting` selection.
     pub fn select_not_interacting(&mut self, other: &Region) -> &mut Self {
         let selected = self.not_interacting(other);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `covering` selection.
     pub fn select_covering(&mut self, other: &Region) -> &mut Self {
         let selected = self.covering(other, 1, usize::MAX);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
     /// In-place `not_covering` selection.
     pub fn select_not_covering(&mut self, other: &Region) -> &mut Self {
         let selected = self.not_covering(other, 1, usize::MAX);
-        *self = selected;
-        self
+        self.replace_with_selection(selected)
     }
 
     /// Translates the region in place.
@@ -1653,6 +1652,19 @@ mod tests {
         region.select_interacting(&touching);
         assert_eq!(region.count(), 1);
         assert_eq!(region.area(), 100.0);
+
+        // In-place select_* keeps the caller's region state flags.
+        let mut raw = Region::from_raw(vec![
+            rect(0, 0, 10, 10),
+            rect(20, 0, 30, 10),
+            rect(5, 0, 25, 10),
+        ]);
+        raw.set_merged_semantics(false);
+        raw.set_min_coherence(true);
+        raw.select_not_inside(&Region::from_shapes(vec![rect(0, 0, 15, 10)]));
+        assert!(!raw.merged_semantics());
+        assert!(raw.min_coherence());
+        assert_eq!(raw.area(), 300.0);
     }
 
     #[test]
