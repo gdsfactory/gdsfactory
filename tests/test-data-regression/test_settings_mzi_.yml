@@ -1,5 +1,5 @@
 info: {}
-name: mzi_DL10_LY2_LX0p1_Smmi1x2_C_Sstraight_WSTrue_PESo2_PESo3_PECo2_PECo3_SXTNone_SXBNone_CSstrip_CSXTNone_CSXBNone_ARPTrue_Bbend_euler_SYNone_Po1_Po2_N2_MBFalse_ML0p01_ADPNFalse_AOPAFalse
+name: mzi_DL10_LY2_LX0p1_Smmi_3048cab8
 settings:
   add_optical_ports_arms: false
   auto_detect_port_names: false

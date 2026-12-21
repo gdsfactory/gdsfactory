@@ -1,5 +1,5 @@
 info: {}
-name: ring_single_dut_Cstraight_G0p2_LX4_LY0_R10_Ccoupler_ring_Bbend_euler_WCTrue_PNo1_LENone_CSstrip
+name: ring_single_dut_Cstraig_5ae49009
 settings:
   bend: bend_euler
   component: straight

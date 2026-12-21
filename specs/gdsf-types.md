@@ -941,8 +941,11 @@ them with `gdsii::writer::GdsWriter`:
   the uppercase first letter of every `_`-word plus gdsfactory's `clean_value`
   — rewriting the `SREF`/`AREF` names and the `settings` keys with it. Two
   parameterized cells sharing a base — or sharing it with a cell that keeps its
-  name — all get a zero-indexed `$i` and none keeps the bare name. Cells
-  without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
+  name — all get a zero-indexed suffix and none keeps the bare name: a
+  **generated** base takes `_<i>` inside the cap (a `$` would leave the set and
+  the length the name promises), while a cell that keeps its own name takes
+  the literal `$<i>`, with an explicit `max_name_length` folding both into the
+  cap. Cells without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
   `gdsf.builtin.import_cell(source, name)` uses the original structure name
   as its base, without a project prefix or source hash. Its collisions use
   the same export-only suffix rule.
@@ -950,13 +953,33 @@ them with `gdsii::writer::GdsWriter`:
   `track$0` cannot be shadowed by indexing two other `track` structures.
   `on_name_collision=NameCollision::Error` instead rejects a collision
   before serialization.
-- An optional `max_name_length` (at least 10) limits **layout structure**
-  names, including plain cells and raw identities. A minus becomes `m`,
+- A generated (parameterized) name is a **structure name**: `parameterized_name`
+  encodes its definition leaf and every value with gdsfactory's `clean_name`
+  map — a minus reads `m`, a dot `p`, `@`, `#`, `%`, `*`, `/`, `,`, `:` and
+  whitespace `_`, and other punctuation is dropped — and drops a trailing
+  `@<16 hex>` code fingerprint from the leaf. It is capped at
+  `DEFAULT_NAME_LENGTH` (32, the GDSII structure-name limit) unless
+  `GdsWriteOptions::max_name_length` says otherwise, keeping a prefix plus an
+  underscore and eight hex digits of the whole name's FNV-1a hash when it does
+  not fit. Two calls that share a prefix therefore do not collide. The project
+  prefix keeps its separating dot (KLayout's `library.cell` spelling) while the
+  whole name fits the cap, and is dropped when it would leave no room for the
+  name itself — so an export with a project writes a name that is **not** inside
+  `[A-Za-z0-9_]`; `project_prefix=False` or `max_name_length` (which maps the
+  dot to `_`) gives one that is. An imported cell
+  (`gdsf.builtin.import_cell`) keeps its original name.
+- An optional `max_name_length` (at least 10) limits **every layout structure**
+  name, plain cells and raw identities included. A minus becomes `m`,
   other non-ASCII-alphanumeric characters become underscores. Overlong
   names keep a prefix plus an underscore and eight hex digits of the
-  original name's FNV-1a hash. Collisions are resolved after this pass,
+  cleaned name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
+- The `@<16 hex>` code fingerprint a fingerprinted callback's definition
+  carries stays out of the structure name, and needs no metadata entry of its
+  own: it is part of the **parameter** the name spells, so the frozen
+  `settings` (`kfactory:settings`) already carry it, and the store key
+  (`<factory>$<key>`) keeps the definition.
 - When the library has at least 4096 elements, `to_gds_with_options` splits
   cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last

@@ -1,5 +1,5 @@
 info: {}
-name: bend_modified_hermite180_R15_A180_ITM26p5_OTM30_N100_WNone_WNone_CSstrip
+name: bend_modified_hermite18_da51a60f
 settings:
   angle: 180
   cross_section: strip

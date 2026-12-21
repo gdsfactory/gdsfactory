@@ -1,6 +1,6 @@
 info:
   length: 24.073
-name: bend_modified_hermite_R15_A90_ITMNone_OTMNone_N100_WNone_WNone_CSNone_LNone_Po1_Po2_AMRVFalse_WNone
+name: bend_modified_hermite_R_0ca63e42
 settings:
   allow_min_radius_violation: false
   angle: 90

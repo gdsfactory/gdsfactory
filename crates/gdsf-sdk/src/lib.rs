@@ -1550,6 +1550,11 @@ impl Session<'_> {
     /// project prefix and no key. `None` when the artifact or its definition is
     /// gone.
     ///
+    /// The name is a **structure name**: encoded (no `-`, no `.`, no `@`
+    /// fingerprint from the definition's leaf) and capped at
+    /// [`gdsf_types::export::DEFAULT_NAME_LENGTH`], so `.name` and the exported
+    /// structure name are the same kind of string.
+    ///
     ///
     /// # Errors
     ///
@@ -1566,6 +1571,7 @@ impl Session<'_> {
             &meta.name,
             &artifact.params,
             &order,
+            None,
             None,
         )))
     }

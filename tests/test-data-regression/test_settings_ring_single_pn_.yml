@@ -1,5 +1,5 @@
 info: {}
-name: ring_single_pn_G0p3_R5_DA250_CSrib_PCSpn_with_contacts_DHTrue_DHAB10_DHLNPP_DHW0p5_DHWO1p175_HVvia_stack_heater_ring_pn_PVvia_stack_slab_m3_PVW3
+name: ring_single_pn_G0p3_R5__1d14c0b3
 settings:
   cross_section: rib
   doped_heater: true

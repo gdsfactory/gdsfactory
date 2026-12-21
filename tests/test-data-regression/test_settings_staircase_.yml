@@ -1,5 +1,5 @@
 info: {}
-name: staircase_Cbend_euler_Sstraight_LV5_LH5_R4_CSstrip
+name: staircase_Cbend_euler_S_c7b539fd
 settings:
   component: bend_euler
   cross_section: strip

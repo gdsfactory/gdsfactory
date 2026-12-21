@@ -1,11 +1,11 @@
 info:
   doe_names:
-  - mmi1x2_W0_WT1_LT10_LM100_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
-  - mmi1x2_W0_WT1_LT10_LM200_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
+  - mmi1x2_W0_WT1_LT10_LM10_38b155a3
+  - mmi1x2_W0_WT1_LT10_LM20_655fa2ae
   doe_settings:
   - length_mmi: 100
   - length_mmi: 200
-name: pack_doe_grid_Dmmi1x2_Slength_mmi_DPFalse_F_WTFalse_S5_5_S_AXcenter_AYcenter_R0_MFalse_Ttext_rectangular_TP_TO_TA_TMFalse_TR0_L
+name: pack_doe_grid_Dmmi1x2_S_dc6b9aac
 settings:
   align_x: center
   align_y: center

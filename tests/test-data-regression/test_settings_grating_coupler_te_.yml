@@ -1,5 +1,5 @@
 info: {}
-name: grating_coupler_te_Pte_TL16p6_TA35_TEA9_W1p53_FA15_GLW0p343_N2p638_N1p443_LTSHALLOW_ETCH_PS26_NP30_ESL0p2_Ttaper_CSstrip
+name: grating_coupler_te_Pte__a6e5c77a
 settings:
   cross_section: strip
   end_straight_length: 0.2

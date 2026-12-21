@@ -1,5 +1,5 @@
 info: {}
-name: ring_single_G0p2_R10_LX4_LY0p6_LE0_CSstrip_Bbend_euler_Sstraight_CRcoupler_ring
+name: ring_single_G0p2_R10_LX_c0bbfedb
 settings:
   bend: bend_euler
   coupler_ring: coupler_ring
