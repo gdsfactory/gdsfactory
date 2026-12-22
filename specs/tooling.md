@@ -56,7 +56,7 @@ checkout are installed.
 The sixth wheel targets Pyodide (`pyemscripten_2026_0_wasm32`). The release
 uses the guide's `scripts/python-wasm.sh` on Blacksmith Linux, independently
 of Pages, so a docs deployment failure cannot prevent a release.
-`scripts/smoke_wasm.mjs` installs the local wheel with micropip in Pyodide
+`scripts/smoke_wasm.mjs` installs the local wheel with `loadPackage` in Pyodide
 314.0.7 under Node, checks the platform tag and version, builds a straight
 and verifies the GDS header before the artifact is uploaded.
 

@@ -49,9 +49,21 @@ def _resolve_cell_name(name: str) -> str:
         getattr(package, "__path__", []), "gdsfactory.components."
     ):
         try:
-            importlib.import_module(module_name)
+            category = importlib.import_module(module_name)
         except Exception:  # a category that cannot load is not this name
             continue
+        # Categories export lazily, so import the leaf modules they name to
+        # declare every factory, private ones included.
+        exports = vars(category).get("_EXPORTS")
+        if not isinstance(exports, dict):
+            continue
+        for target in exports.values():
+            if not isinstance(target, str) or target.startswith("gdsfactory."):
+                continue
+            try:
+                importlib.import_module(f"{module_name}.{target}")
+            except Exception:  # a leaf that cannot load is not this name
+                continue
     qualified = _gdsf.resolve_cell_name(name, process=True)
     if qualified is None:
         raise ValueError(f"no cell factory named {name!r}")

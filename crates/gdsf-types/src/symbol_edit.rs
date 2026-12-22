@@ -116,6 +116,14 @@ pub fn import_svg(svg: &str) -> Result<Symbol, String> {
 
 /// [`import_svg`] with an explicit font for `<text>`, which is otherwise
 /// resolved from the system fonts.
+#[cfg(target_family = "wasm")]
+pub fn import_svg_with_font(_svg: &str, _font: Option<&[u8]>) -> Result<Symbol, String> {
+    Err("SVG import is not available in WebAssembly".into())
+}
+
+/// [`import_svg`] with an explicit font for `<text>`, which is otherwise
+/// resolved from the system fonts.
+#[cfg(not(target_family = "wasm"))]
 pub fn import_svg_with_font(svg: &str, font: Option<&[u8]>) -> Result<Symbol, String> {
     if svg.len() > 8 * 1024 * 1024 {
         return Err("SVG is too large (8 MB maximum)".into());

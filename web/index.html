@@ -31,13 +31,12 @@
             const pyodide = await loadPyodide();
             log("Pyodide loaded.");
 
-            await pyodide.loadPackage("micropip");
-            const micropip = pyodide.pyimport("micropip");
             const wheel = new URL(
                 "./gdsfactory-0.0.0-cp312-abi3-pyemscripten_2026_0_wasm32.whl",
                 import.meta.url,
             ).href;
-            await micropip.install(wheel);
+            await pyodide.loadPackage(["numpy", "pyyaml"]);
+            await pyodide.loadPackage(wheel);
             log("gdsfactory wheel installed.");
 
             // Exercise the extension: build a component and read it back.

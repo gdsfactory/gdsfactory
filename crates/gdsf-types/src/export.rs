@@ -559,7 +559,54 @@ pub fn to_gds_with_options(
     let cells = library.cells();
     #[cfg(target_family = "wasm")]
     {
-        let mut bytes = writer.into_inner();
+        let header = writer.into_inner();
+        let mut trailer_writer = GdsWriter::new(Vec::new());
+        trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
+        let trailer = trailer_writer.into_inner();
+        let chunks = element_chunks(cells);
+        let mut sizes = Vec::with_capacity(chunks.len());
+        let mut body_len = 0usize;
+        let mut fast = true;
+        for chunk in &chunks {
+            let Some(size) = fast_chunk_size(chunk, options.max_points) else {
+                fast = false;
+                break;
+            };
+            let Some(next) = body_len.checked_add(size) else {
+                fast = false;
+                break;
+            };
+            body_len = next;
+            sizes.push(size);
+        }
+        let total = header
+            .len()
+            .checked_add(body_len)
+            .and_then(|size| size.checked_add(trailer.len()));
+        if fast {
+            if let Some(total) = total {
+                let mut bytes = Vec::<u8>::with_capacity(total);
+                bytes.extend_from_slice(&header);
+                let spare = bytes.spare_capacity_mut();
+                let (body_slots, trailer_slots) = spare.split_at_mut(body_len);
+                let mut rest = body_slots;
+                for (chunk, &size) in chunks.iter().zip(&sizes) {
+                    let (dst, tail) = rest.split_at_mut(size);
+                    rest = tail;
+                    let mut sink = SliceSink::new(dst);
+                    write_fast_chunk(chunk, options.max_points, &mut sink)?;
+                    debug_assert_eq!(sink.pos(), size);
+                }
+                copy_into_uninit(trailer_slots, &trailer);
+                // SAFETY: every byte in `bytes` was written by the header copy,
+                // the chunk writers and the trailer copy above.
+                unsafe {
+                    bytes.set_len(total);
+                }
+                return Ok(bytes);
+            }
+        }
+        let mut bytes = header;
         for cell in cells {
             let chunk = ElementChunk {
                 cell,
@@ -569,9 +616,7 @@ pub fn to_gds_with_options(
             };
             bytes.extend_from_slice(&chunk.write(options.max_points)?);
         }
-        let mut trailer = GdsWriter::new(Vec::new());
-        trailer.write_event(&GdsEvent::LibraryEnd)?;
-        bytes.extend_from_slice(&trailer.into_inner());
+        bytes.extend_from_slice(&trailer);
         return Ok(bytes);
     }
     #[cfg(not(target_family = "wasm"))]
@@ -1108,16 +1153,46 @@ fn append_node(bytes: &mut impl ByteSink, node: &Node) -> bool {
     true
 }
 
+#[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+fn write_xy_be_10(xy: &[i32], dst: &mut [u8]) {
+    debug_assert_eq!(xy.len(), 10);
+    debug_assert_eq!(dst.len(), 40);
+    // SAFETY: the caller passes a ten-element coordinate slice and a forty-byte
+    // destination, so the two 16-byte loads and stores and the last two words
+    // stay inside both slices.
+    unsafe {
+        use core::arch::wasm32::*;
+        let shuffle = u8x16(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+        let src = xy.as_ptr().cast::<u8>();
+        let out = dst.as_mut_ptr();
+        let first = i8x16_swizzle(std::ptr::read_unaligned(src.cast::<v128>()), shuffle);
+        let second = i8x16_swizzle(
+            std::ptr::read_unaligned(src.add(16).cast::<v128>()),
+            shuffle,
+        );
+        std::ptr::write_unaligned(out.cast::<v128>(), first);
+        std::ptr::write_unaligned(out.add(16).cast::<v128>(), second);
+        for index in 8..10 {
+            let value = *xy.get_unchecked(index);
+            let bytes = value.to_be_bytes();
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.add(index * 4), 4);
+        }
+    }
+}
+
+#[cfg(not(all(target_family = "wasm", target_feature = "simd128")))]
+fn write_xy_be_10(xy: &[i32], dst: &mut [u8]) {
+    for (slot, &value) in dst.chunks_exact_mut(4).zip(xy) {
+        slot.copy_from_slice(&value.to_be_bytes());
+    }
+}
+
 fn append_boundary_xy(bytes: &mut impl ByteSink, layer: i16, datatype: i16, xy: &[i32]) {
     let header = boundary_header(layer, datatype, xy.len());
     if xy.len() == 10 {
         let mut record = [0_u8; 64];
         record[..header.len()].copy_from_slice(&header);
-        for (i, &[x, y]) in xy.as_chunks::<2>().0.iter().enumerate() {
-            let offset = header.len() + i * 8;
-            record[offset..offset + 4].copy_from_slice(&x.to_be_bytes());
-            record[offset + 4..offset + 8].copy_from_slice(&y.to_be_bytes());
-        }
+        write_xy_be_10(xy, &mut record[header.len()..60]);
         record[60..].copy_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
         bytes.put(&record);
         return;

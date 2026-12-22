@@ -25,6 +25,7 @@
 //! from KLayout source (which the repository bans reading).
 //!
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -224,13 +225,21 @@ impl std::error::Error for MetaError {}
 /// Returns [`MetaError`] if the text is not a `META('…')=…` property or its
 /// value is malformed.
 pub fn parse_property(text: &str) -> Result<(String, MetaValue), MetaError> {
+    let (key, value) = parse_property_borrowed(text)?;
+    Ok((key.into_owned(), value))
+}
+
+/// [`parse_property`] with a key borrowed from `text` when it has no escapes.
+pub(crate) fn parse_property_borrowed<'a>(
+    text: &'a str,
+) -> Result<(Cow<'a, str>, MetaValue), MetaError> {
     let text = text.trim_end_matches('\0');
     let mut parser = Parser::new(text);
     parser.skip_whitespace();
     if !parser.consume(PREFIX) {
         return Err(parser.error("expected `META(`"));
     }
-    let key = parser.parse_text()?;
+    let key = parser.parse_text_cow()?;
     parser.skip_whitespace();
     if !parser.consume(")=") {
         return Err(parser.error("expected `)=` after the key"));
@@ -416,15 +425,39 @@ impl<'a> Parser<'a> {
 
     /// Decode escaped delimiters and octal UTF-8 bytes before validating text.
     fn parse_text(&mut self) -> Result<String, MetaError> {
+        Ok(self.parse_text_cow()?.into_owned())
+    }
+
+    fn parse_text_cow(&mut self) -> Result<Cow<'a, str>, MetaError> {
         if !self.consume("'") {
             return Err(self.error("expected a quote"));
         }
+        let start = self.position;
+        let mut end = start;
+        while let Some(&byte) = self.bytes.get(end) {
+            match byte {
+                b'\'' => {
+                    let text = std::str::from_utf8(&self.bytes[start..end])
+                        .map_err(|_| self.error("a string is not UTF-8"))?;
+                    self.position = end + 1;
+                    return Ok(Cow::Borrowed(text));
+                }
+                b'\\' => break,
+                _ => end += 1,
+            }
+        }
+        if end == self.bytes.len() {
+            return Err(self.error("unterminated string"));
+        }
+        self.position = start;
         let mut text = Vec::new();
         while let Some(byte) = self.peek() {
             self.position += 1;
             match byte {
                 b'\'' => {
-                    return String::from_utf8(text).map_err(|_| self.error("a string is not UTF-8"))
+                    return String::from_utf8(text)
+                        .map(Cow::Owned)
+                        .map_err(|_| self.error("a string is not UTF-8"))
                 }
                 b'\\' => {
                     let escape = self.peek().ok_or_else(|| self.error("unfinished escape"))?;

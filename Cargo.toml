@@ -16,13 +16,15 @@ crate-type = ["cdylib", "rlib"]
 stubs = ["pyo3/experimental-inspect"]
 
 [dependencies]
-gdsf-migrate = { path = "crates/gdsf-migrate" }
 gdsf-sdk = { path = "crates/gdsf-sdk" }
 serde_json = "1"
 serde_yaml = "0.9"
 roxmltree = "0.20"
 numpy = "0.28"
 pyo3 = { version = "0.28", features = ["extension-module", "abi3-py312"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+gdsf-migrate = { path = "crates/gdsf-migrate" }
 
 [workspace]
 # Every support crate is a member; the root `gdsf-python` package is a member

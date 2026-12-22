@@ -43,16 +43,32 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   the SDK.
   `gf.components` re-exports **lazily** (PEP 562): importing it
   binds no category, and `gf.c.<name>` (or `gf.components.<name>`) imports only
-  the category that declares it. Its `__all__` unpacks the same export and
-  category tables used by `__getattr__` and `__dir__`, so enumeration
+  the category that declares it. Each category `__init__.py` resolves its own
+  names lazily too: its export table maps a name to the leaf module that
+  defines it, or to a helper's module elsewhere, so accessing `gf.c.<name>`
+  imports just that leaf and whatever it re-exports. Its `__all__` unpacks the
+  category export table, and the top package's `__all__` unpacks its export and
+  category tables, used by `__getattr__` and `__dir__`, so enumeration
   (`get_cells([gf.components])`, a project scan, `gdsf-mirror surface`) still
-  sees the whole library; a bare built-in name resolved by
-  `get_component(<name>)` imports the categories through the existing
-  `_resolve_cell_name` `pkgutil` fallback. The indirection is only at the
-  umbrella: a category `__init__.py` and a leaf module re-export eagerly, so a
-  leaf that re-exports a name implemented in a sibling category
+  sees the whole library. A bare built-in name resolved by
+  `get_component(<name>)` loads its lazy export; a name outside the export
+  tables (a private cell such as `_bend_euler`) imports the category leaf
+  modules through the existing `_resolve_cell_name` `pkgutil` fallback.
+  Category packages expose re-exported submodules
+  (`containers.array_component`, `grating_couplers.functions`) through the same
+  lazy lookup, and keep an exported name from being shadowed when its
+  same-named leaf module is imported. Leaf modules re-export eagerly: a leaf
+  that re-exports a name implemented in a sibling category
   (`components/analog/inductors.py` for `spiral_inductor`, say) imports that
-  category when the leaf is imported.
+  sibling leaf module when the leaf is imported.
+  `gf.component_functions` and its category packages re-export **lazily**
+  (PEP 562) in the same way: importing the package or a category binds no leaf
+  module, and accessing a name imports only the leaf module that defines it.
+  Its `__all__` unpacks the combined export table of category modules and their
+  functions, `__dir__` also names `layers` and `xsections`, and explicit
+  `TYPE_CHECKING` imports keep each function's signature. Private helper
+  modules remain direct submodule imports (`gdsfactory.component_functions._geometry`,
+  `gdsfactory.component_functions.tapers._helpers`, say).
   Each `gf.component_functions` implementation carries a gdsfactory-shaped
   docstring — the pinned gdsfactory's summary, an `Args:` block over the
   implementation's **own** signature, and its diagrams — with gdsfactory10's own prose
@@ -2721,7 +2737,7 @@ without publishing.
 
 The extension also builds for the browser as a **Pyodide wheel**: `gdsfactory-<version>-cp312-abi3-pyemscripten_2026_0_wasm32.whl`, with a
 harness at `web/index.html` that loads Pyodide 314.0.7,
-installs the wheel with `micropip`, and builds a component in the page.
+loads the wheel with `pyodide.loadPackage`, and builds a component in the page.
 
 The toolchain is pinned by Pyodide: Emscripten **5.0.3** on `PATH`, the wheel
 ABI `pyemscripten_2026_0`, and Rust **1.97.0** with the
@@ -2733,7 +2749,11 @@ with target `wasm32-unknown-emscripten`,
 `MATURIN_PYEMSCRIPTEN_PLATFORM_VERSION=2026_0` and Rust link flags
 `-sSIDE_MODULE=2` / `-sWASM_BIGINT`. Both wasm build paths pass
 `-C target-feature=+simd128` in `RUSTFLAGS`, enabling the SIMD code paths in
-`gdsf-types`, `gdsf-render` and its rasterizer.
+`gdsf-types`, `gdsf-render` and its rasterizer. The wheel build defaults Cargo's
+release profile to one codegen unit, fat LTO, aborting panics and symbol
+stripping, so CI produces the same smaller, faster wasm as a developer's
+optimized environment. `usvg` and `gdsf-migrate` are native-only dependencies;
+the wasm extension omits `migrate` and SVG import returns an error.
 
 On wasm the extension links `gdsf-db` without LMDB, so
 `open_store` uses a table host. When the module is

@@ -1422,14 +1422,12 @@ async function bootStaticPyodide(setStatus) {
     );
     const pyodide = await loadPyodide({ stdout: () => {}, stderr: () => {} });
     setStatus("Loading numpy and PyYAML…");
-    await pyodide.loadPackage(["numpy", "pyyaml", "micropip"]);
+    await pyodide.loadPackage(["numpy", "pyyaml"]);
     setStatus("Installing gdsfactory10 wasm wheel…");
     const manifestUrl = new URL("../assets/wasm/manifest.json", window.location.href);
     const manifest = await (await fetch(manifestUrl)).json();
     const wheelUrl = new URL("../assets/wasm/" + manifest.wheel, window.location.href).href;
-    await pyodide.runPythonAsync(
-      `import micropip\nawait micropip.install(${JSON.stringify(wheelUrl)}, deps=False)\n`
-    );
+    await pyodide.loadPackage(wheelUrl);
     await pyodide.runPythonAsync(PYODIDE_EXAMPLE_RUNTIME);
     return pyodide;
   })();

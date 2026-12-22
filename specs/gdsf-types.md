@@ -10,7 +10,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `gdsii` (workspace path `../gdsii`).
 - `thiserror` (for the error type).
 - `roxmltree` (for parsing the symbol SVGs).
-- `usvg` (normalizing imported SVG transforms, paths and text).
+- `usvg` (normalizing imported SVG transforms, paths and text; native builds only).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
 - `rayon` (parallel GDS and OASIS encoding, boolean unions and import validation; single-threaded fallback on wasm).
@@ -862,12 +862,14 @@ carries over.
    continues, so scanning and parsing overlap. On wasm builds with SIMD128,
    files of at least 64 KiB use the same direct path serially; smaller files
    and non-SIMD wasm builds take the serial stream. Structures holding only
-   boundaries and paths are decoded directly from their records, with other
+   boundaries, paths and simple references without transforms are decoded
+   directly from their records, including their properties, with other
    structures falling back to the event parser. Big-endian coordinate runs are
    byte-swapped in vectors (NEON on aarch64; runtime AVX2 or AVX-512BW on
    x86_64; wasm SIMD128 when enabled; scalar elsewhere).
    Decode loops handle short runs with vector tails, and inline boundary
-   coordinates move directly into the contour storage.
+   coordinates move directly into the contour storage. The metadata text
+   parser borrows unescaped keys and strings instead of copying byte by byte.
 2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,
    which handles forward references (a cell referenced before it is defined).
 3. Marks cells that nothing references as `Library::tops`.
@@ -1008,7 +1010,9 @@ them with `gdsii::writer::GdsWriter`:
   `ENDEL` after properties and batches fixed records. Chunk buffers are copied
   into an exact-size output buffer in parallel, in file order, after the serial
   header and context structure. Smaller libraries and one-thread pools use the
-  serial loop; both paths produce byte-identical output.
+  serial loop, and wasm writes fast chunks serially into one exact-size output
+  buffer without per-chunk copies; both paths produce byte-identical output.
+  Wasm SIMD128 swaps ten-word boundary coordinates directly into the record.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
@@ -1159,7 +1163,8 @@ a changed child invalidates it); inputs flatten sorted and deduplicated.
 ## Editable symbols
 
 `symbol_edit::import_svg` normalizes external SVG artwork before flattening to
-`Shape` (`import_svg_with_font` takes the font `<text>` renders in). `to_svg`
+`Shape` (`import_svg_with_font` takes the font `<text>` renders in). On wasm,
+where `usvg` is not linked, `import_svg_with_font` returns an error. `to_svg`
 writes drawing and anchors in one SVG using the existing y-down file/y-up world
 convention. `GRID_STEP` is the five-unit symbol snap grid and `snap_to_grid`
 rounds a position onto it. The editor's working draft (undo history, drawing

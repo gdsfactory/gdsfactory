@@ -1,23 +1,43 @@
 """Quantum component factories."""
 
-from .coupler_capacitive import (
-    coupler_capacitive,
-    coupler_interdigital,
-    coupler_tunable,
-)
-from .flux_qubit import flux_qubit, flux_qubit_asymmetric
-from .resonator import resonator_cpw, resonator_lumped, resonator_quarter_wave
-from .transmon import transmon, transmon_circular
+from __future__ import annotations
 
-__all__ = [
-    "coupler_capacitive",
-    "coupler_interdigital",
-    "coupler_tunable",
-    "flux_qubit",
-    "flux_qubit_asymmetric",
-    "resonator_cpw",
-    "resonator_lumped",
-    "resonator_quarter_wave",
-    "transmon",
-    "transmon_circular",
-]
+from typing import TYPE_CHECKING
+
+from gdsfactory._lazy import _lazy_getattr, _lazy_package
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_MODULES = ()
+
+# fmt: off
+_EXPORTS = {
+    "coupler_capacitive": "coupler_capacitive",
+    "coupler_interdigital": "coupler_capacitive",
+    "coupler_tunable": "coupler_capacitive",
+    "flux_qubit": "flux_qubit",
+    "flux_qubit_asymmetric": "flux_qubit",
+    "resonator_cpw": "resonator",
+    "resonator_lumped": "resonator",
+    "resonator_quarter_wave": "resonator",
+    "transmon": "transmon",
+    "transmon_circular": "transmon",
+}
+# fmt: on
+
+if not TYPE_CHECKING:
+
+    @_lazy_package
+    def __getattr__(name: str) -> object:
+        return _lazy_getattr(__name__, globals(), _EXPORTS, _MODULES, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES))
+
+
+__all__ = [*_EXPORTS]

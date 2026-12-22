@@ -14,6 +14,14 @@ export RUSTUP_TOOLCHAIN=1.97.0
 export RUSTC_BOOTSTRAP=1
 # WASM simd128 enables vector decode paths in gdsf-types and tiny-skia's rasterizer.
 export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+simd128"
+# CI has no Cargo profile environment; whole-program optimization makes the
+# wheel smaller and the wasm code faster than the default multi-unit release.
+: "${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:=1}"
+: "${CARGO_PROFILE_RELEASE_LTO:=fat}"
+: "${CARGO_PROFILE_RELEASE_PANIC:=abort}"
+: "${CARGO_PROFILE_RELEASE_STRIP:=symbols}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS CARGO_PROFILE_RELEASE_LTO
+export CARGO_PROFILE_RELEASE_PANIC CARGO_PROFILE_RELEASE_STRIP
 
 build() {
     local crate="$1"

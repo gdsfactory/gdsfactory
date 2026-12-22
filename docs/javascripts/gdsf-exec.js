@@ -234,19 +234,15 @@ async function boot({ needsMatplotlib = false } = {}) {
                 stderr: () => {},
             });
             const packages = needsMatplotlib
-                ? ["numpy", "pyyaml", "micropip", "matplotlib"]
-                : ["numpy", "pyyaml", "micropip"];
+                ? ["numpy", "pyyaml", "matplotlib"]
+                : ["numpy", "pyyaml"];
             out(needsMatplotlib ? "Loading numpy, PyYAML and matplotlib…" : "Loading numpy and PyYAML…");
             // All are in Pyodide's own distribution; `gdsfactory10` needs numpy/PyYAML at import.
             await pyodide.loadPackage(packages);
             out("Installing the gdsfactory wheel…");
             const manifest = await (await fetch(WHEEL_MANIFEST)).json();
             const wheel = new URL("../assets/wasm/" + manifest.wheel, import.meta.url).href;
-            // `deps=False`: numpy and PyYAML are already loaded, and `typer` (the
-            // CLI, which the guide never touches) has no Pyodide build.
-            await pyodide.runPythonAsync(
-                `import micropip\nawait micropip.install(${JSON.stringify(wheel)}, deps=False)\n`
-            );
+            await pyodide.loadPackage(wheel);
             await pyodide.runPythonAsync(RUNTIME);
             if (needsMatplotlib) {
                 matplotlibPromise = pyodide.runPythonAsync("_install_matplotlib_shim()");
