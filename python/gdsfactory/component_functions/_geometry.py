@@ -29,6 +29,7 @@ BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0
 # Below this many points, numpy's call overhead outweighs the loop.
 _VECTORIZE_MIN_POINTS = 64
+_EULER_MIN_POINTS = 48
 _DISTINCT_TOLERANCE = 1e-9
 
 
@@ -105,6 +106,9 @@ def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]
 def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
     hypot = math.hypot
+    if isinstance(points, np.ndarray):
+        steps = np.diff(points, axis=0)
+        return sum(map(hypot, steps[:, 0].tolist(), steps[:, 1].tolist()))
     return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
 
@@ -148,6 +152,31 @@ def _fresnel(t: float) -> tuple[float, float]:
     return cos_sum, sin_sum
 
 
+def _fresnel_array(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """`_fresnel` for every parameter in `t` at once, freezing each parameter's
+    sum once its own terms have converged like the scalar loop."""
+    t2 = t * t
+    t4 = t2 * t2
+    power = t.copy()
+    factorial = 1.0
+    cos_sum = np.zeros_like(t)
+    sin_sum = np.zeros_like(t)
+    active = np.ones(t.shape, dtype=bool)
+    for n in range(40):
+        if n > 0:
+            power = power * t4
+            factorial *= (2 * n - 1) * (2 * n)
+        cos_term = power / ((4 * n + 1) * factorial)
+        sin_term = power * t2 / ((4 * n + 3) * factorial * (2 * n + 1))
+        sign = -1.0 if n % 2 else 1.0
+        cos_sum = np.where(active, cos_sum + sign * cos_term, cos_sum)
+        sin_sum = np.where(active, sin_sum + sign * sin_term, sin_sum)
+        active &= ~((np.abs(cos_term) < 1e-18) & (np.abs(sin_term) < 1e-18))
+        if not active.any():
+            break
+    return cos_sum, sin_sum
+
+
 def euler(
     radius: float,
     angle: float,
@@ -176,45 +205,74 @@ def euler(
     if npoints <= 2:
         num_euler, num_arc = 0, 2
 
+    vectorized = npoints >= _EULER_MIN_POINTS
     xs, ys = [], []
     dx = dy = 0.0
     if num_euler > 0:
-        for t in linspace(0, sp / math.sqrt(2), num_euler):
-            c, s = _fresnel(t)
-            xs.append(math.sqrt(2) * c)
-            ys.append(math.sqrt(2) * s)
+        if vectorized:
+            t = np.linspace(0, sp / math.sqrt(2), num_euler)
+            c, s = _fresnel_array(t)
+            sqrt2 = math.sqrt(2)
+            xs = (sqrt2 * c).tolist()
+            ys = (sqrt2 * s).tolist()
+        else:
+            for t in linspace(0, sp / math.sqrt(2), num_euler):
+                c, s = _fresnel(t)
+                xs.append(math.sqrt(2) * c)
+                ys.append(math.sqrt(2) * s)
         quarter = p * alpha / 4
         sinc_quarter = math.sin(quarter) / quarter
         dx = xs[-1] - sp / 2 * sinc_quarter * math.cos(quarter)
         dy = ys[-1] - sp**3 / 8 * sinc_quarter**2
     arc_x, arc_y = [], []
-    for a in linspace(p * alpha / 2, alpha / 2, num_arc):
-        arc_x.append(rp * math.sin(a) + dx)
-        arc_y.append(rp * (1 - math.cos(a)) + dy)
+    if num_arc > 0 and vectorized:
+        a = np.linspace(p * alpha / 2, alpha / 2, num_arc)
+        arc_x = (rp * np.sin(a) + dx).tolist()
+        arc_y = (rp * (1 - np.cos(a)) + dy).tolist()
+    else:
+        for a in linspace(p * alpha / 2, alpha / 2, num_arc):
+            arc_x.append(rp * math.sin(a) + dx)
+            arc_y.append(rp * (1 - math.cos(a)) + dy)
     xs += arc_x[1:]
     ys += arc_y[1:]
 
     # The second half is the first, mirrored and turned to continue it.
-    first = list(zip(xs, ys))
-    second = rotate([(x, -y) for x, y in reversed(first)], angle - 180)
-    shift = (first[-1][0] - second[0][0], first[-1][1] - second[0][1])
-    second = [(x + shift[0], y + shift[1]) for x, y in second]
+    first_x = np.asarray(xs)
+    first_y = np.asarray(ys)
+    second_x = first_x[::-1].copy()
+    second_y = -first_y[::-1]
+    if angle != 180.0:
+        radians = math.radians(angle - 180)
+        cos, sin = math.cos(radians), math.sin(radians)
+        rotated_x = second_x * cos - second_y * sin
+        rotated_y = second_x * sin + second_y * cos
+        second_x, second_y = rotated_x, rotated_y
+    shift_x = first_x[-1] - second_x[0]
+    shift_y = first_y[-1] - second_y[0]
+    second_x += shift_x
+    second_y += shift_y
     # Drop the duplicated junction point, but keep it when the first half is a
     # single point (gdsfactory's `points1[:-1 if len(points1) > 1 else None]`):
     # a 2-point bend is a straight line, and dropping its only point left a
     # 1-point path that `sweep` cannot draw.
-    points = (first[:-1] if len(first) > 1 else first) + second
+    if len(first_x) > 1:
+        point_x = np.concatenate((first_x[:-1], second_x))
+        point_y = np.concatenate((first_y[:-1], second_y))
+    else:
+        point_x = np.concatenate((first_x, second_x))
+        point_y = np.concatenate((first_y, second_y))
 
-    end_x, end_y = points[-1]
+    end_x, end_y = float(point_x[-1]), float(point_y[-1])
     if abs(180 - angle) < 1e-3:
         reff = end_y / 2
     else:
         reff = end_y - math.tan(math.radians(angle - 90)) * end_x
     scale = radius / reff if use_eff else radius / rp
-    points = [(x * scale, y * scale) for x, y in points]
+    point_x *= scale
+    point_y *= scale
     if mirror:
-        points = [(x, -y) for x, y in points]
-    return points
+        point_y = -point_y
+    return list(zip(point_x.tolist(), point_y.tolist()))
 
 
 @lru_cache(maxsize=16)
@@ -225,6 +283,23 @@ def _bezier_weights(n: int, npoints: int) -> tuple[tuple[float, ...], ...]:
         tuple(math.comb(n, k) * (1 - t) ** (n - k) * t**k for k in range(n + 1))
         for t in linspace(0, 1, npoints)
     )
+
+
+@lru_cache(maxsize=16)
+def _bezier_weights_array(n: int, npoints: int) -> np.ndarray:
+    return np.asarray(_bezier_weights(n, npoints), dtype=float)
+
+
+def _bezier_array(
+    control_points: Sequence[tuple[float, float]], npoints: int
+) -> np.ndarray:
+    """`npoints` points along the Bezier curve of `control_points`, as an array."""
+    weights = _bezier_weights_array(len(control_points) - 1, npoints)
+    points = np.zeros((npoints, 2), dtype=float)
+    for weight, (px, py) in zip(weights.T, control_points):
+        points[:, 0] += weight * px
+        points[:, 1] += weight * py
+    return points
 
 
 def bezier(
@@ -303,13 +378,14 @@ def _offset_array(
     # vertex unoffset rather than dividing by zero, as numpy would give an
     # infinity upstream.
     np.divide(offset, sin_half, out=distance, where=sin_half != 0)
-    x = points[:, 0] - distance * cos_mid
-    y = points[:, 1] - distance * sin_mid
+    result = np.empty_like(points, dtype=float)
+    result[:, 0] = points[:, 0] - distance * cos_mid
+    result[:, 1] = points[:, 1] - distance * sin_mid
     for index, angle in ((0, start_angle), (-1, end_angle)):
         radians = math.radians(angle)
-        x[index] = points[index, 0] + math.sin(radians) * offset
-        y[index] = points[index, 1] - math.cos(radians) * offset
-    return np.column_stack((x, y))
+        result[index, 0] = points[index, 0] + math.sin(radians) * offset
+        result[index, 1] = points[index, 1] - math.cos(radians) * offset
+    return result
 
 
 def _shoelace(polygon: np.ndarray) -> float:
@@ -317,7 +393,9 @@ def _shoelace(polygon: np.ndarray) -> float:
     test: an empty band must not be stored as a degenerate polygon."""
     x = polygon[:, 0]
     y = polygon[:, 1]
-    return float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+    return float(
+        np.dot(x[:-1], y[1:]) + x[-1] * y[0] - np.dot(y[:-1], x[1:]) - y[-1] * x[0]
+    )
 
 
 def _distinct(
@@ -361,6 +439,8 @@ def _distinct_or_points(
 def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
     """A `CrossSectionSpec`: a name, a factory, a profile, gdsfactory9's dict
     spec, or the boundary-form reference dict."""
+    if isinstance(value, gf.CrossSection):
+        return value
     from gdsfactory.pdk import get_cross_section
 
     return get_cross_section(_rehydrate(value))

@@ -42,6 +42,7 @@ def _microstrip_Z(
     return Z, eps_eff
 
 
+@lru_cache(maxsize=4096)
 def _microstrip_Z_with_Lk(
     wire_width: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
 ) -> float:
@@ -80,15 +81,23 @@ def _find_microstrip_wire_width(
     return float(width[0])
 
 
+def _G_values(xis: np.ndarray, B: float) -> np.ndarray:
+    """The Hecken taper's `G` function at every `xi` in `xis`:
+    `B/sinh(B) · ∫_0^xi I0(B√(1-t²)) dt`, integrating with Gauss–Legendre
+    instead of scipy's `quad`."""
+    xis = np.asarray(xis, dtype=float)
+    nodes, weights = _numerics.gauss_legendre(64)
+    half = 0.5 * np.abs(xis)
+    t = half[:, None] * (1.0 + nodes[None, :])
+    integrand = _numerics.bessel_i0(B * np.sqrt(1 - t**2))
+    result = B / math.sinh(B) * half * np.sum(weights[None, :] * integrand, axis=1)
+    return np.where(xis < 0, -result, result)
+
+
 @lru_cache(maxsize=256)
 def _G(xi: float, B: float) -> float:
-    """The Hecken taper's `G` function: `B/sinh(B) · ∫_0^xi I0(B√(1-t²)) dt`,
-    integrating with Gauss–Legendre instead of scipy's `quad`."""
-    if xi < 0:
-        # G is odd, and the taper's xi grid is symmetric.
-        return -_G(-xi, B)
-    integrand = lambda t: _numerics.bessel_i0(B * np.sqrt(1 - np.asarray(t) ** 2))
-    return float(B / math.sinh(B) * _numerics.quad(integrand, 0, xi))
+    """`_G_values` for one parameter."""
+    return float(_G_values(np.asarray([xi]), B)[0])
 
 
 def taper_hecken(
@@ -139,9 +148,10 @@ def taper_hecken(
     if Z1 is None or Z2 is None:
         raise ValueError("Z1 and Z2 must be specified")
     xi_list = np.linspace(-1, 1, num_pts)
+    g_values = _G_values(xi_list, B)
     Z = [
-        math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * _G(xi, B))
-        for xi in xi_list
+        math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * g)
+        for g in g_values
     ]
     widths = np.array(
         [
@@ -167,10 +177,10 @@ def taper_hecken(
     lay = get_layer(layer)
     c = gf.Component("taper_hecken")
     c.add_polygon(
-        list(
-            zip(
-                np.concatenate([x, x[::-1]]).tolist(),
-                np.concatenate([widths / 2, -widths[::-1] / 2]).tolist(),
+        np.column_stack(
+            (
+                np.concatenate([x, x[::-1]]),
+                np.concatenate([widths / 2, -widths[::-1] / 2]),
             )
         ),
         lay,
