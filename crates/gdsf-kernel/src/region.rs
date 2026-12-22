@@ -7,25 +7,92 @@
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
 
+use std::fmt;
+use std::sync::OnceLock;
+
+mod advanced;
+pub mod edges;
+mod finish;
+mod minkowski;
+mod ops;
+mod raster;
+mod sizing;
+
 use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
-/// A resolved planar area.
+/// A planar region: a collection of polygons with KLayout-style raw and merged
+/// views.
 ///
-/// The polygons are normalized, their contours are simple, their interiors are
-/// pairwise disjoint, and they share no
-/// boundary edge. A hole lies inside its outer contour, possibly touching it (or
-/// another hole) at vertices; components may also touch at vertices. An empty
-/// region is valid.
-///
-/// [`Polygon::validate`] is stricter: it rejects every boundary contact by a
-/// hole. A region component therefore need not pass that standalone
-/// polygon validity predicate.
-#[derive(Clone, Debug, Default)]
+/// The stored polygons are the *raw* polygons: every `insert` appends one
+/// and preserves it. With `merged_semantics` enabled (the default), queries
+/// and geometry operations use the merged envelope; with it disabled they use
+/// the raw polygons directly and overlapping area is counted more than once.
+/// The merged form is cached until the next mutation.
+#[derive(Clone, Copy, Debug)]
+struct RegionMetrics {
+    signed_area2: i128,
+    area: f64,
+    perimeter: f64,
+    bbox: Bbox,
+}
+
 pub struct Region {
     polygons: Vec<Polygon>,
+    merged_cache: OnceLock<Vec<Polygon>>,
+    metrics_cache: OnceLock<RegionMetrics>,
+    merged_semantics: bool,
+    /// Whether the stored polygons are in a merged state (the KLayout state
+    /// flag, not a recomputation of geometry).
+    merged_state: bool,
+    min_coherence: bool,
+    strict_handling: bool,
+    join_properties_on_merge: bool,
+    base_verbosity: i32,
+}
+
+impl Clone for Region {
+    fn clone(&self) -> Self {
+        Self {
+            polygons: self.polygons.clone(),
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: self.merged_state,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
+        }
+    }
+}
+
+impl fmt::Debug for Region {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Region")
+            .field("polygons", &self.polygons)
+            .field("merged_semantics", &self.merged_semantics)
+            .field("merged_state", &self.merged_state)
+            .finish()
+    }
+}
+
+impl Default for Region {
+    fn default() -> Self {
+        Self {
+            polygons: Vec::new(),
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state: true,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
+        }
+    }
 }
 
 impl Region {
@@ -72,51 +139,289 @@ impl Region {
         Ok(Self::from_shapes(union_all(normalized)))
     }
 
-    /// The polygon components.
+    /// Builds a region from raw polygons without validation or merging.
+    ///
+    /// This is the KLayout `Region(Polygon[])`/`insert` construction: the
+    /// polygons are stored as given, `each()` returns them in order, and
+    /// queries resolve them on demand when `merged_semantics` is enabled.
+    pub fn from_raw(polygons: Vec<Polygon>) -> Self {
+        let merged_state = polygons.len() <= 1;
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
+        }
+    }
+
+    /// Appends a raw polygon. The region becomes unmerged unless it was empty.
+    pub fn insert(&mut self, polygon: Polygon) {
+        let was_empty = self.polygons.is_empty();
+        self.polygons.push(polygon);
+        self.invalidate();
+        self.merged_state = was_empty;
+    }
+
+    /// Removes every polygon.
+    pub fn clear(&mut self) {
+        self.polygons.clear();
+        self.invalidate();
+        self.merged_state = true;
+    }
+
+    /// The merged polygon components (the resolved area).
+    ///
+    /// Existing kernel callers use this as the canonical resolved view; it is
+    /// always merged, independent of `merged_semantics`.
     pub fn components(&self) -> &[Polygon] {
+        self.merged_components()
+    }
+
+    fn merged_components(&self) -> &[Polygon] {
+        self.merged_cache
+            .get_or_init(|| merge_polygons(&self.polygons, self.min_coherence))
+    }
+
+    /// The polygons used by geometry queries and operations.
+    fn effective(&self) -> &[Polygon] {
+        if self.merged_semantics {
+            self.merged_components()
+        } else {
+            &self.polygons
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.merged_cache = OnceLock::new();
+        self.metrics_cache = OnceLock::new();
+    }
+
+    fn metrics(&self) -> &RegionMetrics {
+        self.metrics_cache.get_or_init(|| {
+            let effective = self.effective();
+            let mut signed_area2 = 0_i128;
+            let mut area = 0.0_f64;
+            let mut perimeter = 0.0_f64;
+            let mut bbox = Bbox::EMPTY;
+            for polygon in effective {
+                signed_area2 += polygon.signed_area2();
+                area += polygon.area();
+                perimeter += polygon.perimeter();
+                bbox = bbox.union(polygon.bounding_box());
+            }
+            RegionMetrics {
+                signed_area2,
+                area,
+                perimeter,
+                bbox,
+            }
+        })
+    }
+
+    /// The raw polygons, as inserted (KLayout `each()`).
+    pub fn each(&self) -> &[Polygon] {
         &self.polygons
     }
 
-    /// Consumes the region and returns its polygon components.
-    pub fn into_polygons(self) -> Vec<Polygon> {
-        self.polygons
+    /// The polygons after merged semantics (KLayout `each_merged()`).
+    pub fn each_merged(&self) -> &[Polygon] {
+        self.effective()
     }
 
-    /// The number of polygon components.
+    pub fn min_coherence(&self) -> bool {
+        self.min_coherence
+    }
+    pub fn set_min_coherence(&mut self, enabled: bool) {
+        if self.min_coherence != enabled {
+            self.min_coherence = enabled;
+            self.invalidate();
+        }
+    }
+    pub fn strict_handling(&self) -> bool {
+        self.strict_handling
+    }
+    pub fn set_strict_handling(&mut self, enabled: bool) {
+        self.strict_handling = enabled;
+    }
+    pub fn join_properties_on_merge(&self) -> bool {
+        self.join_properties_on_merge
+    }
+    pub fn set_join_properties_on_merge(&mut self, enabled: bool) {
+        self.join_properties_on_merge = enabled;
+    }
+    pub fn base_verbosity(&self) -> i32 {
+        self.base_verbosity
+    }
+    pub fn set_base_verbosity(&mut self, verbosity: i32) {
+        self.base_verbosity = verbosity;
+    }
+    /// The region is always flat in this kernel.
+    pub fn is_deep(&self) -> bool {
+        false
+    }
+    pub fn hier_count(&self) -> usize {
+        self.count()
+    }
+    pub fn has_valid_polygons(&self) -> bool {
+        true
+    }
+    pub fn flatten(&mut self) -> &mut Self {
+        self
+    }
+    pub fn enable_progress(&self, _label: &str) {}
+    pub fn disable_progress(&self) {}
+
+    /// Whether merged semantics is enabled.
+    pub fn merged_semantics(&self) -> bool {
+        self.merged_semantics
+    }
+
+    /// Enables or disables merged semantics.
+    pub fn set_merged_semantics(&mut self, enabled: bool) {
+        self.merged_semantics = enabled;
+        self.metrics_cache = OnceLock::new();
+    }
+
+    /// Whether the region is in the merged state.
+    pub fn is_merged(&self) -> bool {
+        self.merged_state
+    }
+
+    /// Merges the region in place and returns it.
+    pub fn merge(&mut self) -> &mut Self {
+        if self.merged_state {
+            return self;
+        }
+        let merged = merge_polygons(&self.polygons, self.min_coherence);
+        self.polygons = merged;
+        self.invalidate();
+        self.merged_state = true;
+        self
+    }
+
+    /// Merges with explicit `min_coherence` and overlap wrap count options.
+    pub fn merged_with_options(&self, min_coherence: bool, min_wc: usize) -> Self {
+        if min_wc > 1 {
+            let mut result = self.merged_with(min_wc);
+            result.min_coherence = min_coherence;
+            result.invalidate();
+            return result;
+        }
+        if self.merged_state && min_coherence == self.min_coherence {
+            return self.clone();
+        }
+        Self {
+            polygons: merge_polygons(&self.polygons, min_coherence),
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: true,
+            min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
+        }
+    }
+
+    /// Merges in place with explicit `min_coherence` and wrap count.
+    pub fn merge_with_options(&mut self, min_coherence: bool, min_wc: usize) -> &mut Self {
+        if min_wc > 1 {
+            *self = self.merged_with_options(min_coherence, min_wc);
+            return self;
+        }
+        let merged = merge_polygons(&self.polygons, min_coherence);
+        self.polygons = merged;
+        self.invalidate();
+        self.merged_state = true;
+        self
+    }
+
+    /// Returns a merged copy without modifying self.
+    pub fn merged(&self) -> Self {
+        if self.merged_state {
+            return self.clone();
+        }
+        Self {
+            polygons: self.merged_components().to_vec(),
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: true,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
+        }
+    }
+
+    /// Consumes the region and returns its merged polygon components.
+    pub fn into_polygons(self) -> Vec<Polygon> {
+        self.merged_components().to_vec()
+    }
+
+    /// The number of raw polygons (KLayout `count`/`len`).
     pub fn len(&self) -> usize {
         self.polygons.len()
     }
 
-    /// Whether the region contains no area.
+    /// The number of raw polygons.
+    pub fn count(&self) -> usize {
+        self.polygons.len()
+    }
+
+    /// Whether the region contains no polygons.
     pub fn is_empty(&self) -> bool {
         self.polygons.is_empty()
     }
 
-    /// Iterates over the polygon components.
+    /// Iterates over the raw polygons.
     pub fn iter(&self) -> std::slice::Iter<'_, Polygon> {
         self.polygons.iter()
     }
 
-    /// Twice the signed area, accumulated from the components.
+    /// Twice the signed area, accumulated from the effective components.
     pub fn signed_area2(&self) -> i128 {
-        self.polygons.iter().map(Polygon::signed_area2).sum()
+        self.metrics().signed_area2
     }
 
     /// The unsigned area as an `f64`.
     pub fn area(&self) -> f64 {
-        self.polygons.iter().map(Polygon::area).sum()
+        self.metrics().area
     }
 
-    /// The Euclidean boundary length of all components.
+    /// The area restricted to a rectangle.
+    pub fn area_in(&self, rect: Bbox) -> f64 {
+        if rect.width() <= 0 || rect.height() <= 0 {
+            return 0.0;
+        }
+        if !self.merged_semantics {
+            return self
+                .polygons
+                .iter()
+                .map(|polygon| clip_area(polygon, rect))
+                .sum();
+        }
+        let mut result = 0.0;
+        for polygon in self.effective() {
+            result += clip_area(polygon, rect);
+        }
+        result
+    }
+
+    /// The Euclidean boundary length of all effective components.
     pub fn perimeter(&self) -> f64 {
-        self.polygons.iter().map(Polygon::perimeter).sum()
+        self.metrics().perimeter
     }
 
-    /// The smallest box containing every component; empty for an empty region.
+    /// The smallest box containing every effective component; empty for an
+    /// empty region.
     pub fn bounding_box(&self) -> Bbox {
-        self.polygons.iter().fold(Bbox::EMPTY, |bounds, polygon| {
-            bounds.union(polygon.bounding_box())
-        })
+        self.metrics().bbox
     }
 
     /// Classifies a point against the whole region.
@@ -124,8 +429,11 @@ impl Region {
     /// A point on any boundary is [`PointLocation::Boundary`]. Otherwise the
     /// point is inside when it is inside any component.
     pub fn point_in_region(&self, point: Vec2) -> PointLocation {
+        if !self.metrics().bbox.contains(point) {
+            return PointLocation::Outside;
+        }
         let mut inside = false;
-        for polygon in &self.polygons {
+        for polygon in self.effective() {
             match polygon.point_in_polygon(point) {
                 PointLocation::Boundary => return PointLocation::Boundary,
                 PointLocation::Inside => inside = true,
@@ -144,10 +452,7 @@ impl Region {
         self.point_in_region(point) != PointLocation::Outside
     }
 
-    /// Applies a Boolean operation to two resolved regions.
-    ///
-    /// Both operands are already resolved areas, so the overlay uses the
-    /// non-zero fill rule. The returned region is normalized.
+    /// Applies a Boolean operation to two regions.
     pub fn boolean(&self, other: &Region, rule: BooleanRule) -> Self {
         Self::from_shapes(boolean::overlay_normalized(
             self.components(),
@@ -177,10 +482,424 @@ impl Region {
         self.boolean(other, BooleanRule::Xor)
     }
 
-    /// Wraps resolved overlay shapes.
-    fn from_shapes(polygons: Vec<Polygon>) -> Self {
-        Self { polygons }
+    /// Returns the region covered by at least `min_wc` raw polygons.
+    ///
+    /// `min_wc = 1` is the ordinary union. Larger values keep only wraps with
+    /// that much overlap; the implementation maintains the thresholded
+    /// coverage incrementally with boolean operations.
+    pub fn merged_with(&self, min_wc: usize) -> Region {
+        if min_wc <= 1 {
+            return self.merged();
+        }
+        let raw: Vec<Polygon> = self.each().iter().filter_map(Polygon::normalized).collect();
+        if raw.len() < min_wc {
+            let mut empty = Region::empty();
+            empty.set_merged_semantics(self.merged_semantics());
+            return empty;
+        }
+        let mut thresholds: Vec<Option<Region>> = vec![None; min_wc + 1];
+        for polygon in raw {
+            let single = Region::from_shapes(vec![polygon]);
+            for j in (2..=min_wc).rev() {
+                let intersection = match &thresholds[j - 1] {
+                    Some(previous) => previous.intersection(&single),
+                    None => Region::empty(),
+                };
+                let combined = match thresholds[j].take() {
+                    Some(previous) => previous.union(&intersection),
+                    None => intersection,
+                };
+                thresholds[j] = Some(combined);
+            }
+            thresholds[1] = Some(match thresholds[1].take() {
+                Some(previous) => previous.union(&single),
+                None => single,
+            });
+        }
+        let mut result = thresholds[min_wc].take().unwrap_or_default();
+        result.set_merged_semantics(self.merged_semantics());
+        result
     }
+
+    /// `join` / `+`: combines the raw polygons of both regions without merging.
+    pub fn join(&self, other: &Region) -> Self {
+        let mut polygons = self.effective().to_vec();
+        polygons.extend(other.effective().iter().cloned());
+        let mutated = !polygons.is_empty();
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: !mutated,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
+        }
+    }
+
+    /// `+=` / `join_with`: appends the other region's polygons in place.
+    pub fn join_with(&mut self, other: &Region) -> &mut Self {
+        let was_empty = self.polygons.is_empty();
+        self.polygons.extend(other.effective().iter().cloned());
+        self.invalidate();
+        self.merged_state = was_empty && other.is_merged();
+        self
+    }
+
+    /// `&=` / `and_with`: intersection in place.
+    pub fn and_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.intersection(other);
+        *self = result;
+        self
+    }
+
+    /// `|=` / `or_with`: union in place.
+    pub fn or_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.union(other);
+        *self = result;
+        self
+    }
+
+    /// `-=` / `not_with`: difference in place.
+    pub fn not_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.difference(other);
+        *self = result;
+        self
+    }
+
+    /// `^=` / `xor_with`: symmetric difference in place.
+    pub fn xor_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.xor(other);
+        *self = result;
+        self
+    }
+
+    /// Wraps resolved overlay shapes.
+    pub(crate) fn from_shapes(polygons: Vec<Polygon>) -> Self {
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state: true,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
+        }
+    }
+}
+
+/// Resolves raw polygons into their merged envelope.
+fn polygon_is_valid_fast(polygon: &Polygon) -> bool {
+    let points = polygon.outer.points();
+    if polygon.holes.is_empty() && points.len() <= 4 {
+        if points.len() < 3 {
+            return false;
+        }
+        // Triangles and convex quads cannot self-intersect when their signed
+        // area is non-zero; concave quads still need full validation.
+        let mut positive = false;
+        let mut negative = false;
+        for index in 0..points.len() {
+            let a = points[(index + points.len() - 1) % points.len()];
+            let b = points[index];
+            let c = points[(index + 1) % points.len()];
+            let cross = (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(b.y))
+                - (i128::from(b.y) - i128::from(a.y)) * (i128::from(c.x) - i128::from(b.x));
+            if cross > 0 {
+                positive = true;
+            } else if cross < 0 {
+                negative = true;
+            }
+        }
+        if !(positive && negative) {
+            return polygon.signed_area2() != 0;
+        }
+    }
+    polygon.is_valid()
+}
+
+fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
+    if polygons.iter().all(polygon_is_valid_fast) {
+        let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+        if normalized.len() == polygons.len() {
+            let merged = union_all(normalized);
+            return if min_coherence {
+                merged
+            } else {
+                join_touching_components(merged)
+            };
+        }
+    }
+    // KLayout keeps raw invalid (self-intersecting) polygons and resolves
+    // them with winding fill on merge. Valid polygons normalize to CCW outer
+    // / CW holes, so feeding all raw contours to NonZero preserves holes
+    // while giving self-crossing contours a non-empty resolved area.
+    let mut walks = Vec::new();
+    for polygon in polygons {
+        if polygon_is_valid_fast(polygon) {
+            if let Some(normalized) = polygon.normalized() {
+                walks.push(normalized.outer);
+                walks.extend(normalized.holes);
+            }
+        } else {
+            walks.push(polygon.outer.clone());
+            walks.extend(polygon.holes.iter().cloned());
+        }
+    }
+    let merged = boolean::fill_walks(&walks, FillRule::NonZero);
+    if min_coherence {
+        merged
+    } else {
+        join_touching_components(merged)
+    }
+}
+
+/// KLayout's default minimum-coherence merge joins components which touch at
+/// isolated boundary points into one self-touching contour (the touch point
+/// appears twice). Simple polygons only touch at vertices; for a vertex
+/// touching an edge interior we first split the edge at that point.
+fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
+    let n = polygons.len();
+    if n < 2 {
+        return polygons;
+    }
+    fn find(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut parent: Vec<usize> = (0..n).collect();
+    let mut joined_any = false;
+    let vertex_capacity: usize = polygons.iter().map(|polygon| polygon.outer.0.len()).sum();
+    let mut vertex_owner: std::collections::HashMap<Vec2, usize> =
+        std::collections::HashMap::with_capacity(vertex_capacity);
+    for (index, polygon) in polygons.iter().enumerate() {
+        for &point in polygon.outer.points() {
+            if let Some(&other) = vertex_owner.get(&point) {
+                let a = find(&mut parent, index);
+                let b = find(&mut parent, other);
+                if a != b {
+                    parent[a] = b;
+                    joined_any = true;
+                }
+            } else {
+                vertex_owner.insert(point, index);
+            }
+        }
+    }
+    // Isolated vertex-on-edge touches are common at L-shaped corners. Check
+    // them only for modest component counts to keep merges of many disjoint
+    // polygons linear.
+    if n <= 256 {
+        for i in 0..n {
+            let bi = polygons[i].bounding_box();
+            for j in (i + 1)..n {
+                if !bi.overlaps(&polygons[j].bounding_box()) {
+                    continue;
+                }
+                if find(&mut parent, i) == find(&mut parent, j) {
+                    continue;
+                }
+                let touches = polygons[j]
+                    .outer
+                    .points()
+                    .iter()
+                    .any(|p| point_on_contour(*p, &polygons[i].outer))
+                    || polygons[i]
+                        .outer
+                        .points()
+                        .iter()
+                        .any(|p| point_on_contour(*p, &polygons[j].outer));
+                if touches {
+                    let a = find(&mut parent, i);
+                    let b = find(&mut parent, j);
+                    parent[a] = b;
+                    joined_any = true;
+                }
+            }
+        }
+    }
+    if !joined_any {
+        return polygons;
+    }
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for i in 0..n {
+        let root = find(&mut parent, i);
+        groups.entry(root).or_default().push(i);
+    }
+    let mut result = Vec::with_capacity(n);
+    for (_, members) in groups {
+        if members.len() == 1 {
+            result.push(polygons[members[0]].clone());
+            continue;
+        }
+        let mut combined = polygons[members[0]].outer.0.clone();
+        let mut combined_holes = polygons[members[0]].holes.clone();
+        let mut remaining: Vec<usize> = members[1..].to_vec();
+        while !remaining.is_empty() {
+            let mut progressed = false;
+            let mut pos = 0;
+            while pos < remaining.len() {
+                let index = remaining[pos];
+                if try_splice_contour(&mut combined, &polygons[index].outer.0) {
+                    combined_holes.extend(polygons[index].holes.iter().cloned());
+                    remaining.remove(pos);
+                    progressed = true;
+                } else {
+                    pos += 1;
+                }
+            }
+            if !progressed {
+                break;
+            }
+        }
+        result.push(Polygon::new(Contour(combined), combined_holes));
+        for index in remaining {
+            result.push(polygons[index].clone());
+        }
+    }
+    result
+}
+
+fn try_splice_contour(combined: &mut Vec<Vec2>, other: &[Vec2]) -> bool {
+    let mut contact: Option<(Vec2, usize, usize, Vec<Vec2>)> = None;
+    'shared: for (ib, &p) in other.iter().enumerate() {
+        if let Some(ia) = combined.iter().position(|&q| q == p) {
+            contact = Some((p, ia, ib, other.to_vec()));
+            break 'shared;
+        }
+        if insert_on_edge(combined, p) {
+            if let Some(ia) = combined.iter().position(|&q| q == p) {
+                contact = Some((p, ia, ib, other.to_vec()));
+                break 'shared;
+            }
+        }
+    }
+    if contact.is_none() {
+        let mut split_other = other.to_vec();
+        for &p in combined.iter() {
+            if insert_on_edge(&mut split_other, p) {
+                if let Some(ib) = split_other.iter().position(|&q| q == p) {
+                    let ia = combined.iter().position(|&q| q == p).unwrap();
+                    contact = Some((p, ia, ib, split_other.clone()));
+                    break;
+                }
+            }
+        }
+    }
+    if let Some((p, ia, ib, b_contour)) = contact {
+        splice_cycles(combined, &b_contour, ia, ib, p);
+        true
+    } else {
+        false
+    }
+}
+
+fn splice_cycles(a: &mut Vec<Vec2>, b: &[Vec2], ia: usize, ib: usize, p: Vec2) {
+    let old = std::mem::take(a);
+    let n = old.len();
+    let m = b.len();
+    let mut merged = Vec::with_capacity(n + m);
+    merged.push(p);
+    for k in 1..m {
+        merged.push(b[(ib + k) % m]);
+    }
+    merged.push(p);
+    for k in 1..n {
+        merged.push(old[(ia + k) % n]);
+    }
+    *a = merged;
+}
+
+fn point_on_contour(point: Vec2, contour: &Contour) -> bool {
+    let points = contour.points();
+    let n = points.len();
+    if n == 0 {
+        return false;
+    }
+    let px = i128::from(point.x);
+    let py = i128::from(point.y);
+    for i in 0..n {
+        let a = points[i];
+        let b = points[(i + 1) % n];
+        if a == point || b == point {
+            return true;
+        }
+        let ax = i128::from(a.x);
+        let ay = i128::from(a.y);
+        let bx = i128::from(b.x);
+        let by = i128::from(b.y);
+        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        if cross != 0 {
+            continue;
+        }
+        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
+        if dot <= 0 {
+            return true;
+        }
+    }
+    false
+}
+
+fn insert_on_edge(contour: &mut Vec<Vec2>, point: Vec2) -> bool {
+    let n = contour.len();
+    if n == 0 || contour.iter().any(|&q| q == point) {
+        return false;
+    }
+    let px = i128::from(point.x);
+    let py = i128::from(point.y);
+    for i in 0..n {
+        let a = contour[i];
+        let b = contour[(i + 1) % n];
+        let ax = i128::from(a.x);
+        let ay = i128::from(a.y);
+        let bx = i128::from(b.x);
+        let by = i128::from(b.y);
+        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        if cross != 0 {
+            continue;
+        }
+        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
+        if dot < 0 {
+            contour.insert(i + 1, point);
+            return true;
+        }
+    }
+    false
+}
+
+/// The area of `polygon` clipped to `rect`.
+fn clip_area(polygon: &Polygon, rect: Bbox) -> f64 {
+    if rect.is_empty()
+        || rect.width() <= 0
+        || rect.height() <= 0
+        || !polygon.bounding_box().overlaps(&rect)
+    {
+        return 0.0;
+    }
+    let clip = Polygon::new(
+        Contour(vec![
+            Vec2::new(rect.min.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.max.y),
+            Vec2::new(rect.min.x, rect.max.y),
+        ]),
+        Vec::new(),
+    );
+    let clipped = boolean::boolean(
+        std::slice::from_ref(polygon),
+        &[clip],
+        BooleanRule::Intersection,
+        FillRule::NonZero,
+    );
+    clipped.iter().map(Polygon::area).sum()
 }
 
 impl AsRef<[Polygon]> for Region {
@@ -236,26 +955,9 @@ fn union_all(polygons: Vec<Polygon>) -> Vec<Polygon> {
     if polygons.len() <= 1 {
         return polygons;
     }
-    let axis_aligned = polygons
-        .iter()
-        .flat_map(Polygon::contours)
-        .flat_map(Contour::edges)
-        .all(|e| e.start.x == e.end.x || e.start.y == e.end.y);
-    if axis_aligned {
-        union_axis_aligned(polygons)
-    } else {
-        boolean::overlay_normalized(&polygons, &[], BooleanRule::Union, FillRule::NonZero)
-    }
-}
-
-fn union_axis_aligned(mut polygons: Vec<Polygon>) -> Vec<Polygon> {
-    if polygons.len() <= 1 {
-        return polygons;
-    }
-    let right = polygons.split_off(polygons.len() / 2);
-    let left = union_axis_aligned(polygons);
-    let right = union_axis_aligned(right);
-    boolean::overlay_normalized(&left, &right, BooleanRule::Union, FillRule::NonZero)
+    // One overlay sweep is substantially faster than a balanced fold and is
+    // deterministic for both axis-aligned and diagonal edges.
+    boolean::overlay_normalized(&polygons, &[], BooleanRule::Union, FillRule::NonZero)
 }
 
 /// An editable accumulator for polygons that will become a [`Region`].
@@ -424,8 +1126,9 @@ mod tests {
                 }
             }
         }
-        for (index, a) in region.iter().enumerate() {
-            for b in &region.components()[index + 1..] {
+        let components = region.components();
+        for (index, a) in components.iter().enumerate() {
+            for b in &components[index + 1..] {
                 for point in a.contours().flat_map(|contour| contour.iter()) {
                     assert_ne!(b.point_in_polygon(*point), PointLocation::Inside);
                 }
@@ -795,6 +1498,31 @@ mod tests {
 
         let region = Region::new(vec![notched, cover]).unwrap();
         assert_region_invariants(&region);
+    }
+
+    #[test]
+    fn merge_joins_components_touching_at_a_vertex_or_edge_point() {
+        let corner = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(10, 10, 20, 20)),
+        ]);
+        let merged = corner.merged();
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged.iter().next().unwrap().outer.0.len(), 8);
+        assert_close(merged.area(), 200.0);
+        assert_eq!(corner.merged().len(), 1);
+        assert_eq!(corner.merged_with_options(true, 1).len(), 2);
+        assert_eq!(corner.merged_with_options(false, 1).len(), 1);
+        let mut coherent = corner.clone();
+        coherent.set_min_coherence(true);
+        assert_eq!(coherent.merged().len(), 2);
+
+        let edge_touch = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(5, 10, 15, 20)),
+        ]);
+        assert_eq!(edge_touch.merged().len(), 1);
+        assert_close(edge_touch.area(), 200.0);
     }
 
     #[test]

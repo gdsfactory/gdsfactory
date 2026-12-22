@@ -17,6 +17,7 @@ gdsf-render = { path = "../gdsf-render" }
 gdsf-schematic-adapters = { path = "../gdsf-schematic-adapters" }
 gdsf-picyml = { path = "../gdsf-picyml" }
 gdsf-types = { path = "../gdsf-types" }
+gdsf-kernel = { path = "../gdsf-kernel" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

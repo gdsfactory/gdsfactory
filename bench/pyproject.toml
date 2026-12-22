@@ -12,6 +12,9 @@ description = "Benchmark the SDK's component library against its own history"
 requires-python = ">=3.12"
 dependencies = [
     "gdsfactory",
+    "ipykernel>=7.4.0",
+    "kfactory>=3.5.0",
+    "matplotlib>=3.11.2",
     "numpy>=1.26",
     # The frozen-clock trick imports pandas before the patch (see
     # `bench.py`'s `frozen_clock`).

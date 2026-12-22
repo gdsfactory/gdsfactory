@@ -21,6 +21,7 @@ aspirational; it changes in the same commit as the behaviour it describes.
 
 - [`gdsf-types.md`](gdsf-types.md) — the storage-independent domain model.
 - [`gdsf-kernel.md`](gdsf-kernel.md) — the integer geometry kernel.
+- [`gdsf-kernel-klayout-audit.md`](gdsf-kernel-klayout-audit.md) — mapping of every KLayout 0.30 `Region` public name to its kernel coverage.
 - [`gdsf-db.md`](gdsf-db.md) — the store.
 - [`gdsf-sdk.md`](gdsf-sdk.md) — the session/transaction SDK over the store, and the facade.
 - [`gdsf-scan.md`](gdsf-scan.md) — reading Python source.
