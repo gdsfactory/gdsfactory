@@ -404,7 +404,8 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 /// before rounding; a band it does not name takes the
 /// profile's own tolerance, if any. Core ports carry the supplied end
 /// values (or the constant sweep); auxiliary ports carry the aperture at
-/// their own face. A path shorter than two points, or a profile
+/// their own face. `exact` is the same path before rounding, point for point;
+/// the edges are offset from it. A path shorter than two points, or a profile
 /// with no bands, yields nothing. So does an inset which consumes the
 /// path, references a missing band or would require resampling a varying
 /// band. Nonzero insets cut or extend each constant band independently.
@@ -432,15 +433,30 @@ pub fn extrude(
         return Extrusion::default();
     }
     let mut retained = Vec::new();
-    let points: Vec<_> = dedup(path, (!band_offsets.is_empty()).then_some(&mut retained))
-        .into_iter()
-        .map(|p| p.map(f64::from))
-        .collect();
-    if points.len() < 2 {
+    let grid = dedup(path, Some(&mut retained));
+    if grid.len() < 2 {
         return Extrusion::default();
     }
-    // Only an inset needs the exact walk. Don't change the grid used
-    // for other bands just because one has a setback.
+    // Between grid vertices a few DBU apart, rounding turns the tangent by many
+    // degrees. An edge offset along that normal folds over itself, so offset the
+    // unrounded vertices.
+    let exact = exact.filter(|exact| !exact.is_empty() && exact.len() == path.len());
+    let points: Vec<[f64; 2]> = match exact {
+        Some(exact) => retained.iter().map(|&i| exact[i]).collect(),
+        None => grid.iter().map(|p| p.map(f64::from)).collect(),
+    };
+    // Without a heading from the caller, an on-grid path keeps the grid's own:
+    // unrounded coordinates would add floating-point noise to it.
+    let heading = |a: [i32; 2], b: [i32; 2]| {
+        let [dx, dy] = [0, 1].map(|i| f64::from(b[i]) - f64::from(a[i]));
+        dy.atan2(dx).to_degrees()
+    };
+    let headings = angles.unwrap_or_else(|| {
+        (
+            heading(grid[0], grid[1]),
+            heading(grid[grid.len() - 2], grid[grid.len() - 1]),
+        )
+    });
     let mut clipped = Vec::new();
     for &(index, start, end) in insets {
         if start == 0.0 && end == 0.0 {
@@ -462,11 +478,11 @@ pub fn extrude(
         if let Some((_, spine, start, end)) = clipped.iter().find(|entry| entry.0 == band) {
             (
                 spine.as_slice(),
-                angles.filter(|_| *start == 0.0).map(|a| a.0),
-                angles.filter(|_| *end == 0.0).map(|a| a.1),
+                (*start == 0.0).then(|| angles.map_or(headings.0, |a| a.0)),
+                (*end == 0.0).then(|| angles.map_or(headings.1, |a| a.1)),
             )
         } else {
-            (points.as_slice(), angles.map(|a| a.0), angles.map(|a| a.1))
+            (points.as_slice(), Some(headings.0), Some(headings.1))
         }
     };
     let mut elements = Vec::new();
