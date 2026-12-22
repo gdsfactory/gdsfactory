@@ -2023,9 +2023,11 @@ no leftovers. A pass declines geometry it cannot place — a span that is not
 straight, a corner whose legs are too short for the bend — by returning it as
 a leftover instead of raising; only the checked `place_all` reports what no
 pass could place. Each uniform asymmetric spine takes its handedness from
-the starting port, independently of other spines in the work-list. A mirrored
-start reflects straights and asks for the opposite signed bend or S-bend
-offset before reflection. A missing bend hand leaves that corner unplaced.
+its endpoint frames, independently of other spines in the work-list. The
+cell passes work from the unmirrored end before fitting competing bends,
+using signed bends, S-bends and straights without reflection. Leftovers
+return in the caller's direction and order. A missing bend hand leaves
+that corner unplaced.
 Polygon passes reverse only the sweep samples, keeping named ports at their
 requested ends. Two placed terminals requiring opposite sides are incompatible.
 Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the

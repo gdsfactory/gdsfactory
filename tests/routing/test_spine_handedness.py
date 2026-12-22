@@ -8,6 +8,7 @@ import pytest
 from gdsfactory._materializers import (
     bends_and_straights,
     place_bends,
+    place_bends_at_corners,
     place_extrude,
     place_sbends,
     place_straights,
@@ -68,6 +69,7 @@ def test_both_joints(method: Pass | None, reverse: bool, flip: bool) -> None:
     c = gf.Component()
     spine = lane(c, offset_pair(), 0, 100, reverse, flip)
     gf.route(c, spine, method)
+    assert not any(ref.mirrored for ref in list(c.insts)[2:])
     c.flatten(merge=True)
     polygons = c.get_polygons_points(by="tuple")
     assert [len(polygons[layer]) for layer in [(1, 0), (2, 0)]] == [1, 1]
@@ -117,7 +119,53 @@ def test_symmetric_planned_route_does_not_change_side(method: Pass | None) -> No
     assert gf.boolean(normal, reflected, "xor", layer=layer).area(layer) == 0
 
 
-def test_short_step_reflects_the_cell_not_the_displacement() -> None:
+def test_competing_bends_choose_the_same_physical_corner_on_reversal() -> None:
+    # Two 10 µm bends compete for the 16 µm leg. Both possible choices
+    # connect the pads, but only one may win regardless of traversal.
+    xs = offset_pair()
+    points = [(10, 0), (30, 0), (30, 45), (60, 45), (60, 61), (100, 61)]
+
+    def routed(reverse: bool) -> gf.Component:
+        c = gf.Component()
+        ends = lane(c, xs, 0, 61, reverse, False)
+        spine = gf.Spine(points[::-1] if reverse else points, ends.start, ends.end)
+        work = [spine]
+        for radius in (10, 5):
+            work = place_bends_at_corners(
+                c,
+                work,
+                gf.c.bend_euler(radius=radius, angle=90, cross_section=xs),
+                gf.c.bend_euler(radius=radius, angle=-90, cross_section=xs),
+            )
+            assert work[0].start is spine.start and work[-1].end is spine.end
+        assert not place_straights(c, work, gf.c.straight)
+        c.flatten(merge=True)
+        return c
+
+    forward, backward = routed(False), routed(True)
+    for layer in ((1, 0), (2, 0)):
+        regions = []
+        for route in (forward, backward):
+            (polygon,) = route.get_polygons_points(by="tuple")[layer]
+            region = gf.Component()
+            region.add_polygon(polygon, layer)
+            regions.append(region)
+        assert gf.boolean(regions[0], regions[1], "xor", layer=layer).area(layer) == 0
+
+
+def test_missing_hand_declines_without_reordering_the_leftover() -> None:
+    c = gf.Component()
+    xs = offset_pair()
+    spine = lane(c, xs, 0, 100, True, False)
+    right = gf.c.bend_euler(radius=10, angle=-90, cross_section=xs)
+    first, last = place_bends_at_corners(c, spine, right)
+    assert first.start is spine.start and last.end is spine.end
+    assert len(list(c.insts)) == 3
+    (declined,) = place_bends_at_corners(c, last, right)
+    assert declined is last
+
+
+def test_short_step_uses_the_unmirrored_cell() -> None:
     c = gf.Component()
     xs = offset_pair()
     spine = lane(c, xs, 0, 5, True, False)
@@ -128,7 +176,9 @@ def test_short_step_reflects_the_cell_not_the_displacement() -> None:
         max_offset=10,
     )
     assert len(runs) == 2
+    assert runs[0].start is spine.start and runs[-1].end is spine.end
     assert not place_straights(c, runs, gf.c.straight)
+    assert not any(ref.mirrored for ref in list(c.insts)[2:])
     c.flatten(merge=True)
     assert len(c.get_polygons_points(by="tuple")[(2, 0)]) == 1
 
