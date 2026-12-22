@@ -12,7 +12,7 @@ use gdsii::I16;
 use crate::bbox::Bbox;
 use crate::error::IngestError;
 use crate::info::{Info, InfoValue};
-use crate::meta::{parse_property, CONTEXT_CELL, INFO_KEY};
+use crate::meta::{parse_property_borrowed, CONTEXT_CELL, INFO_KEY};
 use crate::model::{
     Aref, Boundary, Cell, CellId, Element, GdsBox, Library, LibraryParts, Node, Path, Port,
     Property, Sref, Strans, Text, Units,
@@ -415,6 +415,21 @@ fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
 }
 
 #[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
+fn raw_read_properties(records: &mut RawRecords<'_>) -> Option<Vec<Property>> {
+    let mut props = Vec::new();
+    while records.peek_is(0x2B) {
+        let attr = raw_i16(records.take(0x2B, 0x02)?)?;
+        let body = records.take(0x2C, 0x06)?;
+        let value = std::str::from_utf8(body)
+            .ok()?
+            .trim_end_matches('\0')
+            .to_owned();
+        props.push(Property { attr, value });
+    }
+    Some(props)
+}
+
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
     let mut records = RawRecords { rest: structure };
     let bgn = records.take(0x05, 0x02)?;
@@ -432,6 +447,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
         .to_owned();
     let mut elements = Vec::with_capacity(structure.len() / 64);
     let mut bbox = Bbox::EMPTY;
+    let mut has_references = false;
     loop {
         match records.peek_kind()? {
             0x07 => {
@@ -448,6 +464,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                 let layer = raw_i16(records.take(0x0D, 0x02)?)?;
                 let datatype = raw_i16(records.take(0x0E, 0x02)?)?;
                 let geometry = raw_read_xy_contours(&mut records)?;
+                let props = raw_read_properties(&mut records)?;
                 raw_finish_element(&mut records)?;
                 include_xy(&mut bbox, geometry.exterior().xy);
                 elements.push(Element::Boundary(Boundary {
@@ -456,7 +473,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                     layer,
                     datatype,
                     geometry,
-                    props: Vec::new(),
+                    props,
                 }));
             }
             0x09 => {
@@ -469,6 +486,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                 let bgn_extn = raw_optional_i32(&mut records, 0x30)?;
                 let end_extn = raw_optional_i32(&mut records, 0x31)?;
                 let xy = raw_read_xy(&mut records)?;
+                let props = raw_read_properties(&mut records)?;
                 raw_finish_element(&mut records)?;
                 let path = Path {
                     elflags,
@@ -480,10 +498,39 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                     bgn_extn,
                     end_extn,
                     xy,
-                    props: Vec::new(),
+                    props,
                 };
                 bbox = bbox.union(path.stroked_bbox());
                 elements.push(Element::Path(path));
+            }
+            0x0A => {
+                records.take(0x0A, 0x00)?;
+                let (elflags, plex) = raw_elflags_plex(&mut records)?;
+                if records.peek_is(0x1A) || records.peek_is(0x1B) || records.peek_is(0x1C) {
+                    return None;
+                }
+                let sname_body = records.take(0x12, 0x06)?;
+                let sname = std::str::from_utf8(sname_body)
+                    .ok()?
+                    .trim_end_matches('\0')
+                    .to_owned();
+                let xy = raw_read_xy(&mut records)?;
+                if xy.len() != 2 {
+                    return None;
+                }
+                let props = raw_read_properties(&mut records)?;
+                raw_finish_element(&mut records)?;
+                has_references = true;
+                elements.push(Element::Sref(Sref {
+                    elflags,
+                    plex,
+                    sname,
+                    target: None,
+                    strans: None,
+                    origin: [xy[0], xy[1]],
+                    props,
+                    exact: None,
+                }));
             }
             _ => return None,
         }
@@ -495,8 +542,8 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
         name,
         timestamps,
         elements,
-        has_references: false,
-        bbox: Some(bbox),
+        has_references,
+        bbox: (!has_references).then_some(bbox),
     })
 }
 
@@ -1100,7 +1147,7 @@ pub(crate) struct LibraryHeader {
 pub(crate) fn foreign_profiles<'a>(lines: impl IntoIterator<Item = &'a str>) -> ForeignProfiles {
     let mut profiles = ForeignProfiles::default();
     for line in lines {
-        if let Ok((key, value)) = parse_property(line) {
+        if let Ok((key, value)) = parse_property_borrowed(line) {
             profiles.add(&key, &value);
         }
     }
@@ -1119,13 +1166,13 @@ pub(crate) fn metadata_from_lines<'a>(
     let mut info = Info::new();
     let mut ports: Vec<(u32, Port)> = Vec::new();
     for line in lines {
-        let Ok((key, value)) = parse_property(line) else {
+        let Ok((key, value)) = parse_property_borrowed(line) else {
             if line.contains(PORTS_PREFIX) {
                 return Err(IngestError::InvalidPortMetadata(cell.into()));
             }
             continue;
         };
-        if key == INFO_KEY {
+        if key.as_ref() == INFO_KEY {
             if let Some(InfoValue::Map(map)) = value.to_info() {
                 info = map;
             }
