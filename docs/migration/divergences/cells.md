@@ -47,6 +47,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `mzi_pads_center` | Model | parity | gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router |
 | `ring_double_pn` | Model | gds, parity | gdsfactory10 adds four mid-arc junction via stacks and pinned electrical ports (#4940), raising ValueError when tight geometries short or overlap contacts (pass pn_vias=None for bare tracks). The ring and slab also round differently from gdsfactory9's off-grid assembly. |
 | `ring_single_pn` | Model | gds, parity | gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact ([more](ring-single-pn.md)) |
+| `spiral_double` | Model | gds, parity | gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing while preserving the default port pitch. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends. |
 | `spiral_racetrack_fixed_length` | Model | gds, parity | gdsfactory10 accounts for the extra 90-degree bend and output route in the target length and caps straight_length so the output route never collides; gdsfactory9 omits the extra 90-degree bend (+47 um) and can collide |
 | `splitter_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `staircase` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
@@ -69,4 +70,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-52 cells: 11 rounding, 1 labels, 27 model, 9 netlist, 4 uncomparable.
+53 cells: 11 rounding, 1 labels, 28 model, 9 netlist, 4 uncomparable.

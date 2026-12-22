@@ -109,6 +109,7 @@ _TIME_DEPENDENT = frozenset(
         "polarization_splitter_rotator",
         "ring_double_pn",
         "ring_single_pn",
+        "spiral_double",
         "spiral_racetrack_fixed_length",
         "splitter_tree",
         "staircase",

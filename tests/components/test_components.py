@@ -121,6 +121,7 @@ SLIVER_DIVERGENCE = frozenset(
         "ring_single_bend_coupler",
         "ring_single_heater",
         "ring_single_pn",
+        "spiral_double",
         "spiral_inductor",
         "spiral_racetrack_fixed_length",
         "splitter_tree",

@@ -226,6 +226,11 @@ checks = ["gds", "parity"]
 reason = "gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact"
 page = "ring-single-pn"
 
+[cells.spiral_double]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing while preserving the default port pitch. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends."
+
 [cells.spiral_inductor]
 kind = "rounding"
 checks = ["gds"]
