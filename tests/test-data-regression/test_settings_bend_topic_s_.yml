@@ -1,6 +1,6 @@
 info:
   length: 32.513
-name: bend_topic_s_R0_P0p1_N100_L_W0_CSstrip_Po1_Po2_AMRVFalse
+name: bend_topic_s_R0_P0p1_N1_adfe9278
 settings:
   allow_min_radius_violation: false
   cross_section: strip

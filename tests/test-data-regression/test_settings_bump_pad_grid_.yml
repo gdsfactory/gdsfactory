@@ -1,5 +1,5 @@
 info: {}
-name: bump_pad_grid_C6_R6_CP121p89_RP132p66_O66p33_PW10_PLM2_S36p244_LMTOP_AVTrue_ARPFalse_SPNone
+name: bump_pad_grid_C6_R6_CP1_531bc73b
 settings:
   add_via: true
   auto_rename_ports: false

@@ -802,7 +802,7 @@ def topic(
     if p < 1e-4:
         return arc(radius, angle, npoints), radius
 
-    theta_t = math.radians(angle)
+    theta_t = math.radians(abs(angle))
     theta_p = p * theta_t
 
     def theta_of_s(s: float | np.ndarray, Rc: float) -> np.ndarray:
@@ -857,10 +857,12 @@ def topic(
     x_top_prime = (dist * np.sin(theta_t - thetas))[::-1]
     y_top_prime = (radius - dist * np.cos(theta_t - thetas))[::-1]
 
+    # A negative angle mirrors the bend about the x axis, as in euler.
+    sign = -1 if angle < 0 else 1
     points = list(
         zip(
             np.concatenate([x_top, x_arc, x_top_prime]).tolist(),
-            np.concatenate([y_top, y_arc, y_top_prime]).tolist(),
+            (sign * np.concatenate([y_top, y_arc, y_top_prime])).tolist(),
         )
     )
     return points, Rc
@@ -880,22 +882,28 @@ def transition_adiabatic(
     transition_adiabatic`, whose first-order ODE `dW/dx = alpha ·
     wavelength / (neff(W) · W)` scipy integrates with `odeint`. It is
     separable, so the curve is `x(W) = ∫ neff(t) · t / (alpha · wavelength)
-    dt`: the integral is taken on a fine width grid, vectorized, and sampled on
-    the ODE's uniform x grid — exactly where `odeint` would stop. A fine fixed
-    grid is far below a database unit. Returns the positions
-    and widths."""
-    if w2 < w1:
-        wmin, wmax, order = w2, w1, -1
-    else:
-        wmin, wmax, order = w1, w2, 1
+    dt`. Integrate on a fine width grid, then sample the entire curve on
+    a uniform x grid. The last integral sample is the required length."""
+    if num_points_ODE < 2:
+        raise ValueError("num_points_ODE must be at least 2")
+    if alpha <= 0 or wavelength <= 0:
+        raise ValueError("alpha and wavelength must be positive")
+    if w1 == w2:
+        return np.array([0.0]), np.array([w1], dtype=float)
 
+    wmin, wmax = sorted((w1, w2))
     widths = np.linspace(wmin, wmax, num_points_ODE * substeps + 1)
     integrand = neff_w(widths) * widths / (alpha * wavelength)
     positions = np.concatenate(
         [[0.0], np.cumsum(0.5 * (integrand[1:] + integrand[:-1]) * np.diff(widths))]
     )
-    x = np.linspace(0, max_length, num_points_ODE)
+    length = float(positions[-1])
+    if not np.all(np.isfinite(positions)) or np.any(np.diff(positions) <= 0):
+        raise ValueError("the adiabatic transition requires increasing positions")
+    if length > max_length and not math.isclose(length, max_length):
+        raise ValueError(
+            f"Adiabatic transition needs {length:.6g} um, exceeding {max_length=} um"
+        )
+    x = np.linspace(0, length, num_points_ODE)
     solution = np.interp(x, positions, widths)
-
-    within = solution < wmax
-    return x[within], solution[within][::order]
+    return x, solution[::-1] if w2 < w1 else solution

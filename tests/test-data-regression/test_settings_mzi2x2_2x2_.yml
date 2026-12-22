@@ -1,5 +1,5 @@
 info: {}
-name: mzi2x2_2x2_DL10_LY2_CSstrip_Smmi2x2_Cmmi2x2_WSTrue
+name: mzi2x2_2x2_DL10_LY2_CSs_0dd91096
 settings:
   combiner: mmi2x2
   cross_section: strip

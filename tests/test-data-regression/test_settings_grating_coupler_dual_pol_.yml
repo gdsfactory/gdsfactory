@@ -1,6 +1,6 @@
 info:
   wavelength: 1.55
-name: grating_coupler_dual_pol_UCgrating_coupler_dual_pol_unit_cell_PX0p58_PY0p58_XS11_YS11_LT150_WT10_Pte_W1p55_Ttaper_BLWG_CSstrip
+name: grating_coupler_dual_po_63a399c2
 settings:
   base_layer: WG
   cross_section: strip

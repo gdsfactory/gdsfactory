@@ -1,5 +1,5 @@
 info: {}
-name: coupler_pulley_R10_RW0_G0p2_CA60_WL40_WH10_NS128_LWG_CSstrip
+name: coupler_pulley_R10_RW0__09b1669e
 settings:
   coupling_angle: 60
   cross_section: strip

@@ -1,5 +1,5 @@
 info: {}
-name: resonator_cpw_L1000_W10_G6_MP50_MW200_CG5_CL100_LMWG_LGSLAB150_PTelectrical
+name: resonator_cpw_L1000_W10_f9fb49c4
 settings:
   coupling_gap: 5
   coupling_length: 100

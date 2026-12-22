@@ -1,5 +1,5 @@
 info: {}
-name: taper_cross_section_CSstrip_rib_tip_CSrib2_L10_N100_LFalse_WTsine_ELNone
+name: taper_cross_section_CSs_486230d6
 settings:
   cross_section1: strip_rib_tip
   cross_section2: rib2

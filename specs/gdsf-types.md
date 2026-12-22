@@ -20,7 +20,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `bbox` — [`Bbox`], an axis-aligned integer box in database units.
 - `transform` — [`Transform`], a 2x3 affine placement transform.
 - `geometry` — predicates: `bboxes_overlap`, `polygons_overlap`,
-  `point_in_polygon`, `port_touch`.
+  `point_in_polygon`, `port_touch`, and `polygon_outline_error` (checks that
+  an authored outline has at least three distinct points; zero-area and
+  self-touching outlines remain allowed).
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
 - `contours` — each `Boundary.geometry` owns an exterior and zero or more
@@ -204,7 +206,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
   angle and mirror) and its immutable **physical profile**; it has no
-  width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
+  width/layer/direction and no connectivity field of its own. Its heading is
+  normalized into `[0, 360)` on addition and when metadata is encoded or
+  decoded. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
   `port_type` under `info["port_type"]`.
@@ -894,7 +898,10 @@ them with `gdsii::writer::GdsWriter`:
   followed by its `Property` events, so properties land inside the right
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
-  is not representable is a `GdsWriteError::Float`.
+  is not representable is a `GdsWriteError::Float`. A boundary whose exterior
+  has fewer than four XY points (a closed triangle has four) is a
+  `GdsWriteError`; OASIS likewise requires at least three vertices for a
+  boundary and never writes a shorter polygon.
 - A boundary with more points than `GdsWriteOptions::max_points` (by default
   `gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
   32756-byte record, under the `0x7FFF` a reader that treats the length as a
@@ -941,8 +948,11 @@ them with `gdsii::writer::GdsWriter`:
   the uppercase first letter of every `_`-word plus gdsfactory's `clean_value`
   — rewriting the `SREF`/`AREF` names and the `settings` keys with it. Two
   parameterized cells sharing a base — or sharing it with a cell that keeps its
-  name — all get a zero-indexed `$i` and none keeps the bare name. Cells
-  without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
+  name — all get a zero-indexed suffix and none keeps the bare name: a
+  **generated** base takes `_<i>` inside the cap (a `$` would leave the set and
+  the length the name promises), while a cell that keeps its own name takes
+  the literal `$<i>`, with an explicit `max_name_length` folding both into the
+  cap. Cells without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
   `gdsf.builtin.import_cell(source, name)` uses the original structure name
   as its base, without a project prefix or source hash. Its collisions use
   the same export-only suffix rule.
@@ -950,13 +960,41 @@ them with `gdsii::writer::GdsWriter`:
   `track$0` cannot be shadowed by indexing two other `track` structures.
   `on_name_collision=NameCollision::Error` instead rejects a collision
   before serialization.
-- An optional `max_name_length` (at least 10) limits **layout structure**
-  names, including plain cells and raw identities. A minus becomes `m`,
-  other non-ASCII-alphanumeric characters become underscores. Overlong
-  names keep a prefix plus an underscore and eight hex digits of the
-  original name's FNV-1a hash. Collisions are resolved after this pass,
-  using `_i` within the limit in internal-name order. The KLayout metadata
-  structure has a fixed protocol name; `metadata=false` omits it.
+- A generated (parameterized) name is a **structure name**: `parameterized_name`
+  encodes its definition leaf and every value with gdsfactory's `clean_name`
+  map — a minus reads `m`, a dot `p`, `@`, `#`, `%`, `*`, `/`, `,`, `:` and
+  whitespace `_`, and other punctuation is dropped — and drops a trailing
+  `@<16 hex>` code fingerprint from the leaf. It is capped at
+  `DEFAULT_NAME_LENGTH` (32, the GDSII structure-name limit) unless
+  `GdsWriteOptions::max_name_length` says otherwise, keeping a prefix plus an
+  underscore and eight hex digits of the whole name's FNV-1a hash when it does
+  not fit. Two calls that share a prefix therefore do not collide. The project
+  prefix keeps its separating dot (KLayout's `library.cell` spelling) while the
+  whole name fits the cap, and is dropped when it would leave no room for the
+  name itself — so an export with a project writes a name that is **not** inside
+  `[A-Za-z0-9_]`; `project_prefix=False` or `max_name_length` (which maps the
+  dot to `_`) gives one that is. An imported cell
+  (`gdsf.builtin.import_cell`) keeps its original name.
+- Without `max_name_length`, every structure name is also reduced to the OASIS
+  n-string set: printable ASCII without spaces. Whitespace, control characters
+  and non-ASCII characters become `_` (an empty name becomes `_`), in kept
+  names and in any project prefix alike, so standard GDSII/OASIS software reads
+  the resulting GDS and OASIS names when it converts between the formats. Other
+  printable punctuation such as `.`, `$`, `@`, `-` and parentheses is kept.
+- An optional `max_name_length` (at least 10) limits **every layout structure**
+  name, plain cells and raw identities included. It replaces the n-string pass
+  with the stricter set: a minus becomes `m`, other non-ASCII-alphanumeric
+  characters become underscores. Overlong names keep a prefix plus an
+  underscore and eight hex digits of the cleaned name's FNV-1a hash.
+  Collisions are resolved after either pass, using `$<i>` for a kept name
+  without a limit and `_<i>` inside the cap for a generated name or when a
+  limit is set, in internal-name order. The KLayout metadata structure has a
+  fixed protocol name; `metadata=false` omits it.
+- The `@<16 hex>` code fingerprint a fingerprinted callback's definition
+  carries stays out of the structure name, and needs no metadata entry of its
+  own: it is part of the **parameter** the name spells, so the frozen
+  `settings` (`kfactory:settings`) already carry it, and the store key
+  (`<factory>$<key>`) keeps the definition.
 - When the library has at least 4096 elements, `to_gds_with_options` splits
   cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
@@ -990,8 +1028,12 @@ counterparts of export and ingest, over the same [`Library`].
   properties carrying the same `META('…')=…` lines the GDS writer puts in
   `$$$CONTEXT_INFO$$$`. What OASIS cannot express — a `NODE`, a round-ended
   path, an odd or absolute width, an absolute magnification or rotation, a
-  negative number, a non-integral array step — is an `OasisWriteError`, never a
-  silent drop. `to_oasis_with_options(library, options)` applies the same
+  negative number, a non-integral array step, or a `TEXT` string with a byte
+  outside printable ASCII `0x20`..`0x7e` (an OASIS a-string) — is an
+  `OasisWriteError`, never a silent drop or a label that standard GDSII/OASIS
+  software refuses. Property values, including `KLAYOUT_CONTEXT` metadata, are
+  written as b-strings and may carry non-ASCII text.
+  `to_oasis_with_options(library, options)` applies the same
   `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
 - The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
   tables with implicit and explicit numbers and forward references, modal

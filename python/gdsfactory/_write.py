@@ -83,12 +83,27 @@ def write_gds(
     (default true) prefixes each such name with `[project].name` from
     `pyproject.toml`, dropped when there is none.
 
-    Set `max_name_length` (at least 10) to restrict structure names to ASCII
-    letters, digits and underscores, hashing overlong names. The default
-    leaves the alphabet and length unchanged. `on_name_collision` selects
-    deterministic suffixes ("suffix") or refusal ("error") before writing.
-    Set `with_metadata=False` to omit the reserved context structure and
-    the ports, info and settings it carries.
+    A generated name is a structure name either way: encoded (a minus reads
+    `m`, a dot `p`) and capped at 32 characters, the GDSII structure-name
+    limit, keeping a prefix and eight hex digits of a digest when it does not
+    fit. A structure name is printable ASCII without spaces, the OASIS
+    n-string set required by standard GDSII/OASIS software: whitespace, control
+    characters and non-ASCII characters in a kept name become `_`. A name is
+    otherwise written as it is.
+
+    One exception: `project_prefix` (default true) prefixes a generated name
+    with `[project].name` and a dot, KLayout's `library.cell` spelling, so such
+    a name is not inside `[A-Za-z0-9_]`. Pass `project_prefix=False`, or
+    `max_name_length` (which maps the dot to `_`), for names a strict rule
+    accepts.
+
+    Set `max_name_length` (at least 10) to ask for another budget: it restricts
+    every structure name to ASCII letters, digits and underscores, hashing
+    overlong names, and it shapes the file only — the component's own `.name`
+    keeps the default. `on_name_collision` selects deterministic suffixes
+    ("suffix") or refusal ("error") before writing. Set `with_metadata=False`
+    to omit the reserved context structure and the ports, info and settings it
+    carries.
     """
     _warn_oasis_through_gds(path)
     _write_layout(
@@ -118,7 +133,10 @@ def write_oas(
     """Write components to an OASIS (`.oas`) file, resolving referenced cells
     from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
 
-    Naming options are the same as for `write_gds`.
+    Naming options are the same as for `write_gds`. OASIS text strings are
+    printable ASCII (`0x20`..`0x7e`); a label with any other byte raises
+    `ValueError` naming its text and layer instead of writing an unreadable
+    file. GDS text strings are unrestricted.
     """
     _write_layout(
         components,

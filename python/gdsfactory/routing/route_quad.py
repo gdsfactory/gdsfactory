@@ -108,5 +108,12 @@ def route_quad(
     cx = sum(v[0] for v in vertices) / 4
     cy = sum(v[1] for v in vertices) / 4
     vertices.sort(key=lambda v: math.atan2(v[0] - cx, v[1] - cy))
-    component.add_polygon(vertices, layer)
+    dbu = _gdsf.dbu()
+    grid = [(round(x / dbu), round(y / dbu)) for x, y in vertices]
+    twice_area = sum(
+        x0 * y1 - y0 * x1 for (x0, y0), (x1, y1) in zip(grid, [*grid[1:], grid[0]])
+    )
+    # Coincident or collinear ports collapse the quad to a line; skip it.
+    if twice_area:
+        component.add_polygon(vertices, layer)
     component.record_route_connect(port1, port2)

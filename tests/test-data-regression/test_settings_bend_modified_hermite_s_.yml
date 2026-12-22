@@ -1,5 +1,5 @@
 info: {}
-name: bend_modified_hermite_s_R15_ITM26p5_OTM30_N100_CSNone_LNone_WNone_Po1_Po2_AMRVFalse
+name: bend_modified_hermite_s_7ab544b1
 settings:
   allow_min_radius_violation: false
   inner_tangent_magnitude: 26.5

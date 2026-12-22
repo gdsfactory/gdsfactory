@@ -1,5 +1,5 @@
 info: {}
-name: cdsem_coupler_L420_G0p15_0p2_0p25_CSstrip_Ttext_rectangular_S7_PNone_W0_TS1
+name: cdsem_coupler_L420_G0p1_e6ad9b81
 settings:
   cross_section: strip
   gaps:

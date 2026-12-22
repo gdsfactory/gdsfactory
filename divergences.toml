@@ -113,6 +113,11 @@ checks = ["gds", "parity"]
 reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
 page = "instance-labels"
 
+[cells.dash]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9's tip Bezier control points cross the tip axis and self-intersect; gdsfactory10 caps the handles so the tip arch stays simple"
+
 [cells.delay_snake]
 kind = "model"
 checks = ["gds", "netlist", "parity"]
@@ -249,6 +254,11 @@ checks = ["gds", "parity"]
 reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
 page = "instance-labels"
 
+[cells.taper_adiabatic]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port."
+
 [cells.taper_meander_arc]
 kind = "rounding"
 checks = ["gds"]
@@ -278,3 +288,8 @@ reason = "its geometry is the live clock (datetime.now() to the second), so two 
 kind = "netlist"
 checks = ["netlist"]
 reason = "gdsfactory9 get_netlist errors"
+
+[cells.wire_corner45]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The acute tips are squared off and e1/e2 sit at the metal ends (gdsfactory #4954); v9.51 draws a parallelogram whose tips reach sqrt(2)*width past its ports"

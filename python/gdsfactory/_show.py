@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     import socket
 
     import gdsfactory.typings as gt
+    from gdsfactory.pdk import Technology
     from gdsfactory.technology import LayerStack, LayerViews
 
 
@@ -683,7 +684,7 @@ def plot(
     if layer_stack is None:
         layer_stack = getattr(technology, "layer_stack", None)
     if layer_stack is not None:
-        options["layer_stack"] = _layer_stack_json(layer_stack)
+        options["layer_stack"] = _layer_stack_json(layer_stack, technology)
     if isinstance(component, (str, os.PathLike)):
         png = _gdsf.render_png(os.fspath(component), json.dumps(options))
     else:
@@ -792,19 +793,18 @@ def _named_layer_views(layer_views: object, layers: object) -> str | None:
 
 def _resolve_stack_layer(
     spec: gt.LayerSpec,
+    technology: Technology | None,
 ) -> gt.LayerSpec | list[int] | dict[str, object]:
-    """Resolve named layer specs (e.g. 'VIAC') to `[layer, datatype]` via the active PDK."""
-    if isinstance(spec, str):
+    """Use the plot's technology throughout the stack, including derived layers."""
+    if isinstance(spec, str) and technology is not None:
         try:
-            from gdsfactory.pdk import get_layer
-
-            layer, datatype = get_layer(spec)
+            layer, datatype = technology.get_layer(spec)
             return [int(layer), int(datatype)]
         except Exception:
             return spec
     if isinstance(spec, dict):
         return {
-            key: _resolve_stack_layer(val)
+            key: _resolve_stack_layer(val, technology)
             if key in ("layer", "derived_layer", "layer1", "layer2")
             else val
             for key, val in spec.items()
@@ -812,7 +812,7 @@ def _resolve_stack_layer(
     return spec
 
 
-def _layer_stack_json(value: object) -> str:
+def _layer_stack_json(value: object, technology: Technology | None) -> str:
     """Serialize a `LayerStack` as JSON with named layers resolved to `[layer, datatype]`."""
     raw = _json_document(value)
     try:
@@ -821,7 +821,9 @@ def _layer_stack_json(value: object) -> str:
         return raw
     if isinstance(doc, dict) and isinstance(doc.get("layers"), dict):
         doc["layers"] = {
-            name: _resolve_stack_layer(level) if isinstance(level, dict) else level
+            name: _resolve_stack_layer(level, technology)
+            if isinstance(level, dict)
+            else level
             for name, level in doc["layers"].items()
         }
         return json.dumps(doc)

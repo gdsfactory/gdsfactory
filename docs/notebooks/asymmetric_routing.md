@@ -1,7 +1,5 @@
 # Asymmetric cross-sections and routing
 
-*Generated from [`notebooks/asymmetric_routing.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/asymmetric_routing.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 An asymmetric profile has bands that are not centred on the core. gdsfactory10 models
 it as **one** cross-section type with absolute band bounds
 , and it now routes:

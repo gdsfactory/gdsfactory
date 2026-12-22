@@ -1,5 +1,5 @@
 info: {}
-name: taper_meander_arc_R10_W1_W2_T45_AR2p5_LWG
+name: taper_meander_arc_R10_W_b99f51a0
 settings:
   angle_resolution: 2.5
   layer: WG

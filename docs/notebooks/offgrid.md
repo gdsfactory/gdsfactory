@@ -1,7 +1,5 @@
 # Off-grid references, ports and cells after flatten stops merging
 
-*Generated from [`notebooks/offgrid.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/offgrid.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 ```gdsf
 import os
 import tempfile

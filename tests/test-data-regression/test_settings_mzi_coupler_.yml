@@ -1,5 +1,5 @@
 info: {}
-name: mzi_coupler_DL10_LY2_CSstrip_Scoupler_Ccoupler_WSTrue
+name: mzi_coupler_DL10_LY2_CS_7e2dd136
 settings:
   combiner: coupler
   cross_section: strip

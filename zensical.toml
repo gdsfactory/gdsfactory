@@ -56,7 +56,6 @@ nav = [
       { "Getting started" = "notebooks/getting-started.md" },
       { "Compose and route" = "notebooks/compose-and-route.md" },
       { "Quickstart" = "notebooks/quickstart.md" },
-      { "Validate scalars, containers and arrays" = "notebooks/validate.md" },
     ] },
     { "Routing and spine materializers" = [
       { "Materializers vs route_bundle*" = "notebooks/routing-materializers-vs-route-bundle.md" },
@@ -71,6 +70,9 @@ nav = [
       { "Dummy fill" = "notebooks/dummy_fill.md" },
       { "Off-grid behaviour" = "notebooks/offgrid.md" },
       { "All-angle layout (tutorial)" = "notebooks/all_angle.md" },
+    ] },
+    { "Advanced topics" = [
+      { "Validate scalars, containers and arrays" = "notebooks/validate.md" },
     ] },
   ] },
   { "API" = [
@@ -128,6 +130,7 @@ nav = [
       "migration/divergences/index.md",
       { "Cached components are copies" = "migration/divergences/copy-not-shared.md" },
       { "Frozen settings and metadata" = "migration/divergences/frozen-settings.md" },
+      { "Encoded and capped cell names" = "migration/divergences/cell-names.md" },
       { "Named top-level cells" = "migration/divergences/named-cells.md" },
       { "get_component and the store" = "migration/divergences/get-component-store.md" },
       { "PDK as a value" = "migration/divergences/pdk-is-a-value.md" },

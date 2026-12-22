@@ -1,7 +1,5 @@
 # Routing: the single-instance placers
 
-*Generated from [`notebooks/routing_tour.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/routing_tour.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 A route is a **spine** -- a polyline with a cross-section at each end -- and a
 set of **passes** that each place one kind of thing, handing the rest on. This
 notebook builds one route pass by pass, composes those passes into a

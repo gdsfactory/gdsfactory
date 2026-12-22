@@ -1,5 +1,5 @@
 info: {}
-name: mzi_phase_shifter_DL10_LY2_LX200_CSstrip
+name: mzi_phase_shifter_DL10__ac4b2365
 settings:
   cross_section: strip
   delta_length: 10

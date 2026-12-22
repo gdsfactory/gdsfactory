@@ -1,7 +1,5 @@
 # Compose and route
 
-*Generated from [`notebooks/compose-and-route.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/compose-and-route.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
-
 This tutorial builds a component from other components: placing references,
 connecting them by their ports, routing, and reading back the result. Run
 each code cell with **Shift+Enter**, or use **Run all**.

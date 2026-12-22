@@ -8,6 +8,7 @@
 //! read where a child's ports ended up and connect references by their ports
 //! the way gdsfactory does.
 
+use gdsf_types::ports::normalize_port_angle;
 use gdsf_types::{
     cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
     CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
@@ -308,6 +309,9 @@ impl CircuitReport {
 /// Why a reference operation failed.
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ComponentError {
+    /// A placement cannot produce a valid physical aperture on the grid.
+    #[error("invalid port magnification or scaled profile outside the database grid")]
+    InvalidPortScale,
     /// A setback would leave no usable path, or cannot be applied to the band.
     #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
     InvalidInset,
@@ -1489,6 +1493,7 @@ impl Component {
         cross_section: gdsf_types::Profile,
     ) {
         self.changed();
+        let angle = normalize_port_angle(angle);
         let name = name.into();
         self.relink_cleared(&name, position, angle);
         self.ports.push(Port {
@@ -1554,6 +1559,7 @@ impl Component {
         cross_section: gdsf_types::Profile,
     ) {
         self.changed();
+        let angle = normalize_port_angle(angle);
         let snapped = [on_grid(position[0]), on_grid(position[1])];
         let on_grid = position.iter().all(|value| is_on_grid(*value));
         let name = name.into();
@@ -2172,13 +2178,17 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// [`ComponentError::NoInstance`] for a handle of another component.
+    /// [`ComponentError::NoInstance`] for a handle of another component, or
+    /// [`ComponentError::InvalidPortScale`] for an invalid scaled aperture.
     pub fn instance_ports(&self, id: InstanceId) -> Result<Vec<Port>, ComponentError> {
         let placed = self.placed(id)?;
         let mut ports = Vec::new();
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
-            ports.extend(placed.child.ports.iter().map(|port| placement.port(port)));
+            ports.reserve(placed.child.ports.len());
+            for port in &placed.child.ports {
+                ports.push(placement.try_port(port)?);
+            }
         }
         Ok(ports)
     }
@@ -2191,12 +2201,12 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// [`ComponentError::NoInstance`], or [`ComponentError::NoPort`] when
-    /// the child has no such port.
+    /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`] when
+    /// the child has no such port, or [`ComponentError::InvalidPortScale`].
     pub fn instance_port(&self, id: InstanceId, name: &str) -> Result<Port, ComponentError> {
         let placed = self.placed(id)?;
         let own = placed_child_port(placed, name)?;
-        Ok(placed.placement.port(&own))
+        placed.placement.try_port(&own)
     }
 
     /// A reference's labels, placed.
@@ -2933,7 +2943,9 @@ impl Component {
             }
         }
         let placed = std::mem::take(&mut self.placed);
-        for reference in &placed {
+        // An absorbed or removed handle keeps its slot, but its old
+        // element index may now belong to a different child.
+        for reference in placed.iter().filter(|reference| !reference.removed) {
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
@@ -4346,6 +4358,22 @@ mod tests {
             .filter(|element| matches!(element, Element::Boundary(_)))
             .count();
         assert_eq!(boundaries, 6);
+    }
+
+    #[test]
+    fn flatten_does_not_repeat_a_live_sibling_at_a_removed_array() {
+        let mut child = Component::new("tile");
+        child.add_rectangle((1, 0), [0, 0], [10, 10]);
+        let mut parent = Component::new("parent");
+        let array = parent.add_ref_array(&child, [0, 0], 0.0, false, 1.0, 3, 2, 20.0, 15.0);
+        parent.add_ref(&child, [100, 0], 0.0, false, 1.0);
+        parent.remove_instance(array).unwrap();
+
+        parent
+            .flatten_with(&mut |_| Ok(child.to_cell()), false)
+            .unwrap();
+        assert_eq!(parent.element_count(), 1);
+        assert_eq!(parent.bbox().min, [100, 0]);
     }
 
     #[test]

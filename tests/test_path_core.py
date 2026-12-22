@@ -512,6 +512,17 @@ def test_topic_zero_angle_raises_error() -> None:
         gf.path.topic(angle=0)
 
 
+def test_topic_negative_angle_mirrors_positive() -> None:
+    """A negative angle gives the positive bend mirrored about the x axis."""
+    left = gf.path.topic(radius=10, angle=90, p=0.1)
+    right = gf.path.topic(radius=10, angle=-90, p=0.1)
+    np.testing.assert_allclose(right.points, left.points * [1, -1])
+    np.testing.assert_allclose(right.points[-1], (10, -10), atol=1e-6)
+    assert right.points[1][0] > 0
+    assert right.end_angle == 270
+    assert gf.path.topic(radius=10, angle=-90, p=0).end_angle == 270
+
+
 def test_arc_zero_angle_returns_origin() -> None:
     """Test that arc(angle=0) returns 2 points at origin."""
     p = gf.path.arc(radius=10, angle=0)

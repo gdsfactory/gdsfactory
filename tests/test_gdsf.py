@@ -3581,6 +3581,35 @@ def test_a_refresh_forgets_the_project_when_its_code_changed() -> None:
             sys.modules.pop(name, None)
 
 
+@pytest.mark.parametrize("store", [r"D:\chip", r"\\server\layouts\chip"])
+def test_source_on_a_different_windows_volume(
+    store: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Use Windows path semantics on every host, without requiring two drives."""
+    import ntpath
+    from types import SimpleNamespace
+
+    from gdsfactory import _fingerprints, _session
+
+    monkeypatch.setattr(_session, "os", SimpleNamespace(path=ntpath, sep="\\"))
+    monkeypatch.setattr(_session, "_project_root", lambda path: store)
+    monkeypatch.setattr(_fingerprints, "_import_root", lambda path: r"C:\deps")
+    assert _session._relative_source(r"C:\deps\kit\strip.py") == "kit/strip.py"
+    assert _session._relative_source(store + r"\src\top.py") == "src/top.py"
+
+
+def test_core_count_with_and_without_affinity(monkeypatch: pytest.MonkeyPatch) -> None:
+    from gdsfactory.config import get_number_of_cores
+
+    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: {1, 3}, raising=False)
+    assert get_number_of_cores() == 2
+    monkeypatch.delattr(os, "sched_getaffinity")
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    assert get_number_of_cores() == 4
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
+    assert get_number_of_cores() == 1
+
+
 def test_windows_path_case_differences_do_not_hide_project_code() -> None:
     """Windows compares paths case-insensitively: a lowercase root still
     refreshes the project and recognizes gdsfactory/library frames."""
@@ -4857,6 +4886,57 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
 
     monkeypatch.setattr(_show, "_LAYOUT_LIMIT", 10)
     assert gf.plot(component)._repr_mimebundle_() is None
+
+
+def test_plot_resolves_the_technology_once_per_plot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from gdsfactory import _show, pdk
+    from gdsfactory.technology import LayerLevel, LayerMap, LayerStack
+
+    c = gf.Component()
+    c.add_rectangle((31, 0), 0, 0, 2, 1)
+    stack = LayerStack(
+        layers={"core": LayerLevel(layer="WG"), "metal": LayerLevel(layer="M1")}
+    )
+    calls = 0
+    rendered = []
+
+    def select() -> gf.Technology:
+        nonlocal calls
+        calls += 1
+        return gf.Technology(
+            layers=LayerMap("kit", WG=(30 + calls, 0), M1=(40 + calls, 1)),
+            layer_stack=stack,
+        )
+
+    def render(session: object, component: object, options: str) -> bytes:
+        rendered.append(json.loads(json.loads(options)["layer_stack"])["layers"])
+        return b"png"
+
+    monkeypatch.setattr(pdk, "get_technology", select)
+    monkeypatch.setattr(_show, "_render_png", render)
+    gf.plot(c, show=False)
+    gf.plot(c, layer_stack=stack, show=False)
+    assert calls == len(rendered) == 2
+    for i, layers in enumerate(rendered, start=1):
+        assert layers["core"]["layer"] == [30 + i, 0]
+        assert layers["metal"]["layer"] == [40 + i, 1]
+
+
+def test_plot_keeps_unresolved_stack_names() -> None:
+    from gdsfactory import _show
+    from gdsfactory.technology import LayerMap
+
+    tech = gf.Technology(layers=LayerMap("kit", WG=(31, 0)))
+    layer = {"layer1": {"layer": "WG"}, "layer2": "UNKNOWN"}
+    stack = {"layers": {"core": {"derived_layer": layer}}}
+    assert json.loads(_show._layer_stack_json(stack, None)) == stack
+    data = json.loads(_show._layer_stack_json(stack, tech))
+    assert data["layers"]["core"]["derived_layer"] == {
+        "layer1": {"layer": [31, 0]},
+        "layer2": "UNKNOWN",
+    }
 
 
 def test_plot_names_layers_from_the_layer_map() -> None:

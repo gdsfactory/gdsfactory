@@ -110,6 +110,7 @@ SLIVER_DIVERGENCE = frozenset(
         "cutback_component",
         "cutback_component_mirror",
         "cutback_splitter",
+        "dash",
         "delay_snake",
         "delay_snake2",
         "grating_coupler_rectangular",
@@ -126,10 +127,12 @@ SLIVER_DIVERGENCE = frozenset(
         "staircase",
         "straight_heater_doped_strip",
         "switch_tree",
+        "taper_adiabatic",
         "taper_meander_arc",
         "taper_meander_section",
         "text_freetype",
         "version_stamp",
+        "wire_corner45",
     }
 )
 # gen:divergences:gds:end
