@@ -126,6 +126,7 @@ SLIVER_DIVERGENCE = frozenset(
         "staircase",
         "straight_heater_doped_strip",
         "switch_tree",
+        "taper_adiabatic",
         "taper_meander_arc",
         "taper_meander_section",
         "text_freetype",

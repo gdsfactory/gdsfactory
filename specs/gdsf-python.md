@@ -209,6 +209,11 @@ sweep reports.
   radius, domain and simplification; only an unchanged profile keeps
   its factory origin. The electrical wrapper and other built-in taper
   dependencies use the SDK callable.
+- `path.transition_adiabatic` and `taper_adiabatic` integrate the inverse
+  width equation from the narrow to the wide end and sample both endpoints.
+  `max_length` bounds the unscaled curve and a shorter limit raises
+  `ValueError`. An explicit taper length scales the full curve along x.
+  Equal widths need a positive explicit length to draw a straight segment.
 - A transition label selects a factory, not a physical profile. Both
   automatic helpers pass the target stack to the resolved SDK width
   taper, whether named or supplied directly, and check the source width
