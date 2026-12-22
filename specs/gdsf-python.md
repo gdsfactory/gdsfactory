@@ -59,7 +59,7 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   kept under a `Notes:` section, and each thin `gf.components` wrapper
   (`return cf.<name>(...)`) copies it verbatim, so `help()`, `__doc__` and an
   editor's hover document both layers; the sub-cells a body builds are
-  **parameters** — a keyword-only, default-less spec (a name or a callable)
+  **parameters** — a keyword-only, normally default-less spec (a name or a callable)
   resolved with `gf.get_cell(part)(…)`, passed by the wrapper (its own parameter
   of that name, a literal name for late binding, or the SDK callable for
   a fixed implementation), so a body's child is a factory reference
@@ -202,6 +202,17 @@ sweep reports.
 - `spiral_racetrack_fixed_length` starts its length search at the shortest
   sampled inner S-bend that meets the S-bend profile's `radius_min`. The
   length probes and the final spiral use that profile and validate the bends.
+- For the built-in all-angle Euler and TOPIC bends, `coupler_bend`
+  offsets the inner quarter turn by the gap plus half of each core width.
+  It clips at half the coverage angle measured along the tangent, then
+  attaches `bend_output` at the bus's exact exit. Both guides need one
+  centred, unsimplified core on its own layer, a positive gap and coverage
+  in (0, 180] degrees. The gap check compares corresponding vertices and
+  the clipped end against the inner edge on the database grid. A closed
+  gap or a deviation over two grid units raises an error.
+  The circular construction keeps its concentric arcs. The component
+  function defaults the new bus factory to its name so existing direct
+  calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
