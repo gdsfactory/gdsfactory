@@ -1,6 +1,9 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions.spirals.spiral_double import (
+    _spiral_double_arm as _spiral_double_arm_impl,
+)
 
 __all__ = ["spiral_double"]
 
@@ -12,16 +15,34 @@ def _spiral_archimedean(
     number_of_loops: float = 3.0,
     npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    straight_length: float | None = None,
 ) -> gf.Component:
-    """Sweep an Archimedean arm, or parallel turns with a given straight run."""
+    """The `spiral_archimedean` centre line, swept."""
     return cf._spiral_archimedean(
         min_bend_radius=min_bend_radius,
         separation=separation,
         number_of_loops=number_of_loops,
         npoints=npoints,
         cross_section=cross_section,
+    )
+
+
+@gf.cell
+def _spiral_double_arm(
+    span: float = 10.0,
+    straight_length: float = 0.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
+    """Sweep one interleaved arm of `spiral_double` around the central bends."""
+    return _spiral_double_arm_impl(
+        span=span,
         straight_length=straight_length,
+        separation=separation,
+        number_of_loops=number_of_loops,
+        npoints=npoints,
+        cross_section=cross_section,
     )
 
 
@@ -47,8 +68,7 @@ def spiral_double(
     Notes:
         Two interleaved spirals joined by two 180-degree bends. Each
         semicircular turn starts with enough straight waveguide to clear
-        the middle bends. Its pitch includes two extra grid units for
-        rounding. The result is flat.
+        the middle bends. The result is flat.
     """
     return cf.spiral_double(
         min_bend_radius=min_bend_radius,
@@ -57,5 +77,5 @@ def spiral_double(
         npoints=npoints,
         cross_section=cross_section,
         bend=bend,
-        _spiral_archimedean="_spiral_archimedean",
+        _spiral_double_arm=_spiral_double_arm,
     )

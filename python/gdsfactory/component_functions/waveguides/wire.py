@@ -24,7 +24,7 @@ def wire_corner(
     port_types: Sequence[str] = ("electrical", "electrical"),
     radius: float | None = None,
 ) -> gf.Component:
-    """Returns 45 degrees electrical corner wire.
+    """Return a square 90-degree electrical corner.
 
     Args:
         cross_section: spec.
@@ -35,6 +35,9 @@ def wire_corner(
 
     Notes:
         A square metal corner: in from the west (`e1`), out to the north (`e2`).
+        For a multiband profile the square and both ports use only the first
+        designated core. Use `wire_corner_sections` to turn all bands of a
+        symmetric profile. Its footprint and port positions can differ.
         `radius` is accepted and ignored, as gdsfactory9's.
     """
     cross_section = resolve_profile(cross_section, width=width, default="metal_routing")
@@ -42,6 +45,17 @@ def wire_corner(
     a = width / 2
     c = gf.Component("wire_corner")
     c.add_rectangle(layer, -a, -a, a, a)
+    if len(cross_section.bands()) > 1:
+        # The square is centred on the origin regardless of the core's
+        # original offset. Only that band's simplification rule still applies.
+        primary = cross_section.core_bands[0]
+        cross_section = gf.CrossSection(
+            "rect",
+            [(layer, -a, a)],
+            domain=cross_section.domain,
+            radius_min=cross_section.radius_min,
+            simplify=[(0, tol) for i, tol in cross_section.simplify if i == primary],
+        )
     c.add_port(port_names[0], -a, 0, 180, cross_section, port_type=port_types[0])
     c.add_port(port_names[1], 0, a, 90, cross_section, port_type=port_types[1])
     # gdsfactory records the corner's path length and its y extent, both the

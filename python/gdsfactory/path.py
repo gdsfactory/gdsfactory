@@ -1699,13 +1699,14 @@ def transition_adiabatic(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The points of an optimal adiabatic transition, as gdsfactory9's.
 
-    Re-modeled: a forward Euler solve of `dW/dx = alpha*wavelength/(neff(w)*w)`
-    (gdsfactory9 uses `scipy.integrate.odeint`, which gdsfactory10 does not depend on).
+    Integrates `dx/dW = neff(W)*W/(alpha*wavelength)` between the requested
+    widths, then samples the full length including both endpoints. Raises
+    `ValueError` if the required length exceeds `max_length`.
 
     Args:
         w1: start width in um.
         w2: end width in um.
-        neff_w: a callable that returns the effective index as a function of width. By default, use a compact model of neff(y) for fundamental 1550 nm TE mode of 220nm-thick core with 3.45 index, fully clad with 1.44 index. Many coefficients are needed to capture the behaviour.
+        neff_w: effective index as a function of a scalar width.
         wavelength: wavelength, in same units as widths.
         alpha: parameter that scales the rate of width change - closer to 0 means longer and more adiabatic; - 1 is the intuitive limit beyond which higher order modes are excited; - [2] reports good performance up to 1.4 for fundamental TE in SOI (for multiple core thicknesses).
         max_length: maximum length in um.
@@ -1722,22 +1723,20 @@ def transition_adiabatic(
         (len(x), round(float(x[-1]), 2))
         ```
     """
-    if w2 < w1:
-        wmin, order = w2, -1
-    else:
-        wmin, order = w1, 1
-    wmax = w1 if order == -1 else w2
+    from gdsfactory.component_functions import _geometry
 
-    x = np.linspace(0, max_length, num_points_ODE)
-    step = x[1] - x[0] if len(x) > 1 else 0.0
-    w = wmin
-    widths = [w]
-    for _ in range(1, len(x)):
-        w = w + step * alpha * wavelength / (neff_w(w) * w)
-        widths.append(w)
-    widths = np.asarray(widths)
-    keep = widths < wmax
-    return x[keep], widths[keep][::order]
+    # Use one interval per sample for scalar callbacks. The taper cell can
+    # afford a finer grid because its model evaluates the array at once.
+    return _geometry.transition_adiabatic(
+        w1,
+        w2,
+        np.vectorize(neff_w, otypes=[float]),
+        wavelength,
+        alpha,
+        max_length,
+        num_points_ODE,
+        substeps=1,
+    )
 
 
 @mirrors("gdsfactory.path.transition_asymmetric")

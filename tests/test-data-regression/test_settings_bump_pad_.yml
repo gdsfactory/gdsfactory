@@ -1,6 +1,6 @@
 info:
   size: 36.244
-name: bump_pad_S36p244_LMTOP_PW10_PLM2_AVTrue_PTpad
+name: bump_pad_S36p244_LMTOP__bee3b52a
 settings:
   add_via: true
   layer: MTOP

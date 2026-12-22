@@ -1,5 +1,5 @@
 info: {}
-name: mzi_lattice_CL10_20_CG0p2_0p3_DL10_Mmzi_coupler_Scoupler
+name: mzi_lattice_CL10_20_CG0_732cd54c
 settings:
   coupler_gaps:
   - 0.2

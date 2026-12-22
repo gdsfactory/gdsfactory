@@ -2,7 +2,7 @@ info:
   length: 16.257
   min_bend_radius: 8.625
   radius: 10
-name: bend_topic_R0_A90_P0p1_N100_CSstrip_L_W0_AMRVFalse
+name: bend_topic_R0_A90_P0p1__650675f6
 settings:
   allow_min_radius_violation: false
   angle: 90

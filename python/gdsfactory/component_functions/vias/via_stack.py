@@ -161,6 +161,16 @@ def _fill_stack_via(
     _fill(c, width, height, one)
 
 
+def _check_stack_lengths(layers: int, offsets: int, vias: int) -> None:
+    # The via loops zip with the offsets. Omitting the last entry already
+    # draws the same stack as an explicit None above the top plate.
+    if offsets != layers or vias not in (layers - 1, layers):
+        warnings.warn(
+            f"Got {layers} layers, {offsets} layer_offsets, {vias} vias",
+            stacklevel=4,
+        )
+
+
 def _stack(
     name: str,
     size_x: float,
@@ -186,11 +196,7 @@ def _stack(
     # gdsfactory normalises a falsy `layer_offsets` (None, `[]`, `()`) to one
     # zero per layer, so an empty sequence still draws every layer.
     layer_offsets = list(layer_offsets) if layer_offsets else [0.0] * len(layers)
-    if len({len(layers), len(layer_offsets), len(vias)}) > 1:
-        warnings.warn(
-            f"Got {len(layers)} layers, {len(layer_offsets)} layer_offsets, {len(vias)} vias",
-            stacklevel=3,
-        )
+    _check_stack_lengths(len(layers), len(layer_offsets), len(vias))
     for via_name, offset in zip(vias, layer_offsets):
         if via_name is None:
             continue
@@ -668,11 +674,7 @@ def via_stack_corner45(
     layer_offsets = (
         list(layer_offsets) if layer_offsets is not None else [0.0] * len(layers)
     )
-    if len({len(layers), len(layer_offsets), len(vias)}) > 1:
-        warnings.warn(
-            f"Got {len(layers)} layers, {len(layer_offsets)} layer_offsets, {len(vias)} vias",
-            stacklevel=3,
-        )
+    _check_stack_lengths(len(layers), len(layer_offsets), len(vias))
     if layers:
         layer_port = layer_port or layers[-1]
     c = gf.Component("via_stack_corner45")

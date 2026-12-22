@@ -97,25 +97,34 @@ def _spiral_archimedean(
     number_of_loops: float = 3.0,
     npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    straight_length: float | None = None,
 ) -> gf.Component:
-    """Sweep an Archimedean arm, or parallel turns with a given straight run."""
+    """The `spiral_archimedean` centre line, swept."""
     cross_section = gf.get_cross_section(cross_section)
-    c = gf.Component("_spiral_archimedean")
-    if straight_length is not None:
-        path = _winding(
-            min_bend_radius, straight_length, separation, number_of_loops, npoints
-        )
-        # sweep walks the points in Python. Convert the array once instead
-        # of unpacking NumPy scalars in every offset calculation.
-        geometry.sweep(c, path.tolist(), cross_section, 0, -360 * number_of_loops)
-        return c
     theta = np.linspace(0, number_of_loops * 2 * np.pi, int(npoints))
     radius = separation / np.pi * theta + min_bend_radius
     points = [
         (float(r * np.sin(t)), float(r * np.cos(t))) for r, t in zip(radius, theta)
     ]
+    c = gf.Component("_spiral_archimedean")
     geometry.sweep(c, points, cross_section, 0, 0)
+    return c
+
+
+def _spiral_double_arm(
+    span: float = 10.0,
+    straight_length: float = 0.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
+    """Sweep one interleaved arm of `spiral_double` around the central bends."""
+    cross_section = gf.get_cross_section(cross_section)
+    path = _winding(span, straight_length, separation, number_of_loops, npoints)
+    c = gf.Component("_spiral_double_arm")
+    # sweep walks the points in Python. Convert the array once instead
+    # of unpacking NumPy scalars in every offset calculation.
+    geometry.sweep(c, path.tolist(), cross_section, 0, -360 * number_of_loops)
     return c
 
 
@@ -127,7 +136,7 @@ def spiral_double(
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     bend: gt.ComponentSpecOrComponent = "bend_circular",
     *,
-    _spiral_archimedean: gt.ComponentSpecOrComponent,
+    _spiral_double_arm: gt.ComponentSpecOrComponent = _spiral_double_arm,
 ) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
@@ -142,8 +151,7 @@ def spiral_double(
     Notes:
         Two interleaved spirals joined by two 180-degree bends. Each
         semicircular turn starts with enough straight waveguide to clear
-        the middle bends. Its pitch includes two extra grid units for
-        rounding. The result is flat.
+        the middle bends. The result is flat.
     """
     cross_section = gf.get_cross_section(cross_section)
     if separation <= cross_section.width:
@@ -154,17 +162,20 @@ def spiral_double(
     )
     bend1 = c << bend_component
     bend2 = (c << bend_component).connect("o2", bend1["o1"], mirror=True)
-    # Leave one database unit per facing edge for grid rounding. The arm
-    # depends on just the span and run, so it can be shared between bends.
-    pitch = separation + 2 * bend_component.kcl.dbu
-    span, run = _arm_size(bend_component, cross_section, pitch)
-    spiral = gf.get_cell(_spiral_archimedean)(
-        min_bend_radius=span,
-        separation=pitch,
+    # The arm depends on just the span and run, so it can be shared between bends.
+    span, run = _arm_size(bend_component, cross_section, separation)
+    arm_factory = (
+        gf.get_cell(_spiral_double_arm)
+        if isinstance(_spiral_double_arm, str)
+        else _spiral_double_arm
+    )
+    spiral = arm_factory(
+        span=span,
+        straight_length=run,
+        separation=separation,
         number_of_loops=number_of_loops,
         npoints=npoints,
         cross_section=cross_section,
-        straight_length=run,
     )
     spiral1 = c << spiral
     spiral2 = (c << spiral).mirror()

@@ -49,7 +49,8 @@ def dash(
         width_end: width at the tips.
         length: total length of the straight body section.
         taper_length: length of each tapered transition.
-        tip_length: length of each rounded tip beyond the taper.
+        tip_length: length of each rounded tip beyond the taper, capped where a
+            longer control handle would make the tip Bezier cross itself.
         n_bezier_points: points per Bezier curve segment.
         layer: layer spec.
 
@@ -59,7 +60,13 @@ def dash(
     """
     W, Wend, L, Ltap, Lt = width, width_end, length, taper_length, tip_length
     alpha = np.pi / 2 - np.arctan((W - Wend) / (2 * Ltap))
-    pxup, pyup = Lt * np.cos(alpha), Lt * np.sin(alpha)
+    # The tip control points extend along the taper's tangent lines. Past
+    # Wend / cos(alpha) the cubic's x coordinate turns back and the tip crosses
+    # itself; at the limit its apex is a stationary cusp that collapses on the
+    # 1 nm grid, so stop 5% short of it.
+    cos_alpha, sin_alpha = float(np.cos(alpha)), float(np.sin(alpha))
+    handle = min(Lt, 0.95 * Wend / max(abs(cos_alpha), np.finfo(float).eps))
+    pxup, pyup = handle * cos_alpha, handle * sin_alpha
     curves = [
         ([-W / 2, -W / 2, -W / 2, -Wend / 2], [L / 3, L / 2, L / 2, L / 2 + Ltap]),
         (

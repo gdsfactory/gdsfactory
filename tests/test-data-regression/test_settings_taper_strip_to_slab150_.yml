@@ -1,5 +1,5 @@
 info: {}
-name: taper_strip_to_slab150_L10_W0p5_W0p5_WS0p15_WS6_LWWG_CSstrip
+name: taper_strip_to_slab150__de16e4f6
 settings:
   cross_section: strip
   layer_wg: WG

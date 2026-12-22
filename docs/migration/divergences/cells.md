@@ -39,17 +39,19 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `cutback_component` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_component_mirror` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_splitter` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
+| `dash` | Model | gds, parity | gdsfactory9's tip Bezier control points cross the tip axis and self-intersect; gdsfactory10 caps the handles so the tip arch stays simple |
 | `delay_snake` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `delay_snake2` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `mzi_pads_center` | Model | parity | gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router |
 | `ring_double_pn` | Model | gds, parity | gdsfactory9 builds the ring off-grid and gdsfactory10 snaps it to the database grid, so the ring, its vias and its undoped slab round independently |
 | `ring_single_pn` | Model | gds, parity | gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact ([more](ring-single-pn.md)) |
-| `spiral_double` | Model | gds, parity | gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing, moving each default port out by 12 nm for grid rounding. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends. |
+| `spiral_double` | Model | gds, parity | gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing while preserving the default port pitch. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends. |
 | `spiral_racetrack_fixed_length` | Model | gds, parity | gdsfactory10 accounts for the extra 90-degree bend and output route in the target length and caps straight_length so the output route never collides; gdsfactory9 omits the extra 90-degree bend (+47 um) and can collide |
 | `splitter_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `staircase` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `straight_heater_doped_strip` | Model | gds, parity | gdsfactory9 pairs transition sections by name, gdsfactory10's cross-sections keep bands only and pair by layer, so gdsfactory10 draws the doped heater bands across the taper where gdsfactory9 drops them |
 | `switch_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
+| `taper_adiabatic` | Model | gds, parity | The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port. |
 | `text_freetype` | Model | gds, parity | licensing: the default font is a public-domain OCR-A, not gdsfactory9's proprietary Monotype OCR-A, so the glyphs differ |
 | `wire_corner45` | Model | gds, parity | The acute tips are squared off and e1/e2 sit at the metal ends (gdsfactory #4954); v9.51 draws a parallelogram whose tips reach sqrt(2)*width past its ports |
 | `add_fiber_array_optical_south_electrical_north` | Netlist | netlist, parity | gdsfactory9 get_netlist errors; its route_bundle also collides and marks error paths, which gdsfactory10's router does not |
@@ -66,4 +68,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-49 cells: 11 rounding, 1 labels, 24 model, 9 netlist, 4 uncomparable.
+51 cells: 11 rounding, 1 labels, 26 model, 9 netlist, 4 uncomparable.

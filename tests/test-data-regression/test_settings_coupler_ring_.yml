@@ -1,5 +1,5 @@
 info: {}
-name: coupler_ring_G0p2_R10_LX4_LE0_CSstrip_CSBNone_Bbend_euler_Sstraight
+name: coupler_ring_G0p2_R10_L_9fc35ab3
 settings:
   bend: bend_euler
   cross_section: strip

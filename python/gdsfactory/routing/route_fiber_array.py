@@ -127,7 +127,6 @@ def _route(
     ports1: list[gf.Port],
     ports2: list[gf.Port],
     *,
-    match_fibers: bool,
     cross_section: gf.cross_section.CrossSectionSpec,
     bend: gt.ComponentSpecOrComponent,
     straight: gt.ComponentSpecOrComponent,
@@ -139,8 +138,8 @@ def _route(
     sort_ports: bool = False,
     auto_taper: bool = False,
     **bundle: Unpack[_BundleOptions],
-) -> list[int] | None:
-    """Route the bundle, returning the grating index per source for fiber arrays.
+) -> list[int]:
+    """Route the bundle, returning the grating or pad index per source.
 
     `auto_taper` tapers a port whose width differs from the route's to the
     route's profile first, as gdsfactory9's `route_bundle(auto_taper=True)` does. `bundle` is the rest of gdsfactory9's `**kwargs` for
@@ -176,9 +175,6 @@ def _route(
         sort_ports=sort_ports,
         **bundle,
     )
-    if not match_fibers:
-        return None
-
     # A sorted bundle may permute both banks. The route retains the exact
     # ports it reached, in either direction. Match the post-taper objects:
     # taper outputs can all have the same name and sit away from the device.
@@ -267,9 +263,9 @@ def route_fiber_array(
     """Place a fiber array under `component_to_route` and route to it.
 
     Returns `component` with the grating couplers placed, the routes drawn and the
-    fiber-side ports added. Optical ports follow the selected device order
-    after exclusions, even when the bundle connects them to the gratings in
-    a different order.
+    fiber-side ports added. Each grating or pad takes the name of the device
+    port it connects to. Ports follow the selected device order after
+    exclusions, even when the bundle reorders the connections.
 
     Args:
         component: top level component.
@@ -527,7 +523,6 @@ def route_fiber_array(
         component,
         to_route,
         gc_ports,
-        match_fibers=port_type != "electrical",
         cross_section=xs,
         bend=bend,
         straight=straight,
@@ -554,16 +549,11 @@ def route_fiber_array(
                 f"{gc_port_name_fiber!r} not in {grating_coupler_port_names}"
             )
 
-    if fiber_indices is not None:
-        # Keep the selected device order. Only the ports left after exclusions
-        # took part in the bundle, and each has a grating at its other end.
-        port_names = [port.name for port in to_route]
-        io_gratings = [io_gratings[i] for i in fiber_indices]
-    fiber_ports = [gc.ports[gc_port_name_fiber] for gc in io_gratings]
+    fiber_ports = [io_gratings[i].ports[gc_port_name_fiber] for i in fiber_indices]
 
     component.clear_ports()
-    for component_port, port in zip(port_names, fiber_ports):
-        component.add_port(component_port, port=port)
+    for source, port in zip(to_route, fiber_ports, strict=True):
+        component.add_port(source.name, port=port)
     component.add_ports(ports_not_terminated)
 
     if with_loopback:

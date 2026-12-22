@@ -113,6 +113,11 @@ checks = ["gds", "parity"]
 reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
 page = "instance-labels"
 
+[cells.dash]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9's tip Bezier control points cross the tip axis and self-intersect; gdsfactory10 caps the handles so the tip arch stays simple"
+
 [cells.delay_snake]
 kind = "model"
 checks = ["gds", "netlist", "parity"]
@@ -214,7 +219,7 @@ page = "ring-single-pn"
 [cells.spiral_double]
 kind = "model"
 checks = ["gds", "parity"]
-reason = "gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing, moving each default port out by 12 nm for grid rounding. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends."
+reason = "gdsfactory10 offsets parallel half-turns around the centre bends to keep the requested core spacing while preserving the default port pitch. The radial pitch in gdsfactory9 leaves as little as 1.477 um of the requested 1.5 um gap even for circular bends."
 
 [cells.spiral_inductor]
 kind = "rounding"
@@ -253,6 +258,11 @@ kind = "model"
 checks = ["gds", "parity"]
 reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
 page = "instance-labels"
+
+[cells.taper_adiabatic]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port."
 
 [cells.taper_meander_arc]
 kind = "rounding"

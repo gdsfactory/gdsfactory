@@ -1,8 +1,7 @@
 """gdsfactory10's mirror of gdsfactory9's ``labels/write_test_manifest.py``.
 
-gdsfactory9 walks the KLayout instances and reads each child cell's `info` and
-ports. gdsfactory10 reads the Rust `kfnetlist` instances (name, component, settings)
-and the parent's references, so `info`/`ports` columns are empty.
+gdsfactory10 takes the instance list and settings from the Rust `kfnetlist`
+and the positions and ports from the parent's placed references.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ if TYPE_CHECKING:
     from pathlib import Path
     from typing import Iterable, Sequence
 
-    from gdsfactory._gdsf import Component
+    from gdsfactory._gdsf import Component, Instance
 
 
 import csv
@@ -22,6 +21,26 @@ import json
 from gdsfactory._migration import mirrors
 
 __all__ = ["write_test_manifest"]
+
+
+def _placed_ports(reference: Instance) -> dict[str, dict[str, object]]:
+    """Serialize in the parent frame, keeping every array element."""
+    from gdsfactory.port import to_dict
+
+    ports = reference.ports
+    columns, rows, _, _ = reference.array
+    if columns <= 1 and rows <= 1:
+        return {p.name: to_dict(p) for p in ports}
+
+    # Iteration repeats each child's port names. Use the same one-based
+    # row and column suffix as an array terminal in the circuit.
+    result = {}
+    for name in dict.fromkeys(p.name for p in ports):
+        for column in range(columns):
+            for row in range(rows):
+                key = f"{name}_{row + 1}_{column + 1}"
+                result[key] = {**to_dict(ports[name, column, row]), "name": key}
+    return result
 
 
 @mirrors("gdsfactory.labels.write_test_manifest.write_test_manifest")
@@ -42,16 +61,20 @@ def write_test_manifest(
 ) -> None:
     """Write a CSV test manifest for a component, as gdsfactory9's.
 
-    Re-modeled: the rows come from the Rust `kfnetlist` (so `info`/`ports` are
-    empty and there is no `doe` filter), with the instance `x`/`y` from the
-    parent's references.
+    Each row corresponds to a `kfnetlist` instance. The bounding box centre
+    (`x`, `y`), port centres and widths are in microns in the parent layout.
+    The `ports` column is a JSON object keyed by port name. Arrays use
+    `name_row_column` with one-based indices. An instance without a placed
+    reference has blank coordinates and an empty port map.
+
+    The `info` column remains an empty JSON object. Rows are unfiltered.
 
     Args:
         component: the component to write the test manifest for.
         csvpath: the path to the CSV file to write.
-        search_strings: the search_strings of the cells to include in the test manifest. If None, all cells one level below top cell are included.
-        parameters: the parameters to include in the test manifest as columns.
-        warn_if_missing: if True, warn if a parameter is missing from a cell's info dictionary.
+        search_strings: accepted for compatibility. Does not filter the instance rows.
+        parameters: settings to include as additional columns.
+        warn_if_missing: if True, report missing settings.
 
     Returns:
         None.
@@ -94,7 +117,9 @@ def write_test_manifest(
                     x,
                     y,
                     "{}",
-                    "{}",
+                    json.dumps(
+                        _placed_ports(reference) if reference is not None else {}
+                    ),
                     json.dumps(settings),
                 ]
                 + values

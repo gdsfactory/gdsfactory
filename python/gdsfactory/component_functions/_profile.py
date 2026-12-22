@@ -56,9 +56,10 @@ def resolve_profile(
     base = gf.get_cross_section(default)
     if layer is None and width is None:
         return base
-    if base.layer is None:
-        raise ValueError("the default cross-section has no core band")
-    return gf.rect(
-        layer if layer is not None else base.layer,
-        width if width is not None else base.width,
-    )
+    if layer is not None:
+        if base.layer is None:
+            raise ValueError("the default cross-section has no core band")
+        return gf.rect(layer, width if width is not None else base.width)
+    from gdsfactory.cross_section import with_width
+
+    return with_width(base, width)
