@@ -104,6 +104,82 @@ def asymmetric_profile() -> gf.CrossSection:
     )
 
 
+@pytest.mark.parametrize("mirror", [False, True])
+def test_straight_from_magnified_port_meets_every_band(mirror: bool) -> None:
+    from shapely.geometry import Polygon, box
+
+    xs = asymmetric_profile()
+    child = gf.c.straight(length=10, cross_section=xs)
+    c = gf.Component()
+    ref = c.add_ref(child, mag=2, reflection=mirror)
+    p = ref["o2"]
+    assert p.center == (20, 0)
+    assert p.mirror == mirror
+    assert p.width == pytest.approx(1.2)
+    assert p.cross_section.bands() == [((2, 1), 2, 4), ((7, 0), -0.6, 0.6)]
+    assert p.cross_section.core_bands == [1]
+    assert p.cross_section.radius_min == xs.radius_min
+    assert p.cross_section.simplify == xs.simplify
+    assert p.cross_section.domain == xs.domain
+    assert p.cross_section_origin is None
+    assert child.ports["o2"].cross_section == xs
+    assert child.ports["o2"].cross_section_origin
+
+    other = c << gf.c.straight(length=7, cross_section=p.cross_section)
+    other.connect("o1", p)
+    polygons = c.get_polygons(merge=True)
+    (core,) = polygons[(7, 0)]
+    (side,) = polygons[(2, 1)]
+    assert Polygon(core).equals(box(0, -0.6, 27, 0.6))
+    lo, hi = (2, 4) if mirror else (-4, -2)
+    assert Polygon(side).equals(box(0, lo, 27, hi))
+
+
+def test_magnified_array_element_matches_the_expanded_ports() -> None:
+    c = gf.Component()
+    ref = c.add_ref(
+        gf.c.straight(length=10, cross_section=asymmetric_profile()),
+        mag=2,
+        angle=90,
+        reflection=True,
+        columns=3,
+        rows=2,
+        column_pitch=20,
+        row_pitch=30,
+    )
+    p = ref.ports["o2", 2, 1]
+    assert p.center == (60, 100)
+    assert p.orientation == 90
+    assert p.mirror
+    assert p.cross_section.bands() == [((2, 1), 2, 4), ((7, 0), -0.6, 0.6)]
+    assert len(ref.ports) == 12
+    assert all(q.cross_section == p.cross_section for q in ref.ports)
+
+
+def test_magnification_rounds_each_signed_edge_once() -> None:
+    xs = gf.CrossSection("offset", [((7, 0), -0.251, 0.25)], domain="optical")
+    c = gf.Component()
+    child = gf.c.straight(length=10, cross_section=xs)
+    p = c.add_ref(child, mag=1.5)["o2"]
+    assert p.cross_section.bands() == [((7, 0), -0.377, 0.375)]
+    assert p.width == pytest.approx(0.752)
+
+
+def test_unit_magnification_keeps_the_profile_origin() -> None:
+    child = gf.c.straight(length=10, cross_section=asymmetric_profile())
+    ref = gf.Component().add_ref(child, angle=90, reflection=True)
+    assert ref["o2"].cross_section_origin == child.ports["o2"].cross_section_origin
+    assert ref["o2"].cross_section == child.ports["o2"].cross_section
+
+
+def test_magnified_port_rejects_an_unrepresentable_width() -> None:
+    child = gf.c.straight(length=0.1, width=1)
+    ref = gf.Component().add_ref(child, mag=4_000_000)
+    with pytest.raises(ValueError, match="scaled profile"):
+        _ = ref.ports
+    assert child.ports["o2"].width == 1
+
+
 @pytest.mark.parametrize("suffix", ["gds", "oas"])
 @pytest.mark.parametrize("mirror", [False, True])
 def test_complete_port_interface_survives_transform_edit(

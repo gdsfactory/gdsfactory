@@ -487,6 +487,12 @@ converts microns to database units and back, and holds no geometry logic:
   way, takes that port's links under its new name, as gdsfactory links ports
   by where they are. A port reusing a cleared name elsewhere has no link.
 
+  `ref.ports` and indexed array ports expose the magnified aperture.
+  A straight built from `ref["o2"].cross_section` therefore uses the placed
+  widths and offsets. The child retains its own profile. A changed aperture
+  has no `cross_section_origin`. An invalid magnification or a scaled band
+  outside the grid's representable range raises `ValueError` on port access.
+
   `add_ref` decides from the kind of transform (issue #29):
   a Manhattan reference (a multiple of 90 degrees, integer magnification)
   has its origin snapped to the grid, and a reference rotated by any other
