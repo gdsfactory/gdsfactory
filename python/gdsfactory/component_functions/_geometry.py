@@ -496,58 +496,55 @@ def sweep(
     use_array = len(points) >= _VECTORIZE_MIN_POINTS and not any(
         tolerances.get(index) for index in range(len(bands))
     )
+    curve_xy: np.ndarray | None = None
+    curve: list[tuple[float, float]] = []
     if use_array:
         curve_xy = _distinct_or_points(np.asarray(points, dtype=float))
         if curve_xy is None:
             curve = _distinct(points)
-            curve_xy = (
-                np.asarray(curve, dtype=float)
-                if len(curve) >= _VECTORIZE_MIN_POINTS
-                else None
-            )
-        else:
-            curve = None
+            if len(curve) >= _VECTORIZE_MIN_POINTS:
+                curve_xy = np.asarray(curve, dtype=float)
     else:
         curve = _distinct(points)
-        curve_xy = None
-    curve_len = len(curve_xy) if curve_xy is not None else len(curve)
+
+    if curve_xy is not None:
+        curve_len = len(curve_xy)
+        xy = curve_xy
+        cos_mid_arr, sin_mid_arr, sin_half_arr = _offset_axes_array(xy)
+
+        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
+            return _offset_array(
+                xy,
+                cos_mid_arr,
+                sin_mid_arr,
+                sin_half_arr,
+                offset,
+                start_angle,
+                end_angle,
+            )
+    else:
+        curve_len = len(curve)
+        cos_mid_seq, sin_mid_seq, sin_half_seq = _offset_axes(curve)
+
+        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
+            return _offset(
+                curve,
+                cos_mid_seq,
+                sin_mid_seq,
+                sin_half_seq,
+                offset,
+                start_angle,
+                end_angle,
+            )
+
     if curve_len < 2:
         bands = []
-    if curve_xy is not None:
-        axes = _offset_axes_array(curve_xy)
-    else:
-        axes = _offset_axes(curve)
-    cos_mid, sin_mid, sin_half = axes
     for index, (layer, low, high) in enumerate(bands):
         if high <= low:
             continue
         tolerance = tolerances.get(index)
-        if curve_xy is not None:
-            right = _offset_array(
-                curve_xy,
-                cos_mid,
-                sin_mid,
-                sin_half,
-                high,
-                start_angle,
-                end_angle,
-            )
-            left = _offset_array(
-                curve_xy,
-                cos_mid,
-                sin_mid,
-                sin_half,
-                low,
-                start_angle,
-                end_angle,
-            )
-        else:
-            right = _offset(
-                curve, cos_mid, sin_mid, sin_half, high, start_angle, end_angle
-            )
-            left = _offset(
-                curve, cos_mid, sin_mid, sin_half, low, start_angle, end_angle
-            )
+        right = offset_curve(high)
+        left = offset_curve(low)
         if tolerance:
             right = gf.simplify(right, tolerance)
             left = gf.simplify(left, tolerance)
@@ -581,26 +578,7 @@ def sweep(
         )
     for index, (first, last) in ((extra_ports or {}) if curve_len >= 2 else {}).items():
         layer, low, high = bands[index]
-        if curve_xy is not None:
-            band = _offset_array(
-                curve_xy,
-                cos_mid,
-                sin_mid,
-                sin_half,
-                (low + high) / 2,
-                start_angle,
-                end_angle,
-            )
-        else:
-            band = _offset(
-                curve,
-                cos_mid,
-                sin_mid,
-                sin_half,
-                (low + high) / 2,
-                start_angle,
-                end_angle,
-            )
+        band = offset_curve((low + high) / 2)
         start, finish = band[0], band[-1]
         profile = band_aperture(layer, low, high)
         component.add_port(first, *start, port_orientation(start_angle + 180), profile)

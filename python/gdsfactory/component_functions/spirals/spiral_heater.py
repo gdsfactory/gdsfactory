@@ -48,6 +48,8 @@ def spiral_racetrack(
         bend at the second output so it faces down.
     """
     cross_section = gf.get_cross_section(cross_section)
+    if min_radius is None:
+        min_radius = cross_section.radius_min
     c = gf.Component("spiral_racetrack")
     _bend_s = gf.get_component(
         bend_s,
