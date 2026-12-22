@@ -164,8 +164,11 @@ cc = gf.routing.add_pads_bot(component=c, port_names=("l_e4", "r_e4"), fanout_le
 cc.plot()
 ```
 
+The top row keeps the device in the same orientation. Choose the two
+north-facing contacts so the wires leave towards the pads.
+
 ```gdsf
-cc = gf.routing.add_pads_top(component=c, port_names=("l_e4", "r_e4"), fanout_length=80)
+cc = gf.routing.add_pads_top(component=c, port_names=("l_e2", "r_e2"), fanout_length=80)
 cc.plot()
 ```
 
@@ -174,7 +177,7 @@ at all.
 
 ```gdsf
 c = gf.components.nxn(
-    xsize=600, ysize=200, north=0, south=3, wg_width=10, layer="M3", port_type="electrical"
+    xsize=600, ysize=200, west=0, east=0, north=3, wg_width=10, layer="M3", port_type="electrical"
 )
 cc = gf.routing.add_pads_top(component=c, fanout_length=100)
 cc.plot()

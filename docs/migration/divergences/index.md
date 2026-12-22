@@ -29,6 +29,7 @@ or a failing case in the randomized parity sweep.
 | [Netlists keep gdsfactory10's names and exact floats](netlist-defaults.md) | `get_netlist` defaults to store instance names, fully qualified factory names and noise-only float cleanup; gdsfactory9 renames, uses leaves and rounds to 3 digits |
 | [Netlist nets come from recorded connections, not coincident ports](recorded-nets.md) | `get_netlist` lists only `connect`ed or routed pairs (`route_quad` included); gdsfactory9 also matches coincident ports |
 | [show streams GDS to KLayout, not OASIS](show-format.md) | `show`/`klayout_sync` default to `file_format="gds"`; gdsfactory9's default is `"oas"` |
+| [`add_pads_top` keeps the device upright](add-pads-top.md) | `add_pads_top` preserves the device's orientation instead of flipping it; select north-facing contacts (south-facing ports warn) |
 
 ## Per-cell divergences
 

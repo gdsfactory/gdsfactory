@@ -187,7 +187,60 @@ def add_pads_bot(
     Returns:
         Resulting component.
     """
+    return _pad_row(
+        top=False,
+        component=component,
+        select_ports=select_ports,
+        port_names=port_names,
+        cross_section=cross_section,
+        pad_port_name=pad_port_name,
+        pad=pad,
+        bend=bend,
+        straight_separation=straight_separation,
+        pitch=pad_pitch,
+        port_type=port_type,
+        fanout_length=fanout_length,
+        route_width=route_width,
+        bboxes=bboxes,
+        avoid_component_bbox=avoid_component_bbox,
+        auto_taper=auto_taper,
+        straight=straight,
+        max_y0_optical=max_y0_optical,
+        with_loopback_inside=with_loopback_inside,
+        straight_to_grating_spacing=straight_to_grating_spacing,
+        nb_optical_ports_lines=nb_optical_ports_lines,
+        force_manhattan=force_manhattan,
+        excluded_ports=excluded_ports,
+        grating_indices=grating_indices,
+        gc_rotation=gc_rotation,
+        x_grating_offset=x_grating_offset,
+        radius=radius,
+        radius_loopback=radius_loopback,
+        start_straight_length=start_straight_length,
+        end_straight_length=end_straight_length,
+        waypoints=waypoints,
+        steps=steps,
+        start_angles=start_angles,
+        end_angles=end_angles,
+        layer_label=layer_label,
+        show_waypoints=show_waypoints,
+        layer_marker=layer_marker,
+    )
+
+
+def _pad_row(
+    *,
+    top: bool,
+    component: ComponentSpec,
+    select_ports: SelectPorts | None,
+    port_names: Strs | None,
+    pad: ComponentSpec,
+    pad_port_name: str,
+    **route_options: object,
+) -> Component:
+    """Route in the bottom row's frame, keeping selection in the device frame."""
     from gdsfactory import Component
+    from gdsfactory._migration import GdsfDivergenceWarning
     from gdsfactory._resolve import get_component
     from gdsfactory.port import select_ports_electrical
     from gdsfactory.routing.route_fiber_array import route_fiber_array
@@ -196,8 +249,27 @@ def add_pads_bot(
     component_new = Component()
     component = get_component(component)
     reference = component_new << component
-    ports = [reference[port_name] for port_name in port_names] if port_names else None
-    ports_list = ports or select_ports(list(reference.ports))
+    if port_names is None:
+        port_names = [p.name for p in select_ports(list(reference.ports))]
+    if top:
+        south_facing = [
+            name
+            for name in port_names
+            if name in reference.ports
+            and round(reference.ports[name].orientation) % 360 == 270
+        ]
+        if south_facing:
+            import warnings
+
+            warnings.warn(
+                "add_pads_top keeps the device upright (unlike gdsfactory9); "
+                f"selected south-facing port(s) {south_facing!r} face away from the top pads. "
+                "Select north-facing ports for a direct fanout.",
+                GdsfDivergenceWarning,
+                stacklevel=3,
+            )
+        # The final reflection moves the pads north and restores the device.
+        reference.mirror_y()
     pad_component = get_component(pad)
 
     gc_port_name = pad_port_name
@@ -229,7 +301,7 @@ def add_pads_bot(
                 f"port.orientation={pad_orientation} for port {pad_port_name!r} needs to be 180 degrees."
             )
 
-    if not ports_list:
+    if not port_names:
         raise ValueError(
             f"select_ports or port_names did not match any ports in {list(component.ports)}"
         )
@@ -239,41 +311,10 @@ def add_pads_bot(
         reference,
         grating_coupler=pad,
         gc_port_name=gc_port_name,
-        cross_section=cross_section,
-        select_ports=select_ports,
         with_loopback=False,
-        bend=bend,
-        straight_separation=straight_separation,
         port_names=port_names,
-        pitch=pad_pitch,
-        port_type=port_type,
         gc_port_name_fiber=gc_port_name_fiber,
-        fanout_length=fanout_length,
-        route_width=route_width,
-        bboxes=bboxes,
-        avoid_component_bbox=avoid_component_bbox,
-        auto_taper=auto_taper,
-        straight=straight,
-        max_y0_optical=max_y0_optical,
-        with_loopback_inside=with_loopback_inside,
-        straight_to_grating_spacing=straight_to_grating_spacing,
-        nb_optical_ports_lines=nb_optical_ports_lines,
-        force_manhattan=force_manhattan,
-        excluded_ports=excluded_ports,
-        grating_indices=grating_indices,
-        gc_rotation=gc_rotation,
-        x_grating_offset=x_grating_offset,
-        radius=radius,
-        radius_loopback=radius_loopback,
-        start_straight_length=start_straight_length,
-        end_straight_length=end_straight_length,
-        waypoints=waypoints,
-        steps=steps,
-        start_angles=start_angles,
-        end_angles=end_angles,
-        layer_label=layer_label,
-        show_waypoints=show_waypoints,
-        layer_marker=layer_marker,
+        **route_options,
     )
     component_new.copy_child_info(component)
     return component_new
@@ -340,7 +381,10 @@ def add_pads_top(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Component:
-    """A component with its ports connected to top pads, as gdsfactory9's.
+    """Connect a device to pads above it, preserving its orientation.
+
+    Select north-facing contacts for a direct fanout. Port selection runs
+    on the original device before routing in the reflected frame.
 
     Args:
         component: component spec to connect to.
@@ -408,7 +452,8 @@ def add_pads_top(
     from ._routed_row import add_pads_first
 
     c = Component()
-    bottom = add_pads_bot(
+    bottom = _pad_row(
+        top=True,
         component=component,
         select_ports=select_ports,
         port_names=port_names,
@@ -417,7 +462,7 @@ def add_pads_top(
         pad=pad,
         bend=bend,
         straight_separation=straight_separation,
-        pad_pitch=pad_pitch,
+        pitch=pad_pitch,
         port_type=port_type,
         fanout_length=fanout_length,
         route_width=route_width,

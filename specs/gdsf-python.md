@@ -2295,7 +2295,11 @@ ports are empty.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
-fiber. They take every `route_fiber_array` argument they
+fiber. `add_pads_top` selects ports on the original device, reflects its
+instance for the south-facing router, then reflects the completed row.
+The pads end up above the device and the device retains its orientation;
+passing south-facing ports emits a `GdsfDivergenceWarning`.
+They take every `route_fiber_array` argument they
 forward explicitly, as gdsfactory forwards its `**kwargs` (`start_angles`,
 `end_angles`, `layer_label`, `show_waypoints` and `layer_marker` included);
 `allow_width_mismatch` stays in their signature for gdsfactory's positional
