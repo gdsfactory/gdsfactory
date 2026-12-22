@@ -199,17 +199,6 @@ def _add_band_ports(
         )
 
 
-def _align_input(bend: gf.Instance) -> None:
-    """Set the input at the origin, facing west, in the coupler's frame."""
-    # A modified Hermite bend starts at (radius, 0) facing south.
-    # Measure the straight run only after aligning the actual entrance.
-    port = bend["o1"]
-    if port.angle != 180:
-        bend.rotate(180 - port.angle)
-    if bend["o1"].center != (0, 0):
-        bend.move(bend["o1"].center, (0, 0))
-
-
 def _coupler90(
     name: str,
     bend: gt.ComponentSpecOrComponent,
@@ -226,11 +215,10 @@ def _coupler90(
     c = gf.Component(name)
     _, width = core(cross_section)
     bend = c << bend
-    _align_input(bend)
     # By default the straight is as long as the bend is wide.
     length_straight = length_straight or bend["o2"].x - bend["o1"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
-    bend.movey(gap + (width + bend["o1"].width) / 2)
+    bend.movey(gap + width)
     c.add_port("o1", port=wg["o1"])
     c.add_port("o4", port=wg["o2"])
     c.add_port("o2", port=bend["o1"])

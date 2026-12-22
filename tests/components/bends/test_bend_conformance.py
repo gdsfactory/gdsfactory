@@ -473,18 +473,31 @@ ALL_ANGLE_USES: list[Callable[[ComponentSpec], Result]] = [
 
 ISSUES = "https://github.com/gdsfactory/gdsfactory/issues"
 # Shared with gdsfactory9: the reason links the issue filed there.
-SPIRAL_DOUBLE = f"spiral_double loses its loop spacing with every bend ({ISSUES}/4983)"
-COUPLER_BEND = (
-    "coupler_bend / ring_double_bend_coupler merge with euler and topic all-angle "
-    f"bends ({ISSUES}/4984)"
+HERMITE_COUPLER = (
+    f"bend_modified_hermite couplers need outer-wall matching ({ISSUES}/4982)"
 )
+SPIRAL_DOUBLE = f"spiral_double loses its loop spacing with every bend ({ISSUES}/4983)"
 
 KNOWN_FAILURES: dict[tuple[str, str], str] = {
     **{(bend, "spiral_double"): SPIRAL_DOUBLE for bend in MANHATTAN_BENDS},
     **{
-        (bend, use): COUPLER_BEND
-        for bend in ("bend_euler_all_angle", "bend_topic_all_angle")
-        for use in ("coupler_bend", "ring_double_bend_coupler", "coupler_ring_bend")
+        ("bend_modified_hermite", use): HERMITE_COUPLER
+        for use in (
+            "coupler90bend",
+            "ring_double",
+            "ring_double_heater",
+            "ring_single_bend_coupler_output",
+            "coupler_ring_bend_output",
+        )
+    },
+    **{
+        ("bend_modified_hermite_all_angle", use): HERMITE_COUPLER
+        for use in (
+            "coupler_bend",
+            "ring_single_bend_coupler",
+            "ring_double_bend_coupler",
+            "coupler_ring_bend",
+        )
     },
 }
 
@@ -656,6 +669,53 @@ def _check(use: Callable[[ComponentSpec], Result], bend: ComponentSpec) -> None:
     if result.length is not None:
         requested, drawn = result.length
         assert drawn == pytest.approx(requested, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "bend",
+    [
+        "bend_euler_all_angle",
+        partial(gf.c.bend_euler_all_angle, p=0.8, angular_step=1.0),
+        "bend_topic_all_angle",
+        partial(gf.c.bend_topic_all_angle, p=0.2, npoints=180),
+    ],
+)
+def test_coupler_bend_follows_inner_guide(bend: ComponentSpec) -> None:
+    """A 165 degree TOPIC coupler used to keep two cores only 47 nm apart."""
+    xi = gf.cross_section.strip(width=0.4)
+    xo = gf.cross_section.strip(width=0.8)
+    c = gf.c.coupler_bend(
+        bend=bend,
+        radius=10,
+        coupling_angle_coverage=165,
+        cross_section_inner=xi,
+        cross_section_outer=xo,
+    )
+    polys = _polygons(c)
+    assert len(polys) == 2
+    assert polys[0].distance(polys[1]) == pytest.approx(0.2, abs=TOLERANCE)
+    # The normal at the 45 degree tangent bisects the quarter turn. Scaling
+    # a full bend can pass the minimum-gap check yet open the gap here.
+    height = 10 + 0.2 + (xi.width + xo.width) / 2
+    normal = shapely.LineString([(0, height), (height, 0)])
+    a, b = (p.intersection(normal) for p in polys)
+    assert a.distance(b) == pytest.approx(0.2, abs=TOLERANCE)
+
+    _, bus, escape = c.insts
+    assert bus["o2"].center == pytest.approx(escape["o1"].center, abs=1e-9)
+    assert bus["o2"].angle == pytest.approx(82.5)
+    assert escape["o1"].angle == pytest.approx(262.5)
+    assert c["o1"].width == c["o3"].width == xo.width
+    assert c["o2"].width == c["o4"].width == xi.width
+    assert len(c.get_netlist()["nets"]) == 1
+
+
+@pytest.mark.parametrize("bend", ["bend_euler_all_angle", "bend_topic_all_angle"])
+def test_ring_single_partial_coverage(bend: str) -> None:
+    c = gf.c.ring_single_bend_coupler(bend_all_angle=bend, coupling_angle_coverage=120)
+    polys = _polygons(c)
+    assert len(polys) == 2
+    assert polys[0].distance(polys[1]) == pytest.approx(0.2, abs=TOLERANCE)
 
 
 def _params(

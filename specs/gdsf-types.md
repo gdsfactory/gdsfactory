@@ -204,7 +204,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
   angle and mirror) and its immutable **physical profile**; it has no
-  width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
+  width/layer/direction and no connectivity field of its own. Its heading is
+  normalized into `[0, 360)` on addition and when metadata is encoded or
+  decoded. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
   `port_type` under `info["port_type"]`.
@@ -968,13 +970,21 @@ them with `gdsii::writer::GdsWriter`:
   `[A-Za-z0-9_]`; `project_prefix=False` or `max_name_length` (which maps the
   dot to `_`) gives one that is. An imported cell
   (`gdsf.builtin.import_cell`) keeps its original name.
+- Without `max_name_length`, every structure name is also reduced to the OASIS
+  n-string set: printable ASCII without spaces. Whitespace, control characters
+  and non-ASCII characters become `_` (an empty name becomes `_`), in kept
+  names and in any project prefix alike, so standard GDSII/OASIS software reads
+  the resulting GDS and OASIS names when it converts between the formats. Other
+  printable punctuation such as `.`, `$`, `@`, `-` and parentheses is kept.
 - An optional `max_name_length` (at least 10) limits **every layout structure**
-  name, plain cells and raw identities included. A minus becomes `m`,
-  other non-ASCII-alphanumeric characters become underscores. Overlong
-  names keep a prefix plus an underscore and eight hex digits of the
-  cleaned name's FNV-1a hash. Collisions are resolved after this pass,
-  using `_i` within the limit in internal-name order. The KLayout metadata
-  structure has a fixed protocol name; `metadata=false` omits it.
+  name, plain cells and raw identities included. It replaces the n-string pass
+  with the stricter set: a minus becomes `m`, other non-ASCII-alphanumeric
+  characters become underscores. Overlong names keep a prefix plus an
+  underscore and eight hex digits of the cleaned name's FNV-1a hash.
+  Collisions are resolved after either pass, using `$<i>` for a kept name
+  without a limit and `_<i>` inside the cap for a generated name or when a
+  limit is set, in internal-name order. The KLayout metadata structure has a
+  fixed protocol name; `metadata=false` omits it.
 - The `@<16 hex>` code fingerprint a fingerprinted callback's definition
   carries stays out of the structure name, and needs no metadata entry of its
   own: it is part of the **parameter** the name spells, so the frozen
@@ -1013,8 +1023,12 @@ counterparts of export and ingest, over the same [`Library`].
   properties carrying the same `META('…')=…` lines the GDS writer puts in
   `$$$CONTEXT_INFO$$$`. What OASIS cannot express — a `NODE`, a round-ended
   path, an odd or absolute width, an absolute magnification or rotation, a
-  negative number, a non-integral array step — is an `OasisWriteError`, never a
-  silent drop. `to_oasis_with_options(library, options)` applies the same
+  negative number, a non-integral array step, or a `TEXT` string with a byte
+  outside printable ASCII `0x20`..`0x7e` (an OASIS a-string) — is an
+  `OasisWriteError`, never a silent drop or a label that standard GDSII/OASIS
+  software refuses. Property values, including `KLAYOUT_CONTEXT` metadata, are
+  written as b-strings and may carry non-ASCII text.
+  `to_oasis_with_options(library, options)` applies the same
   `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
 - The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
   tables with implicit and explicit numbers and forward references, modal

@@ -7,8 +7,9 @@
 //! - axis-aligned four-vertex boundaries and GDS boxes become `RECTANGLE`s,
 //!   other boundaries `POLYGON`s;
 //! - paths become `PATH`s (flush, half-width or explicit extensions);
-//! - texts become `TEXT`s (OASIS texts have no orientation or magnification,
-//!   so a text's `STRANS` is not written);
+//! - texts become `TEXT`s whose payload is an a-string, printable ASCII
+//!   `0x20..=0x7e` (OASIS texts have no orientation or magnification, so a
+//!   text's `STRANS` is not written);
 //! - references become `PLACEMENT`s, arrays a `PLACEMENT` with a lattice
 //!   repetition;
 //! - element properties become `S_GDS_PROPERTY` standard properties
@@ -25,8 +26,9 @@
 //! OASIS cannot express are errors, never silently dropped: GDS `NODE`
 //! elements, round-ended (`PATHTYPE 1`) paths, paths of odd or absolute
 //! (negative) width, absolute magnification/rotation flags, negative layer,
-//! datatype or property attribute numbers, and arrays whose corner points are
-//! not exact multiples of their counts.
+//! datatype or property attribute numbers, arrays whose corner points are not
+//! exact multiples of their counts, and text strings with bytes outside
+//! printable ASCII.
 //!
 //! [`from_oasis`] reads OASIS streams back into a [`Library`].
 //!
@@ -277,6 +279,12 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
             &p.props
         }
         Element::Text(t) => {
+            if let Some(byte) = t.string.bytes().find(|byte| !(0x20..=0x7e).contains(byte)) {
+                return Err(OasisWriteError(format!(
+                    "text {:?} on layer ({}, {}) contains byte 0x{byte:02x}; OASIS a-strings are printable ASCII 0x20..=0x7e",
+                    t.string, t.layer, t.texttype
+                )));
+            }
             // TEXT: C (explicit string) X Y T L.
             out.byte(19);
             out.byte(0b0101_1011);
@@ -499,6 +507,10 @@ impl Writer {
     }
 
     /// A property record with an explicit name and the given value count.
+    ///
+    /// Property values are written as type 11, a b-string, which holds
+    /// arbitrary bytes; only a `TEXT` string is an a-string restricted to
+    /// printable ASCII.
     fn property_header(&mut self, name: &str, count: usize, standard: bool) {
         self.byte(28);
         let inline = count.min(15) as u8;

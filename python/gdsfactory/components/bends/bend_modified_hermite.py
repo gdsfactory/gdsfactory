@@ -1,9 +1,6 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions.bends.bend_modified_hermite import (
-    _hermite_bus as _hermite_bus_impl,
-)
 
 __all__ = [
     "bend_modified_hermite",
@@ -11,19 +8,6 @@ __all__ = [
     "bend_modified_hermite_all_angle",
     "bend_modified_hermite_s",
 ]
-
-
-@gf.cell(symbol="bend")
-def _hermite_bus(
-    inner: gt.ComponentSpecOrComponent,
-    angle: float,
-    gap: float,
-    cross_section: gf.cross_section.CrossSectionSpec,
-) -> gf.Component:
-    """The bus following the outer wall of a 90 degree modified Hermite bend."""
-    return _hermite_bus_impl(
-        inner=inner, angle=angle, gap=gap, cross_section=cross_section
-    )
 
 
 @gf.cell(symbol="bend-south-west")

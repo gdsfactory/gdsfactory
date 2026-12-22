@@ -349,13 +349,14 @@ def transition_adiabatic(w1: float, w2: float, neff_w: Callable[[float], float],
 
 The points of an optimal adiabatic transition, as gdsfactory9's.
 
-Re-modeled: a forward Euler solve of `dW/dx = alpha*wavelength/(neff(w)*w)`
-(gdsfactory9 uses `scipy.integrate.odeint`, which gdsfactory10 does not depend on).
+Integrates `dx/dW = neff(W)*W/(alpha*wavelength)` between the requested
+widths, then samples the full length including both endpoints. Raises
+`ValueError` if the required length exceeds `max_length`.
 
 Args:
     w1: start width in um.
     w2: end width in um.
-    neff_w: a callable that returns the effective index as a function of width. By default, use a compact model of neff(y) for fundamental 1550 nm TE mode of 220nm-thick core with 3.45 index, fully clad with 1.44 index. Many coefficients are needed to capture the behaviour.
+    neff_w: effective index as a function of a scalar width.
     wavelength: wavelength, in same units as widths.
     alpha: parameter that scales the rate of width change - closer to 0 means longer and more adiabatic; - 1 is the intuitive limit beyond which higher order modes are excited; - [2] reports good performance up to 1.4 for fundamental TE in SOI (for multiple core thicknesses).
     max_length: maximum length in um.
@@ -377,7 +378,7 @@ x, w = transition_adiabatic(0.5, 2.0, neff_w=lambda width: 2.4 + 0.2 * width)
 def transition_asymmetric(cross_section1: CrossSectionSpec, cross_section2: CrossSectionSpec, width_type1: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', width_type2: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', offset_type1: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', offset_type2: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine') -> TransitionAsymmetric
 ```
 
-*Source: [`python/gdsfactory/path.py:1743`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1743)*
+*Source: [`python/gdsfactory/path.py:1742`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1742)*
 
 A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's.
 
@@ -406,7 +407,7 @@ gf.path.straight(length=10).extrude_transition(t).plot()
 def transition_exponential(y1: float, y2: float, exp: float = 0.5) -> Callable[[NDArray[np.float64]], NDArray[np.float64]]
 ```
 
-*Source: [`python/gdsfactory/path.py:1792`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1792)*
+*Source: [`python/gdsfactory/path.py:1791`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1791)*
 
 The function for an exponential width transition, as gdsfactory9's.
 

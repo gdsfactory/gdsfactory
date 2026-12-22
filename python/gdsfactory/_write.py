@@ -86,7 +86,10 @@ def write_gds(
     A generated name is a structure name either way: encoded (a minus reads
     `m`, a dot `p`) and capped at 32 characters, the GDSII structure-name
     limit, keeping a prefix and eight hex digits of a digest when it does not
-    fit. A cell that keeps its own name is written as it is.
+    fit. A structure name is printable ASCII without spaces, the OASIS
+    n-string set required by standard GDSII/OASIS software: whitespace, control
+    characters and non-ASCII characters in a kept name become `_`. A name is
+    otherwise written as it is.
 
     One exception: `project_prefix` (default true) prefixes a generated name
     with `[project].name` and a dot, KLayout's `library.cell` spelling, so such
@@ -130,7 +133,10 @@ def write_oas(
     """Write components to an OASIS (`.oas`) file, resolving referenced cells
     from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
 
-    Naming options are the same as for `write_gds`.
+    Naming options are the same as for `write_gds`. OASIS text strings are
+    printable ASCII (`0x20`..`0x7e`); a label with any other byte raises
+    `ValueError` naming its text and layer instead of writing an unreadable
+    file. GDS text strings are unrestricted.
     """
     _write_layout(
         components,

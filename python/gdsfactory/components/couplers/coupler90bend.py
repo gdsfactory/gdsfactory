@@ -32,9 +32,9 @@ def coupler90bend(
     ```
 
     Notes:
-        The outer guide runs from `o1` to `o4`, the inner from `o2` to
-        `o3`. With a modified Hermite bend the outer guide follows the
-        inner guide's varying-width wall.
+        Two concentric 90-degree Euler bends `gap` apart: `o1`/`o4` the outer
+        bend's ends, `o2`/`o3` the inner's. gdsfactory9 takes the bend as a
+        component; here it is the demo's `bend_euler`.
     """
     return cf.coupler90bend(
         radius=radius,
