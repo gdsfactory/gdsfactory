@@ -641,6 +641,14 @@ def extrude(
             # Keep constant bands eligible for their own inset spine.
             if index in sampled
         }
+        if np.array_equal(p.points[0], p.points[-1]):
+            for near, far in band_offsets.values():
+                if not np.isclose(
+                    near[0], near[-1], rtol=0, atol=1e-9
+                ) or not np.isclose(far[0], far[-1], rtol=0, atol=1e-9):
+                    raise ValueError(
+                        "closed paths need periodic width_function and offset_function"
+                    )
     _extrude(
         component,
         cross_section,

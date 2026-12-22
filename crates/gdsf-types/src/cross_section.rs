@@ -433,10 +433,31 @@ pub fn extrude(
         return Extrusion::default();
     }
     let mut retained = Vec::new();
-    let grid = dedup(path, Some(&mut retained));
+    let mut grid = dedup(path, Some(&mut retained));
+    let mut collapsed = false;
+    if grid.len() > 2 && grid.first() == grid.last() {
+        let mut distinct = grid[..grid.len() - 1].to_vec();
+        distinct.sort_unstable();
+        distinct.dedup();
+        if distinct.len() < 3 {
+            grid.pop();
+            retained.pop();
+            collapsed = true;
+        }
+    }
     if grid.len() < 2 {
         return Extrusion::default();
     }
+    if grid.len() > 2 && grid.first() == grid.last() && !band_offsets.is_empty() {
+        let (first, last) = (retained[0], retained[retained.len() - 1]);
+        let periodic = band_offsets.iter().all(|(_, near, far)| {
+            (near[first] - near[last]).abs() <= 1e-6 && (far[first] - far[last]).abs() <= 1e-6
+        });
+        if !periodic {
+            return Extrusion::default();
+        }
+    }
+    let angles = if collapsed { None } else { angles };
     // Between grid vertices a few DBU apart, rounding turns the tangent by many
     // degrees. An edge offset along that normal folds over itself, so offset the
     // unrounded vertices.
@@ -742,8 +763,8 @@ fn band_end(
     )
 }
 
-/// Drops consecutive duplicate points (and, if the path repeats its start,
-/// that too); a degenerate path becomes empty.
+/// Drops consecutive duplicate points. A path that ends where it starts keeps
+/// both points: without the last one the sweep would miss a whole side.
 fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 2]> {
     let mut out: Vec<[i32; 2]> = Vec::with_capacity(path.len());
     for (i, point) in path.iter().enumerate() {
@@ -754,12 +775,7 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
             }
         }
     }
-    if out.len() >= 2 && out.first() == out.last() {
-        out.pop();
-        if let Some(indices) = retained {
-            indices.pop();
-        }
-    } else if out.len() >= 2 {
+    if out.len() >= 2 {
         // Prefer the last sample of a run at the far face, so that
         // neither of the two endpoint widths can be lost.
         if let Some(indices) = retained {
@@ -796,6 +812,31 @@ fn offset_polyline_varying(
         let (y, x) = degrees.to_radians().sin_cos();
         (x, y)
     };
+    let closed =
+        n > 2 && (points[0][0] - points[n - 1][0]).hypot(points[0][1] - points[n - 1][1]) < 1e-6;
+    if closed {
+        let seam_in = dirs[n - 2];
+        let seam_out = dirs[0];
+        let count = n - 1;
+        out.clear();
+        out.reserve(count);
+        for index in 0..count {
+            let p = points[index];
+            let (prev, next) = if index == 0 {
+                (seam_in, seam_out)
+            } else {
+                (dirs[index - 1], dirs[index])
+            };
+            out.push(match (prev, next) {
+                (None, Some(dir)) => shift(p, facing.0.map_or(dir, unit), d(index)),
+                (Some(dir), None) => shift(p, facing.1.map_or(dir, unit), d(index)),
+                (Some(a), Some(b)) => miter(p, a, b, d(index)),
+                (None, None) => p,
+            });
+        }
+        out.push(out[0]);
+        return out;
+    }
     for (index, point) in points.iter().enumerate() {
         let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
