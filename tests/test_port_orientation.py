@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pathlib
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize(
