@@ -691,6 +691,46 @@ fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
 }
 
 #[cfg(not(target_family = "wasm"))]
+const GDS_SCAN_CHUNK_BYTES: usize = 1 << 20;
+
+#[cfg(not(target_family = "wasm"))]
+fn find_gds_starts_parallel(bytes: &[u8]) -> Option<Vec<usize>> {
+    if bytes.len() < GDS_SCAN_CHUNK_BYTES || rayon::current_num_threads() <= 1 {
+        return find_gds_starts(bytes);
+    }
+    use rayon::prelude::*;
+    let len = bytes.len();
+    let chunk_count = len.div_ceil(GDS_SCAN_CHUNK_BYTES);
+    let chunks = (0..chunk_count)
+        .into_par_iter()
+        .map(|chunk| {
+            let start = chunk * GDS_SCAN_CHUNK_BYTES;
+            let end = (start + GDS_SCAN_CHUNK_BYTES).min(len);
+            // 3 extra bytes so a marker starting in the last 3 bytes is found.
+            let scan_end = (end + 3).min(len);
+            let local = find_gds_starts(&bytes[start..scan_end])?;
+            let chunk_len = end - start;
+            Some(
+                local
+                    .into_iter()
+                    .filter(|&offset| offset < chunk_len)
+                    .map(|offset| start + offset)
+                    .collect::<Vec<usize>>(),
+            )
+        })
+        .collect::<Option<Vec<Vec<usize>>>>()?;
+    let total = chunks.iter().map(Vec::len).sum::<usize>();
+    if total >= 1 << 20 {
+        return None;
+    }
+    let mut starts = Vec::with_capacity(total);
+    for chunk in chunks {
+        starts.extend(chunk);
+    }
+    Some(starts)
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn ingest_parallel_fast(bytes: &[u8]) -> Option<Builder> {
     if !bytes.ends_with(&GDS_ENDLIB) {
         return None;
@@ -699,7 +739,7 @@ fn ingest_parallel_fast(bytes: &[u8]) -> Option<Builder> {
     if endlib < 4 || bytes[endlib - 4..endlib] != GDS_ENDSTR {
         return None;
     }
-    let starts = find_gds_starts(bytes)?;
+    let starts = find_gds_starts_parallel(bytes)?;
     if starts.len() < 2 {
         return None;
     }
