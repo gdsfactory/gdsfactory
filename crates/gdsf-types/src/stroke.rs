@@ -69,23 +69,20 @@ impl Path {
     /// fewer than two distinct points or a non-positive width.
     #[must_use]
     pub fn stroked_bbox(&self) -> crate::Bbox {
-        let Some(setup) = self.stroke_setup() else {
+        let mut stack = [[0.0, 0.0]; 8];
+        let mut heap = Vec::new();
+        let Some(setup) = self.stroke_setup(&mut stack, &mut heap) else {
             return crate::Bbox::EMPTY;
         };
         let mut bbox = crate::Bbox::EMPTY;
         let (left_start, left_end) =
-            offset_chain(&setup.centre, &setup.directions, setup.half, 1.0, |point| {
+            offset_chain(setup.centre, setup.directions, setup.half, 1.0, |point| {
                 bbox.include_f(point);
             });
-        let (right_start, right_end) = offset_chain(
-            &setup.centre,
-            &setup.directions,
-            setup.half,
-            -1.0,
-            |point| {
+        let (right_start, right_end) =
+            offset_chain(setup.centre, setup.directions, setup.half, -1.0, |point| {
                 bbox.include_f(point);
-            },
-        );
+            });
         if setup.round_caps {
             let last = setup.centre.len() - 1;
             visit_arc(
@@ -111,25 +108,22 @@ impl Path {
     /// The stroked outline before it is rounded to integer coordinates. Empty
     /// for a path with fewer than two distinct points or a non-positive width.
     fn stroke_ring(&self) -> Vec<[f64; 2]> {
-        let Some(setup) = self.stroke_setup() else {
+        let mut stack = [[0.0, 0.0]; 8];
+        let mut heap = Vec::new();
+        let Some(setup) = self.stroke_setup(&mut stack, &mut heap) else {
             return Vec::new();
         };
         let capacity = setup.centre.len() * 2;
         let mut left = Vec::with_capacity(capacity);
         let (left_start, left_end) =
-            offset_chain(&setup.centre, &setup.directions, setup.half, 1.0, |point| {
+            offset_chain(setup.centre, setup.directions, setup.half, 1.0, |point| {
                 left.push(point);
             });
         let mut right = Vec::with_capacity(capacity);
-        let (right_start, right_end) = offset_chain(
-            &setup.centre,
-            &setup.directions,
-            setup.half,
-            -1.0,
-            |point| {
+        let (right_start, right_end) =
+            offset_chain(setup.centre, setup.directions, setup.half, -1.0, |point| {
                 right.push(point);
-            },
-        );
+            });
         let last = setup.centre.len() - 1;
         let mut ring = left;
         if setup.round_caps {
@@ -159,19 +153,33 @@ impl Path {
     /// The deduplicated centreline, segment directions and cap style shared by
     /// the outline and bounds. `None` for a path with fewer than two distinct
     /// points or a non-positive width.
-    fn stroke_setup(&self) -> Option<StrokeSetup> {
+    fn stroke_setup<'a>(
+        &self,
+        stack: &'a mut [[f64; 2]; 8],
+        heap: &'a mut Vec<[f64; 2]>,
+    ) -> Option<StrokeSetup<'a>> {
         let width = self.width.unwrap_or(0);
         if width <= 0 {
             return None;
         }
-        let mut centre = Vec::new();
+        let point_count = self.xy.len() / 2;
+        // Keep common 2-4 vertex paths off the heap.
+        let scratch: &'a mut [[f64; 2]] = if point_count <= 4 {
+            stack
+        } else {
+            heap.resize(2 * point_count, [0.0, 0.0]);
+            heap
+        };
+        let (centre_buf, direction_buf) = scratch.split_at_mut(point_count);
+        let mut count = 0;
         for pair in self.xy.as_chunks::<2>().0 {
             let point = [f64::from(pair[0]), f64::from(pair[1])];
-            if centre.last() != Some(&point) {
-                centre.push(point);
+            if count == 0 || centre_buf[count - 1] != point {
+                centre_buf[count] = point;
+                count += 1;
             }
         }
-        if centre.len() < 2 {
+        if count < 2 {
             return None;
         }
 
@@ -187,30 +195,29 @@ impl Path {
             _ => (0.0, 0.0, false),
         };
 
-        let directions: Vec<[f64; 2]> = centre
-            .windows(2)
-            .map(|window| normalize(subtract(window[1], window[0])))
-            .collect();
-        let last = centre.len() - 1;
+        let last = count - 1;
+        for index in 0..last {
+            direction_buf[index] = normalize(subtract(centre_buf[index + 1], centre_buf[index]));
+        }
         if start_extension != 0.0 {
-            centre[0] = translate(centre[0], directions[0], -start_extension);
+            centre_buf[0] = translate(centre_buf[0], direction_buf[0], -start_extension);
         }
         if end_extension != 0.0 {
-            centre[last] = translate(centre[last], directions[last - 1], end_extension);
+            centre_buf[last] = translate(centre_buf[last], direction_buf[last - 1], end_extension);
         }
 
         Some(StrokeSetup {
-            centre,
-            directions,
+            centre: &centre_buf[..count],
+            directions: &direction_buf[..last],
             half,
             round_caps,
         })
     }
 }
 
-struct StrokeSetup {
-    centre: Vec<[f64; 2]>,
-    directions: Vec<[f64; 2]>,
+struct StrokeSetup<'a> {
+    centre: &'a [[f64; 2]],
+    directions: &'a [[f64; 2]],
     half: f64,
     round_caps: bool,
 }
