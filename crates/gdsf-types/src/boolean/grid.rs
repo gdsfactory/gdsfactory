@@ -1,8 +1,8 @@
 //! Grid Boolean algebra. Keep the same working scale through every level
 //! of a union. Solving on whole DBUs would snap cuts onto nearby vertices
 //! *during* the overlay, before their actual intersection was known.
-use super::{fold, Op, Ring};
-use crate::{Contour, Contours};
+use super::{certificate, fold, Op, Ring};
+use crate::{contours::validate, Contour, Contours};
 use i_overlay::{
     core::{
         fill_rule::FillRule,
@@ -12,6 +12,9 @@ use i_overlay::{
     i_float::int::point::IntPoint,
     i_shape::int::shape::{IntContour, IntShape, IntShapes},
 };
+use rstar::primitives::{GeomWithData, Rectangle};
+use rstar::{RTree, AABB};
+use std::collections::HashSet;
 
 // i_overlay reserves a sign bit and a bit for coordinate differences.
 // 32 signed input bits + 30 fractional bits fit with a further bit to spare.
@@ -194,6 +197,150 @@ fn snap(v: i64) -> i32 {
 
 pub(crate) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
     g.contours().map(|r| r.xy.as_chunks::<2>().0)
+}
+
+/// The result of a Boolean operation, with outlines that can be written as
+/// they are.
+///
+/// Rounding moves each vertex on its own, so a nearly collinear one can cross
+/// a neighbouring edge. Overlay such an outline once more on whole DBUs, where
+/// its own vertices are already exact.
+pub(super) fn simple_material<'a>(
+    region: IntShapes<i64>,
+    sources: impl Iterator<Item = &'a [[i32; 2]]>,
+) -> Vec<Contours> {
+    let on_grid = |p: &IntPoint<i64>| p.x % UNIT == 0 && p.y % UNIT == 0;
+    // A cut is rare next to the vertices it leaves alone. Compare only the
+    // edges that rounding could have moved.
+    let moved: HashSet<[i32; 2]> = region
+        .iter()
+        .flatten()
+        .flatten()
+        .filter(|p| !on_grid(p))
+        .flat_map(|p| {
+            // Ties can be refined to either side.
+            let [x, y] = [p.x, p.y].map(|v| v.div_euclid(UNIT));
+            [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]
+                .into_iter()
+                .filter_map(|[x, y]| Some([i32::try_from(x).ok()?, i32::try_from(y).ok()?]))
+        })
+        .collect();
+    let shapes = material(region, sources);
+    if moved.is_empty() {
+        return shapes;
+    }
+    let mut out = Vec::with_capacity(shapes.len());
+    for shape in shapes {
+        if contact(&shape, &moved) {
+            settle(shape, &mut out);
+        } else {
+            out.push(shape);
+        }
+    }
+    out
+}
+
+struct Edge {
+    ends: [[i32; 2]; 2],
+    /// The ring, the position along it and the length of the ring.
+    at: (usize, usize, usize),
+    low: [i32; 2],
+    high: [i32; 2],
+    moved: bool,
+}
+
+impl Edge {
+    /// Consecutive edges share a vertex. They only conflict by doubling back.
+    fn conflicts(&self, other: &Edge) -> bool {
+        let ((ring, i, n), (other_ring, j, _)) = (self.at, other.at);
+        let (first, second) = match (ring == other_ring, (i + 1) % n == j, (j + 1) % n == i) {
+            (true, true, _) => (self, other),
+            (true, _, true) => (other, self),
+            _ => return validate::edges_meet(self.ends, other.ends),
+        };
+        let [[a, b], [_, c]] = [first.ends, second.ends];
+        let delta = |p: [i32; 2], axis: usize| i128::from(p[axis]) - i128::from(b[axis]);
+        delta(a, 0) * delta(c, 1) == delta(a, 1) * delta(c, 0)
+            && delta(a, 0) * delta(c, 0) + delta(a, 1) * delta(c, 1) > 0
+    }
+}
+
+/// Whether an edge that rounding moved touches another one, other than where
+/// the outline continues.
+fn contact(shape: &Contours, moved: &HashSet<[i32; 2]>) -> bool {
+    type Entry = GeomWithData<Rectangle<[f64; 2]>, usize>;
+    let bounds = |low: [i32; 2], high: [i32; 2]| {
+        AABB::from_corners(
+            [f64::from(low[0]), f64::from(low[1])],
+            [f64::from(high[0]), f64::from(high[1])],
+        )
+    };
+    let mut edges = Vec::new();
+    for (index, ring) in runs(shape).enumerate() {
+        for (i, pair) in ring.windows(2).enumerate() {
+            let [a, b] = [pair[0], pair[1]];
+            edges.push(Edge {
+                ends: [a, b],
+                at: (index, i, ring.len() - 1),
+                low: [a[0].min(b[0]), a[1].min(b[1])],
+                high: [a[0].max(b[0]), a[1].max(b[1])],
+                moved: moved.contains(&a) || moved.contains(&b),
+            });
+        }
+    }
+    if edges.iter().all(|e| !e.moved) {
+        return false;
+    }
+    let tree: RTree<Entry> = RTree::bulk_load(
+        edges
+            .iter()
+            .enumerate()
+            .map(|(index, edge)| {
+                GeomWithData::new(Rectangle::from_aabb(bounds(edge.low, edge.high)), index)
+            })
+            .collect(),
+    );
+    edges
+        .iter()
+        .enumerate()
+        .filter(|(_, edge)| edge.moved)
+        .any(|(index, edge)| {
+            tree.locate_in_envelope_intersecting(bounds(edge.low, edge.high))
+                .any(|other| other.data != index && edge.conflicts(&edges[other.data]))
+        })
+}
+
+fn settle(shape: Contours, out: &mut Vec<Contours>) {
+    let mut overlay = Overlay::new_custom(
+        runs(&shape).map(<[_]>::len).sum(),
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
+    for ring in runs(&shape) {
+        overlay.add_path_iter(
+            ring[..ring.len() - 1]
+                .iter()
+                .map(|&[x, y]| IntPoint::new(i64::from(x), i64::from(y))),
+            i_overlay::core::overlay::ShapeType::Subject,
+        );
+    }
+    // The same fill as a file reader's: an inverted lobe stays material.
+    let pieces: Vec<Contours> = overlay
+        .overlay(OverlayRule::Subject, FillRule::NonZero)
+        .into_iter()
+        .map(|shape: IntShape<i64>| {
+            Contours::from_grid(shape.into_iter().map(|ring| {
+                ring.into_iter()
+                    .map(|p| [p.x, p.y].map(|v| i32::try_from(v).expect("cut inside its input")))
+            }))
+        })
+        .collect();
+    // An outline that only touches itself is already what the file should hold.
+    if pieces.is_empty() || certificate::same_region(&shape, &pieces) {
+        out.push(shape);
+    } else {
+        out.extend(pieces);
+    }
 }
 
 pub(crate) fn material<'a>(

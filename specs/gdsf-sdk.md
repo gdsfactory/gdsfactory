@@ -574,8 +574,11 @@ destroy the exact samples needed by a subsequent placement.
 component's own shapes (no references), which is what an operand must be.
 
 The component operations use `Contours` in database units. `polygons_on`
-collects local boundaries and stroked paths. `combine_polygons` unions
-each operand before applying the operation; `buffer_polygons` offsets
+collects local boundaries and stroked paths. `combine_polygons` unions each
+operand before applying the operation and settles outlines whose rounded
+vertices cross; `combine_unsettled` skips that extra overlay, for `fix_spacing`
+and its write-back where a gap below one database unit must not become
+material. `buffer_polygons` offsets
 material with miter joins, shrinking holes as exteriors grow. The legacy
 `Ring` functions project to single walks on demand. The buffer is also a component op over a layer:
 `boolean::buffer_layers(component, layers, outward, inward, replace)` rebakes
