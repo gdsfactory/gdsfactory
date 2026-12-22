@@ -312,6 +312,8 @@ def _plan_bends(
     bend_right: gt.ComponentFactory | Component | None = None,
     start_mirror: bool = False,
     radius_profile: _gdsf.CrossSection | None,
+    travel_spine: Spine | None = None,
+    use_bound_radius: bool = False,
 ) -> _Placements:
     """Plan `straight` / `bend` along an axis-aligned polyline.
 
@@ -391,8 +393,17 @@ def _plan_bends(
     def bend_for(turn: float) -> tuple[Component, str, str]:
         effective_turn = -turn if mirror_route else turn
         spec = bend if effective_turn > 0 else (bend_right or bend)
-        cell = _bend_at(spec, radius)
+        if (
+            use_bound_radius
+            and isinstance(spec, functools.partial)
+            and spec.keywords.get("radius") is not None
+        ):
+            cell = spec()
+        else:
+            cell = _bend_at(spec, radius)
         pin, pout, _ = _bend_leg_reserve(cell)
+        if travel_spine is not None:
+            cell = travel_spine._travel_cell(cell, pin, pout)
         return cell, pin, pout
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
@@ -418,6 +429,9 @@ def _plan_bends(
         run = _snap(abs(dx) + abs(dy))
         if run > 0:
             cell = straight(length=run)
+            if travel_spine is not None:
+                pin, pout = _route_ports(cell)
+                cell = travel_spine._travel_cell(cell, pin.name, pout.name)
             transform = _straight_transform(
                 cell, start, _unit((dx, dy)), run, mirror_route
             )

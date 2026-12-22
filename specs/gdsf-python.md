@@ -2023,11 +2023,15 @@ no leftovers. A pass declines geometry it cannot place — a span that is not
 straight, a corner whose legs are too short for the bend — by returning it as
 a leftover instead of raising; only the checked `place_all` reports what no
 pass could place. Each uniform asymmetric spine takes its handedness from
-its endpoint frames, independently of other spines in the work-list. The
-cell passes work from the unmirrored end before fitting competing bends,
-using signed bends, S-bends and straights without reflection. Leftovers
-return in the caller's direction and order. A missing bend hand leaves
-that corner unplaced.
+its endpoint frames, independently of other spines in the work-list. Cell
+passes follow the supplied points. Left/right turns, signed S-bend offsets
+and competing corners are evaluated in travel order, so the reverse route
+can have different geometry. `spine.travel_profile` expresses the bands in
+that frame: a mirrored start maps each `[lo, hi]` to `[-hi, -lo]` without
+reflecting the cell. A named bend with a `cross_section` setting can be
+resolved with those offsets while retaining its signed angle and radius.
+A fixed cell must already match. Cuts express the aperture in the original
+profile for subsequent passes. A missing bend hand leaves the corner unplaced.
 Polygon passes reverse only the sweep samples, keeping named ports at their
 requested ends. Two placed terminals requiring opposite sides are incompatible.
 Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the
@@ -2224,7 +2228,9 @@ The built-in uses the same bend planner as `place_bends_at_corners` and
 10 µm and the profile minimum unless a radius is specified. An explicit
 route profile takes precedence over the start port's profile; otherwise a
 bundle reserves the largest default across its starts for the shared
-floorplan. Direct materialization chooses per spine. Synthetic ports on
+floorplan. Direct materialization chooses per spine. On a uniform asymmetric
+run with no explicit radius override, each configured handed bend retains
+its own bound radius rather than taking the common default. Synthetic ports on
 bare, unprofiled points do not impose a strip minimum on custom bends.
 The common planner checks each selected bend's declared radius, including
 a distinct right turn, against that profile. A sharp `wire_corner` has no

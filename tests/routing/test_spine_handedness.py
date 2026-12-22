@@ -1,5 +1,6 @@
 """The side of a uniform band is a property of each spine, not of the batch."""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -119,9 +120,78 @@ def test_symmetric_planned_route_does_not_change_side(method: Pass | None) -> No
     assert gf.boolean(normal, reflected, "xor", layer=layer).area(layer) == 0
 
 
-def test_competing_bends_choose_the_same_physical_corner_on_reversal() -> None:
-    # Two 10 µm bends compete for the 16 µm leg. Both possible choices
-    # connect the pads, but only one may win regardless of traversal.
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("method", ["pair", "adapter", "configured"])
+def test_turn_is_relative_to_travel_not_the_offset_band(
+    reverse: bool, method: str
+) -> None:
+    c = gf.Component()
+    xs = offset_pair()
+    pad = gf.c.straight(length=10, cross_section=xs)
+    a, b = c << pad, c << pad
+    b.rotate(90)
+    b.dmove((60, 50))
+    c.add_port("a", port=a["o1"], keep_mirror=True)
+    c.add_port("b", port=b["o2"], keep_mirror=True)
+    p, q = a["o2"], b["o1"]
+    points = [(10, 0), (60, 0), (60, 50)]
+    spine = gf.Spine(points[::-1], q, p) if reverse else gf.Spine(points, p, q)
+    turns = []
+
+    def bend(turn: float) -> gf.Component:
+        turns.append(turn)
+        return gf.c.bend_euler(
+            radius=10 if turn > 0 else 5, angle=turn, cross_section=xs
+        )
+
+    if method == "configured":
+        bends_and_straights(
+            c,
+            [spine],
+            bend=json.dumps(bend(90).reference),
+            bend_right=json.dumps(bend(-90).reference),
+            straight=json.dumps(pad.reference),
+        )
+    else:
+        if method == "adapter":
+            runs = place_bends(c, spine, bend)
+            assert turns == [-90 if reverse else 90]
+        else:
+            runs = place_bends_at_corners(c, spine, bend(90), bend(-90))
+        assert runs[0].start is spine.start and runs[-1].end is spine.end
+        assert not place_straights(c, runs, gf.c.straight)
+    (corner,) = (ref for ref in c.insts if ref.cell.function_name == "bend_euler")
+    assert corner.cell.settings["radius"] == (5 if reverse else 10)
+    assert corner.cell.settings["angle"] == (-90 if reverse else 90)
+    assert not any(ref.mirrored for ref in list(c.insts)[2:])
+    assert len(c.get_netlist()["nets"]) == 4
+    c.flatten(merge=True)
+    for layer in ((1, 0), (2, 0)):
+        (polygon,) = c.get_polygons_points(by="tuple")[layer]
+        assert min(x for x, _ in polygon) == 0 and max(y for _, y in polygon) == 60
+
+
+def test_fixed_cells_must_match_the_travel_profile() -> None:
+    c = gf.Component()
+    xs = offset_pair()
+    spine = lane(c, xs, 0, 100, True, False)
+
+    def fixed(profile: gf.CrossSection, turn: float) -> gf.Component:
+        return gf.c.bend_euler(
+            radius=10, angle=turn, cross_section=profile
+        ).copy_anonymous()
+
+    with pytest.raises(ValueError, match="travel_profile"):
+        place_bends(c, spine, lambda turn: fixed(xs, turn))
+    assert len(list(c.insts)) == 2
+    runs = place_bends(c, spine, lambda turn: fixed(spine.travel_profile, turn))
+    assert not place_straights(c, runs, gf.c.straight)
+    c.flatten(merge=True)
+    assert len(c.get_polygons_points(by="tuple")[(2, 0)]) == 1
+
+
+def test_competing_bends_give_priority_to_the_first_turn_in_travel_order() -> None:
+    # Two 10 µm bends compete for the 16 µm leg. Either choice must connect.
     xs = offset_pair()
     points = [(10, 0), (30, 0), (30, 45), (60, 45), (60, 61), (100, 61)]
 
@@ -150,7 +220,7 @@ def test_competing_bends_choose_the_same_physical_corner_on_reversal() -> None:
             region = gf.Component()
             region.add_polygon(polygon, layer)
             regions.append(region)
-        assert gf.boolean(regions[0], regions[1], "xor", layer=layer).area(layer) == 0
+        assert gf.boolean(regions[0], regions[1], "xor", layer=layer).area(layer) > 0
 
 
 def test_missing_hand_declines_without_reordering_the_leftover() -> None:
@@ -161,8 +231,8 @@ def test_missing_hand_declines_without_reordering_the_leftover() -> None:
     first, last = place_bends_at_corners(c, spine, right)
     assert first.start is spine.start and last.end is spine.end
     assert len(list(c.insts)) == 3
-    (declined,) = place_bends_at_corners(c, last, right)
-    assert declined is last
+    (declined,) = place_bends_at_corners(c, first, right)
+    assert declined is first
 
 
 def test_short_step_uses_the_unmirrored_cell() -> None:
