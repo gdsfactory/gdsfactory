@@ -13,9 +13,8 @@ from __future__ import annotations
 import pathlib
 import re
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 # The structure names dataprep, DRC decks and netlisters assume, inside the
 # GDSII structure-name limit.
