@@ -108,7 +108,7 @@ def grating_coupler_dual_pol_unit_cell(
 @gf.cell
 def rectangles(
     size: tuple[float, float] = (4.0, 2.0),
-    offsets: Sequence[float] | None = (0.0, 0.0),
+    offsets: Sequence[float] | None = None,
     layers: Sequence[gt.LayerSpec] = ("WG", "SLAB150"),
     centered: bool = True,
 ) -> gf.Component:
@@ -116,7 +116,7 @@ def rectangles(
 
     Args:
         size: (tuple) Width and height of rectangle.
-        offsets: list of offsets. If None, all rectangles have a zero offset.
+        offsets: list of offsets, one per layer. If None, all rectangles have a zero offset.
         layers: Specific layer to put polygon geometry on.
         centered: True sets center to (0, 0), False sets south-west of first rectangle to (0, 0).
 
@@ -137,8 +137,8 @@ def rectangles(
     ```
 
     Notes:
-        Two `rectangle`s with a common centre, the second grown by `offsets[1]`
-        on each side (the first by `offsets[0]`), one per `layers` entry.
+        One `rectangle` per `layers` entry with a common centre, each grown by
+        its own entry of `offsets` on each side.
     """
     return cf.rectangles(
         size=size,

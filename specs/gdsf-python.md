@@ -291,6 +291,10 @@ sweep reports.
 - `via_stack` and `via_stack_corner45` accept one via entry per gap or
   one per layer. Omitting the final `None` leaves the top plate unchanged.
   Other via counts and mismatched layer offset counts still warn.
+- `rectangles(layers=…)` draws one rectangle per layer, each grown on every
+  side by its own `offsets` entry. `offsets=None` gives zero offsets for every
+  layer, and a different count raises `ValueError`; gdsfactory9 zipped the two
+  lists and drew only the first two layers.
 
 ### `Component` (Rust)
 
