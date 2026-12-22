@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pathlib
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize("text", ["\u00e9\u65e5", "tab\there", "new\nline"])
