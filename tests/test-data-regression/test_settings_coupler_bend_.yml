@@ -1,5 +1,5 @@
 info: {}
-name: coupler_bend_R0_CG0p2_CAC120_CSIstrip_CSOstrip_Bbend_circular_all_angle_BObend_euler
+name: coupler_bend_R0_CG0p2_C_448d0eb9
 settings:
   bend: bend_circular_all_angle
   bend_output: bend_euler

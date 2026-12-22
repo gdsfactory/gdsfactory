@@ -1,5 +1,5 @@
 info: {}
-name: taper_nc_sc_W1_W0p5_L20_LWWG_LNWGN_WTN0p15_WTS0p15_CSstrip
+name: taper_nc_sc_W1_W0p5_L20_f24948a2
 settings:
   cross_section: strip
   layer_nitride: WGN

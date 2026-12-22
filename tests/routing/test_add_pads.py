@@ -130,9 +130,8 @@ def test_component_placed_once(
 ) -> None:
     """The component is referenced once, not twice at the same position.
 
-    `route_fiber_array`, which does the routing, places the component itself, so
-    a placement after it writes every shape twice (issue #4971, fixed in the
-    previous implementation by #4972 and lost when the tree was replaced).
+    `add_pads_bot` passes its placed instance to `route_fiber_array`. A
+    second placement would write every shape twice (issue #4971).
     """
     c = gf.components.straight_heater_metal()
     cc = add_pads(c, port_names=("l_e4", "r_e4"), fanout_length=80)

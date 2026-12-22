@@ -1,5 +1,5 @@
 info: {}
-name: edge_coupler_silicon_L100_W0p5_W0p2_CSstrip_PNo1_o2_PToptical_edge_coupler_WTPTrue
+name: edge_coupler_silicon_L1_ed05971c
 settings:
   cross_section: strip
   length: 100

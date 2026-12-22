@@ -32,6 +32,17 @@ my_metal = gf.CrossSection("my_metal", bands=[((49, 0), -5, 5)], domain="electri
 print(f"width: {my_metal.width} µm on layer {my_metal.layer}")
 ```
 
+## Choosing a wire corner
+
+`wire_corner` draws a square on the first designated core layer. Its ports
+describe that square. For a symmetric trace with several bands, use
+`wire_corner_sections` to carry them all around the turn. This is the default
+for multiband electrical profiles in `route_bundle`.
+
+For example, a 2 µm core with a centred 4 µm overlayer puts the square's
+ports 1 µm from the origin. The sectioned corner needs room for the
+overlayer, so its ports sit 2 µm from the origin.
+
 ## Between two pads
 
 Place two pad arrays facing each other and connect the first port (`e11`)

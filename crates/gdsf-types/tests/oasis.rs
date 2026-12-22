@@ -418,6 +418,51 @@ fn unrepresentable_elements_are_errors() {
 }
 
 #[test]
+fn oasis_text_must_be_a_string() {
+    use gdsf_types::model::Text;
+    for bad in ["\u{e9}\u{65e5}", "tab\there", "new\nline"] {
+        let mut library = ingest_file("mzi.gds");
+        let top = library.tops()[0];
+        let cell = &mut library.cells_mut()[top.index()];
+        cell.elements.push(Element::Text(Text {
+            elflags: None,
+            plex: None,
+            layer: 66,
+            texttype: 0,
+            presentation: None,
+            pathtype: None,
+            width: None,
+            strans: None,
+            origin: [1000, 1000],
+            string: bad.to_owned(),
+            props: vec![],
+        }));
+        let error = to_oasis(&library).unwrap_err().to_string();
+        assert!(
+            error.contains("text") && error.contains("(66, 0)"),
+            "{error}"
+        );
+    }
+    let mut library = ingest_file("mzi.gds");
+    let top = library.tops()[0];
+    let cell = &mut library.cells_mut()[top.index()];
+    cell.elements.push(Element::Text(Text {
+        elflags: None,
+        plex: None,
+        layer: 66,
+        texttype: 0,
+        presentation: None,
+        pathtype: None,
+        width: None,
+        strans: None,
+        origin: [1000, 1000],
+        string: "hello world".to_owned(),
+        props: vec![],
+    }));
+    assert!(to_oasis(&library).is_ok());
+}
+
+#[test]
 fn malformed_streams_are_errors() {
     assert!(from_oasis(b"not oasis").is_err());
     let library = ingest_file("array.gds");

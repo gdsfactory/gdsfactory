@@ -1,5 +1,5 @@
 info: {}
-name: ring_double_heater_G0p2_GTNone_GBNone_R10_LX1_LY0p01_CRcoupler_ring_CRTNone_Sstraight_Bbend_euler_CSHheater_metal_CSWHstrip_heater_metal_CSstrip_VSvia_stack_heater_mtop_mini_PONone_VSO1_0_VSSNone_WDTrue_LENone_LETNone_LEBNone
+name: ring_double_heater_G0p2_13af0bde
 settings:
   bend: bend_euler
   coupler_ring: coupler_ring

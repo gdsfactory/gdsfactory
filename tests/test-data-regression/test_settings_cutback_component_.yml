@@ -1,6 +1,6 @@
 info:
   components: 80
-name: cutback_component_Ctaper_0p5_to_3_l36_C4_R5_Po1_Po2_Bbend_euler180_MFalse_MFalse_MFalse_SLNone_SLPNone_Sstraight_CSstrip_RNone
+name: cutback_component_Ctape_0a2ff09d
 settings:
   bend180: bend_euler180
   cols: 4

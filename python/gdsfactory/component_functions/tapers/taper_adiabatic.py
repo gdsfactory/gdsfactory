@@ -70,7 +70,7 @@ def taper_adiabatic(
         wavelength: wavelength in um.
         npoints: number of points for sampling.
         cross_section: cross_section specification.
-        max_length: maximum length for the taper.
+        max_length: limit on the optimal length before rescaling. A shorter limit raises ValueError.
 
     References:
         [1] Burns, W. K., et al. "Optical waveguide parabolic coupling horns." Appl. Phys. Lett., vol. 30, no. 1, 1 Jan. 1977, pp. 28-30, doi:10.1063/1.89199.
@@ -94,12 +94,14 @@ def taper_adiabatic(
         alpha=alpha,
         max_length=max_length,
     )
-    if not length:
-        length = float(x_opt[-1])
-    x = np.linspace(0, length, npoints)
-    w = np.interp(x, x_opt, w_opt)
-    x_array = np.linspace(0, length, npoints) * (1 + length - x_opt[-1])
-    y_array = w / 2
+    length = length or float(x_opt[-1])
+    if length <= 0 or npoints < 2:
+        raise ValueError(
+            "an adiabatic taper needs positive length and at least two points"
+        )
+    # Stretch the complete profile along x, preserving both end widths.
+    x_array = np.linspace(0, length, npoints)
+    y_array = np.interp(np.linspace(0, x_opt[-1], npoints), x_opt, w_opt) / 2
     c = gf.Component("taper_adiabatic")
     points = [(float(a), float(b)) for a, b in zip(x_array, y_array)]
     points += [(float(a), float(-b)) for a, b in zip(x_array, y_array)][::-1]

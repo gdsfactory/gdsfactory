@@ -1,5 +1,5 @@
 info: {}
-name: mmi1x2_W0_WT1_LT10_LM5p5_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
+name: mmi1x2_W0_WT1_LT10_LM5p_deb92f98
 settings:
   cross_section: strip
   gap_mmi: 0.25

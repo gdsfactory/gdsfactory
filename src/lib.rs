@@ -16,6 +16,8 @@ use pyo3::prelude::*;
 use pyo3::IntoPyObjectExt;
 
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
+use gdsf_sdk::gdsf_types::geometry::polygon_outline_error;
+use gdsf_sdk::gdsf_types::ports::normalize_port_angle;
 use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
     definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellKey, CircuitFile,
@@ -2083,21 +2085,31 @@ impl Component {
         let layer = layer.resolve(self)?;
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
+        let check_outline = |points: &[[i32; 2]]| -> PyResult<()> {
+            if let Some(problem) = polygon_outline_error(points) {
+                return Err(PyValueError::new_err(format!(
+                    "add_polygon on layer ({layer}, {datatype}): {problem}"
+                )));
+            }
+            Ok(())
+        };
         // Off-grid points are kept exact too, so a parent that places this
         // component off grid rounds them once, in its frame (issue #29).
         if points.as_array().ncols() == 2 {
-            let exact: Vec<[f64; 2]> = points
-                .as_array()
-                .outer_iter()
-                .map(|point| {
-                    dbu_point(self.inner.units(), "polygon point", (point[0], point[1]))?;
-                    Ok(dbu_f(self.inner.units(), (point[0], point[1])))
-                })
-                .collect::<PyResult<_>>()?;
+            let array = points.as_array();
+            let mut exact = Vec::with_capacity(array.nrows());
+            let mut rounded = Vec::with_capacity(array.nrows());
+            for point in array.outer_iter() {
+                let (x, y) = (point[0], point[1]);
+                rounded.push(dbu_point(self.inner.units(), "polygon point", (x, y))?);
+                exact.push(dbu_f(self.inner.units(), (x, y)));
+            }
+            check_outline(&rounded)?;
             self.inner.add_polygon_exact((layer, datatype), &exact);
             return Ok(());
         }
         let points = dbu_points(self.inner.units(), "polygon point", points)?;
+        check_outline(&points)?;
         self.inner.add_polygon((layer, datatype), &points);
         Ok(())
     }
@@ -3571,7 +3583,9 @@ impl PortView {
             name,
             position,
             exact,
-            angle: orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
+            angle: normalize_port_angle(
+                orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
+            ),
             cross_section: reference,
             domain,
             info,
@@ -7440,6 +7454,7 @@ impl Session {
             &meta.name,
             &artifact.params,
             &order,
+            None,
             None,
         )))
     }

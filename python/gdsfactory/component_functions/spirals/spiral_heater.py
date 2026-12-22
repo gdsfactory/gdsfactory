@@ -325,31 +325,34 @@ def _curvature(points: np.ndarray, t: np.ndarray) -> np.ndarray:
 
 
 def _get_min_sbend_size(
-    size: tuple[float, float],
+    size: tuple[float | None, float | None],
     cross_section: gf.cross_section.CrossSectionSpec,
     num_points: int = 100,
 ) -> float:
-    """The smallest S-bend size whose tightest radius is at least the profile's."""
-    if isinstance(cross_section, str):
-        cross_section = gf.get_cross_section(cross_section)
-    size_list = list(size)
-    if size_list[0] is None:
-        index, known = 0, size_list[1]
-    elif size_list[1] is None:
-        index, known = 1, size_list[0]
+    """Smallest sampled size meeting the profile radius, or infinity if none do."""
+    x, y = size
+    if x is None and y is not None:
+        known = y
+    elif y is None and x is not None:
+        known = x
     else:
         raise ValueError("one of the two elements in size has to be None")
-    min_radius = cross_section.radius_min
+    min_radius = gf.get_cross_section(cross_section).radius_min
     max_size = float(np.sqrt(np.abs(min_radius * known)) * 2.5)
+    if max_size == 0:
+        return float("inf")
+    t = np.linspace(0, 1, 201)
+    min_size = float("inf")
     for candidate in np.linspace(max_size, 0.1 * max_size, num_points):
-        sizes = list(size_list)
-        sizes[index] = candidate
-        dx, dy = sizes
-        t = np.linspace(0, 1, 201)
+        dx, dy = (candidate, known) if x is None else (known, candidate)
         points = _bezier(t, ((0, 0), (dx / 2, 0), (dx / 2, dy), (dx, dy)))
-        if 1 / max(np.abs(_curvature(points, t))) < min_radius:
-            return float(candidate)
-    return float("inf")
+        if 1 / max(np.abs(_curvature(points, t))) >= min_radius:
+            min_size = float(candidate)
+        elif x is None:
+            # Shortening the run tightens the bend. Reducing the offset
+            # instead can bring an initially too-tight bend back into range.
+            break
+    return min_size
 
 
 def _req_straight_len(
@@ -393,10 +396,8 @@ def _req_straight_len(
             bend=bend,
             bend_s=bend_s,
             cross_section=cross_section,
+            cross_section_s=cross_section_s_bend,
             extra_90_deg_bend=True,
-            # The candidate straight lengths include S-bends just under the
-            # profile minimum; this probe only measures total length.
-            allow_min_radius_violation=True,
         )
         o1 = _spiral.ports["o1"]
         o2 = _spiral.ports["o2"]
@@ -530,10 +531,8 @@ def spiral_racetrack_fixed_length(
         bend=bend,
         bend_s=bend_s,
         cross_section=cross_section,
+        cross_section_s=xs_s_bend,
         extra_90_deg_bend=True,
-        # gdsfactory10's `_req_straight_len` picks a straight length whose S-bend lands
-        # just under the profile minimum; permit the radius rather than fail.
-        allow_min_radius_violation=True,
     )
     spiral = c << _spiral
     c.info["length"] = _spiral.info["length"]
