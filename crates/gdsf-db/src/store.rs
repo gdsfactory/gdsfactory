@@ -838,6 +838,35 @@ impl Session<'_> {
         read_artifact(&*self.view, id)
     }
 
+    /// An artifact without its recorded circuit, plus the unparsed circuit
+    /// bytes: for a reader that validates or inspects provenance without
+    /// decoding the circuit payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+        read_artifact_head(&*self.view, id)
+    }
+
+    /// An artifact's fields without decoding or copying its recorded circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_without_circuit(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
+        read_artifact_without_circuit(&*self.view, id)
+    }
+
+    /// The factory and parameters of an artifact, without decoding the rest.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_identity(&self, id: CellKey) -> Result<Option<(DefinitionId, Params)>, DbError> {
+        read_artifact_identity(&*self.view, id)
+    }
+
     /// Whether an artifact `id` is stored, without decoding it.
     ///
     /// # Errors
@@ -1208,6 +1237,35 @@ impl WriteTxn<'_> {
         read_artifact(&*self.view, id)
     }
 
+    /// An artifact without its recorded circuit, plus the unparsed circuit
+    /// bytes: for a reader that validates or inspects provenance without
+    /// decoding the circuit payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+        read_artifact_head(&*self.view, id)
+    }
+
+    /// An artifact's fields without decoding or copying its recorded circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_without_circuit(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
+        read_artifact_without_circuit(&*self.view, id)
+    }
+
+    /// The factory and parameters of an artifact, without decoding the rest.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_identity(&self, id: CellKey) -> Result<Option<(DefinitionId, Params)>, DbError> {
+        read_artifact_identity(&*self.view, id)
+    }
+
     /// Whether an artifact `id` is stored, without decoding it.
     ///
     /// # Errors
@@ -1346,15 +1404,15 @@ impl WriteTxn<'_> {
     /// [`DbError::VersionConflict`] when the policy is not satisfied, or a
     /// [`DbError`] on an environment failure.
     pub fn put_cell(&mut self, cell: &Cell, policy: InsertPolicy) -> Result<u64, DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Cells, cell.name.as_bytes())?
-            .map(|value| value.into_owned());
-        let existing_version = existing.as_deref().map(split).transpose()?.map(|(v, _)| v);
-        let old_refs = match existing.as_deref() {
-            Some(value) => forward_refs(&decode_cell(CellId::new(0), split(value)?.1)?),
-            None => BTreeSet::new(),
-        };
+        let (existing_version, old_refs) =
+            match self.view.get(Table::Cells, cell.name.as_bytes())? {
+                Some(value) => {
+                    let (version, data) = split(&value)?;
+                    let old = forward_refs(&decode_cell(CellId::new(0), data)?);
+                    (Some(version), old)
+                }
+                None => (None, BTreeSet::new()),
+            };
 
         let new_version = match policy {
             InsertPolicy::Insert => {
@@ -1377,12 +1435,16 @@ impl WriteTxn<'_> {
             InsertPolicy::Force => existing_version.map_or(1, |version| version + 1),
         };
 
-        let new_refs = forward_refs(cell);
-        for child in old_refs.difference(&new_refs) {
-            self.remove_parent(child, &cell.name)?;
+        let new_refs = forward_ref_names(cell);
+        for child in &old_refs {
+            if !new_refs.contains(child.as_str()) {
+                self.remove_parent(child, &cell.name)?;
+            }
         }
-        for child in new_refs.difference(&old_refs) {
-            self.add_parent(child, &cell.name)?;
+        for child in &new_refs {
+            if !old_refs.contains(*child) {
+                self.add_parent(child, &cell.name)?;
+            }
         }
 
         let encoded = encode_cell(cell);
@@ -1789,38 +1851,27 @@ impl WriteTxn<'_> {
     }
 
     fn add_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Parents, child.as_bytes())?
-            .map(|value| value.into_owned());
-        let mut set = existing.as_deref().map(decode_names).unwrap_or_default();
+        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
+            Some(bytes) => decode_names(&bytes),
+            None => BTreeSet::new(),
+        };
         set.insert(parent.to_owned());
-        self.put(
-            Table::Parents,
-            child.as_bytes(),
-            encode_names(&set).as_slice(),
-        )?;
+        let encoded = encode_names(&set);
+        self.put(Table::Parents, child.as_bytes(), &encoded)?;
         Ok(())
     }
 
     fn remove_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Parents, child.as_bytes())?
-            .map(|value| value.into_owned());
-        let Some(bytes) = existing else {
-            return Ok(());
+        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
+            Some(bytes) => decode_names(&bytes),
+            None => return Ok(()),
         };
-        let mut set = decode_names(&bytes);
         set.remove(parent);
         if set.is_empty() {
             self.delete(Table::Parents, child.as_bytes())?;
         } else {
-            self.put(
-                Table::Parents,
-                child.as_bytes(),
-                encode_names(&set).as_slice(),
-            )?;
+            let encoded = encode_names(&set);
+            self.put(Table::Parents, child.as_bytes(), &encoded)?;
         }
         Ok(())
     }
@@ -1947,6 +1998,47 @@ fn read_artifact(view: &dyn ReadView, id: CellKey) -> Result<Option<Artifact>, D
     }
 }
 
+fn decode_artifact_head(bytes: &[u8]) -> Result<(Artifact, &[u8]), DbError> {
+    Artifact::decode_without_circuit(bytes)
+        .map_err(|error| DbError::Encode(EncodeError::Definition(error)))
+}
+
+fn read_artifact_head(
+    view: &dyn ReadView,
+    id: CellKey,
+) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+    match view.get(Table::Artifacts, &id.0.to_be_bytes())? {
+        Some(bytes) => {
+            let (artifact, tail) = decode_artifact_head(&bytes)?;
+            Ok(Some((artifact, tail.to_vec())))
+        }
+        None => Ok(None),
+    }
+}
+
+fn read_artifact_without_circuit(
+    view: &dyn ReadView,
+    id: CellKey,
+) -> Result<Option<Artifact>, DbError> {
+    match view.get(Table::Artifacts, &id.0.to_be_bytes())? {
+        Some(bytes) => Ok(Some(decode_artifact_head(&bytes)?.0)),
+        None => Ok(None),
+    }
+}
+
+fn read_artifact_identity(
+    view: &dyn ReadView,
+    id: CellKey,
+) -> Result<Option<(DefinitionId, Params)>, DbError> {
+    match view.get(Table::Artifacts, &id.0.to_be_bytes())? {
+        Some(bytes) => Ok(Some(
+            Artifact::decode_identity(&bytes)
+                .map_err(|error| DbError::Encode(EncodeError::Definition(error)))?,
+        )),
+        None => Ok(None),
+    }
+}
+
 /// The leading fields of postcard-encoded [`Artifact`], in declaration order.
 /// Postcard is positional, so decoding these and discarding the rest stops
 /// before the payload and circuit.
@@ -2028,11 +2120,18 @@ fn split(value: &[u8]) -> Result<(u64, &[u8]), DbError> {
 }
 
 fn forward_refs(cell: &Cell) -> BTreeSet<String> {
+    forward_ref_names(cell)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn forward_ref_names(cell: &Cell) -> BTreeSet<&str> {
     cell.elements
         .iter()
         .filter_map(|element| match element {
-            Element::Sref(sref) => Some(sref.sname.clone()),
-            Element::Aref(aref) => Some(aref.sname.clone()),
+            Element::Sref(sref) => Some(sref.sname.as_str()),
+            Element::Aref(aref) => Some(aref.sname.as_str()),
             _ => None,
         })
         .collect()
@@ -2340,4 +2439,39 @@ mod tests {
             assert_eq!(back, module);
         }
     }
+    #[test]
+    fn artifact_head_matches_the_full_artifact() {
+        let mut params = Params::new();
+        params.set("length", gdsf_types::ParamValue::Float(3.0));
+        let artifact = Artifact {
+            factory: DefinitionId(1),
+            revision: CodeHash(2),
+            context: ContextId(3),
+            params,
+            consumed: vec![CellKey(4)],
+            inputs: vec![(DefinitionId(1), CodeHash(2))],
+            files: Vec::new(),
+            extra: Vec::new(),
+            bindings: Vec::new(),
+            payload: gdsf_types::Payload::Cell,
+            circuit: Some(gdsf_types::RecordedCircuit {
+                module: gdsf_types::Module {
+                    name: "demo.top".into(),
+                    ..Default::default()
+                },
+                names: std::collections::BTreeMap::new(),
+                derived_from: None,
+            }),
+        };
+        let bytes = postcard::to_allocvec(&artifact).unwrap();
+        let (head, tail) = decode_artifact_head(&bytes).unwrap();
+        let mut expected = artifact.clone();
+        expected.circuit = None;
+        assert_eq!(head, expected);
+        assert_eq!(Artifact::decode_circuit(tail).unwrap(), artifact.circuit);
+        let (factory, params) = Artifact::decode_identity(&bytes).unwrap();
+        assert_eq!((factory, params), (artifact.factory, artifact.params.clone()));
+        assert_eq!(decode_artifact(&bytes).unwrap(), artifact);
+    }
+
 }

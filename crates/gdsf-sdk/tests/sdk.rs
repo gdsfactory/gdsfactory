@@ -2188,3 +2188,161 @@ fn a_bus_interface_and_explicit_tap_compose_to_per_wire_layout_ports_and_routes(
         ]
     );
 }
+
+#[test]
+fn lookup_head_defers_the_recorded_circuit() {
+    use gdsf_sdk::{Build, Component, HitCircuit, Output};
+    use gdsf_types::{
+        Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Module, Params, Pin,
+        RecordedCircuit,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::open(dir.path().join("p")).unwrap();
+    let name = "demo.pad";
+    let meta = DefinitionMeta::new(name, DefinitionKind::Primitive, Vec::new(), CodeHash(1));
+    project.register(&[meta.clone()]).unwrap();
+    let cell = Cell {
+        id: CellId::new(0),
+        name: String::new(),
+        timestamps: [0; 12],
+        elements: Vec::new(),
+        ports: Vec::new(),
+        info: Default::default(),
+        bbox: Bbox::EMPTY,
+    };
+    let mut module = Module {
+        name: name.to_owned(),
+        ..Module::default()
+    };
+    module.interface.pins.push(Pin {
+        name: "p".to_owned(),
+        ports: vec!["o1".to_owned()],
+    });
+    let recorded = RecordedCircuit {
+        module: module.clone(),
+        names: Default::default(),
+        derived_from: None,
+    };
+    let mut build = Build::new();
+    let key = {
+        let session = project.session().unwrap();
+        session
+            .stage(
+                &mut build,
+                &meta,
+                &Params::new(),
+                Output::Realized(cell, recorded.clone()),
+                &[],
+                &std::collections::HashMap::new(),
+            )
+            .unwrap()
+    };
+    project.publish(&build).unwrap();
+
+    let session = project.session().unwrap();
+    let hit = session
+        .lookup_head(&Build::new(), meta.id, &Params::new())
+        .unwrap()
+        .unwrap();
+    assert_eq!(hit.id, key);
+    assert!(hit.artifact.circuit.is_none());
+    let HitCircuit::Encoded(bytes) = hit.circuit.unwrap() else {
+        panic!("a store hit carries the encoded circuit field");
+    };
+    let mut component = Component::from_cell(hit.cell.unwrap());
+    assert!(component.pins().is_empty());
+    component.adopt_recorded_deferred(bytes);
+    assert_eq!(component.pins().len(), 1);
+    assert_eq!(
+        component.module(name).0.interface.pins,
+        module.interface.pins
+    );
+    assert_eq!(component.pins(), module.interface.pins);
+    assert_eq!(session.display_name(key).unwrap().as_deref(), Some("pad"));
+
+    let call = session.call_key_for(meta.id, &Params::new()).unwrap();
+    let at = session
+        .lookup_head_at(&Build::new(), meta.id, call)
+        .unwrap()
+        .unwrap();
+    assert_eq!(at.id, hit.id);
+    assert_eq!(at.artifact, hit.artifact);
+    let HitCircuit::Encoded(bytes) = at.circuit.unwrap() else {
+        panic!("a store hit carries the encoded circuit field");
+    };
+    let mut direct = Component::from_cell(at.cell.unwrap());
+    direct.adopt_recorded_deferred(bytes);
+    assert_eq!(direct.circuit(name).0.pins, module.interface.pins);
+    let full = session
+        .lookup(&Build::new(), meta.id, &Params::new())
+        .unwrap()
+        .unwrap();
+    assert_eq!(full.id, hit.id);
+    assert_eq!(full.artifact.circuit, Some(recorded));
+}
+
+#[test]
+fn stored_display_name_does_not_decode_the_circuit() {
+    use gdsf_sdk::{Build, Output};
+    use gdsf_types::{
+        Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Module, ParamSpec, ParamType,
+        ParamValue, Params, Payload, RecordedCircuit,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::open(dir.path().join("p")).unwrap();
+    let name = "demo.strip";
+    let meta = DefinitionMeta::new(
+        name,
+        DefinitionKind::Primitive,
+        vec![ParamSpec {
+            name: "length".into(),
+            ty: ParamType::Float,
+            default: Some(ParamValue::Float(10.0)),
+        }],
+        CodeHash(1),
+    );
+    project.register(&[meta.clone()]).unwrap();
+    let mut params = Params::new();
+    params.set("length", ParamValue::Float(20.0));
+    let cell = Cell {
+        id: CellId::new(0),
+        name: String::new(),
+        timestamps: [0; 12],
+        elements: Vec::new(),
+        ports: Vec::new(),
+        info: Default::default(),
+        bbox: Bbox::EMPTY,
+    };
+    let recorded = RecordedCircuit {
+        module: Module {
+            name: name.to_owned(),
+            ..Module::default()
+        },
+        names: Default::default(),
+        derived_from: None,
+    };
+    let mut build = Build::new();
+    let key = {
+        let session = project.session().unwrap();
+        session
+            .stage(
+                &mut build,
+                &meta,
+                &params,
+                Output::Realized(cell, recorded),
+                &[],
+                &std::collections::HashMap::new(),
+            )
+            .unwrap()
+    };
+    project.publish(&build).unwrap();
+    let session = project.session().unwrap();
+    assert_eq!(
+        session.display_name(key).unwrap().as_deref(),
+        Some("strip_L20")
+    );
+    let artifact = session.artifact(key).unwrap().unwrap();
+    assert_eq!(artifact.payload, Payload::Cell);
+}

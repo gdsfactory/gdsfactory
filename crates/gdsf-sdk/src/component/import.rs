@@ -151,8 +151,10 @@ impl ImportedLayout {
         for placed in &mut component.placed {
             let (name, artifact) = &self.records[&placed.child.cell_name];
             placed.child.display_name = Some(name.clone());
-            placed.child.reference =
-                Some(Reference::new(BUILTIN_IMPORT_CELL, artifact.params.clone()));
+            placed.child.reference = Some(Arc::new(Reference::new(
+                BUILTIN_IMPORT_CELL,
+                artifact.params.clone(),
+            )));
         }
         // A factory may return the editable root directly, possibly after
         // flattening it or adding ports. Retain the input in its provenance.
@@ -218,8 +220,10 @@ impl Component {
                     child.name = BUILTIN_IMPORT_CELL.to_owned();
                     child.display = Some(name.clone());
                     child.key = artifact.id().0;
-                    child.reference =
-                        Some(Reference::new(BUILTIN_IMPORT_CELL, artifact.params.clone()));
+                    child.reference = Some(Arc::new(Reference::new(
+                        BUILTIN_IMPORT_CELL,
+                        artifact.params.clone(),
+                    )));
                 }
                 child
             })

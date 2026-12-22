@@ -3,6 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
+from gdsfactory.cross_section import with_width
 
 __all__ = ["cdsem_bend180"]
 
@@ -34,8 +35,6 @@ def cdsem_bend180(
         straights on both ends, labelled with its width in nm, turned a quarter
         round (`wg_length` 0 means twice the radius).
     """
-    from gdsfactory.cross_section import with_width
-
     c = gf.Component("cdsem_bend180")
     wg_length = wg_length or 2 * radius
     xs = with_width(gf.get_cross_section(cross_section), width)

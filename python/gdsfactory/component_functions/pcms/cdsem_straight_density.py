@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.cross_section import with_width
 
 __all__ = ["cdsem_straight_density", "gaps", "widths"]
 
@@ -32,8 +33,6 @@ def cdsem_straight_density(
         A strip straight per `(width, gap)` in `widths`/`gaps`, stacked, labelled
         (by default with the first width and gap in nm).
     """
-    from gdsfactory.cross_section import with_width
-
     c = gf.Component("cdsem_straight_density")
     width, gap = widths[0], gaps[0]
     label = label or f"{int(width * 1e3)} {int(gap * 1e3)}"

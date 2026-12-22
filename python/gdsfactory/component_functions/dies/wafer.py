@@ -29,13 +29,19 @@ def wafer(
         `die_name`; here it is resolved through the demo's `get_component`.
     """
     c = gf.Component("wafer")
-    xspacing = xspacing or gf.get_component(reticle).xsize
-    yspacing = yspacing or gf.get_component(reticle).ysize
+    reticle_component = None
+    if not xspacing or not yspacing:
+        reticle_component = gf.get_component(reticle)
+    if not xspacing:
+        xspacing = reticle_component.xsize
+    if not yspacing:
+        yspacing = reticle_component.ysize
+    get_component = gf.get_component
     i = 1
     for col in range(len(cols)):
         for row in range(cols[col]):
             die_name = f"{col + 1}_{row + 1}" if die_name_col_row else str(i)
-            ref = c << gf.get_component(reticle, die_name=die_name)
+            ref = c << get_component(reticle, die_name=die_name)
             ref.movex((row - cols[col] / 2) * xspacing)
             ref.movey(col * yspacing)
             i += 1

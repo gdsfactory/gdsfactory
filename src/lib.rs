@@ -33,7 +33,7 @@ use gdsf_sdk::gdsf_types::{
 use gdsf_sdk::{
     gdsf_picyml, gdsf_project, gdsf_render, gdsf_scan, gdsf_scene, gdsf_schematic_adapters,
 };
-use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
+use gdsf_sdk::{Build, Current, HeadHit, HitCircuit, Output, Project, StageInputs};
 
 /// The spec `declare` receives per parameter: name, type, whether it has a
 /// default at all, the default value, and numeric bounds. The `has_default`
@@ -6084,8 +6084,8 @@ impl std::ops::DerefMut for ThreadBuilding<'_> {
 /// and the complete read-only component returned for it.
 struct CachedHit {
     id: u64,
-    cell_name: String,
-    inputs: Vec<(DefinitionId, CodeHash)>,
+    cell_name: std::sync::Arc<str>,
+    inputs: std::sync::Arc<[(DefinitionId, CodeHash)]>,
     component: Py<Component>,
 }
 
@@ -6127,11 +6127,9 @@ struct Session {
     >,
     /// Completed lookup hits, keyed by factory, revision and call key.
     lookup_cache: std::sync::Mutex<std::collections::HashMap<(DefinitionId, u64, u64), CachedHit>>,
-    /// Per-child-cell interface summaries, keyed by content-addressed cell
-    /// name: immutable for the cell's key.
-    instance_cache: std::sync::Mutex<
-        std::collections::HashMap<String, std::sync::Arc<gdsf_sdk::InstanceSummary>>,
-    >,
+    /// Resolved summaries of immutable stored cells, shared by lookup hits
+    /// and placed references.
+    instance_summaries: gdsf_sdk::InstanceSummaryCache,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6168,7 +6166,7 @@ impl Session {
             path: path.to_owned(),
             hull_cache: Default::default(),
             lookup_cache: Default::default(),
-            instance_cache: Default::default(),
+            instance_summaries: Default::default(),
         }
     }
 
@@ -6272,40 +6270,6 @@ impl Session {
         }
     }
 
-    /// A child cell's interface summary, cached for content-addressed cells
-    /// whose content is immutable for their key.
-    fn instance_summary(
-        &self,
-        session: Option<&gdsf_sdk::Session<'_>>,
-        name: &str,
-    ) -> Option<gdsf_sdk::InstanceSummary> {
-        let cacheable = parse_store_cell_name(name).is_some_and(|(_, key)| key.0 != 0);
-        if cacheable {
-            let cached = self
-                .instance_cache
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(name)
-                .cloned();
-            if let Some(summary) = cached {
-                return Some((*summary).clone());
-            }
-        }
-        let cell = self.load_cell_in(session, name)?;
-        let summary = gdsf_sdk::InstanceSummary::from_cell(cell);
-        if cacheable {
-            let mut cache = self
-                .instance_cache
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if cache.len() >= 4096 {
-                cache.clear();
-            }
-            cache.insert(name.to_owned(), std::sync::Arc::new(summary.clone()));
-        }
-        Some(summary)
-    }
-
     fn clear_lookup_cache(&self) {
         let old = {
             let mut cache = self
@@ -6365,8 +6329,8 @@ impl Session {
         py: Python<'_>,
         key: (DefinitionId, u64, u64),
         id: u64,
-        cell_name: String,
-        inputs: Vec<(DefinitionId, CodeHash)>,
+        cell_name: std::sync::Arc<str>,
+        inputs: std::sync::Arc<[(DefinitionId, CodeHash)]>,
         component: &Py<Component>,
     ) {
         let mut cache = self
@@ -6465,7 +6429,6 @@ impl Session {
         {
             return Ok(());
         }
-        self.clear_lookup_cache();
         let result = (|| {
             let mut txn = self.project.transaction()?;
             for meta in &pending {
@@ -6477,10 +6440,8 @@ impl Session {
                 }
                 txn.put_context(gdsf_sdk::gdsf_types::ContextId(context.id), &context.record)?;
             }
-            for (name, cell) in &pending_cells {
-                let mut cell = cell.clone();
-                cell.name = name.clone();
-                txn.save_cell(&cell)?;
+            for (_, cell) in &pending_cells {
+                txn.save_cell(cell)?;
             }
             txn.publish(build)?;
             txn.commit()
@@ -6550,7 +6511,13 @@ impl Session {
     ) -> PyResult<gdsf_sdk::Session<'_>> {
         let current = self.project.current();
         let id = definition_id(name);
-        let mut own = (*current).clone();
+        let mut own = Current {
+            factory_scope: Some(current::factory_scope()?),
+            revisions: current.revisions.clone(),
+            fallback_to_latest: current.fallback_to_latest,
+            schemas: current.schemas.clone(),
+            context: ContextId(context),
+        };
         if current.revisions.get(&id) != Some(&CodeHash(code_hash)) {
             std::sync::Arc::make_mut(&mut own.revisions).insert(id, CodeHash(code_hash));
             if let Ok(meta) = Self::declared_meta(name, code_hash) {
@@ -6559,9 +6526,6 @@ impl Session {
         }
         // The context is the implicit argument of every call this session
         // resolves: a flavor's cells never see another's.
-        //
-        own.context = ContextId(context);
-        own.factory_scope = Some(current::factory_scope()?);
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
@@ -6614,11 +6578,11 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         context: u64,
-    ) -> PyResult<Option<Hit>> {
+    ) -> PyResult<Option<HeadHit>> {
         let session = self.session_for(name, code_hash, context)?;
         let building = self.building();
         session
-            .lookup(&building.build, definition_id(name), &params_from(params))
+            .lookup_head(&building.build, definition_id(name), &params_from(params))
             .map_err(to_py)
     }
 
@@ -7108,11 +7072,16 @@ impl Session {
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
-        let mut current = self.project.current();
-        if current.context != ContextId(context) {
-            std::sync::Arc::make_mut(&mut current).context = ContextId(context);
-        }
-        let session = self.project.session_with(current).map_err(to_py)?;
+        let current = self.project.current();
+        let session = if current.context == ContextId(context) {
+            self.project.session_with(current).map_err(to_py)?
+        } else {
+            let mut own = (*current).clone();
+            own.context = ContextId(context);
+            self.project
+                .session_with(std::sync::Arc::new(own))
+                .map_err(to_py)?
+        };
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
@@ -7300,81 +7269,163 @@ impl Session {
         params: Vec<(String, ParamInput)>,
         context: u64,
     ) -> PyResult<Option<Py<Component>>> {
+        Ok(self
+            .lookup_cell(py, name, code_hash, params, context, false)?
+            .0)
+    }
+
+    /// Like `lookup`, and on a miss also returns the `unknown_inputs` a caller
+    /// would observe for the same call, reusing the lookup's session and call
+    /// key.
+    #[pyo3(signature = (name, code_hash, params, context = 0))]
+    fn lookup_with_unknowns(
+        &self,
+        py: Python<'_>,
+        name: &str,
+        code_hash: u64,
+        params: Vec<(String, ParamInput)>,
+        context: u64,
+    ) -> PyResult<(Option<Py<Component>>, Vec<(String, u64, Option<String>)>)> {
+        self.lookup_cell(py, name, code_hash, params, context, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lookup_cell(
+        &self,
+        py: Python<'_>,
+        name: &str,
+        code_hash: u64,
+        params: Vec<(String, ParamInput)>,
+        context: u64,
+        with_unknowns: bool,
+    ) -> PyResult<(Option<Py<Component>>, Vec<(String, u64, Option<String>)>)> {
         let session = self.session_for(name, code_hash, context)?;
         let factory = definition_id(name);
         let params = params_from(params);
         let call_key = session.call_key_for(factory, &params).map_err(to_py)?;
         let cache_key = (factory, code_hash, call_key.0);
         if let Some(cached) = self.cached_hit(py, &session, &cache_key)? {
-            return Ok(Some(cached));
+            return Ok((Some(cached), Vec::new()));
         }
-        let hit = {
+        let found = {
             let building = self.building();
             session
-                .lookup(&building.build, factory, &params)
+                .lookup_head_at(&building.build, factory, call_key)
                 .map_err(to_py)?
         };
-        let Some(hit) = hit else {
-            return Ok(None);
-        };
-        let id = hit.id;
-        let Some(cell) = hit.cell else {
-            return Ok(None);
-        };
-        let cacheable = hit.artifact.files.is_empty() && hit.artifact.bindings.is_empty();
-        let inputs = if cacheable {
-            hit.artifact.inputs.clone()
+        let component = if let Some(hit) = found {
+            let id = hit.id;
+            if let Some(cell) = hit.cell {
+                let cacheable = hit.artifact.files.is_empty() && hit.artifact.bindings.is_empty();
+                let inputs = if cacheable {
+                    hit.artifact.inputs.clone()
+                } else {
+                    Vec::new()
+                };
+                let artifact_factory = hit.artifact.factory;
+                let settings = hit.artifact.params;
+                let circuit = hit.circuit;
+                let mut component = Component::from_cell(cell);
+                let cell_name = component.inner.cell_name();
+                component.store_path = Some(self.path.clone());
+                component.inner.set_units(self.units);
+                let tech = Python::attach(|py| current::component_technology(py, None))?;
+                component.technology = Some(std::sync::Arc::new(tech));
+                component.inner.set_key(id.0);
+                component.inner.set_hull_cache(self.hull_cache.clone());
+                component
+                    .inner
+                    .set_instance_summary_cache(self.instance_summaries.clone());
+                component
+                    .inner
+                    .set_reference(Some(Reference::new(name, settings.clone())));
+                component.settings = settings;
+                component.inner.set_revision(code_hash);
+                // A hit shows the same gdsfactory name a fresh stage would.
+                if let Ok(Some(display)) = self.display_name_for(
+                    &session,
+                    id.0,
+                    artifact_factory,
+                    &component.settings,
+                ) {
+                    component.inner.set_display_name(Some(display));
+                }
+                match circuit {
+                    // A store read projects the recorded circuit, never re-runs
+                    // the factory; its bytes are decoded only if the circuit is
+                    // read.
+                    Some(HitCircuit::Encoded(bytes)) => {
+                        component.inner.adopt_recorded_deferred(bytes);
+                    }
+                    Some(HitCircuit::Decoded(Some(recorded))) => {
+                        component.inner.adopt_recorded(recorded);
+                    }
+                    _ => {}
+                }
+                component.inner.resolve_instances(|child| {
+                    self.load_cell_in(Some(&session), child)
+                });
+                // A reconstructed child carries its `<name>$<key>` cell name but
+                // not the settings-bearing name the store computes from its
+                // artifact, and a child without one derives an instance name
+                // from its bare leaf: a fiber's core and cladding `circle` at the
+                // same place then derive one name and the netlist keeps one of
+                // them (the internal deferred-decisions log entry 19).
+                component.inner.resolve_display_names(|child| {
+                    gdsf_sdk::gdsf_types::parse_cell_name(child).and_then(|(_, key)| {
+                        self.display_name_in(Some(&session), key.0).ok().flatten()
+                    })
+                });
+                let component = Py::new(py, component)?;
+                if cacheable {
+                    self.store_cached_hit(
+                        py,
+                        cache_key,
+                        id.0,
+                        std::sync::Arc::from(cell_name),
+                        std::sync::Arc::from(inputs),
+                        &component,
+                    );
+                }
+                Some(component)
+            } else {
+                None
+            }
         } else {
-            Vec::new()
+            None
         };
-        let mut artifact = hit.artifact;
-        let circuit = artifact.circuit.take();
-        let artifact_factory = artifact.factory;
-        let settings = artifact.params;
-        let mut component = Component::from_cell(cell);
-        let cell_name = component.inner.cell_name();
-        component.store_path = Some(self.path.clone());
-        component.inner.set_units(self.units);
-        let tech = Python::attach(|py| current::component_technology(py, None))?;
-        component.technology = Some(std::sync::Arc::new(tech));
-        component.inner.set_key(id.0);
-        component.inner.set_hull_cache(self.hull_cache.clone());
-        component
-            .inner
-            .set_reference(Some(Reference::new(name, settings.clone())));
-        component.settings = settings;
-        component.inner.set_revision(code_hash);
-        // A hit shows the same gdsfactory name a fresh stage would.
-        //
-        if let Ok(Some(display)) =
-            self.display_name_for(&session, id.0, artifact_factory, &component.settings)
-        {
-            component.inner.set_display_name(Some(display));
+        if component.is_some() || !with_unknowns {
+            return Ok((component, Vec::new()));
         }
-        if let Some(circuit) = circuit {
-            // A store read projects the recorded circuit, never re-runs the
-            // factory.
-            component.inner.adopt_recorded(circuit);
-        }
-        component
-            .inner
-            .resolve_instances_with(|child| self.instance_summary(Some(&session), child));
-        // A reconstructed child carries its `<name>$<key>` cell name but not the
-        // settings-bearing name the store computes from its artifact, and a
-        // child without one derives an instance name from its bare leaf: a
-        // fiber's core and cladding `circle` at the same place then derive one
-        // name and the netlist keeps one of them (the internal deferred-decisions log entry
-        // 19). Restore it from the store.
-        //
-        component.inner.resolve_display_names(|child| {
-            gdsf_sdk::gdsf_types::parse_cell_name(child)
-                .and_then(|(_, key)| self.display_name_in(Some(&session), key.0).ok().flatten())
-        });
-        let component = Py::new(py, component)?;
-        if cacheable {
-            self.store_cached_hit(py, cache_key, id.0, cell_name, inputs, &component);
-        }
-        Ok(Some(component))
+        let unknown = {
+            let current = self.project.current();
+            let same_revision = current.revisions.get(&factory) == Some(&CodeHash(code_hash));
+            let metas = if same_revision {
+                session
+                    .unknown_inputs_at(factory, call_key)
+                    .map_err(to_py)?
+            } else {
+                let mut current = current;
+                if current.context != ContextId(context) {
+                    std::sync::Arc::make_mut(&mut current).context = ContextId(context);
+                }
+                let unknown_session = self.project.session_with(current).map_err(to_py)?;
+                unknown_session
+                    .unknown_inputs(factory, &params)
+                    .map_err(to_py)?
+            };
+            metas
+                .into_iter()
+                .map(|meta| {
+                    (
+                        meta.name,
+                        meta.code_hash.0,
+                        meta.source.map(|source| source.file),
+                    )
+                })
+                .collect()
+        };
+        Ok((None, unknown))
     }
 
     /// The current profile for a cross-section factory call and its artifact
@@ -7417,7 +7468,7 @@ impl Session {
         context: u64,
     ) -> PyResult<Option<(Py<PyAny>, u64)>> {
         match self.lookup_hit(name, code_hash, params, context)? {
-            Some(Hit {
+            Some(HeadHit {
                 id,
                 artifact:
                     Artifact {
@@ -7684,6 +7735,9 @@ impl Session {
         component.technology = technology;
         component.inner.set_units(self.units);
         component.inner.set_hull_cache(self.hull_cache.clone());
+        component
+            .inner
+            .set_instance_summary_cache(self.instance_summaries.clone());
         component.store_path = Some(self.path.clone());
         if let Some(circuit) = self.load_circuit_for(name) {
             component.inner.adopt_recorded(circuit);
@@ -8489,25 +8543,109 @@ enum Consumed {
 }
 
 /// A parameter value accepted from Python.
-#[derive(FromPyObject)]
 enum ParamInput {
     /// Python `None`: the unset value, accepted for any parameter.
     ///
-    None(#[pyo3(from_py_with = extract_param_none)] ()),
+    None(()),
     Bool(bool),
     Int(i64),
     Float(f64),
     Str(String),
-    Reference(#[pyo3(from_py_with = extract_param_reference)] ReferenceInput),
-    // `from_py_with`, not the derived extractor, so the introspection metadata
-    // for this recursive variant does not cycle through `Vec<ParamInput>`.
-    //
-    // `Dict` is declared **before** `Sequence` because a `dict` is iterable:
-    // without it the derived extractor would walk a dict's keys and record them
-    // as a sequence, losing the values (the internal deferred-decisions log entry 18).
-    //
-    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
-    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+    Reference(ReferenceInput),
+    // `Dict` must be tried before `Sequence` because a `dict` is iterable:
+    // treating it as a sequence would walk its keys and lose the values (the
+    // internal deferred-decisions log entry 18).
+    Dict(Vec<(String, ParamInput)>),
+    Sequence(Vec<ParamInput>),
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for ParamInput {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = {
+        use pyo3::{type_hint_identifier, type_hint_union};
+        type_hint_union!(
+            type_hint_identifier!("_typeshed", "Incomplete"),
+            type_hint_identifier!("builtins", "bool"),
+            type_hint_identifier!("builtins", "int"),
+            type_hint_identifier!("builtins", "float"),
+            type_hint_identifier!("builtins", "str")
+        )
+    };
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+        let value = value.to_owned();
+        if value.is_none() {
+            return Ok(ParamInput::None(()));
+        }
+        if value.is_exact_instance_of::<PyBool>() {
+            return Ok(ParamInput::Bool(value.extract::<bool>()?));
+        }
+        if value.is_instance_of::<PyInt>() {
+            if let Ok(int) = value.extract::<i64>() {
+                return Ok(ParamInput::Int(int));
+            }
+            if let Ok(float) = value.extract::<f64>() {
+                return Ok(ParamInput::Float(float));
+            }
+        }
+        if value.is_instance_of::<PyFloat>() {
+            return Ok(ParamInput::Float(value.extract::<f64>()?));
+        }
+        if value.is_instance_of::<PyString>() {
+            if let Ok(string) = value.extract::<String>() {
+                return Ok(ParamInput::Str(string));
+            }
+        }
+        if value.is_exact_instance_of::<PyDict>() {
+            return extract_param_dict_or_reference(&value);
+        }
+        if value.is_exact_instance_of::<PyList>()
+            || value.is_exact_instance_of::<PyTuple>()
+            || value.is_exact_instance_of::<PyBytes>()
+        {
+            return Ok(ParamInput::Sequence(extract_param_sequence(&value)?));
+        }
+        // Less common Python types (numpy scalars, array-likes, objects with a
+        // factory reference) keep the derived variant order.
+        if let Ok(boolean) = value.extract::<bool>() {
+            return Ok(ParamInput::Bool(boolean));
+        }
+        if let Ok(int) = value.extract::<i64>() {
+            return Ok(ParamInput::Int(int));
+        }
+        if let Ok(float) = value.extract::<f64>() {
+            return Ok(ParamInput::Float(float));
+        }
+        if let Ok(string) = value.extract::<String>() {
+            return Ok(ParamInput::Str(string));
+        }
+        if let Ok(reference) = extract_param_reference(&value) {
+            return Ok(ParamInput::Reference(reference));
+        }
+        if value.is_instance_of::<PyDict>() {
+            return extract_param_dict_or_reference(&value);
+        }
+        Ok(ParamInput::Sequence(extract_param_sequence(&value)?))
+    }
+}
+
+fn extract_param_dict_or_reference(value: &Bound<'_, PyAny>) -> PyResult<ParamInput> {
+    use pyo3::types::PyDict;
+    let dict = value.cast::<PyDict>()?;
+    if let Some(kind) = dict.get_item("kind")? {
+        if kind
+            .extract::<String>()
+            .is_ok_and(|kind| matches!(kind.as_str(), "cell" | "cross_section"))
+        {
+            if let Ok(reference) = value.extract::<ReferenceInput>() {
+                return Ok(ParamInput::Reference(reference));
+            }
+        }
+    }
+    Ok(ParamInput::Dict(extract_param_dict(value)?))
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with
@@ -8728,6 +8866,31 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
 
 /// Extracts a sequence parameter recursively, for `ParamInput::Sequence`.
 fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>> {
+    use pyo3::types::{PyBytes, PyList, PyTuple};
+    if value.is_exact_instance_of::<PyList>() {
+        let list = value.cast::<PyList>()?;
+        let mut out = Vec::with_capacity(list.len());
+        for item in list.iter() {
+            out.push(item.extract()?);
+        }
+        return Ok(out);
+    }
+    if value.is_exact_instance_of::<PyTuple>() {
+        let tuple = value.cast::<PyTuple>()?;
+        let mut out = Vec::with_capacity(tuple.len());
+        for item in tuple.iter() {
+            out.push(item.extract()?);
+        }
+        return Ok(out);
+    }
+    if value.is_exact_instance_of::<PyBytes>() {
+        let bytes = value.cast::<PyBytes>()?;
+        return Ok(bytes
+            .as_bytes()
+            .iter()
+            .map(|byte| ParamInput::Int(i64::from(*byte)))
+            .collect());
+    }
     // A mapping has its own variant, and a set has no order: iterating either
     // here would record something the caller never wrote (its keys, or an
     // arbitrary order), and a parameter is part of a content address.
@@ -8744,22 +8907,6 @@ fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>>
         ));
     }
     value.try_iter()?.map(|item| item?.extract()).collect()
-}
-
-/// Extracts Python `None`, for `ParamInput::None`.
-///
-fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    if value.is_none() {
-        Ok(())
-    } else {
-        Err(PyTypeError::new_err(format!(
-            "expected None, got {}",
-            value
-                .get_type()
-                .name()
-                .map_or_else(|_| "?".to_owned(), |n| n.to_string())
-        )))
-    }
 }
 
 /// Resolve a layer name through the PDK, or take a literal (layer, datatype).

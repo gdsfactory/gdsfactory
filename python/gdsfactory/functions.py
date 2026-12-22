@@ -153,8 +153,9 @@ def centered_diff(a: NDArray[np.float64]) -> NDArray[np.float64]:
         centered_diff([0.0, 1.0, 4.0, 9.0]).tolist()
         ```
     """
-    d = (np.roll(a, -1, axis=0) - np.roll(a, 1, axis=0)) / 2
-    return np.array(d)[1:-1]
+    if not isinstance(a, np.ndarray):
+        a = np.asarray(a)
+    return (a[2:] - a[:-2]) / 2
 
 
 @mirrors("gdsfactory.functions.centered_diff2")
@@ -174,8 +175,10 @@ def centered_diff2(a: NDArray[np.float64]) -> NDArray[np.float64]:
         centered_diff2([0.0, 1.0, 4.0, 9.0]).tolist()
         ```
     """
-    d = (np.roll(a, -1, axis=0) - a) - (a - np.roll(a, 1, axis=0))
-    return np.array(d[1:-1])
+    if not isinstance(a, np.ndarray):
+        a = np.asarray(a)
+    middle = a[1:-1]
+    return (a[2:] - middle) - (middle - a[:-2])
 
 
 @mirrors("gdsfactory.functions.curvature")

@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 if TYPE_CHECKING:
     pass
 import pathlib
-import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated
@@ -647,6 +646,7 @@ def difftest(
     """
     import filecmp
     import shutil
+    import tempfile
 
     from gdsfactory.name import clean_name, get_name_short
 

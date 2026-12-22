@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import functools
+import importlib
 import math
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -51,6 +54,35 @@ def __getattr__(name: str) -> object:
     return module_getattr(__name__, name)
 
 
+_RESOLVE_HELPERS = None
+_LIBRARY_CROSS_SECTIONS_FACTORY = None
+_CURRENT_TECHNOLOGY = None
+
+
+def _resolve_helpers():
+    global _RESOLVE_HELPERS
+    if _RESOLVE_HELPERS is None:
+        from gdsfactory._resolve import (
+            _rehydrate,
+            _resolve_cell_name,
+            _resolve_cross_section,
+            _resolve_cross_section_name,
+            _spec_settings,
+        )
+        from gdsfactory.cross_section import CrossSection, with_width
+
+        _RESOLVE_HELPERS = (
+            _spec_settings,
+            _rehydrate,
+            _resolve_cross_section,
+            _resolve_cross_section_name,
+            _resolve_cell_name,
+            CrossSection,
+            with_width,
+        )
+    return _RESOLVE_HELPERS
+
+
 component_settings = ["function", "component", "settings"]
 """gdsfactory's component-name settings keys."""
 
@@ -83,14 +115,13 @@ def _resolve_factory(name: str) -> Callable[..., gf.Component]:
     `gdsfactory.`-namespaced name still resolves.
 
     """
-    import importlib
-
-    from gdsfactory._resolve import _resolve_cell_name
+    helpers = _resolve_helpers()
+    resolve_cell_name = helpers[4]
 
     try:
-        qualified = _resolve_cell_name(name)
+        qualified = resolve_cell_name(name)
     except ValueError:
-        qualified = _resolve_cell_name(name.rsplit(".", 1)[-1])
+        qualified = resolve_cell_name(name.rsplit(".", 1)[-1])
     module_name, _, attr = qualified.rpartition(".")
     if not module_name:
         raise ValueError(f"cell {qualified!r} has no module path")
@@ -328,26 +359,26 @@ class Technology:
 
 def get_technology() -> Technology:
     """Process selected for this build, or the caller's resolved technology."""
-    from gdsfactory._context import current_technology
+    global _CURRENT_TECHNOLOGY
+    if _CURRENT_TECHNOLOGY is None:
+        from gdsfactory._context import current_technology
 
-    return current_technology()
+        _CURRENT_TECHNOLOGY = current_technology
+    return _CURRENT_TECHNOLOGY()
 
 
 def cross_section_factory(
     name: str, *, prefix: str | None = None
 ) -> gf.cross_section.CrossSectionFactory | None:
     """Resolve a factory from the build scope, independent of process data."""
-    from gdsfactory._resolve import _resolve_cross_section_name
+    resolve_cross_section_name = _resolve_helpers()[3]
 
-    qualified = _resolve_cross_section_name(name, prefix)
+    qualified = resolve_cross_section_name(name, prefix)
     live = _gdsf.factory(qualified, "xsection")
     if live is not None:
         return live
     module, _, leaf = qualified.rpartition(".")
     if module:
-        import importlib
-        import sys
-
         try:
             importlib.import_module(module)
         except ImportError:
@@ -375,19 +406,22 @@ def get_cross_section(
     replaces its `width` and nothing else.
 
     """
-    from gdsfactory._resolve import _spec_settings
-    from gdsfactory.cross_section import CrossSection, with_width
+    (
+        _spec_settings,
+        _rehydrate,
+        _resolve_cross_section,
+        _,
+        _,
+        CrossSection,
+        with_width,
+    ) = _resolve_helpers()
 
     if isinstance(cross_section, Mapping):
         cross_section = dict(cross_section)
         if cross_section.get("kind") == "literal":
-            from gdsfactory._resolve import _rehydrate
-
             return get_cross_section(_rehydrate(cross_section), **kwargs)
         if "cross_section" not in cross_section:
             if "definition" in cross_section:
-                from gdsfactory._resolve import _rehydrate, _resolve_cross_section
-
                 reference = dict(cross_section)
                 # A recorded reference's parameters are boundary-form too: a
                 # profile that carries another profile nests a kind-tagged
@@ -411,9 +445,15 @@ def get_cross_section(
         registered = cross_section_factory(cross_section)
         if registered is None:
             raise ValueError(f"cross-section {cross_section!r} not found")
-        return get_cross_section(registered(**kwargs))
+        profile = registered(**kwargs)
+        if isinstance(profile, CrossSection):
+            return profile
+        return get_cross_section(profile)
     if callable(cross_section):
-        return get_cross_section(cross_section(**kwargs))
+        profile = cross_section(**kwargs)
+        if isinstance(profile, CrossSection):
+            return profile
+        return get_cross_section(profile)
     if isinstance(cross_section, CrossSection):
         if not kwargs:
             return cross_section
@@ -444,19 +484,16 @@ def get_cell(
     its own settings nested under `settings`. They are bound onto the factory
     that comes back, and `kwargs` override them.
     """
-    import functools
-
     if callable(cell) and not isinstance(cell, (str, Mapping, _gdsf.Component)):
         return cell
     if isinstance(cell, Mapping):
-        from gdsfactory._resolve import _spec_settings
-
+        spec_settings = _resolve_helpers()[0]
         cell = dict(cell)
         _check_spec_keys(cell, component_settings)
         name = cell.get("function")
         if name is None:
             raise ValueError(f"neither 'function' nor 'component' in {cell!r}")
-        settings = _spec_settings(cell)
+        settings = spec_settings(cell)
         settings.update(kwargs)
     else:
         name = cell
@@ -469,9 +506,14 @@ def get_cell(
 
 def _library_cross_sections() -> dict[str, gf.cross_section.CrossSectionFactory]:
     """gdsfactory10's generic profile factories, as gdsfactory9's `cross_sections` dict."""
-    from gdsfactory.cross_section.utils import _library_cross_sections as library
+    global _LIBRARY_CROSS_SECTIONS_FACTORY
+    if _LIBRARY_CROSS_SECTIONS_FACTORY is None:
+        from gdsfactory.cross_section.utils import (
+            _library_cross_sections as library,
+        )
 
-    return library()
+        _LIBRARY_CROSS_SECTIONS_FACTORY = library
+    return _LIBRARY_CROSS_SECTIONS_FACTORY()
 
 
 def get_layer(layer: gt.LayerSpec | int) -> tuple[int, int]:

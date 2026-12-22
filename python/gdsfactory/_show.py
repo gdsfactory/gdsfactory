@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import os
-import tempfile
 import typing
 from typing import TYPE_CHECKING, Annotated, Literal, overload
 
@@ -251,6 +249,9 @@ def _show_standalone(
     connectivity: bool | dict[str, object] | None = None,
 ) -> str:
     """Open `component` in the `gdsf-viewer` binary."""
+    import json
+    import tempfile
+
     from ._viewer_connectivity import viewer_connectivity
 
     environment = os.environ.copy()
@@ -294,6 +295,8 @@ def _app_show_realization(cell: str, *, store_path: str | None = None) -> bool:
     a missing or unreachable file is not an error — the caller falls back to
     the standalone viewer. Returns whether the host accepted it.
     """
+    import json
+
     try:
         import socket
     except ImportError:
@@ -336,6 +339,8 @@ def _mcp_tool_call(
     The host serves an MCP server on the socket;
     the handshake is `initialize`, `notifications/initialized`, then the call.
     """
+    import json
+
     buffer = b""
 
     def send(message: dict[str, object]) -> None:
@@ -474,6 +479,9 @@ def klayout_sync(
     with the Klive plugin; without it the call raises naming the listener.
     Native only: the browser has no socket.
     """
+    import json
+    import tempfile
+
     if file_format not in ("gds", "oas"):
         raise ValueError(f"file_format expects 'gds' or 'oas', got {file_format!r}")
     extra: dict[str, str] = {}
@@ -660,6 +668,9 @@ def plot(
     With `show=False` (or `out=`), it returns the PNG as ordinary `bytes` whose
     `repr` is a short `<PNG widthxheight>` label rather than the pixels.
     """
+    import json
+    import tempfile
+
     options: dict[str, str | float] = {"theme": theme}
     for key, value in (
         ("width", width),
@@ -714,6 +725,9 @@ def plot(
 
 def _json_document(value: object) -> str:
     """A `LayerViews`/`LayerStack` value as a JSON document string."""
+    import json
+    import tempfile
+
     if isinstance(value, (str, os.PathLike)):
         text = os.fspath(value)
         if text.lstrip().startswith("{"):
@@ -744,6 +758,8 @@ def _named_layer_views(layer_views: object, layers: object) -> str | None:
     first name the map gives a layer wins over its aliases. `None` when neither
     source names anything.
     """
+    import json
+
     doc: dict[str, object] = {}
     if layer_views is not None:
         raw = _json_document(layer_views)
@@ -814,6 +830,8 @@ def _resolve_stack_layer(
 
 def _layer_stack_json(value: object, technology: Technology | None) -> str:
     """Serialize a `LayerStack` as JSON with named layers resolved to `[layer, datatype]`."""
+    import json
+
     raw = _json_document(value)
     try:
         doc = json.loads(raw)

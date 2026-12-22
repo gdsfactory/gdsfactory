@@ -26,8 +26,8 @@ from gdsfactory.typings import LayerSpec as _LayerSpec
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_PRIMITIVES = (int, float, str, bool)
-_SERIALIZED_KINDS = ("map", "sequence", "any")
+_PRIMITIVES = frozenset((int, float, str, bool))
+_SERIALIZED_KINDS = frozenset(("map", "sequence", "any"))
 _NO_DEFAULT = object()
 _INT64_MIN = -(2**63)
 _INT64_MAX = 2**63 - 1
@@ -715,8 +715,27 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
-    if value is None or type(value) in _PRIMITIVES:
+    value_type = type(value)
+    if value is None or value_type in _PRIMITIVES:
         return value
+    if value_type is list or value_type is tuple:
+        _check_sequence_units(value)
+        return [
+            item if item is None or type(item) in _PRIMITIVES else _param(item, sources)
+            for item in value
+        ]
+    if value_type is dict:
+        entries = {
+            key: (
+                inner
+                if inner is None or type(inner) in _PRIMITIVES
+                else _param(inner, sources)
+            )
+            for key, inner in value.items()
+        }
+        if "kind" in value:
+            return {"kind": "map", "entries": entries}
+        return entries
     reference = getattr(value, "reference", None)
     if isinstance(value, CrossSection) and (
         reference is None or reference["definition"] == "gdsf.builtin.rect"

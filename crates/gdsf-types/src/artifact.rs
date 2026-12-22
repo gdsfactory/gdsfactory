@@ -187,7 +187,80 @@ pub struct RecordedCircuit {
     pub derived_from: Option<Reference>,
 }
 
+/// The artifact fields that precede its `circuit` in the postcard encoding.
+/// Kept in field order so a prefix decode stops before the circuit payload.
+#[derive(serde::Deserialize)]
+struct ArtifactHead {
+    factory: DefinitionId,
+    revision: CodeHash,
+    context: ContextId,
+    params: Params,
+    consumed: Vec<CellKey>,
+    inputs: Vec<(DefinitionId, CodeHash)>,
+    files: Vec<FileInput>,
+    extra: Vec<(DefinitionId, CodeHash)>,
+    bindings: Vec<NameBinding>,
+    payload: Payload,
+}
+
+/// The leading fields of an encoded artifact, through its parameters.
+#[derive(serde::Deserialize)]
+struct ArtifactIdentity {
+    factory: DefinitionId,
+    _revision: CodeHash,
+    _context: ContextId,
+    params: Params,
+}
+
 impl Artifact {
+    /// Decodes an encoded artifact up to its recorded circuit, returning the
+    /// artifact with `circuit: None` and the undecoded circuit bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the prefix is not a valid artifact.
+    pub fn decode_without_circuit(bytes: &[u8]) -> Result<(Self, &[u8]), String> {
+        let (head, tail) =
+            postcard::take_from_bytes::<ArtifactHead>(bytes).map_err(|error| error.to_string())?;
+        Ok((
+            Artifact {
+                factory: head.factory,
+                revision: head.revision,
+                context: head.context,
+                params: head.params,
+                consumed: head.consumed,
+                inputs: head.inputs,
+                files: head.files,
+                extra: head.extra,
+                bindings: head.bindings,
+                payload: head.payload,
+                circuit: None,
+            },
+            tail,
+        ))
+    }
+
+    /// The factory and parameters of an encoded artifact, without decoding the
+    /// remaining fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the prefix is not a valid artifact.
+    pub fn decode_identity(bytes: &[u8]) -> Result<(DefinitionId, Params), String> {
+        let (identity, _) = postcard::take_from_bytes::<ArtifactIdentity>(bytes)
+            .map_err(|error| error.to_string())?;
+        Ok((identity.factory, identity.params))
+    }
+
+    /// Decodes the circuit field left by [`Artifact::decode_without_circuit`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the bytes are not a recorded circuit.
+    pub fn decode_circuit(bytes: &[u8]) -> Result<Option<RecordedCircuit>, String> {
+        postcard::from_bytes::<Option<RecordedCircuit>>(bytes).map_err(|error| error.to_string())
+    }
+
     /// The artifact's id: the content address of its provenance.
     #[must_use]
     pub fn id(&self) -> CellKey {
@@ -372,4 +445,36 @@ mod tests {
             ]
         );
     }
+    #[test]
+    fn an_artifact_decodes_without_its_recorded_circuit() {
+        let mut a = artifact(vec![(DefinitionId(1), CodeHash(7))]);
+        a.circuit = Some(RecordedCircuit {
+            module: Module {
+                name: "demo.pad".into(),
+                ..Module::default()
+            },
+            names: BTreeMap::from([(DefinitionId(2), "demo.strip".into())]),
+            derived_from: None,
+        });
+        let encoded = postcard::to_allocvec(&a).unwrap();
+        let (head, tail) = Artifact::decode_without_circuit(&encoded).unwrap();
+        let mut expected = a.clone();
+        expected.circuit = None;
+        assert_eq!(head, expected);
+        assert_eq!(Artifact::decode_identity(&encoded).unwrap(), (a.factory, a.params.clone()));
+        assert_eq!(Artifact::decode_circuit(tail).unwrap(), a.circuit);
+        assert_eq!(
+            Artifact::decode_identity(tail).is_err(),
+            true,
+            "only the full artifact starts with the identity fields"
+        );
+
+        let mut plain = artifact(Vec::new());
+        plain.circuit = None;
+        let encoded = postcard::to_allocvec(&plain).unwrap();
+        let (head, tail) = Artifact::decode_without_circuit(&encoded).unwrap();
+        assert_eq!(head, plain);
+        assert_eq!(Artifact::decode_circuit(tail).unwrap(), None);
+    }
+
 }

@@ -184,12 +184,12 @@ def xsection(
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
         params, sources = _call_params(bound)
-        from gdsfactory._context import context_id, enter, leave
+        from gdsfactory._context import _BUILD, context_id, enter, leave
 
         # The build's context is entered once, by the outermost wrapper of a
         # build; a nested profile inherits it, so its calls
         # carry the same process and library store.
-        token = enter(func.__module__)
+        token = None if _BUILD.get() is not None else enter(func.__module__)
         try:
             session = _store()
             _ensure_declared(session)
@@ -197,7 +197,7 @@ def xsection(
             # context inside a build, so a library cell
             # called from a foundry project is realized and keyed in that project's
             # process. `context_id()` is the entered build's module's process.
-            context = context_id()
+            context = context_id(session)
 
             def lookup() -> tuple[_gdsf.CrossSection, int] | None:
                 if _observed:
@@ -228,7 +228,8 @@ def xsection(
                 session, lookup, run, qualified, code_hash, sources=sources
             )
         finally:
-            leave(token)
+            if token is not None:
+                leave(token)
         display_name = qualified
         if preset:
             # The qualified name stays the store key and the reference's

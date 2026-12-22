@@ -11,7 +11,10 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions._profile import resolve_profile
 from gdsfactory.component_functions.tapers._helpers import core
+from gdsfactory.cross_section import with_width
 from gdsfactory.cross_section.utils import validate_radius
+from gdsfactory.functions import curvature
+from gdsfactory.snap import snap_to_grid
 
 __all__ = ["bend_s", "bend_s_mode_converter", "bend_s_offset", "bezier"]
 
@@ -44,8 +47,6 @@ def bend_s(
     """
     size_x, size_y = size
     if width is not None:
-        from gdsfactory.cross_section import with_width
-
         cross_section = with_width(gf.get_cross_section(cross_section), width)
     else:
         cross_section = gf.get_cross_section(cross_section)
@@ -68,11 +69,6 @@ def bend_s(
     c.info["length"] = round(geometry.path_length(points), 3)
     # gdsfactory carries the Bezier's minimum bend radius (snapped to grid)
     # and its end angles in `info`.
-    import numpy as np
-
-    from gdsfactory.functions import curvature
-    from gdsfactory.snap import snap_to_grid
-
     t = np.linspace(0, 1, len(points))
     curv = curvature(points, t)
     peak = float(np.max(np.abs(curv))) if len(curv) else 0.0
@@ -295,11 +291,6 @@ def bezier(
             end = _quarter(end)
     else:
         end = end_angle
-    import numpy as np
-
-    from gdsfactory.functions import curvature
-    from gdsfactory.snap import snap_to_grid
-
     if width_function is not None:
         # `geometry.sweep` sweeps a constant profile; a width that varies along
         # the path is `Path.extrude`'s job (gdsfactory's). gdsfactory samples

@@ -4,7 +4,6 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.snap import snap_to_grid2x
 
@@ -44,27 +43,39 @@ def compass(
     c = gf.Component("compass")
     lay = get_layer(layer)
     c.add_rectangle(lay, -size_x / 2, -size_y / 2, size_x / 2, size_y / 2)
-    orientations = [] if port_orientations is None else list(port_orientations)
+    orientations = () if port_orientations is None else port_orientations
     if port_type:
         # gdsfactory's fixed names and sides: e1 is west (180), e2 north (90),
         # e3 east (0) and e4 south (270 or -90). Each is added only when its
         # orientation is among `port_orientations`.
-        sides = {
-            180: (-size_x / 2 + port_inclusion, 0.0, size_y),
-            90: (0.0, size_y / 2 - port_inclusion, size_x),
-            0: (size_x / 2 - port_inclusion, 0.0, size_y),
-            270: (0.0, -size_y / 2 + port_inclusion, size_x),
-        }
         prefix = "o" if port_type == "optical" and auto_rename_ports else "e"
         added = 0
+        profiles = {}
         for index, angle in enumerate((180, 90, 0, 270), start=1):
             if angle not in orientations and not (angle == 270 and -90 in orientations):
                 continue
             added += 1
-            x, y, width = sides[angle]
+            if angle == 180:
+                x, y, width = -size_x / 2 + port_inclusion, 0.0, size_y
+            elif angle == 90:
+                x, y, width = 0.0, size_y / 2 - port_inclusion, size_x
+            elif angle == 0:
+                x, y, width = size_x / 2 - port_inclusion, 0.0, size_y
+            else:
+                x, y, width = 0.0, -size_y / 2 + port_inclusion, size_x
             name = f"{prefix}{added if auto_rename_ports else index}"
-            electrical_port(c, name, x, y, angle, width, lay, port_type)
-        electrical = [port.name for port in c.ports if port.port_type == "electrical"]
-        if port_type == "electrical" and electrical:
-            c.add_pin("pad", electrical)
+            profile = profiles.get(width)
+            if profile is None:
+                profile = profiles[width] = gf.CrossSection(
+                    "rect", [(lay, -width / 2, width / 2)]
+                )
+            c.add_port(
+                name, x, y, angle % 360, profile, port_type=port_type, port=None
+            )
+        if port_type == "electrical":
+            electrical = [
+                port.name for port in c.ports if port.port_type == "electrical"
+            ]
+            if electrical:
+                c.add_pin("pad", electrical)
     return c

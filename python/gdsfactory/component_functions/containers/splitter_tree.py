@@ -1,5 +1,7 @@
 """containers.splitter_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import numpy as np
+
 import gdsfactory as gf
 import gdsfactory.routing as routing
 import gdsfactory.typings as gt
@@ -41,8 +43,6 @@ def splitter_tree(
 
     cross_section = gf.get_cross_section(cross_section)
     coupler = gf.get_component(coupler)
-
-    import numpy as np
 
     c = gf.Component("splitter_tree")
     dx, dy = spacing
