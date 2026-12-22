@@ -65,18 +65,20 @@ pub struct ContextId(pub u64);
 
 /// A stable definition id derived from its fully-qualified name.
 #[must_use]
-pub fn definition_id(name: &str) -> DefinitionId {
+pub const fn definition_id(name: &str) -> DefinitionId {
     DefinitionId(fnv1a(name.as_bytes()))
 }
 
 /// FNV-1a, a small stable hash. Used for ids and content keys; not a
 /// cryptographic hash.
 #[must_use]
-pub fn fnv1a(bytes: &[u8]) -> u64 {
+pub const fn fnv1a(bytes: &[u8]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
+    let mut i = 0;
+    while i < bytes.len() {
+        hash ^= bytes[i] as u64;
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        i += 1;
     }
     hash
 }
@@ -164,6 +166,10 @@ pub const BUILTIN_CROSS_SECTION: &str = "gdsf.builtin.rect";
 
 /// A structure in a layout file, by file digest and original name.
 pub const BUILTIN_IMPORT_CELL: &str = "gdsf.builtin.import_cell";
+
+/// The id of [`BUILTIN_IMPORT_CELL`], computed once rather than hashed per
+/// validity check.
+pub const BUILTIN_IMPORT_CELL_ID: DefinitionId = definition_id(BUILTIN_IMPORT_CELL);
 
 /// The reserved definition name of an inline (anonymous) cross-section carrying
 /// its full bands, core indices, bend radius, domain and name so a port on a

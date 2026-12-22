@@ -1,5 +1,6 @@
 """grating_couplers.functions: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import functools
 from collections.abc import Sequence
 
 import numpy as np
@@ -15,6 +16,14 @@ def _snap(values: np.typing.ArrayLike) -> np.ndarray:
     return 1e-3 * np.floor(np.asarray(values, dtype=np.float64) / 1e-3 + 0.5)
 
 
+@functools.lru_cache(maxsize=64)
+def _arc_trig(
+    theta_min: float, theta_max: float, angle_step: float
+) -> tuple[np.ndarray, np.ndarray]:
+    theta = np.arange(theta_min, theta_max + angle_step, angle_step) * np.pi / 180
+    return np.cos(theta), np.sin(theta)
+
+
 def _ellipse_arc(
     a: float,
     b: float,
@@ -23,8 +32,8 @@ def _ellipse_arc(
     theta_max: float,
     angle_step: float = 0.5,
 ) -> np.ndarray:
-    theta = np.arange(theta_min, theta_max + angle_step, angle_step) * np.pi / 180
-    return _snap(np.column_stack((a * np.cos(theta) + x0, b * np.sin(theta))))
+    cos_theta, sin_theta = _arc_trig(theta_min, theta_max, angle_step)
+    return _snap(np.column_stack((a * cos_theta + x0, b * sin_theta)))
 
 
 def _snap_angle(a: float) -> int:
@@ -116,7 +125,7 @@ def _taper_points(
 
 
 def _polygon(c: gf.Component, layer: gt.LayerSpec, points: np.ndarray) -> None:
-    c.add_polygon([tuple(p) for p in np.asarray(points).tolist()], layer)
+    c.add_polygon(np.asarray(points, dtype=float), layer)
 
 
 def _arbitrary(

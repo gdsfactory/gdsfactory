@@ -1,5 +1,7 @@
 """texts.text: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import numpy as np
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._stub import stub
@@ -108,7 +110,7 @@ def text(
                 )
                 if closes:
                     points = points[:-1]
-                c.add_polygon(points, lay)
+                c.add_polygon(np.asarray(points, dtype=float), lay)
         yoffset -= 1500 * scaling
         xoffset = position_x
     return c

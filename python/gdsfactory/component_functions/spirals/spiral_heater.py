@@ -7,6 +7,7 @@ import numpy as np
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
+from gdsfactory.component_functions import _numerics
 
 __all__ = [
     "spiral_racetrack",
@@ -165,12 +166,11 @@ def spiral_racetrack_heater_metal(
         bend_s=bend_s,
         cross_section=waveguide_cross_section,
     )
-    heater_top = c << gf.get_cell(_electrical_straight)(
+    heater_straight = gf.get_cell(_electrical_straight)(
         straight_length, heater_cross_section
     )
-    heater_bot = c << gf.get_cell(_electrical_straight)(
-        straight_length, heater_cross_section
-    )
+    heater_top = c << heater_straight
+    heater_bot = c << heater_straight
     heater_bend = c << gf.get_cell(bend_euler)(
         angle=180.0,
         radius=min_radius + spacing * (num // 2 + 1),
@@ -295,38 +295,6 @@ def spiral_racetrack_heater_doped(
     return c
 
 
-def _centered_diff(values: np.ndarray) -> np.ndarray:
-    d = (np.roll(values, -1, axis=0) - np.roll(values, 1, axis=0)) / 2
-    return d[1:-1]
-
-
-def _centered_diff2(values: np.ndarray) -> np.ndarray:
-    d = (np.roll(values, -1, axis=0) - values) - (values - np.roll(values, 1, axis=0))
-    return d[1:-1]
-
-
-def _bezier(t: np.ndarray, control_points: Sequence[tuple[float, float]]) -> np.ndarray:
-    import math
-
-    xs = np.zeros_like(t)
-    ys = np.zeros_like(t)
-    n = len(control_points) - 1
-    for k in range(n + 1):
-        weight = math.comb(n, k) * (1 - t) ** (n - k) * t**k
-        xs += weight * control_points[k][0]
-        ys += weight * control_points[k][1]
-    return np.column_stack([xs, ys])
-
-
-def _curvature(points: np.ndarray, t: np.ndarray) -> np.ndarray:
-    dt = _centered_diff(t)
-    dp = _centered_diff(points)
-    dp2 = _centered_diff2(points)
-    dx, dy = dp[:, 0] / dt, dp[:, 1] / dt
-    dx2, dy2 = dp2[:, 0] / dt**2, dp2[:, 1] / dt**2
-    return (dx * dy2 - dx2 * dy) / (dx**2 + dy**2) ** 1.5
-
-
 def _get_min_sbend_size(
     size: tuple[float | None, float | None],
     cross_section: gf.cross_section.CrossSectionSpec,
@@ -345,11 +313,15 @@ def _get_min_sbend_size(
     if max_size == 0:
         return float("inf")
     t = np.linspace(0, 1, 201)
+    dt = _numerics._centered_diff(t)
+    _, w1, w2, w3 = geometry._bezier_weights_array(3, len(t)).T
     min_size = float("inf")
     for candidate in np.linspace(max_size, 0.1 * max_size, num_points):
         dx, dy = (candidate, known) if x is None else (known, candidate)
-        points = _bezier(t, ((0, 0), (dx / 2, 0), (dx / 2, dy), (dx, dy)))
-        if 1 / max(np.abs(_curvature(points, t))) >= min_radius:
+        points = np.empty((len(t), 2))
+        points[:, 0] = w1 * (dx / 2) + w2 * (dx / 2) + w3 * dx
+        points[:, 1] = w2 * dy + w3 * dy
+        if 1 / max(np.abs(_numerics.curvature(points, t, dt=dt))) >= min_radius:
             min_size = float(candidate)
         elif x is None:
             # Shortening the run tightens the bend. Reducing the offset
@@ -389,9 +361,10 @@ def _req_straight_len(
     tx = abs(ports[0].x - ports[1].x)
     ty = abs(ports[0].y - ports[1].y)
     bend_length = _bend.info["length"]
+    spiral_cell = gf.get_cell(spiral_racetrack)
 
     def _measure(straight_length: float) -> tuple[float, float, float]:
-        _spiral = gf.get_cell(spiral_racetrack)(
+        _spiral = spiral_cell(
             min_radius=min_radius,
             straight_length=straight_length,
             spacings=spacings,

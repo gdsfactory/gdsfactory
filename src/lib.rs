@@ -769,8 +769,7 @@ impl Component {
     /// The recorded nets whose ends a later move separated:
     /// a construction-time warning, never an error.
     fn stale_circuit_nets(&self) -> Vec<String> {
-        let (_circuit, report) = self.inner.circuit(self.inner.name());
-        report.stale_nets
+        self.inner.stale_circuit_nets()
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
@@ -6013,11 +6012,7 @@ fn declared_display_name(factory: DefinitionId, params: &Params) -> Option<Strin
     let meta = declared.get(&factory)?;
     let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
     Some(gdsf_sdk::gdsf_types::export::parameterized_name(
-        &meta.name,
-        params,
-        &order,
-        None,
-        None,
+        &meta.name, params, &order, None, None,
     ))
 }
 
@@ -6025,7 +6020,7 @@ fn declared_display_name(factory: DefinitionId, params: &Params) -> Option<Strin
 /// wrapper stages under the revision it was declared with, even after a newer
 /// declaration of the same factory.
 static REVISIONS: std::sync::Mutex<
-    std::collections::BTreeMap<(DefinitionId, CodeHash), DefinitionMeta>,
+    std::collections::BTreeMap<(DefinitionId, CodeHash), std::sync::Arc<DefinitionMeta>>,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// Revisions this process did not declare but **observed**: it fingerprinted
@@ -6085,6 +6080,15 @@ impl std::ops::DerefMut for ThreadBuilding<'_> {
     }
 }
 
+/// A concluded cell lookup: the artifact's identity, its dependency inputs,
+/// and the complete read-only component returned for it.
+struct CachedHit {
+    id: u64,
+    cell_name: String,
+    inputs: Vec<(DefinitionId, CodeHash)>,
+    component: Py<Component>,
+}
+
 /// A handle on a `.gdsf` store, kept open for the process lifetime.
 #[pyclass]
 struct Session {
@@ -6121,6 +6125,13 @@ struct Session {
     hull_cache: std::sync::Arc<
         std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<Vec<[i32; 2]>>>>,
     >,
+    /// Completed lookup hits, keyed by factory, revision and call key.
+    lookup_cache: std::sync::Mutex<std::collections::HashMap<(DefinitionId, u64, u64), CachedHit>>,
+    /// Per-child-cell interface summaries, keyed by content-addressed cell
+    /// name: immutable for the cell's key.
+    instance_cache: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Arc<gdsf_sdk::InstanceSummary>>,
+    >,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6156,6 +6167,8 @@ impl Session {
             units,
             path: path.to_owned(),
             hull_cache: Default::default(),
+            lookup_cache: Default::default(),
+            instance_cache: Default::default(),
         }
     }
 
@@ -6202,30 +6215,34 @@ impl Session {
     /// under its content-addressed name, so it lands in the build's one write. Deduped by name, and skipped when the store already
     /// holds it.
     ///
-    fn queue_cell(&self, name: String, cell: Cell) {
+    fn queue_cell(&self, name: &str, cell: &Cell) {
         {
             let cells = self
                 .pending_cells
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if cells.iter().any(|(queued, _)| queued == &name) {
+            if cells.iter().any(|(queued, _)| queued == name) {
                 return;
             }
         }
-        if self.load_cell(&name).is_some() {
+        if self.load_cell(name).is_some() {
             return;
         }
-        let mut cell = cell;
-        cell.name = name.clone();
+        let mut cell = cell.clone();
+        cell.name = name.to_owned();
         self.pending_cells
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((name, cell));
+            .push((name.to_owned(), cell));
     }
 
     /// A cell by name: the build's staged cells first, then the store — a
     /// process reads its own unpublished writes.
     fn load_cell(&self, name: &str) -> Option<Cell> {
+        self.load_cell_in(None, name)
+    }
+
+    fn load_cell_in(&self, session: Option<&gdsf_sdk::Session<'_>>, name: &str) -> Option<Cell> {
         if let Some((_, key)) = gdsf_sdk::gdsf_types::parse_cell_name(name) {
             let building = self.building();
             if let Some(cell) = building
@@ -6249,7 +6266,129 @@ impl Session {
         {
             return Some(cell);
         }
-        self.project.session().ok()?.cell(name).ok()?
+        match session {
+            Some(session) => session.cell(name).ok().flatten(),
+            None => self.project.session().ok()?.cell(name).ok()?,
+        }
+    }
+
+    /// A child cell's interface summary, cached for content-addressed cells
+    /// whose content is immutable for their key.
+    fn instance_summary(
+        &self,
+        session: Option<&gdsf_sdk::Session<'_>>,
+        name: &str,
+    ) -> Option<gdsf_sdk::InstanceSummary> {
+        let cacheable = parse_store_cell_name(name).is_some_and(|(_, key)| key.0 != 0);
+        if cacheable {
+            let cached = self
+                .instance_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(name)
+                .cloned();
+            if let Some(summary) = cached {
+                return Some((*summary).clone());
+            }
+        }
+        let cell = self.load_cell_in(session, name)?;
+        let summary = gdsf_sdk::InstanceSummary::from_cell(cell);
+        if cacheable {
+            let mut cache = self
+                .instance_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if cache.len() >= 4096 {
+                cache.clear();
+            }
+            cache.insert(name.to_owned(), std::sync::Arc::new(summary.clone()));
+        }
+        Some(summary)
+    }
+
+    fn clear_lookup_cache(&self) {
+        let old = {
+            let mut cache = self
+                .lookup_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            std::mem::take(&mut *cache)
+        };
+        drop(old);
+    }
+
+    fn cached_hit(
+        &self,
+        py: Python<'_>,
+        session: &gdsf_sdk::Session<'_>,
+        key: &(DefinitionId, u64, u64),
+    ) -> PyResult<Option<Py<Component>>> {
+        let entry = {
+            let cache = self
+                .lookup_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            cache.get(key).map(|cached| {
+                (
+                    cached.id,
+                    cached.cell_name.clone(),
+                    cached.inputs.clone(),
+                    cached.component.clone_ref(py),
+                )
+            })
+        };
+        let Some((id, cell_name, inputs, component)) = entry else {
+            return Ok(None);
+        };
+        let staged = self.building().build.get(CellKey(id)).is_some();
+        let live = if staged {
+            true
+        } else {
+            session.artifact_exists(CellKey(id)).map_err(to_py)?
+                && session.cell_exists(&cell_name).map_err(to_py)?
+        };
+        let current = live && session.inputs_are_current(&inputs).map_err(to_py)?;
+        if !current {
+            let removed = self
+                .lookup_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(key);
+            drop(removed);
+            return Ok(None);
+        }
+        Ok(Some(component))
+    }
+
+    fn store_cached_hit(
+        &self,
+        py: Python<'_>,
+        key: (DefinitionId, u64, u64),
+        id: u64,
+        cell_name: String,
+        inputs: Vec<(DefinitionId, CodeHash)>,
+        component: &Py<Component>,
+    ) {
+        let mut cache = self
+            .lookup_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let old = if cache.len() >= 2048 {
+            Some(std::mem::take(&mut *cache))
+        } else {
+            None
+        };
+        cache.insert(
+            key,
+            CachedHit {
+                id,
+                cell_name,
+                inputs,
+                component: component.clone_ref(py),
+            },
+        );
+        drop(cache);
+        drop(old);
     }
 
     /// The circuit a stored or staged realization carries, if any.
@@ -6326,6 +6465,7 @@ impl Session {
         {
             return Ok(());
         }
+        self.clear_lookup_cache();
         let result = (|| {
             let mut txn = self.project.transaction()?;
             for meta in &pending {
@@ -6391,7 +6531,7 @@ impl Session {
         }
     }
 
-    fn declared_meta(name: &str, code_hash: u64) -> PyResult<DefinitionMeta> {
+    fn declared_meta(name: &str, code_hash: u64) -> PyResult<std::sync::Arc<DefinitionMeta>> {
         REVISIONS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -6414,7 +6554,7 @@ impl Session {
         if current.revisions.get(&id) != Some(&CodeHash(code_hash)) {
             std::sync::Arc::make_mut(&mut own.revisions).insert(id, CodeHash(code_hash));
             if let Ok(meta) = Self::declared_meta(name, code_hash) {
-                std::sync::Arc::make_mut(&mut own.schemas).insert(id, meta);
+                std::sync::Arc::make_mut(&mut own.schemas).insert(id, (*meta).clone());
             }
         }
         // The context is the implicit argument of every call this session
@@ -6436,6 +6576,7 @@ impl Session {
     /// The gdsfactory name for a realization whose artifact is already in hand.
     fn display_name_for(
         &self,
+        session: &gdsf_sdk::Session<'_>,
         key: u64,
         factory: DefinitionId,
         params: &Params,
@@ -6451,10 +6592,7 @@ impl Session {
         let name = match declared_display_name(factory, params) {
             Some(name) => Some(name),
             None => {
-                let session = self.project.session().map_err(to_py)?;
-                let name = session
-                    .display_name(CellKey(key))
-                    .map_err(to_py)?;
+                let name = session.display_name(CellKey(key)).map_err(to_py)?;
                 match name {
                     Some(name) => Some(name),
                     None => self.staged_display_name(key)?,
@@ -6494,7 +6632,8 @@ impl Session {
         params: Vec<(String, ParamInput)>,
         output: Output,
         consumed: Vec<Consumed>,
-        in_memory: std::collections::HashMap<String, Cell>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+        settings: Option<&mut Params>,
         context: u64,
     ) -> PyResult<u64> {
         let meta = Self::declared_meta(name, code_hash)?;
@@ -6508,16 +6647,22 @@ impl Session {
                 }
             }
         }
+        let params = params_from(params);
+        let (stage_params, stored_settings) = if settings.is_some() {
+            (params.clone(), Some(params))
+        } else {
+            (params, None)
+        };
         let session = self.session_for(name, code_hash, context)?;
         let mut building = self.building();
         let state = &mut *building;
         let files = state.files.last().map_or(&[][..], Vec::as_slice);
         let bindings = state.bindings.last().map_or(&[][..], Vec::as_slice);
         let id = session
-            .stage_with_inputs(
+            .stage_with_inputs_owned(
                 &mut state.build,
                 &meta,
-                &params_from(params),
+                stage_params,
                 output,
                 StageInputs {
                     consumed: &keys,
@@ -6525,9 +6670,23 @@ impl Session {
                     files,
                     bindings,
                 },
-                &in_memory,
+                in_memory,
             )
             .map_err(to_py)?;
+        if let (Some(settings), Some(value)) = (settings, stored_settings) {
+            *settings = value;
+        }
+        // Name a staged artifact now: a caller asking for its display name
+        // would otherwise look in the store first and only then in the build.
+        let display = state.build.get(id).and_then(|staged| {
+            declared_display_name(staged.artifact.factory, &staged.artifact.params)
+        });
+        if let Some(name) = display {
+            self.display_names
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(id.0, name);
+        }
         drop(session);
         // A successful artifact carries its own bindings. Only propagate
         // uncommitted choices to a caller that catches a failure.
@@ -6540,6 +6699,51 @@ impl Session {
             self.publish(&build)?;
         }
         Ok(id.0)
+    }
+
+    fn display_name_in(
+        &self,
+        session: Option<&gdsf_sdk::Session<'_>>,
+        key: u64,
+    ) -> PyResult<Option<String>> {
+        // Cached: the name is a pure function of the stored artifact and its
+        // definition schema.
+        if let Some(name) = self
+            .display_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&key)
+        {
+            return Ok(Some(name.clone()));
+        }
+        let stored = match session {
+            Some(session) => session
+                .display_name(gdsf_sdk::gdsf_types::CellKey(key))
+                .map_err(to_py)?,
+            None => {
+                let session = self.project.session().map_err(to_py)?;
+                session
+                    .display_name(gdsf_sdk::gdsf_types::CellKey(key))
+                    .map_err(to_py)?
+            }
+        };
+        // A **staged** (unpublished) artifact is not in the store yet, so the
+        // store cannot name it — but a child built inside another build needs its
+        // settings-bearing name there and then: without it two children of one
+        // factory at the same place derive one instance name and the netlist
+        // keeps one of them (the internal deferred-decisions log entry 19).
+        //
+        let name = match stored {
+            Some(name) => Some(name),
+            None => self.staged_display_name(key)?,
+        };
+        if let Some(name) = &name {
+            self.display_names
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(key, name.clone());
+        }
+        Ok(name)
     }
 }
 
@@ -6671,11 +6875,12 @@ impl Session {
         tags.sort();
         tags.dedup();
         meta.tags = tags;
-        declared().insert(meta.id, meta.clone());
+        let meta = std::sync::Arc::new(meta);
+        declared().insert(meta.id, (*meta).clone());
         REVISIONS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert((meta.id, meta.code_hash), meta.clone());
+            .insert((meta.id, meta.code_hash), meta);
         Ok(())
     }
 
@@ -6697,8 +6902,9 @@ impl Session {
         // it on every declaration is quadratic in the declarations.
         self.project.update_current(|current| {
             std::sync::Arc::make_mut(&mut current.revisions).insert(meta.id, meta.code_hash);
-            std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, meta.clone());
+            std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, (*meta).clone());
         });
+        self.clear_lookup_cache();
         let session = self.project.session().map_err(to_py)?;
         let held = session
             .factory(meta.id)
@@ -6721,7 +6927,7 @@ impl Session {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         pending.retain(|other| other.id != meta.id);
-        pending.push(meta);
+        pending.push((*meta).clone());
         Ok(())
     }
 
@@ -6929,6 +7135,7 @@ impl Session {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(definition_id(name), CodeHash(fingerprint));
         self.project.set_current(declared_current());
+        self.clear_lookup_cache();
     }
 
     /// Opens (or nests into) a build: the outermost factory call's
@@ -7087,31 +7294,51 @@ impl Session {
     #[pyo3(signature = (name, code_hash, params, context = 0))]
     fn lookup(
         &self,
+        py: Python<'_>,
         name: &str,
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         context: u64,
-    ) -> PyResult<Option<Component>> {
-        let Some(hit) = self.lookup_hit(name, code_hash, params, context)? else {
+    ) -> PyResult<Option<Py<Component>>> {
+        let session = self.session_for(name, code_hash, context)?;
+        let factory = definition_id(name);
+        let params = params_from(params);
+        let call_key = session.call_key_for(factory, &params).map_err(to_py)?;
+        let cache_key = (factory, code_hash, call_key.0);
+        if let Some(cached) = self.cached_hit(py, &session, &cache_key)? {
+            return Ok(Some(cached));
+        }
+        let hit = {
+            let building = self.building();
+            session
+                .lookup(&building.build, factory, &params)
+                .map_err(to_py)?
+        };
+        let Some(hit) = hit else {
             return Ok(None);
         };
         let id = hit.id;
         let Some(cell) = hit.cell else {
             return Ok(None);
         };
+        let cacheable = hit.artifact.files.is_empty() && hit.artifact.bindings.is_empty();
+        let inputs = if cacheable {
+            hit.artifact.inputs.clone()
+        } else {
+            Vec::new()
+        };
         let mut artifact = hit.artifact;
         let circuit = artifact.circuit.take();
-        let factory = artifact.factory;
+        let artifact_factory = artifact.factory;
         let settings = artifact.params;
         let mut component = Component::from_cell(cell);
+        let cell_name = component.inner.cell_name();
         component.store_path = Some(self.path.clone());
         component.inner.set_units(self.units);
         let tech = Python::attach(|py| current::component_technology(py, None))?;
         component.technology = Some(std::sync::Arc::new(tech));
         component.inner.set_key(id.0);
-        component
-            .inner
-            .set_hull_cache(self.hull_cache.clone());
+        component.inner.set_hull_cache(self.hull_cache.clone());
         component
             .inner
             .set_reference(Some(Reference::new(name, settings.clone())));
@@ -7119,7 +7346,9 @@ impl Session {
         component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
-        if let Ok(Some(display)) = self.display_name_for(id.0, factory, &component.settings) {
+        if let Ok(Some(display)) =
+            self.display_name_for(&session, id.0, artifact_factory, &component.settings)
+        {
             component.inner.set_display_name(Some(display));
         }
         if let Some(circuit) = circuit {
@@ -7129,7 +7358,7 @@ impl Session {
         }
         component
             .inner
-            .resolve_instances(|child| self.load_cell(child));
+            .resolve_instances_with(|child| self.instance_summary(Some(&session), child));
         // A reconstructed child carries its `<name>$<key>` cell name but not the
         // settings-bearing name the store computes from its artifact, and a
         // child without one derives an instance name from its bare leaf: a
@@ -7139,8 +7368,12 @@ impl Session {
         //
         component.inner.resolve_display_names(|child| {
             gdsf_sdk::gdsf_types::parse_cell_name(child)
-                .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
+                .and_then(|(_, key)| self.display_name_in(Some(&session), key.0).ok().flatten())
         });
+        let component = Py::new(py, component)?;
+        if cacheable {
+            self.store_cached_hit(py, cache_key, id.0, cell_name, inputs, &component);
+        }
         Ok(Some(component))
     }
 
@@ -7207,7 +7440,7 @@ impl Session {
         name: &str,
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
-        component: &Component,
+        component: &mut Component,
         mut consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
@@ -7224,9 +7457,6 @@ impl Session {
                 .map(Consumed::Artifact),
         );
         let derived_from = component.derived_from.clone();
-        // The bare children this component holds: `stage` publishes them with
-        // the build, and its resolution sees them.
-        let in_memory = component.inner.in_memory().clone();
         // A component that places a reference off grid without marking it
         // exact (settled off-grid) is flattened to the grid before it is
         // stored. An explicitly exact reference
@@ -7254,27 +7484,31 @@ impl Session {
                 component.drop_exact_unless_off_grid();
             }
         }
-        let component = owned.as_ref().unwrap_or(&component.inner);
+        let source = owned.as_ref().unwrap_or(&component.inner);
         // The bare children this component placed are published with the
         // build, in its one write.
-        for (child_name, cell) in component.in_memory() {
-            if component.imported_params(child_name).is_none() {
-                self.queue_cell(child_name.clone(), cell.clone());
+        for (child_name, cell) in source.in_memory() {
+            if source.imported_params(child_name).is_none() {
+                self.queue_cell(child_name, cell);
             }
         }
         // The stored circuit carries the `derived_from` the cell declared, so a
         // store read reproduces it.
-        let mut recorded = component.recorded_circuit();
+        let mut recorded = source.recorded_circuit();
         recorded.derived_from = derived_from;
+        // The cell carries the circuit it recorded, so a store read projects
+        // it.
+        let cell = source.to_cell();
+        let in_memory = source.in_memory_arc().clone();
+        drop(owned);
         self.stage_output(
             name,
             code_hash,
             params,
-            // The cell carries the circuit it recorded, so a store read
-            // projects it.
-            Output::Realized(component.to_cell(), recorded),
+            Output::Realized(cell, recorded),
             consumed,
-            in_memory,
+            &in_memory,
+            Some(&mut component.settings),
             context,
         )
     }
@@ -7298,7 +7532,8 @@ impl Session {
             params,
             Output::CrossSection(profile),
             consumed,
-            std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
+            None,
             context,
         )?;
         Ok(key)
@@ -7323,7 +7558,8 @@ impl Session {
             params,
             Output::Materializer(config),
             consumed,
-            std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
+            None,
             context,
         )
     }
@@ -7340,6 +7576,7 @@ impl Session {
         self.flush()?;
         let keep: Vec<CellKey> = keep.into_iter().map(CellKey).collect();
         let report = self.project.cleanup(&keep).map_err(to_py)?;
+        self.clear_lookup_cache();
         Ok((report.artifacts, report.cells, report.revisions))
     }
 
@@ -7373,6 +7610,7 @@ impl Session {
         let mut txn = self.project.transaction().map_err(to_py)?;
         txn.save_cell(&cell).map_err(to_py)?;
         txn.commit().map_err(to_py)?;
+        self.clear_lookup_cache();
         Ok(cell.name)
     }
 
@@ -7390,7 +7628,7 @@ impl Session {
         } else {
             gdsf_sdk::content_addressed_name(&cell)
         };
-        self.queue_cell(name.clone(), cell);
+        self.queue_cell(&name, &cell);
         Ok(name)
     }
 
@@ -7471,37 +7709,7 @@ impl Session {
     /// The gdsfactory name for a stored realization.
     ///
     fn display_name(&self, key: u64) -> PyResult<Option<String>> {
-        // Cached: the name is a pure function of the stored artifact and its
-        // definition schema.
-        if let Some(name) = self
-            .display_names
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&key)
-        {
-            return Ok(Some(name.clone()));
-        }
-        let session = self.project.session().map_err(to_py)?;
-        let name = session
-            .display_name(gdsf_sdk::gdsf_types::CellKey(key))
-            .map_err(to_py)?;
-        // A **staged** (unpublished) artifact is not in the store yet, so the
-        // store cannot name it — but a child built inside another build needs its
-        // settings-bearing name there and then: without it two children of one
-        // factory at the same place derive one instance name and the netlist
-        // keeps one of them (the internal deferred-decisions log entry 19).
-        //
-        let name = match name {
-            Some(name) => Some(name),
-            None => self.staged_display_name(key)?,
-        };
-        if let Some(name) = &name {
-            self.display_names
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(key, name.clone());
-        }
-        Ok(name)
+        self.display_name_in(None, key)
     }
 
     /// The name a **staged** (unpublished) artifact carries once published: the

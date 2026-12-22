@@ -42,6 +42,7 @@ def _microstrip_Z(
     return Z, eps_eff
 
 
+@lru_cache(maxsize=4096)
 def _microstrip_Z_with_Lk(
     wire_width: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
 ) -> float:
@@ -89,6 +90,30 @@ def _G(xi: float, B: float) -> float:
         return -_G(-xi, B)
     integrand = lambda t: _numerics.bessel_i0(B * np.sqrt(1 - np.asarray(t) ** 2))
     return float(B / math.sinh(B) * _numerics.quad(integrand, 0, xi))
+
+
+def _G_values(xis: np.ndarray, B: float) -> np.ndarray:
+    """`_G` at every `xi` in `xis`, evaluating all Gauss–Legendre nodes in one
+    array instead of one quadrature per point."""
+    xis = np.asarray(xis, dtype=float)
+    nodes, weights = _numerics.gauss_legendre(64)
+    middle = 0.5 * np.abs(xis)
+    half = 0.5 * np.abs(xis)
+    t = middle[:, None] + half[:, None] * nodes[None, :]
+    x = B * np.sqrt(1 - t**2)
+    quarter_square = (x / 2) ** 2
+    term = np.ones_like(quarter_square)
+    total = np.ones_like(quarter_square)
+    active = np.ones(quarter_square.shape[0], dtype=bool)
+    for k in range(1, 80):
+        term = term * quarter_square / (k * k)
+        total = total + np.where(active[:, None], term, 0.0)
+        converged = (np.abs(term) <= 1e-18 * np.abs(total)).all(axis=1)
+        active &= ~converged
+        if not active.any():
+            break
+    result = B / math.sinh(B) * (half * np.sum(weights[None, :] * total, axis=1))
+    return np.where(xis < 0, -result, result)
 
 
 def taper_hecken(
@@ -139,9 +164,10 @@ def taper_hecken(
     if Z1 is None or Z2 is None:
         raise ValueError("Z1 and Z2 must be specified")
     xi_list = np.linspace(-1, 1, num_pts)
+    g_values = _G_values(xi_list, B)
     Z = [
-        math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * _G(xi, B))
-        for xi in xi_list
+        math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * g)
+        for g in g_values
     ]
     widths = np.array(
         [
@@ -167,10 +193,10 @@ def taper_hecken(
     lay = get_layer(layer)
     c = gf.Component("taper_hecken")
     c.add_polygon(
-        list(
-            zip(
-                np.concatenate([x, x[::-1]]).tolist(),
-                np.concatenate([widths / 2, -widths[::-1] / 2]).tolist(),
+        np.column_stack(
+            (
+                np.concatenate([x, x[::-1]]),
+                np.concatenate([widths / 2, -widths[::-1] / 2]),
             )
         ),
         lay,

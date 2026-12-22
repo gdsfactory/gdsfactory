@@ -206,6 +206,66 @@ def minimize_scalar_bounded(
     return xf, fx
 
 
+def _nelder_mead_1d(
+    func: Callable[[np.ndarray], float],
+    first: float,
+    xatol: float,
+    fatol: float,
+    maxiter: int,
+) -> tuple[np.ndarray, float]:
+    """`nelder_mead` for one dimension, keeping the two simplex vertices in
+    scalars instead of one-element lists."""
+    rho, chi, psi, sigma = 1.0, 2.0, 0.5, 0.5
+    nonzdelt, zdelt = 0.05, 0.00025
+
+    def evaluate(value: float) -> float:
+        return float(func(np.asarray([value])))
+
+    second = (1.0 + nonzdelt) * first if first != 0.0 else zdelt
+    f0 = evaluate(first)
+    f1 = evaluate(second)
+    if not f0 <= f1:
+        first, second = second, first
+        f0, f1 = f1, f0
+    iterations = 1
+    while iterations < maxiter:
+        if abs(second - first) <= xatol and abs(f0 - f1) <= fatol:
+            break
+        centroid = first
+        reflected = (1.0 + rho) * centroid - rho * second
+        f_reflected = evaluate(reflected)
+        shrink = False
+        if f_reflected < f0:
+            expanded = (1.0 + rho * chi) * centroid - rho * chi * second
+            f_expanded = evaluate(expanded)
+            if f_expanded < f_reflected:
+                second, f1 = expanded, f_expanded
+            else:
+                second, f1 = reflected, f_reflected
+        elif f_reflected < f1:
+            contracted = (1.0 + psi * rho) * centroid - psi * rho * second
+            f_contracted = evaluate(contracted)
+            if f_contracted <= f_reflected:
+                second, f1 = contracted, f_contracted
+            else:
+                shrink = True
+        else:
+            contracted = (1.0 - psi) * centroid + psi * second
+            f_contracted = evaluate(contracted)
+            if f_contracted < f1:
+                second, f1 = contracted, f_contracted
+            else:
+                shrink = True
+        if shrink:
+            second = first + sigma * (second - first)
+            f1 = evaluate(second)
+        iterations += 1
+        if not f0 <= f1:
+            first, second = second, first
+            f0, f1 = f1, f0
+    return np.asarray([first]), float(f0)
+
+
 def nelder_mead(
     func: Callable[[np.ndarray], float],
     x0: npt.ArrayLike,
@@ -219,6 +279,10 @@ def nelder_mead(
     n = x0.size
     rho, chi, psi, sigma = 1.0, 2.0, 0.5, 0.5
     nonzdelt, zdelt = 0.05, 0.00025
+    if maxiter is None:
+        maxiter = n * 200
+    if n == 1:
+        return _nelder_mead_1d(func, float(x0[0]), xatol, fatol, maxiter)
     # Plain lists avoid numpy overhead on the tiny simplexes the cells use.
     first = [float(value) for value in x0]
     sim = [first]
@@ -226,8 +290,6 @@ def nelder_mead(
         y = list(first)
         y[k] = (1.0 + nonzdelt) * y[k] if y[k] != 0.0 else zdelt
         sim.append(y)
-    if maxiter is None:
-        maxiter = n * 200
 
     def evaluate(vertex: list[float]) -> float:
         return float(func(np.asarray(vertex)))
@@ -338,11 +400,14 @@ def _centered_diff2(values: np.ndarray) -> np.ndarray:
     return (values[2:] - middle) - (middle - values[:-2])
 
 
-def curvature(points: npt.ArrayLike, t: npt.ArrayLike) -> np.ndarray:
-    """The planar curvature at each interior point (gdsfactory9's `curvature`)."""
+def curvature(
+    points: npt.ArrayLike, t: npt.ArrayLike, dt: npt.ArrayLike | None = None
+) -> np.ndarray:
+    """The planar curvature at each interior point (gdsfactory9's `curvature`).
+    `dt` may carry the centered step of a fixed `t` grid, reused across calls."""
     points = np.asarray(points, dtype=float)
-    t = np.asarray(t, dtype=float)
-    dt = _centered_diff(t)
+    if dt is None:
+        dt = _centered_diff(np.asarray(t, dtype=float))
     dp = _centered_diff(points)
     dp2 = _centered_diff2(points)
     dx, dy = dp[:, 0] / dt, dp[:, 1] / dt

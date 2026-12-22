@@ -40,7 +40,9 @@ def bump_pad(
         side_length=size, port_width=port_width, layer=layer
     )
     if add_via:
-        via_n = c << gf.get_cell(via_stack)()
+        via_component = gf.get_cell(via_stack)()
+        port_layer_pair = get_layer(port_layer)
+        via_n = c << via_component
         via_n.y = rect["o5"].y - via_n["e1"].width / 2
         electrical_port(
             c,
@@ -48,11 +50,11 @@ def bump_pad(
             *via_n["e2"].center,
             via_n["e2"].angle,
             via_n["e2"].width,
-            get_layer(port_layer),
+            port_layer_pair,
             port_type,
             link=via_n["e2"],
         )
-        via_e = c << gf.get_cell(via_stack)()
+        via_e = c << via_component
         via_e.x = rect["o3"].x - via_e["e1"].width / 2
         electrical_port(
             c,
@@ -60,11 +62,11 @@ def bump_pad(
             *via_e["e3"].center,
             via_e["e3"].angle,
             via_e["e3"].width,
-            get_layer(port_layer),
+            port_layer_pair,
             port_type,
             link=via_e["e3"],
         )
-        via_s = c << gf.get_cell(via_stack)()
+        via_s = c << via_component
         via_s.y = rect["o1"].y + via_s["e1"].width / 2
         electrical_port(
             c,
@@ -72,11 +74,11 @@ def bump_pad(
             *via_s["e4"].center,
             via_s["e4"].angle,
             via_s["e4"].width,
-            get_layer(port_layer),
+            port_layer_pair,
             port_type,
             link=via_s["e4"],
         )
-        via_w = c << gf.get_cell(via_stack)()
+        via_w = c << via_component
         via_w.x = rect["o7"].x + via_w["e1"].width / 2
         electrical_port(
             c,
@@ -84,11 +86,12 @@ def bump_pad(
             *via_w["e1"].center,
             via_w["e1"].angle,
             via_w["e1"].width,
-            get_layer(port_layer),
+            port_layer_pair,
             port_type,
             link=via_w["e1"],
         )
     else:
+        layer_pair = get_layer(layer)
         for index, corner in enumerate((1, 3, 5, 7)):
             port = rect[f"o{corner}"]
             electrical_port(
@@ -97,7 +100,7 @@ def bump_pad(
                 *port.center,
                 port.angle,
                 port_width,
-                get_layer(layer),
+                layer_pair,
                 port_type,
                 link=port,
             )

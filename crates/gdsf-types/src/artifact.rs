@@ -157,6 +157,18 @@ pub struct Artifact {
     pub circuit: Option<RecordedCircuit>,
 }
 
+/// The validity inputs of an artifact, readable without decoding its payload or
+/// circuit: what the resolver checks against the current revisions and files.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ArtifactDeps {
+    /// Every factory revision it depends on, flattened at publish.
+    pub inputs: Vec<(DefinitionId, CodeHash)>,
+    /// Direct and transitive external inputs, sorted and deduplicated.
+    pub files: Vec<FileInput>,
+    /// Short-name decisions made here or by consumed artifacts, sorted and unique.
+    pub bindings: Vec<NameBinding>,
+}
+
 /// A recorded circuit, stored with its artifact so a store read projects it
 /// without re-running the factory.
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]

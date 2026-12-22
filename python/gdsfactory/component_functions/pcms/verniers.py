@@ -33,13 +33,15 @@ def verniers(
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("verniers")
+    straight_factory = gf.get_cell(straight)
+    label_layer = get_layer(layer_label)
     y = 0.0
     for width in widths:
-        w = c << gf.get_component(
-            straight, width=width, length=xsize, cross_section=cross_section
+        w = c << straight_factory(
+            width=width, length=xsize, cross_section=cross_section
         )
         y += width / 2
         w.y = y
-        c.add_label(get_layer(layer_label), text=str(int(width * 1e3)), position=(0, y))
+        c.add_label(label_layer, text=str(int(width * 1e3)), position=(0, y))
         y += width / 2 + gap
     return c

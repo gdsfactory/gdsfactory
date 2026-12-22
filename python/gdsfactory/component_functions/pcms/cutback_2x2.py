@@ -72,8 +72,9 @@ def straight_double(
     component_ref = _as_component(component)
     c = gf.Component("straight_double")
     length = 20.0 if straight_length is None else straight_length
-    base = c << gf.get_component(straight, length=length, cross_section=xs)
-    shifted = c << gf.get_component(straight, length=length, cross_section=xs)
+    straight_component = gf.get_component(straight, length=length, cross_section=xs)
+    base = c << straight_component
+    shifted = c << straight_component
     shifted.move((0.0, -component_ref.ports[port1].y + component_ref.ports[port2].y))
     c.add_port("o1", port=base["o1"])
     c.add_port("o2", port=shifted["o1"])

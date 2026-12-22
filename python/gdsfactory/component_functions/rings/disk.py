@@ -49,15 +49,18 @@ def disk(
     refs = []
     middle = None
     if wrap_angle_deg != 0:
+        bend_factory = gf.get_cell(bend_circular)
+        arcs: dict[float, gf.Component] = {}
+
         # gdsfactory extrudes arcs turning right; that is a circular bend
         # turning left, mirrored.
         def right_arc(angle: float) -> gf.Instance:
-            return (
-                c
-                << gf.get_cell(bend_circular)(
+            arc = arcs.get(angle)
+            if arc is None:
+                arc = arcs[angle] = bend_factory(
                     radius=r_bend, angle=angle, cross_section=cross_section
                 )
-            ).mirror_y()
+            return (c << arc).mirror_y()
 
         bend_in = right_arc(wrap_angle_deg / 2.0)
         middle = right_arc(wrap_angle_deg).rotate(180 + wrap_angle_deg / 2.0)

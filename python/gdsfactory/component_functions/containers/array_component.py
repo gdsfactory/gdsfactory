@@ -69,8 +69,6 @@ def array(
     if size is not None:
         columns = int(size[0] / column_pitch)
         rows = int(size[1] / row_pitch)
-    if isinstance(component, str) or callable(component):
-        component = gf.get_component(component)
     if rows > 1 and row_pitch <= 0:
         raise ValueError(f"rows = {rows} > 1 require row_pitch={row_pitch:g} > 0")
     if columns > 1 and column_pitch <= 0:
@@ -91,13 +89,16 @@ def array(
         (xmin, ymin), (xmax, ymax) = c.bbox
         ref.move((-(xmin + xmax) / 2, -(ymin + ymax) / 2))
     if add_ports:
-        base = list(ref.ports)[: len(component.ports)]
+        ports = list(component.ports)
+        base = list(ref.ports)[: len(ports)]
         for iy in range(rows):
+            y = iy * row_pitch
             for ix in range(columns):
-                for index, port in enumerate(component.ports):
+                x = ix * column_pitch
+                for index, port in enumerate(ports):
                     c.add_port(
                         f"{port.name}_{iy + 1}_{ix + 1}",
-                        port=base[index].moved(ix * column_pitch, iy * row_pitch),
+                        port=base[index].moved(x, y),
                     )
         # A pin per port, as gdsfactory pins each electrical port; the `pad`
         # connection point (not an electrical port there) is left unpinned.

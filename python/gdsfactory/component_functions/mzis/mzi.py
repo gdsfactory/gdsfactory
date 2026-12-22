@@ -1,5 +1,7 @@
 """mzis.mzi: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import functools
+from collections.abc import Callable
 from typing import TypedDict
 
 import gdsfactory as gf
@@ -49,10 +51,32 @@ class _ArmOptions(TypedDict, total=False):
     cross_section: gf.cross_section.CrossSectionSpec
 
 
-def _arm_keywords(spec: gt.ComponentSpecOrComponent) -> set[str]:
-    """Which MZI defaults can be supplied to this horizontal arm?"""
+_ARM_DEFAULTS = frozenset(("length", "cross_section"))
+
+
+def _inspect_arm_keywords(factory: Callable[..., object]) -> frozenset[str]:
     import inspect
 
+    try:
+        params = inspect.signature(factory).parameters
+    except (TypeError, ValueError):
+        return _ARM_DEFAULTS
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return _ARM_DEFAULTS
+    return frozenset(
+        name
+        for name in _ARM_DEFAULTS
+        if name in params and params[name].kind != inspect.Parameter.POSITIONAL_ONLY
+    )
+
+
+@functools.lru_cache(maxsize=256)
+def _cached_arm_keywords(factory: Callable[..., object]) -> frozenset[str]:
+    return _inspect_arm_keywords(factory)
+
+
+def _arm_keywords(spec: gt.ComponentSpecOrComponent) -> set[str]:
+    """Which MZI defaults can be supplied to this horizontal arm?"""
     from gdsfactory._resolve import _resolve_pcell, _spec_name
 
     # Inspect the factory, but leave the spec's own settings and validation
@@ -62,18 +86,10 @@ def _arm_keywords(spec: gt.ComponentSpecOrComponent) -> set[str]:
     if isinstance(spec, gf.Component):
         return set()
     factory = gf.get_cell(spec)
-    defaults = {"length", "cross_section"}
     try:
-        params = inspect.signature(factory).parameters
-    except (TypeError, ValueError):
-        return defaults
-    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
-        return defaults
-    return {
-        name
-        for name in defaults
-        if name in params and params[name].kind != inspect.Parameter.POSITIONAL_ONLY
-    }
+        return set(_cached_arm_keywords(factory))
+    except TypeError:
+        return set(_inspect_arm_keywords(factory))
 
 
 def _horizontal_arm(
@@ -205,12 +221,18 @@ def mzi(
     bend_component = gf.get_component(bend, cross_section=cross_section)
     c = gf.Component("mzi")
     splitter_component = _as_component(splitter)
+    if combiner is splitter or (
+        isinstance(combiner, (str, dict)) and combiner == splitter
+    ):
+        combiner_component = splitter_component
+    else:
+        combiner_component = _as_component(combiner)
     if with_splitter:
         cp1 = c << splitter_component
         cp1_ports = cp1.ports
     else:
         cp1_ports = splitter_component.ports
-    cp2 = c << _as_component(combiner)
+    cp2 = c << combiner_component
     b5 = (c << bend_component).connect("o1", cp1_ports[port_e0_splitter], mirror=True)
     gap_splitter = cp1_ports[port_e0_splitter].y - cp1_ports[port_e1_splitter].y
     gap_combiner = cp2[port_e0_combiner].y - cp2[port_e1_combiner].y
@@ -223,20 +245,57 @@ def mzi(
         (long_arm, short_arm) if delta_length > 0 else (short_arm, long_arm)
     )
 
+    straight_components: dict[float, gf.Component] = {}
+    straight_y_components: dict[float, gf.Component] = {}
+
     def _straight(length: float) -> gf.Component:
-        return gf.get_component(straight, length=length, cross_section=cross_section)
+        component = straight_components.get(length)
+        if component is None:
+            component = straight_components[length] = gf.get_component(
+                straight, length=length, cross_section=cross_section
+            )
+        return component
 
     def _straight_y(length: float) -> gf.Component:
-        return gf.get_component(straight_y, length=length, cross_section=cross_section)
+        component = straight_y_components.get(length)
+        if component is None:
+            component = straight_y_components[length] = gf.get_component(
+                straight_y, length=length, cross_section=cross_section
+            )
+        return component
 
     syl = (c << _straight_y(bot_arm)).connect("o1", b5["o2"])
     b6 = (c << bend_component).connect("o1", syl["o2"])
 
     span = length_x if length_x is not None and length_x > 0 else None
-    sxt = c << _horizontal_arm(straight_x_top, cross_section_x_top, span)
+    top_horizontal = _horizontal_arm(straight_x_top, cross_section_x_top, span)
+    sxt = c << top_horizontal
     if span is None:
         span = abs(sxt["o1"].x - sxt["o2"].x)
-    sxb = c << _horizontal_arm(straight_x_bot, cross_section_x_bot, span)
+    same_arm = (
+        straight_x_bot is straight_x_top
+        or (
+            isinstance(straight_x_bot, (str, dict)) and straight_x_bot == straight_x_top
+        )
+    ) and (
+        cross_section_x_bot is cross_section_x_top
+        or (
+            isinstance(cross_section_x_bot, (str, dict))
+            and cross_section_x_bot == cross_section_x_top
+        )
+    )
+    if same_arm:
+        settings = getattr(top_horizontal, "settings", None)
+        if (length_x is not None and length_x > 0) or (
+            "length" not in _arm_keywords(straight_x_bot)
+            or (settings is not None and settings.get("length", None) == span)
+        ):
+            bottom_arm = top_horizontal
+        else:
+            bottom_arm = _horizontal_arm(straight_x_bot, cross_section_x_bot, span)
+    else:
+        bottom_arm = _horizontal_arm(straight_x_bot, cross_section_x_bot, span)
+    sxb = c << bottom_arm
     sxb.connect("o1", b6["o2"], mirror=mirror_bot)
     b1 = (c << bend_component).connect("o1", cp1_ports[port_e1_splitter])
     sytl = (c << _straight_y(top_arm)).connect("o1", b1["o2"])

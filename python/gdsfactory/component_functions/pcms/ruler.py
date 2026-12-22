@@ -68,6 +68,10 @@ def ruler(
         beside them. `bbox_layers` draws a bounding box grown by `bbox_offset`.
     """
     c = gf.Component("ruler")
+    rectangle_factory = gf.get_cell(rectangle)
+    text_factory = gf.get_cell(text_rectangular)
+    rectangles = {}
+    labels = {}
     ymin = 0.0
     for i, mark in enumerate(marks):
         h = height_numbered if mark else height_short
@@ -76,13 +80,19 @@ def ruler(
             ymin = 0.0
         else:
             ymin += height_short
-        ref = c << gf.get_cell(rectangle)(size=(width, h), layer=layer)
+        bar = rectangles.get(h)
+        if bar is None:
+            bar = rectangles[h] = rectangle_factory(size=(width, h), layer=layer)
+        ref = c << bar
         ref.xmin = i * spacing
         ref.ymin = ymin
         if mark is not None:
-            label = c << gf.get_cell(text_rectangular)(
-                text=str(mark), size=text_size / 5, layer=layer
-            )
+            label_component = labels.get(mark)
+            if label_component is None:
+                label_component = labels[mark] = text_factory(
+                    text=str(mark), size=text_size / 5, layer=layer
+                )
+            label = c << label_component
             label.rotate(90)
             label.ymin = ref.ymin + 1
             label.xmax = ref.xmin - 1

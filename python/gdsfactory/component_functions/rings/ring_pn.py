@@ -113,18 +113,17 @@ def _pn_ring_double(
     pn_profile = gf.get_cross_section(pn_cross_section)
     undoping_angle = 180 - doping_angle
     r = gf.Component("_pn_ring_double")
-    left = r << gf.get_cell(_ring_arc)(
+    arc_factory = gf.get_cell(_ring_arc)
+    doped_arc = arc_factory(
         radius=radius, angle=-doping_angle, cross_section=pn_profile
     )
-    right = r << gf.get_cell(_ring_arc)(
-        radius=radius, angle=-doping_angle, cross_section=pn_profile
-    )
-    bottom = r << gf.get_cell(_ring_arc)(
+    undoped_arc = arc_factory(
         radius=radius, angle=undoping_angle, cross_section=cross_section
     )
-    top = r << gf.get_cell(_ring_arc)(
-        radius=radius, angle=undoping_angle, cross_section=cross_section
-    )
+    left = r << doped_arc
+    right = r << doped_arc
+    bottom = r << undoped_arc
+    top = r << undoped_arc
     bottom.rotate(-undoping_angle / 2)
     bottom.x = 0
     left.connect("o1", bottom["o1"])

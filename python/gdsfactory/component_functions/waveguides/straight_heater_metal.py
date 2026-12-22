@@ -83,26 +83,20 @@ def straight_heater_metal_simple(
         # The taper starts at the port it meets, as gdsfactory9's does: a PDK's
         # via stack may have ports narrower than its body, and the two stacks
         # need not agree.
-        (
-            c
-            << gf.get_cell(taper)(
-                length=heater_taper_length,
-                width1=west["e3"].width,
-                width2=heater,
-                cross_section=heater_cross_section,
-                port_types=("electrical", "electrical"),
-            )
-        ).connect("o1", west["e3"], allow_layer_mismatch=True)
-        (
-            c
-            << gf.get_cell(taper)(
-                length=heater_taper_length,
-                width1=east["e1"].width,
-                width2=heater,
-                cross_section=heater_cross_section,
-                port_types=("electrical", "electrical"),
-            )
-        ).connect("o1", east["e1"], allow_layer_mismatch=True)
+        taper_factory = gf.get_cell(taper)
+        tapers = {}
+        for port in (west["e3"], east["e1"]):
+            width1 = port.width
+            taper_component = tapers.get(width1)
+            if taper_component is None:
+                taper_component = tapers[width1] = taper_factory(
+                    length=heater_taper_length,
+                    width1=width1,
+                    width2=heater,
+                    cross_section=heater_cross_section,
+                    port_types=("electrical", "electrical"),
+                )
+            (c << taper_component).connect("o1", port, allow_layer_mismatch=True)
     c.info["length"] = length
     width = heater_cross_section.width
     c.info["resistance"] = ohms_per_square * width * length if ohms_per_square else None
@@ -188,14 +182,15 @@ def straight_heater_metal_undercut(
         if with_undercut
         else cross_section_waveguide_heater
     )
+    straight_factory = gf.get_cell(straight)
     symbols = {
         "_": (
-            gf.get_cell(straight)(length=length_straight, cross_section=cross_section),
+            straight_factory(length=length_straight, cross_section=cross_section),
             "o1",
             "o2",
         ),
         "-": (
-            gf.get_cell(straight)(
+            straight_factory(
                 length=length_straight_input,
                 cross_section=cross_section_waveguide_heater,
             ),
@@ -203,12 +198,12 @@ def straight_heater_metal_undercut(
             "o2",
         ),
         "U": (
-            gf.get_cell(straight)(length=length_undercut, cross_section=undercut),
+            straight_factory(length=length_undercut, cross_section=undercut),
             "o1",
             "o2",
         ),
         "H": (
-            gf.get_cell(straight)(
+            straight_factory(
                 length=length_undercut_spacing,
                 cross_section=cross_section_waveguide_heater,
             ),
@@ -233,26 +228,20 @@ def straight_heater_metal_undercut(
     # The via stack is the caller's, so each taper starts at the port it meets,
     # as gdsfactory9's does: a PDK's via stack may have ports narrower than its
     # body, and the two stacks need not agree.
-    (
-        c
-        << gf.get_cell(taper)(
-            length=heater_taper_length,
-            width1=west["e3"].width,
-            width2=heater,
-            cross_section=cross_section_heater,
-            port_types=("electrical", "electrical"),
-        )
-    ).connect("o1", west["e3"], allow_layer_mismatch=True)
-    (
-        c
-        << gf.get_cell(taper)(
-            length=heater_taper_length,
-            width1=east["e1"].width,
-            width2=heater,
-            cross_section=cross_section_heater,
-            port_types=("electrical", "electrical"),
-        )
-    ).connect("o1", east["e1"], allow_layer_mismatch=True)
+    taper_factory = gf.get_cell(taper)
+    tapers = {}
+    for port in (west["e3"], east["e1"]):
+        width1 = port.width
+        taper_component = tapers.get(width1)
+        if taper_component is None:
+            taper_component = tapers[width1] = taper_factory(
+                length=heater_taper_length,
+                width1=width1,
+                width2=heater,
+                cross_section=cross_section_heater,
+                port_types=("electrical", "electrical"),
+            )
+        (c << taper_component).connect("o1", port, allow_layer_mismatch=True)
     c.info["length"] = length
     # gdsfactory records the heater resistance; its `ohms_per_square` is unset
     # here, so it is 0.

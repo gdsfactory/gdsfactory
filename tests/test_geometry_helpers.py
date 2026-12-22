@@ -181,3 +181,86 @@ def test_taper_hecken_microstrip_and_g_symmetry() -> None:
         50.0, rel=1e-4
     )
     assert _G(-0.3, 4.0) == -_G(0.3, 4.0)
+
+
+def test_fresnel_array_matches_scalar() -> None:
+    ts = np.asarray(geometry.linspace(0.0, 0.8, 37))
+    cos_values, sin_values = geometry._fresnel_array(ts)
+    for t, cos_value, sin_value in zip(ts, cos_values, sin_values):
+        expected_cos, expected_sin = geometry._fresnel(float(t))
+        assert cos_value == pytest.approx(expected_cos, abs=1e-15)
+        assert sin_value == pytest.approx(expected_sin, abs=1e-15)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (10.0, 90.0),
+        (10.0, 180.0),
+        (20.0, 45.0),
+        (10.0, -90.0),
+        (10.0, 90.0, 0.2, True, 101),
+    ],
+)
+def test_euler_vectorized_matches_scalar(args: tuple[object, ...]) -> None:
+    vectorized = geometry.euler(*args)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(geometry, "_EULER_MIN_POINTS", 10**9)
+        scalar = geometry.euler(*args)
+    assert len(vectorized) == len(scalar)
+    np.testing.assert_allclose(vectorized, scalar, rtol=0, atol=1e-12)
+
+
+def test_path_length_ndarray_matches_list() -> None:
+    points = [(0.0, 0.0), (3.0, 0.0), (3.0, 4.0), (3.0, 4.0), (-1.0, 2.0)]
+    array = np.asarray(points, dtype=float)
+    assert geometry.path_length(array) == pytest.approx(
+        geometry.path_length(points), abs=1e-12
+    )
+    assert geometry.path_length(np.empty((0, 2))) == 0.0
+    assert geometry.path_length(np.zeros((1, 2))) == 0.0
+
+
+def test_bezier_array_matches_bezier() -> None:
+    for control_points in (
+        ((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)),
+        ((0.0, 0.0), (4.0, 3.0), (9.0, 1.0)),
+    ):
+        expected = geometry.bezier(control_points, 17)
+        result = geometry._bezier_array(control_points, 17)
+        np.testing.assert_allclose(result, expected, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("turns", [0.5, 1.0, 2.0])
+def test_offset_axes_array_matches_scalar(turns: float) -> None:
+    theta = np.linspace(0.0, turns * 2.0 * math.pi, 96)
+    points = np.column_stack((10.0 * np.cos(theta), 10.0 * np.sin(theta)))
+    cos_mid, sin_mid, sin_half = geometry._offset_axes_array(points)
+    expected_cos, expected_sin, expected_half = geometry._offset_axes(points.tolist())
+    np.testing.assert_allclose(cos_mid, expected_cos, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(sin_mid, expected_sin, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(sin_half, expected_half, rtol=0, atol=1e-12)
+
+
+def test_as_cross_section_keeps_profile_identity() -> None:
+    cross_section = gf.cross_section.strip()
+    assert geometry._as_cross_section(cross_section) is cross_section
+
+
+def test_taper_hecken_g_values_match_scalar() -> None:
+    from gdsfactory.component_functions.tapers.taper_hecken import _G_values
+
+    xis = np.array([-0.75, -0.2, 0.0, 0.35, 0.9])
+    values = _G_values(xis, 4.0)
+    expected = [_G(float(xi), 4.0) for xi in xis]
+    np.testing.assert_allclose(values, expected, rtol=0, atol=1e-12)
+
+
+def test_nelder_mead_one_dimension_long_trajectory() -> None:
+    def error(p: np.ndarray) -> float:
+        return float(((p[0] - 3.7e-5) * 1e3) ** 2 * 1e12 + 0.5)
+
+    point, value = _numerics.nelder_mead(error, 2.5e-7)
+    assert point.shape == (1,)
+    assert point[0] == pytest.approx(3.7e-5, abs=1e-7)
+    assert value == pytest.approx(error(point), rel=1e-12)

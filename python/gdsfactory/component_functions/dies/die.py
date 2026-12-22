@@ -72,10 +72,11 @@ def die(
     )
     for xsign in (1, -1):
         for ysign in (1, -1):
-            c.add_polygon(list(zip(xsign * xpts, ysign * ypts)), floorplan)
+            c.add_polygon(np.column_stack((xsign * xpts, ysign * ypts)), floorplan)
     if bbox_layer is not None:
         c.add_polygon(
-            [(sx, sy), (sx, -sy), (-sx, -sy), (-sx, sy)], get_layer(bbox_layer)
+            np.array([(sx, sy), (sx, -sy), (-sx, -sy), (-sx, sy)]),
+            get_layer(bbox_layer),
         )
     if die_name:
         t = c << gf.get_component(text, text=die_name, size=text_size, layer=text_layer)

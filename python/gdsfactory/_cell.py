@@ -18,6 +18,7 @@ from types import FunctionType
 from typing import Annotated, ParamSpec, Protocol, TypedDict, Unpack, cast, overload
 
 from gdsfactory import _gdsf, _progress
+from gdsfactory._context import context_id, enter, leave
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
@@ -28,11 +29,17 @@ from gdsfactory._fingerprints import (
 from gdsfactory._gdsf import Component
 from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
+    _PRIMITIVES,
+    _SERIALIZED_KINDS,
+    _argument_plan,
+    _bind_fast,
     _call_params,
-    _canonical_arguments,
+    _canonicalize_ordered,
     _check_sequence_units,
     _Default,
+    _default_arguments,
     _factory_signature,
+    _fast_default_call,
     _param_specs,
     _refuse_stale_arguments,
 )
@@ -326,14 +333,11 @@ def cell(
 
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     param_types = {spec[0]: spec[1] for spec in param_specs}
-    param_defaults = {spec[0]: spec[3] for spec in param_specs}
-    try:
-        default_binding = signature.bind()
-    except TypeError:
-        default_arguments = None
-    else:
-        default_binding.apply_defaults()
-        default_arguments = dict(default_binding.arguments)
+    argument_plan = _argument_plan(signature, param_specs)
+    fast_params, fast_arguments = _fast_default_call(argument_plan, check)
+    default_arguments = (
+        None if fast_params is not None else _default_arguments(argument_plan)
+    )
     declared_stores: set[str] = set()
 
     def _ensure_declared(session: _gdsf.Session) -> None:
@@ -354,37 +358,58 @@ def cell(
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
-        if not args and not kwargs and default_arguments is not None:
-            bound = _BoundArguments(dict(default_arguments))
+        if not args and not kwargs and fast_params is not None:
+            params = fast_params
+            sources = None
+            call_arguments = fast_arguments
+            bound = None
         else:
-            bound = signature.bind(*args, **kwargs)
-            bound.apply_defaults()
-        from gdsfactory._context import context_id, enter, leave
+            if not args and not kwargs and default_arguments is not None:
+                bound = _BoundArguments(dict(default_arguments))
+            else:
+                arguments = _bind_fast(argument_plan, args, kwargs)
+                if arguments is None:
+                    bound = signature.bind(*args, **kwargs)
+                    bound.apply_defaults()
+                else:
+                    bound = _BoundArguments(arguments)
+            params = None
+            sources = None
+            call_arguments = None
 
         token = enter(func.__module__)
         try:
-            # Lazy defaults run under the same context as the body and
-            # contribute their realized values to the parent's parameters.
-            for parameter, value in list(bound.arguments.items()):
-                if isinstance(value, _Default):
-                    value = value.resolve()
-                    bound.arguments[parameter] = value
-                # Structured and unconstrained arguments are literal Python data.
-                # Serialized arguments are decoded at the realization boundary.
-                if param_types.get(parameter) in ("map", "sequence", "any"):
-                    continue
-                if value is None or type(value) in (int, float, str, bool):
-                    continue
-                # Rehydration rebuilds plain sequences, erasing DBU tags before
-                # the parameter encoder can reject them.
-                if isinstance(value, (list, tuple, dict)):
-                    _check_sequence_units(value, recursive=True)
-                bound.arguments[parameter] = _rehydrate(value)
-            if check is not None:
-                check(bound.arguments)
-            _canonical_arguments(bound, param_specs, param_types, param_defaults)
-            _refuse_stale_arguments(bound, name)
-            params, sources = _call_params(bound)
+            if params is None:
+                arguments = bound.arguments
+                # Lazy defaults run under the same context as the body and
+                # contribute their realized values to the parent's parameters.
+                needs_stale = False
+                types_get = param_types.get
+                for parameter, value in arguments.items():
+                    if value is None or type(value) in _PRIMITIVES:
+                        continue
+                    if isinstance(value, _Default):
+                        value = value.resolve()
+                        arguments[parameter] = value
+                        if value is None or type(value) in _PRIMITIVES:
+                            continue
+                    needs_stale = True
+                    # Structured and unconstrained arguments are literal Python data.
+                    # Serialized arguments are decoded at the realization boundary.
+                    if types_get(parameter) in _SERIALIZED_KINDS:
+                        continue
+                    # Rehydration rebuilds plain sequences, erasing DBU tags before
+                    # the parameter encoder can reject them.
+                    if isinstance(value, (list, tuple, dict)):
+                        _check_sequence_units(value, recursive=True)
+                    arguments[parameter] = _rehydrate(value)
+                if check is not None:
+                    check(arguments)
+                _canonicalize_ordered(arguments, argument_plan)
+                if needs_stale:
+                    _refuse_stale_arguments(bound, name)
+                params, sources = _call_params(bound)
+                call_arguments = arguments
             session = _store()
             _ensure_declared(session)
             # The build's context, not the declaring module's: nothing escapes the
@@ -411,7 +436,7 @@ def cell(
             def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
-                component = func(**bound.arguments)
+                component = func(**call_arguments)
                 if not isinstance(component, Component):
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"
@@ -476,9 +501,8 @@ def cell(
         finally:
             leave(token)
         # Hits are already complete and read-only. Seal a new value only
-        # after installing its settings and provenance.
+        # after installing its provenance; stage installed its settings.
         if built:
-            component.display_name = session.display_name(key)
             component.store_path = session.path
             component.reference = {
                 "kind": "cell",
@@ -486,7 +510,6 @@ def cell(
                 "params": dict(params),
             }
             component.revision = code_hash
-            component._set_settings(params)
             component.key = key
         _consume(key)
         if _progress.enabled:

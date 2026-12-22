@@ -81,8 +81,9 @@ def greek_cross(
         ref = c << gf.get_cell(_electrical_cross)(length + 2 * offset, width, layer)
         if index == layer_index:
             cross_ref = ref
+    via_component = gf.get_cell(via_stack)()
     for port in cross_ref.ports:
-        via = c << gf.get_cell(via_stack)()
+        via = c << via_component
         via.connect("e1", port, allow_layer_mismatch=True, allow_width_mismatch=True)
         c.add_port(port.name, port=via["e3"])
     c.flatten()
@@ -122,15 +123,9 @@ def greek_cross_with_pads(
     """
 
     cross_section = gf.get_cross_section(cross_section)
-    pad_via = gf.get_component(pad_via)
-
-    greek_cross_component = gf.get_component(greek_cross_component)
-
-    pad = gf.get_component(pad)
-
-    pad = _as_component(pad)
-    greek_cross_component = _as_component(greek_cross_component)
     pad_via = _as_component(pad_via)
+    greek_cross_component = _as_component(greek_cross_component)
+    pad = _as_component(pad)
 
     c = gf.Component("greek_cross_with_pads")
 

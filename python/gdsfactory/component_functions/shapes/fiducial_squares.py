@@ -29,8 +29,9 @@ def fiducial_squares(
     c = gf.Component("fiducial_squares")
     size_x, size_y = size
     dx, dy = (size_x + offset) / 2, (size_y + offset) / 2
+    rectangle_factory = gf.get_cell(rectangle)
     for layer in layers:
-        square = gf.get_cell(rectangle)(size=size, layer=layer, centered=True)
+        square = rectangle_factory(size=size, layer=layer, centered=True)
         (c << square).move((dx, dy))
         (c << square).move((-dx, -dy))
     return c

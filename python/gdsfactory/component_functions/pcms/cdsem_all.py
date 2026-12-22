@@ -48,8 +48,9 @@ def cdsem_all(
     c = gf.Component("cdsem_all")
     devices = [gf.get_cell(cdsem_straight)(widths=widths, cross_section=cross_section)]
     if bend90:
+        bend180_factory = gf.get_cell(cdsem_bend180)
         devices += [
-            gf.get_cell(cdsem_bend180)(
+            bend180_factory(
                 width=width,
                 straight=straight,
                 bend90=bend90,
@@ -61,13 +62,14 @@ def cdsem_all(
         ]
     if dense_lines_width:
         d = dense_lines_width_difference
+        density_factory = gf.get_cell(cdsem_straight_density)
         for w, g, label in (
             (dense_lines_width - d, dense_lines_gap - d, dense_lines_labels[0]),
             (dense_lines_width, dense_lines_gap, dense_lines_labels[1]),
             (dense_lines_width + d, dense_lines_gap + d, dense_lines_labels[2]),
         ):
             devices.append(
-                gf.get_cell(cdsem_straight_density)(
+                density_factory(
                     widths=(w,) * 10,
                     gaps=(g,) * 10,
                     label=label,

@@ -37,13 +37,18 @@ def cdsem_straight_density(
     c = gf.Component("cdsem_straight_density")
     width, gap = widths[0], gaps[0]
     label = label or f"{int(width * 1e3)} {int(gap * 1e3)}"
+    straight_factory = gf.get_cell(straight)
+    base_cross_section = gf.get_cross_section(cross_section)
+    lines = {}
     ymin = 0.0
     ref = None
     for width, gap in zip(widths, gaps):
-        tooth = gf.get_cell(straight)(
-            length=length,
-            cross_section=with_width(gf.get_cross_section(cross_section), width),
-        )
+        tooth = lines.get(width)
+        if tooth is None:
+            tooth = lines[width] = straight_factory(
+                length=length,
+                cross_section=with_width(base_cross_section, width),
+            )
         ref = c << tooth
         ref.ymin = ymin
         ymin += width + gap

@@ -231,10 +231,15 @@ def add_fiber_array(
 
     component_new = gf.Component("add_fiber_array")
     ref = component_new << component
+    route_gc = (
+        grating_coupler
+        if mirror_grating_coupler or isinstance(grating_coupler, (list, tuple))
+        else gc
+    )
     route_fiber_array(
         component_new,
         ref,
-        grating_coupler=grating_coupler,
+        grating_coupler=route_gc,
         gc_port_name=gc_port_name,
         select_ports=select_ports,
         cross_section=cross_section,
