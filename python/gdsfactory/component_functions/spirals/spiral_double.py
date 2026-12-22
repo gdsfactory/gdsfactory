@@ -137,6 +137,7 @@ def spiral_double(
     bend: gt.ComponentSpecOrComponent = "bend_circular",
     *,
     _spiral_double_arm: gt.ComponentSpecOrComponent = _spiral_double_arm,
+    _spiral_archimedean: gt.ComponentSpecOrComponent | None = None,
 ) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
@@ -163,6 +164,7 @@ def spiral_double(
     bend1 = c << bend_component
     bend2 = (c << bend_component).connect("o2", bend1["o1"], mirror=True)
     # The arm depends on just the span and run, so it can be shared between bends.
+    del _spiral_archimedean
     span, run = _arm_size(bend_component, cross_section, separation)
     spiral = gf.get_cell(_spiral_double_arm)(
         span=span,
