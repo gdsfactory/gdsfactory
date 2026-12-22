@@ -743,6 +743,7 @@ name = "gdsf-kernel"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "earcutr",
  "i_overlay",
 ]
 
@@ -902,6 +903,7 @@ dependencies = [
  "dunce",
  "gdsf-db",
  "gdsf-fonts",
+ "gdsf-kernel",
  "gdsf-picyml",
  "gdsf-project",
  "gdsf-qr",

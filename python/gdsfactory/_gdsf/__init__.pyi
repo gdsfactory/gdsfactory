@@ -4,6 +4,7 @@ from typing import Unpack, overload
 from . import kdb, typings as gt
 from ._component import PolygonContours, VirtualInstance, _PlotOptions
 from typing import Never
+from . import kernel as kernel
 from _typeshed import Incomplete
 from collections.abc import Sequence
 from typing import Any, final

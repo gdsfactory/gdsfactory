@@ -19,7 +19,8 @@ import ast
 import sys
 from pathlib import Path
 
-DEFAULT = Path(__file__).resolve().parent.parent / "python" / "gdsfactory" / "_gdsf.pyi"
+PACKAGE = Path(__file__).resolve().parent.parent / "python" / "gdsfactory"
+DEFAULT = PACKAGE / "_gdsf" / "__init__.pyi"
 
 # The generated signature (with `Incomplete`) and its NumPy-typed replacement.
 REWRITES = [
@@ -68,7 +69,7 @@ def component_methods(stub: str) -> str:
     Keep Rust signatures for existing methods. Only the added descriptors
     need Python signatures: maturin never sees those assignments.
     """
-    module = ast.parse(DEFAULT.with_name("_component.py").read_text(encoding="utf-8"))
+    module = ast.parse((PACKAGE / "_component.py").read_text(encoding="utf-8"))
     functions = {f.name: f for f in module.body if isinstance(f, ast.FunctionDef)}
     component = next(
         c

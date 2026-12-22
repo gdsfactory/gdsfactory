@@ -33,7 +33,7 @@ statements, structured files, whitespace, spelling in prose, workflow syntax
 Circuit templates are not plain YAML before Jinja processing.
 
 Pre-commit runs `ruff check` and `ruff format` on Python files, type stubs and
-notebooks. Both exclude `vendor/` and `python/gdsfactory/_gdsf.pyi` so that the
+notebooks. Both exclude `vendor/` and `python/gdsfactory/_gdsf/` so that the
 committed extension stub matches its generator. Ruff checks syntax, Pyflakes,
 import order, unused `noqa` directives and function annotations, including tests
 and fixtures. Explicit `Any` is confined to the generated extension stub and

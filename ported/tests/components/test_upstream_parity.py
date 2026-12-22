@@ -89,6 +89,8 @@ _TIME_DEPENDENT = frozenset(
         "add_fiber_array_optical_south_electrical_north",
         "array_polar",
         "awg",
+        "bend_modified_hermite",
+        "bend_modified_hermite_all_angle",
         "coupler_adiabatic",
         "cutback_2x2",
         "cutback_bend",

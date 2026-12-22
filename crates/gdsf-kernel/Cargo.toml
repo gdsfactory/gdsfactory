@@ -17,4 +17,5 @@ path = "src/lib.rs"
 
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive", "extern_crate_alloc"] }
+earcutr = "0.4"
 i_overlay = "9.3"

@@ -7,8 +7,9 @@ normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
 segment relations, `i_overlay`-backed Boolean operations, and planar regions.
 It is a
 standalone leaf crate: no workspace crate depends on it, and its dependencies
-are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
+are `i_overlay` (9.3), `bytemuck` and `earcutr` (0.4, for triangulation). Geometry values and operations live in
 `gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
+`gdsf-sdk` re-exports the crate, and `gdsf-python` binds it as `_gdsf.kernel`.
 
 ## Coordinate scalar and width feature
 
@@ -135,13 +136,15 @@ Boolean operations can therefore differ from resolving all inputs at once.
 
 ## Regions
 
-`gdsf_kernel::region::Region` is an opaque planar area backed by one
-private `Vec<Polygon>`. Its component contours are simple and normalized, and
-their interiors are pairwise disjoint and share no boundary edge. Boundaries
-may touch at vertices. A hole lies inside its outer contour and may touch that
-contour or another hole at vertices. `Polygon::validate` is stricter (it
-requires holes to be strictly contained), so a region component need not pass
-that predicate. Component order follows the overlay output and is not a
+`gdsf_kernel::region::Region` stores raw polygons and caches their merged
+envelope lazily. It mirrors KLayout's two views: `each()` returns the stored
+raw polygons (a raw `insert` appends without validating or merging), while
+queries and geometry operations use the merged components when
+`merged_semantics` is enabled (the default) and the raw polygons when it is
+disabled. `components()` always returns the merged components, whose contours
+are simple and normalized with pairwise-disjoint interiors. `merge()` replaces
+the stored polygons with the merged form; `merged()` returns a merged copy.
+The resolved region's component order follows the overlay output and is not a
 stability guarantee; callers that need an order should impose one themselves.
 
 `Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
@@ -158,11 +161,29 @@ a single overlay avoids insertion-order-dependent rounding of intermediate
 intersections. For axis-aligned inputs all crossings are integral, so the
 union uses a balanced fold to limit peak memory on dense layouts.
 
-`Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
-`iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
+`Region` exposes `empty`, `from_raw`, `insert`, `clear`, `components`,
+`into_polygons`, `each`, `each_merged`, `len`/`count`, `is_empty`,
+`is_merged`, `merged_semantics`/`set_merged_semantics`, `merge`, `merged`,
+`iter`, `signed_area2`, `area`, `area_in`, `perimeter`, `bounding_box`,
 `point_in_region` and `contains`. Point classification is boundary-first across
 all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
 a polygon or polygon vector, `Default`, `Clone` and `Debug`.
+
+Flat region operations live in `region::ops`: `extents`/`extents_by`,
+`holes`/`hulls`, appearance filters (`rectangles`/`non_rectangles`,
+`rectilinear`/`non_rectilinear`, `squares`/`non_squares` and their `split_`
+forms; `with_area` uses KLayout's floored integer polygon area, while `with_perimeter` uses nearest-integer perimeter), property filters (`with_area`, `with_perimeter`, `with_bbox_width`,
+`with_bbox_height`, `with_bbox_min`, `with_bbox_max`, `with_area_ratio`,
+`with_bbox_aspect_ratio`, `with_relative_height`, `with_holes` and each
+`_range` and `split_` form), polygon selectors (`inside`, `outside`,
+`overlapping`, `interacting`, `covering`, `members_of`, `in_`, their `not_`
+and `pull_` forms, count-range variants and `split_` pairs), in-place
+`select_` forms (in-place selection keeps the caller's `merged_semantics` and
+other region state flags), translation (`move_by`/`moved_by`), grid snapping
+(`snap_grid`/`snapped_to_grid`), discrete transform (`transform_trans`), and
+join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
+`not_with`, `xor_with`). Relations use exact overlay area for interior overlap
+and exact segment predicates for boundary contact.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
@@ -176,6 +197,110 @@ operation borrows their contours directly and uses the non-zero fill rule.
 `union`, `intersection`, `difference` and `xor` are the four convenience methods;
 every result is normalized.
 
+`region::edges` provides KLayout's directed edge view (`Region::edges` with
+`EdgeMode` convex/concave/step filters), `Edges`, `EdgePair` and `EdgePairs`,
+and the flat DRC checks `width_check`, `space_check`, `isolated_check`,
+`notch_check`, `separation_check`, `inside_check`, `enclosed_check`,
+`enclosing_check`, `overlap_check` and `grid_check`. Checks support the
+`whole_edges`, `metrics`, `ignore_angle`, `min_projection`, `max_projection`,
+`shielded` and `negative` options in `CheckOptions`. Euclidean, Square
+(L-infinity) and Projection metrics are implemented with metric clipping. The two-layer
+`opposite_filter` and `rect_filter` classify the first-region rectangular
+figure sides and opposing edge directions (verified against KLayout on
+separation/inside fixtures); in single-layer space checks the same filters are
+applied per violating edge and surviving edges are emitted as pseudo pairs,
+matching KLayout's public output. Square-metric wedge clipping remains
+limited (to improve). All four `zero_distance_mode`
+behaviours (touching, never, overlapping, collinear-and-touching) are
+verified for shared-edge, corner-touch and coincident inside/enclosing
+fixtures. Single-layer negative mode emits pseudo pairs for non-violating
+edges (isolated returns empty when there is no violation), matching KLayout on
+box/two/notch fixtures; two-layer separation negative markers match on
+disjoint/nested/identical fixtures, while clipped negative edges remain
+partial. Shielding uses a midpoint material test, which matches KLayout
+except for rare midpoint-on-boundary arrangements (to improve).
+
+`region::finish` adds `rounded_corners`/`round_corners` (KLayout's
+circumscribed tangent-line corner approximation, including the per-corner
+point count `round(n * angle / 360)` and the minimum of two points) and
+`smooth`/`smoothed` (vertex simplification with deviation tolerance `d` and
+`keep_hv`; contours are canonicalized clockwise from the lowest-y/leftmost
+vertex and scanned in KLayout's order with span checks so original vertices
+stay within `d`, stopping at three vertices; dense convex contours match
+KLayout exactly while some symmetric or extreme-tolerance contours still pick
+different equivalent vertices — to improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
+pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
+(horizontal slabs), `delaunay` (Lawson edge-flipped triangulation in raw mode,
+plus `(max_area, min_b)` refinement by longest-edge midpoint bisection
+matching KLayout on orthogonal fixtures; non-orthogonal Chew refinement
+triangle counts remain approximate — to improve),
+`break_polygons`/`break_` (axis cuts through vertex coordinates; orthogonal
+L/U/box/triangle fixtures match KLayout piece counts, while convex multipoint
+and fine area-ratio decompositions can use different piece counts), `drc_hull`
+(Projection edge strips and Square tangent-extended strips unioned with the
+original region; Euclidean uses sized+rounded corners and keeps small corner
+approximation differences), `strange_polygon_check` (valid polygons return
+empty; self-intersecting bowtie/figure-eight/spike fixtures match KLayout),
+corner queries
+(`corners`, `corners_dots`, `corners_edge_pairs`, `with_angle`) and
+`merged_with(min_wc)` for wrap-count merging. Region flags `min_coherence`,
+`strict_handling`, `join_properties_on_merge` and `base_verbosity` are stored;
+The default merge joins corner-touching and vertex-on-edge components into one
+self-touching contour (the touch point repeated), matching KLayout's public
+behaviour, and preserves holes when hole-bearing components are joined. With
+`min_coherence` enabled (property or per-call `merge(True, min_wc)` argument),
+kissing corners remain separate polygons instead.
+
+`region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
+translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
+rotation/displacement with DBU rounding), `transformed_matrix2`/`transformed_matrix3`
+(`IMatrix2d`/`IMatrix3d` integer affine/homogeneous transforms), `scaled_and_snapped`,
+`is_box`, `swap`, `perimeter_in` and the `area_in` rectangle restriction.
+`region::minkowski` adds `minkowski_edge`, `minkowski_polygon`,
+`minkowski_box` and `minkowski_trace` (an open polyline; the sum distributes
+over its segments), triangulating polygons with `earcutr` and returning the
+raw convex sums. `region::raster` adds `rasterize` and
+`rasterize_with_distance`, delivering an `ny x nx` coverage map of raw
+polygons (row 0 at the bottom).
+
+`region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
+(six corner cutoff modes 0..5), plus the incremental
+`size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.
+Raw invalid (self-intersecting) polygons are preserved by `each()` and
+resolved with NonZero winding fill on merge, matching KLayout's non-empty
+merged area; `strange_polygon_check` reports the negatively wound (relative to
+the stored contour) self-intersection lobes.
+
+Anisotropic sizing is performed in coordinates normalized by `(|dx|, |dy|)`
+and scaled back, which gives KLayout's edge shift vector; offset lines are
+intersected with exact perpendicular normals, raw contour vertices are snapped
+to the integer DBU lattice before the per-owner positive fill, and reflex
+corners carry a raw self-overlap loop through the overlay. Corner cutoff modes
+0..5 match KLayout on boxes, L-shapes and the standard 45-degree trap/para
+fixtures. Very sharp contours where the raw offset contour self-intersects can
+still differ by a few DBU around the self-overlap cleanup (to improve).
+
+The Python bindings follow KLayout's integer-valued geometry API for
+`area`, `perimeter`, `Edge.length`, `EdgePair.distance` and `Shape.area`:
+polygon/region areas floor the exact half-integer area (summed per effective
+polygon), perimeters are rounded to nearest integer per polygon, and
+lengths/distances are rounded to nearest integer; the Rust kernel keeps exact
+`f64` metrics.
+
+The Python `Region` class exposes KLayout's class constants (`Region.All`,
+`Region.Euclidian`, `Region.NoOppositeFilter`, property constraints, etc.)
+backed by the kernel enums, the alias/lifecycle methods (`and_`/`or_`/`not_`,
+`and_with`/`or_with`/`not_with`/`xor_with`/`join_with`, `andnot`,
+`minkowsky_sum`, `transform_icplx`), `__getitem__`/`__iter__`, callable
+`filter`/`filtered`/`process`/`processed`/`split_filter`, flat `peel`, GDSII debug `write` (flat layer 0/0, holes decomposed to convex boundaries), flat `Shape` /
+`RecursiveShapeIterator` objects returned by `begin_shapes_rec` and
+`begin_merged_shapes_rec`, and explicit `NotImplementedError` stubs for
+layout/netlist operations (`complex_op`, `fill`, `fill_multi`, `insert_into`,
+`nets`). Every public KLayout 0.30 `Region`
+name is mapped in [`gdsf-kernel-klayout-audit.md`](gdsf-kernel-klayout-audit.md),
+which also records the remaining partial items and the local benchmark
+snapshot.
+
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
@@ -187,3 +312,25 @@ winding-based fills, point-touching components, region queries, the builder,
 and every Region Boolean operation.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features 64bit`.
+
+The Python DRC bindings accept KLayout's positional option order, including `property_constraint` (accepted as a no-op until properties are modelled) before `zero_distance_mode`.
+
+The Python binding accepts KLayout-style vector arguments as `(x, y)` tuples/lists or objects with `x`/`y` attributes on `move`, `moved`, `size`, `sized`, `size_inside`/`sized_inside`, `size_outside`/`sized_outside`, and `rasterize`.
+
+Python bindings implement `__copy__` and `__deepcopy__` for `Region` so `copy.copy`/`copy.deepcopy` return independent regions.
+
+The Python `Region.size()` overload with no arguments returns the deprecated raw polygon count (matching KLayout), while `size(...)` performs in-place sizing and returns the same region instance.
+
+The merged-component contact join preallocates its vertex-contact map for the component vertex count to reduce merge overhead.
+
+Incremental `size_inside`/`sized_inside`/`size_outside`/`sized_outside` distribute the total offset across steps with ceiling-rounded intermediate targets, matching KLayout mode-0 corner quantization.
+
+A zero sizing delta (`size(0)`, `sized(0)`, `sized((0,0))`) is a no-op, including intermediate zero steps in incremental sizing.
+
+One-axis sizing (`sized((0, dy))`/`sized((dx, 0))`) uses a Minkowski sum with the axis segment for positive growth and shifted-line erosion for negative shrinkage, matching KLayout on box/triangle/L fixtures while concave reflex corners remain approximate.
+
+Python mutating `insert()`, `clear()`, `assign()`, `enable_progress()`, `disable_progress()`, `enable_properties()` and `remove_properties()` return the same region instance, while `not_with()` returns a fresh merged copy after modifying the receiver, matching KLayout.
+
+`transformed_cplx` rounds transformed coordinates with natural `f64::round` (no half-epsilon nudge), matching KLayout ICplxTrans behavior for fractional magnification and orthogonal rotations.
+
+`minkowski_sum` merges the swept pieces of each resolved source polygon, leaving separate source components unmerged like KLayout; convex source polygons use a direct pairwise convex-hull fast path.

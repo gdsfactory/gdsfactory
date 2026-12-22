@@ -16,7 +16,7 @@ spine is `gdsii → gdsf-types → gdsf-db → gdsf-sdk`, and `gdsf-python` bind
 gdsii                    —
 gdsf-types               gdsii
 gdsf-units               —
-gdsf-kernel              — (i_overlay)
+gdsf-kernel              — (i_overlay, bytemuck)
 gdsf-db                  gdsf-types
 gdsf-scan                gdsf-types, gdsf-units
 gdsf-project             gdsf-types, gdsf-scan
@@ -35,14 +35,14 @@ gdsf-rdb                 — (serde, roxmltree)
 gdsf-materials           — (serde, thiserror) — simulation material structure (no database)
 gdsf-sdk                 gdsf-db, gdsf-types, gdsf-scan, gdsf-project, gdsf-scene,
                          gdsf-render, gdsf-schematic-adapters, gdsf-picyml,
-                         gdsf-qr, gdsf-fonts, gdsf-units
+                         gdsf-qr, gdsf-fonts, gdsf-units, gdsf-kernel
 gdsf-python (root)      gdsf-sdk, gdsf-migrate
 ```
 
 `gdsf-sdk` is the facade: it re-exports the stack above, so a Rust caller has
 the same reach as the Python SDK and `gdsf-python` is a thin binding over it.
-`gdsf-kernel` is a standalone leaf: it depends only on `i_overlay`, and no
-workspace crate depends on it yet.
+`gdsf-kernel` is a leaf: it depends only on `i_overlay` and `bytemuck`, and
+`gdsf-sdk` re-exports it.
 
 The crates depend only on each other and on crates.io (and, for tests, on the
 vendored test data, [`vendoring.md`](vendoring.md)). Code built on top of

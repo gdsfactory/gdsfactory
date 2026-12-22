@@ -1,11 +1,9 @@
 info: {}
-name: bend_modified_hermite_a_a2bfdaee
+name: bend_modified_hermite_a_85ff654a
 settings:
   allow_min_radius_violation: false
   angle: 90
-  inner_tangent_magnitude: 26.5
   npoints: 100
-  outer_tangent_magnitude: 30
   port1: o1
   port2: o2
   radius: 15

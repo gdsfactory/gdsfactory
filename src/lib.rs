@@ -9134,6 +9134,7 @@ fn load_circuit(root: &str, name: &str) -> PyResult<CircuitFile> {
 }
 
 mod current;
+mod kernel;
 mod stack;
 mod tech;
 mod validation;
@@ -10029,6 +10030,23 @@ mod _gdsf {
     use super::validation::ScalarAnnotation;
     #[pymodule_export]
     use super::write_gds;
+    #[pymodule]
+    mod kernel {
+        #[pymodule_export]
+        use crate::kernel::{
+            boolean, difference, intersection, orient2d, union, xor, PyBbox, PyBooleanRule,
+            PyContour, PyCplxTrans, PyEdge, PyEdgeMode, PyEdgePair, PyEdgePairs, PyEdges,
+            PyFillRule, PyMatrix2d, PyMatrix3d, PyMetrics, PyOppositeFilter, PyOrientation,
+            PyPointLocation, PyPolygon, PyRectFilter, PyRecursiveShapeIterator, PyRegion,
+            PyRegionBuilder, PyShape, PyTrans, PyZeroDistanceMode,
+        };
+
+        #[pymodule_export]
+        const COORD_MIN: crate::kernel::Scalar = crate::kernel::COORD_MIN;
+        #[pymodule_export]
+        const COORD_MAX: crate::kernel::Scalar = crate::kernel::COORD_MAX;
+    }
+
     #[pymodule_export]
     use super::Circuit;
     #[pymodule_export]
