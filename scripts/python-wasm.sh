@@ -12,6 +12,8 @@ source "$here/pyodide-emsdk.sh"
 
 export RUSTUP_TOOLCHAIN=1.97.0
 export RUSTC_BOOTSTRAP=1
+# WASM simd128 enables vector decode paths in gdsf-types and tiny-skia's rasterizer.
+export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+simd128"
 
 build() {
     local crate="$1"

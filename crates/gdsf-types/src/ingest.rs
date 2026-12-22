@@ -19,6 +19,7 @@ use crate::model::{
 };
 use crate::ports::{port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX};
 use crate::transform::Transform;
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 use crate::Contours;
 
 /// Parses GDSII bytes into a [`Library`].
@@ -39,6 +40,12 @@ pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, Ing
     if let Some(builder) = ingest_parallel(bytes) {
         return builder.finish(metadata);
     }
+    #[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+    if bytes.len() >= GDS_PARALLEL_MIN_BYTES {
+        if let Some(builder) = ingest_fast(bytes) {
+            return builder.finish(metadata);
+        }
+    }
     let mut builder = Builder::default();
     for event in parser::GdsParser::new(bytes) {
         builder.push(event?);
@@ -47,15 +54,15 @@ pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, Ing
 }
 
 // Below this size, slicing and thread-pool setup cost more than one streaming pass.
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 const GDS_PARALLEL_MIN_BYTES: usize = 64 * 1024;
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 struct RawRecords<'a> {
     rest: &'a [u8],
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 impl<'a> RawRecords<'a> {
     fn peek_kind(&self) -> Option<u8> {
         self.rest.first_chunk::<4>().map(|header| header[2])
@@ -77,7 +84,7 @@ impl<'a> RawRecords<'a> {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_i16(body: &[u8]) -> Option<i16> {
     if body.len() < 2 || !body.len().is_multiple_of(2) {
         return None;
@@ -85,7 +92,7 @@ fn raw_i16(body: &[u8]) -> Option<i16> {
     Some(i16::from_be_bytes([body[0], body[1]]))
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_i32(body: &[u8]) -> Option<i32> {
     if body.len() < 4 || !body.len().is_multiple_of(4) {
         return None;
@@ -93,7 +100,7 @@ fn raw_i32(body: &[u8]) -> Option<i32> {
     Some(i32::from_be_bytes([body[0], body[1], body[2], body[3]]))
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_optional_i16(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i16>> {
     if records.peek_is(kind) {
         raw_i16(records.take(kind, 0x02)?).map(Some)
@@ -102,7 +109,7 @@ fn raw_optional_i16(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i16
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_optional_i32(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i32>> {
     if records.peek_is(kind) {
         raw_i32(records.take(kind, 0x03)?).map(Some)
@@ -111,7 +118,7 @@ fn raw_optional_i32(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i32
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_elflags_plex(records: &mut RawRecords<'_>) -> Option<(Option<u16>, Option<i32>)> {
     let elflags = if records.peek_is(0x26) {
         let body = records.take(0x26, 0x01)?;
@@ -130,9 +137,12 @@ fn raw_elflags_plex(records: &mut RawRecords<'_>) -> Option<(Option<u16>, Option
     Some((elflags, plex))
 }
 
-#[cfg(all(
-    not(target_family = "wasm"),
-    any(test, not(all(target_arch = "aarch64", target_endian = "little")))
+#[cfg(any(
+    test,
+    all(
+        not(target_family = "wasm"),
+        not(all(target_arch = "aarch64", target_endian = "little"))
+    )
 ))]
 fn decode_be_i32_scalar(chunks: &[[u8; 4]], dst: &mut [i32]) {
     for (slot, &[a, b, c, d]) in dst.iter_mut().zip(chunks) {
@@ -148,6 +158,37 @@ fn decode_be_i32_scalar(chunks: &[[u8; 4]], dst: &mut [i32]) {
 fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
     assert_eq!(chunks.len(), dst.len());
     decode_be_i32_scalar(chunks, dst);
+}
+
+#[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+fn decode_be_i32(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    assert_eq!(chunks.len(), dst.len());
+    // SAFETY: the loop bounds keep every 16-byte load and store inside the
+    // input and output slices.
+    unsafe { decode_be_i32_wasm(chunks, dst) }
+}
+
+#[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+unsafe fn decode_be_i32_wasm(chunks: &[[u8; 4]], dst: &mut [i32]) {
+    use core::arch::wasm32::*;
+    let words = dst.len();
+    let src = chunks.as_ptr().cast::<u8>();
+    let out = dst.as_mut_ptr().cast::<u8>();
+    let mut index = 0usize;
+    unsafe {
+        let shuffle = u8x16(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+        while index + 4 <= words {
+            let bytes = std::ptr::read_unaligned(src.add(index * 4).cast::<v128>());
+            let swapped = i8x16_swizzle(bytes, shuffle);
+            std::ptr::write_unaligned(out.add(index * 4).cast::<v128>(), swapped);
+            index += 4;
+        }
+        while index < words {
+            let p = src.add(index * 4);
+            dst[index] = i32::from_be_bytes([*p, *p.add(1), *p.add(2), *p.add(3)]);
+            index += 1;
+        }
+    }
 }
 
 #[cfg(all(
@@ -305,7 +346,7 @@ unsafe fn decode_be_i32_avx512(chunks: &[[u8; 4]], dst: &mut [i32]) {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_append_xy(body: &[u8], xy: &mut Vec<i32>) -> Option<()> {
     let (chunks, rest) = body.as_chunks::<4>();
     if !rest.is_empty() {
@@ -317,7 +358,7 @@ fn raw_append_xy(body: &[u8], xy: &mut Vec<i32>) -> Option<()> {
     Some(())
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_read_xy(records: &mut RawRecords<'_>) -> Option<Vec<i32>> {
     let mut xy = Vec::new();
     raw_append_xy(records.take(0x10, 0x03)?, &mut xy)?;
@@ -327,7 +368,7 @@ fn raw_read_xy(records: &mut RawRecords<'_>) -> Option<Vec<i32>> {
     Some(xy)
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_read_xy_contours(records: &mut RawRecords<'_>) -> Option<Contours> {
     let mut inline = [0i32; 10];
     let mut len = 0usize;
@@ -363,7 +404,7 @@ fn raw_read_xy_contours(records: &mut RawRecords<'_>) -> Option<Contours> {
     })
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
     if records.peek_is(0x11) {
         records.take(0x11, 0x00)?;
@@ -373,7 +414,7 @@ fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
     let mut records = RawRecords { rest: structure };
     let bgn = records.take(0x05, 0x02)?;
@@ -459,7 +500,7 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
     })
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn parse_structure(prefix: &[u8], structure: &[u8]) -> Result<CellBuilder, IngestError> {
     if let Some(cell) = parse_simple_structure(structure) {
         return Ok(cell);
@@ -500,7 +541,7 @@ fn parse_structure(prefix: &[u8], structure: &[u8]) -> Result<CellBuilder, Inges
         }))
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn gds_prefix_builder(prefix: &[u8]) -> Option<Builder> {
     let mut header_parser = parser::GdsParser::new(prefix);
     let mut builder = Builder::default();
@@ -519,14 +560,14 @@ fn gds_prefix_builder(prefix: &[u8]) -> Option<Builder> {
     Some(builder)
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 const GDS_BGNSTR: [u8; 4] = [0x00, 0x1c, 0x05, 0x02];
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 const GDS_ENDSTR: [u8; 4] = [0x00, 0x04, 0x07, 0x00];
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 const GDS_ENDLIB: [u8; 4] = [0x00, 0x04, 0x04, 0x00];
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 fn find_gds_starts_tail(
     bytes: &[u8],
     mut index: usize,
@@ -681,6 +722,50 @@ fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
     find_gds_starts_tail(bytes, 0, Vec::new())
 }
 
+#[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
+    // SAFETY: the loop bound keeps every 16-byte load at `index + 18` inside
+    // `bytes`.
+    unsafe { find_gds_starts_wasm(bytes) }
+}
+
+#[cfg(all(target_family = "wasm", target_feature = "simd128"))]
+unsafe fn find_gds_starts_wasm(bytes: &[u8]) -> Option<Vec<usize>> {
+    use core::arch::wasm32::*;
+    let mut starts = Vec::new();
+    let len = bytes.len();
+    let mut index = 0usize;
+    unsafe {
+        let zero = u8x16_splat(0);
+        let bs1 = u8x16_splat(GDS_BGNSTR[1]);
+        let bs2 = u8x16_splat(GDS_BGNSTR[2]);
+        let bs3 = u8x16_splat(GDS_BGNSTR[3]);
+        let ptr = bytes.as_ptr();
+        while index + 19 <= len {
+            let p = ptr.add(index);
+            let v0 = std::ptr::read_unaligned(p.cast::<v128>());
+            let v1 = std::ptr::read_unaligned(p.add(1).cast::<v128>());
+            let v2 = std::ptr::read_unaligned(p.add(2).cast::<v128>());
+            let v3 = std::ptr::read_unaligned(p.add(3).cast::<v128>());
+            let eq = v128_and(
+                v128_and(i8x16_eq(v0, zero), i8x16_eq(v1, bs1)),
+                v128_and(i8x16_eq(v2, bs2), i8x16_eq(v3, bs3)),
+            );
+            let mut mask = u32::from(i8x16_bitmask(eq));
+            while mask != 0 {
+                let lane = mask.trailing_zeros() as usize;
+                starts.push(index + lane);
+                mask &= mask - 1;
+            }
+            if starts.len() >= 1 << 20 {
+                return None;
+            }
+            index += 16;
+        }
+    }
+    find_gds_starts_tail(bytes, index, starts)
+}
+
 #[cfg(all(
     not(target_arch = "aarch64"),
     not(target_arch = "x86_64"),
@@ -690,8 +775,8 @@ fn find_gds_starts(bytes: &[u8]) -> Option<Vec<usize>> {
     find_gds_starts_tail(bytes, 0, Vec::new())
 }
 
-#[cfg(not(target_family = "wasm"))]
-fn ingest_parallel_fast(bytes: &[u8]) -> Option<Builder> {
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
+fn ingest_fast(bytes: &[u8]) -> Option<Builder> {
     if !bytes.ends_with(&GDS_ENDLIB) {
         return None;
     }
@@ -724,9 +809,18 @@ fn ingest_parallel_fast(bytes: &[u8]) -> Option<Builder> {
         ranges.push((pair[0], pair[1]));
     }
     ranges.push((*kept.last()?, endlib));
-    use rayon::prelude::*;
+    #[cfg(not(target_family = "wasm"))]
+    let cells = {
+        use rayon::prelude::*;
+        ranges
+            .par_iter()
+            .map(|&(start, end)| parse_structure(prefix, &bytes[start..end]))
+            .collect::<Result<Vec<_>, _>>()
+            .ok()?
+    };
+    #[cfg(target_family = "wasm")]
     let cells = ranges
-        .par_iter()
+        .iter()
         .map(|&(start, end)| parse_structure(prefix, &bytes[start..end]))
         .collect::<Result<Vec<_>, _>>()
         .ok()?;
@@ -739,7 +833,7 @@ fn ingest_parallel(bytes: &[u8]) -> Option<Builder> {
     if bytes.len() < GDS_PARALLEL_MIN_BYTES || rayon::current_num_threads() <= 1 {
         return None;
     }
-    if let Some(builder) = ingest_parallel_fast(bytes) {
+    if let Some(builder) = ingest_fast(bytes) {
         return Some(builder);
     }
     ingest_parallel_streaming(bytes)

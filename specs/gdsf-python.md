@@ -2731,7 +2731,9 @@ ABI `pyemscripten_2026_0`, and Rust **1.97.0** with the
 `pyodide-build==0.39.1` under Python 3.14; on Windows, maturin 1.15.0 directly
 with target `wasm32-unknown-emscripten`,
 `MATURIN_PYEMSCRIPTEN_PLATFORM_VERSION=2026_0` and Rust link flags
-`-sSIDE_MODULE=2` / `-sWASM_BIGINT`.
+`-sSIDE_MODULE=2` / `-sWASM_BIGINT`. Both wasm build paths pass
+`-C target-feature=+simd128` in `RUSTFLAGS`, enabling the SIMD code paths in
+`gdsf-types`, `gdsf-render` and its rasterizer.
 
 On wasm the extension links `gdsf-db` without LMDB, so
 `open_store` uses a table host. When the module is

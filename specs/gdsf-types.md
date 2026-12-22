@@ -859,11 +859,13 @@ carries over.
    boundaries. A vector marker scan finds structure headers and the trailing
    ENDLIB when the candidate ranges parse cleanly; otherwise each completed
    range from the record scan is handed to Rayon's pool while the scan
-   continues, so scanning and parsing overlap. wasm and smaller files take
-   the serial stream. Structures holding only boundaries and paths
-   are decoded directly from their records, with other structures falling back
-   to the event parser. Big-endian coordinate runs are byte-swapped in vectors
-   (NEON on aarch64; runtime AVX2 or AVX-512BW on x86_64; scalar elsewhere).
+   continues, so scanning and parsing overlap. On wasm builds with SIMD128,
+   files of at least 64 KiB use the same direct path serially; smaller files
+   and non-SIMD wasm builds take the serial stream. Structures holding only
+   boundaries and paths are decoded directly from their records, with other
+   structures falling back to the event parser. Big-endian coordinate runs are
+   byte-swapped in vectors (NEON on aarch64; runtime AVX2 or AVX-512BW on
+   x86_64; wasm SIMD128 when enabled; scalar elsewhere).
    Decode loops handle short runs with vector tails, and inline boundary
    coordinates move directly into the contour storage.
 2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,

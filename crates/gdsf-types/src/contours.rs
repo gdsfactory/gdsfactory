@@ -115,7 +115,7 @@ impl From<Vec<i32>> for Contours {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
 #[cold]
 #[inline(never)]
 fn inline_len_overflow() -> ! {
@@ -146,7 +146,7 @@ impl Contours {
     }
 
     /// Move decoded inline coordinates into place without a second copy.
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(any(not(target_family = "wasm"), target_feature = "simd128"))]
     #[inline(always)]
     pub(crate) fn from_inline_xy(xy: [i32; INLINE_COORDS], len: usize) -> Self {
         if len > INLINE_COORDS {
