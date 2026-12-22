@@ -164,12 +164,7 @@ def spiral_double(
     bend2 = (c << bend_component).connect("o2", bend1["o1"], mirror=True)
     # The arm depends on just the span and run, so it can be shared between bends.
     span, run = _arm_size(bend_component, cross_section, separation)
-    arm_factory = (
-        gf.get_cell(_spiral_double_arm)
-        if isinstance(_spiral_double_arm, str)
-        else _spiral_double_arm
-    )
-    spiral = arm_factory(
+    spiral = gf.get_cell(_spiral_double_arm)(
         span=span,
         straight_length=run,
         separation=separation,
