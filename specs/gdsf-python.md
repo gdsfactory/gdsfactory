@@ -1465,7 +1465,9 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    records the pcell's **source location** — the decorated function's own file
    (`_source_file`, through `functools.wraps` layers) relative to the project
    root (the nearest `pyproject.toml` above the file, falling back to the
-   store's directory) and the 1-based line of the `@cell` decorator, read from
+   store's directory). Across Windows drives or UNC shares the package's
+   import root supplies the relative path instead. The 1-based line of
+   the `@cell` decorator is read from
    the function's code object (`co_firstlineno`, `_source_line`) — so a
    scanner can match it by location.
 2. A call first refuses a **stale wrapper**:

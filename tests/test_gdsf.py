@@ -3581,6 +3581,35 @@ def test_a_refresh_forgets_the_project_when_its_code_changed() -> None:
             sys.modules.pop(name, None)
 
 
+@pytest.mark.parametrize("store", [r"D:\chip", r"\\server\layouts\chip"])
+def test_source_on_a_different_windows_volume(
+    store: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Use Windows path semantics on every host, without requiring two drives."""
+    import ntpath
+    from types import SimpleNamespace
+
+    from gdsfactory import _fingerprints, _session
+
+    monkeypatch.setattr(_session, "os", SimpleNamespace(path=ntpath, sep="\\"))
+    monkeypatch.setattr(_session, "_project_root", lambda path: store)
+    monkeypatch.setattr(_fingerprints, "_import_root", lambda path: r"C:\deps")
+    assert _session._relative_source(r"C:\deps\kit\strip.py") == "kit/strip.py"
+    assert _session._relative_source(store + r"\src\top.py") == "src/top.py"
+
+
+def test_core_count_with_and_without_affinity(monkeypatch: pytest.MonkeyPatch) -> None:
+    from gdsfactory.config import get_number_of_cores
+
+    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: {1, 3}, raising=False)
+    assert get_number_of_cores() == 2
+    monkeypatch.delattr(os, "sched_getaffinity")
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    assert get_number_of_cores() == 4
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
+    assert get_number_of_cores() == 1
+
+
 def test_windows_path_case_differences_do_not_hide_project_code() -> None:
     """Windows compares paths case-insensitively: a lowercase root still
     refreshes the project and recognizes gdsfactory/library frames."""
