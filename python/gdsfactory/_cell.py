@@ -9,6 +9,7 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 import warnings
@@ -312,6 +313,22 @@ def cell(
     code_hash, code_state = _declare_code(func, source_file)
     concrete, check = _compile_checks(signature, name, factory=True)
     param_specs = _param_specs(concrete)
+    parameter_types = {spec[0]: spec[1] for spec in param_specs}
+    parameter_defaults = {spec[0]: spec[3] for spec in param_specs}
+    rehydrate_skip = {
+        spec[0] for spec in param_specs if spec[1] in ("map", "sequence", "any")
+    }
+    default_arguments = (
+        {
+            parameter.name: parameter.default
+            for parameter in signature.parameters.values()
+        }
+        if all(
+            parameter.default is not inspect.Parameter.empty
+            for parameter in signature.parameters.values()
+        )
+        else None
+    )
     try:
         source_line = _source_line(func)
     except (AttributeError, TypeError):
@@ -338,35 +355,43 @@ def cell(
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
-        bound = signature.bind(*args, **kwargs)
-        bound.apply_defaults()
+        if not args and not kwargs and default_arguments is not None:
+            arguments = default_arguments.copy()
+        else:
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            arguments = bound.arguments
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
         try:
             # Lazy defaults run under the same context as the body and
             # contribute their realized values to the parent's parameters.
-            for parameter, value in list(bound.arguments.items()):
+            for parameter, value in list(arguments.items()):
                 if isinstance(value, _Default):
-                    bound.arguments[parameter] = value.resolve()
+                    arguments[parameter] = value.resolve()
             # A reference parameter may arrive as a boundary-form dict (from
             # `realize`), so turn it back into its object before calling.
-            parameter_types = {spec[0]: spec[1] for spec in param_specs}
-            for parameter, value in list(bound.arguments.items()):
+            for parameter, value in list(arguments.items()):
                 # Structured and unconstrained arguments are literal Python data.
                 # Serialized arguments are decoded at the realization boundary.
-                if parameter_types.get(parameter) in ("map", "sequence", "any"):
+                if parameter in rehydrate_skip:
                     continue
                 # Rehydration rebuilds plain sequences, erasing DBU tags before
                 # the parameter encoder can reject them.
                 if isinstance(value, (list, tuple, dict)):
                     _check_sequence_units(value, recursive=True)
-                bound.arguments[parameter] = _rehydrate(value)
+                    arguments[parameter] = _rehydrate(value)
             if check is not None:
-                check(bound.arguments)
-            _canonical_arguments(bound, param_specs)
-            _refuse_stale_arguments(bound, name)
-            params, sources = _call_params(bound)
+                check(arguments)
+            _canonical_arguments(
+                arguments,
+                param_specs,
+                types=parameter_types,
+                defaults=parameter_defaults,
+            )
+            _refuse_stale_arguments(arguments, name)
+            params, sources = _call_params(arguments)
             session = _store()
             _ensure_declared(session)
             # The build's context, not the declaring module's: nothing escapes the
@@ -393,7 +418,7 @@ def cell(
             def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
-                component = func(**bound.arguments)
+                component = func(**arguments)
                 if not isinstance(component, Component):
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"

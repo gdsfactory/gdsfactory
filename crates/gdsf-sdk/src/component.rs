@@ -172,6 +172,14 @@ struct Child {
     reference: Option<Reference>,
 }
 
+#[derive(Clone)]
+struct ChildSummary {
+    ports: Vec<Port>,
+    bbox: Bbox,
+    hull: Vec<[i32; 2]>,
+    labels: Vec<(String, [i32; 2], i16, i16)>,
+}
+
 /// A handle to a reference placed in a [`Component`], returned by
 /// [`Component::add_ref`]: an index, valid for that component.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -490,23 +498,41 @@ impl Component {
     /// silently keeps one.
     ///
     pub fn resolve_display_names(&mut self, mut display: impl FnMut(&str) -> Option<String>) {
+        // Repeated references to one cell share its name; ask once per name.
+        let mut names: HashMap<String, Option<String>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
             if placed.child.display_name.is_some() {
                 continue;
             }
-            if let Some(name) = display(&placed.child.cell_name) {
-                placed.child.display_name = Some(name);
+            if !names.contains_key(&placed.child.cell_name) {
+                let name = display(&placed.child.cell_name);
+                names.insert(placed.child.cell_name.clone(), name);
+            }
+            if let Some(name) = &names[&placed.child.cell_name] {
+                placed.child.display_name = Some(name.clone());
             }
         }
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
+        // A cell may be placed many times (an array or a repeated bend); load
+        // and summarize it once per call, then share the summary.
+        let mut resolved: HashMap<String, Option<ChildSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            if let Some(cell) = load(&placed.child.cell_name) {
-                placed.child.hull = cell_hull(&cell);
-                placed.child.ports = cell.ports;
-                placed.child.bbox = cell.bbox;
-                placed.child.labels = element_labels(&cell.elements);
+            if !resolved.contains_key(&placed.child.cell_name) {
+                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
+                    hull: cell_hull(&cell),
+                    ports: cell.ports,
+                    bbox: cell.bbox,
+                    labels: element_labels(&cell.elements),
+                });
+                resolved.insert(placed.child.cell_name.clone(), summary);
+            }
+            if let Some(summary) = &resolved[&placed.child.cell_name] {
+                placed.child.hull.clone_from(&summary.hull);
+                placed.child.ports.clone_from(&summary.ports);
+                placed.child.bbox = summary.bbox;
+                placed.child.labels.clone_from(&summary.labels);
             }
         }
     }

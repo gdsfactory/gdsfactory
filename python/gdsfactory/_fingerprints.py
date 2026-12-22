@@ -530,6 +530,8 @@ def _refuse_if_reloaded(
             )
         return
     current = module.__dict__.get(func.__name__)
+    if current is wrapper:
+        return
     seen = set()
     while current is not None and id(current) not in seen:
         seen.add(id(current))
