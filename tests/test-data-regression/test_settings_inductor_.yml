@@ -6,7 +6,7 @@ info:
   space: 2.1
   turns: 1
   width: 2
-name: inductor_W2_S2p1_D25p35_R0p5777_I3p3303e-11_T1_LMM3_LIM1_LMPWG_PIN_LNFDEVREC_NO_TILE_SI
+name: inductor_W2_S2p1_D25p35_852c4e85
 settings:
   diameter: 25.35
   inductance: 0.0

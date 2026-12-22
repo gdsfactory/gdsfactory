@@ -29,6 +29,19 @@ const ANGLE_KEY: &str = "gdsf:angle";
 const DOMAIN_KEY: &str = "gdsf:domain";
 const USER_KEY: &str = "gdsf:info";
 
+/// Wrap a port heading into `[0, 360)`, keeping `0.0` positive zero.
+#[inline]
+#[must_use]
+pub fn normalize_port_angle(angle: f64) -> f64 {
+    let wrapped = angle.rem_euclid(360.0);
+    // A tiny negative angle can round up to 360.0; normalize both ends.
+    if wrapped >= 360.0 || wrapped == 0.0 {
+        0.0
+    } else {
+        wrapped
+    }
+}
+
 /// A port as its metadata entry ([`PORTS_PREFIX`]-suffixed key aside).
 #[must_use]
 pub fn port_to_meta(port: &Port) -> MetaValue {
@@ -81,16 +94,16 @@ pub(crate) fn port_to_meta_with_units(port: &Port, units: Units) -> MetaValue {
     // misclassify e.g. 90.25 degrees as a quarter turn.
     // KLayout names a reflection by its axis. Reflecting across an
     // axis at θ maps the positive x direction to a heading of 2θ.
-    let angle = if port.mirror {
-        port.angle / 2.0
-    } else {
-        port.angle
-    };
+    let heading = normalize_port_angle(port.angle);
+    let angle = if port.mirror { heading / 2.0 } else { heading };
     // Halving a heading can lose a bit if the mirror axis is subnormal.
-    if port.mirror && angle * 2.0 != port.angle {
-        info.insert(ANGLE_KEY.into(), MetaValue::Float(port.angle));
+    if port.mirror && angle * 2.0 != heading {
+        info.insert(ANGLE_KEY.into(), MetaValue::Float(heading));
     }
-    let (trans_key, trans) = if port.angle % 90.0 == 0.0 && (angle as i64) as f64 == angle {
+    // A plain `Trans` covers the eight orientations of the square: rotations
+    // in 90-degree steps and reflections whose axis is in 45-degree steps, so
+    // a mirrored 90- or 270-degree heading is `m45` or `m135`.
+    let (trans_key, trans) = if heading % 90.0 == 0.0 && (angle as i64) as f64 == angle {
         (
             "trans",
             MetaValue::Transform {
@@ -355,6 +368,7 @@ pub(crate) fn port_from_meta_with_units(
     if !angle.is_finite() {
         return None;
     }
+    let angle = normalize_port_angle(angle);
     let native_info = native.is_some() || rounded;
     let cross_section = native.or_else(|| match entry.get("cross_section") {
         Some(MetaValue::Text(name)) => profiles.profile(name),
@@ -551,6 +565,51 @@ mod tests {
     }
 
     #[test]
+    fn port_headings_wrap_into_a_full_turn() {
+        for (angle, expected) in [(-90.0, 270.0), (360.0, 0.0), (450.0, 90.0), (-270.0, 90.0)] {
+            let mut port = builtin_port();
+            port.angle = angle;
+            let meta = port_to_meta(&port);
+            let MetaValue::Map(entry) = &meta else {
+                panic!("a map");
+            };
+            assert_eq!(
+                entry.get("trans"),
+                Some(&MetaValue::Transform {
+                    mirror: false,
+                    angle: expected as i64,
+                    x: 0,
+                    y: 100,
+                }),
+                "angle {angle}"
+            );
+            assert_eq!(
+                port_from_meta(&meta).unwrap().angle,
+                expected,
+                "angle {angle}"
+            );
+        }
+        let mut mirror = builtin_port();
+        mirror.angle = -90.0;
+        mirror.mirror = true;
+        let meta = port_to_meta(&mirror);
+        let MetaValue::Map(entry) = &meta else {
+            panic!("a map");
+        };
+        assert_eq!(
+            entry.get("trans"),
+            Some(&MetaValue::Transform {
+                mirror: true,
+                angle: 135,
+                x: 0,
+                y: 100,
+            })
+        );
+        let read = port_from_meta(&meta).unwrap();
+        assert_eq!((read.angle, read.mirror), (270.0, true));
+    }
+
+    #[test]
     fn a_port_round_trips() {
         let port = builtin_port();
         let meta = port_to_meta(&port);
@@ -705,11 +764,11 @@ mod tests {
     }
 
     #[test]
-    fn transforms_keep_headings_outside_the_integer_and_half_angle_ranges() {
+    fn transforms_wrap_headings_outside_the_integer_and_half_angle_ranges() {
         let mut port = builtin_port();
         port.mirror = true;
         for angle in [90.0 * 2_f64.powi(60), f64::from_bits(1)] {
-            port.angle = angle;
+            port.angle = normalize_port_angle(angle);
             let meta = port_to_meta(&port);
             let read = crate::meta::parse_value(&crate::meta::serialize_value(&meta)).unwrap();
             assert_eq!(port_from_meta(&read).unwrap(), port);

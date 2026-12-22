@@ -16,6 +16,7 @@ use pyo3::prelude::*;
 use pyo3::IntoPyObjectExt;
 
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
+use gdsf_sdk::gdsf_types::ports::normalize_port_angle;
 use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
     definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellKey, CircuitFile,
@@ -3571,7 +3572,9 @@ impl PortView {
             name,
             position,
             exact,
-            angle: orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
+            angle: normalize_port_angle(
+                orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
+            ),
             cross_section: reference,
             domain,
             info,
@@ -7440,6 +7443,7 @@ impl Session {
             &meta.name,
             &artifact.params,
             &order,
+            None,
             None,
         )))
     }

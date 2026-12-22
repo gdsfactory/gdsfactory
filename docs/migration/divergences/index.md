@@ -15,6 +15,7 @@ or a failing case in the randomized parity sweep.
 | --- | --- |
 | [A cached component is a copy, not a shared object](copy-not-shared.md) | a retrieved component does not observe later mutation of the store entry |
 | [`settings` is read-only; GDS metadata is a separate boundary](frozen-settings.md) | `settings` is read-only; `info` and ports round-trip, `settings` are written but not read back |
+| [A cell name is encoded and capped, not echoed](cell-names.md) | generated names use the `m`/`p` encoding and stop at 32 characters; the `@` code fingerprint travels in metadata |
 | [Every cell is a named, top-level factory](named-cells.md) | no anonymous or nested cells |
 | [`get_component` resolves through the store, not a PDK](get-component-store.md) | no process-global PDK activation |
 | [A PDK is a value, not a process-global registry](pdk-is-a-value.md) | `activate()` is a no-op; cells and cross-sections are views over the store |

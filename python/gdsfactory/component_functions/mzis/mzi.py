@@ -1,5 +1,7 @@
 """mzis.mzi: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+from typing import TypedDict
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._routes import _declared_radius
@@ -42,6 +44,59 @@ def _east_ports_top_first(spec: gt.ComponentSpecOrComponent) -> list[str]:
     return [p.name for p in sorted(ports, key=lambda p: -p.y)]
 
 
+class _ArmOptions(TypedDict, total=False):
+    length: float
+    cross_section: gf.cross_section.CrossSectionSpec
+
+
+def _arm_keywords(spec: gt.ComponentSpecOrComponent) -> set[str]:
+    """Which MZI defaults can be supplied to this horizontal arm?"""
+    import inspect
+
+    from gdsfactory._resolve import _resolve_pcell, _spec_name
+
+    # Inspect the factory, but leave the spec's own settings and validation
+    # to get_component. In particular, never retry a failing factory call.
+    while isinstance(spec, dict):
+        spec = _resolve_pcell(spec) if "definition" in spec else _spec_name(spec)
+    if isinstance(spec, gf.Component):
+        return set()
+    factory = gf.get_cell(spec)
+    defaults = {"length", "cross_section"}
+    try:
+        params = inspect.signature(factory).parameters
+    except (TypeError, ValueError):
+        return defaults
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return defaults
+    return {
+        name
+        for name in defaults
+        if name in params and params[name].kind != inspect.Parameter.POSITIONAL_ONLY
+    }
+
+
+def _horizontal_arm(
+    spec: gt.ComponentSpecOrComponent,
+    xs: gf.cross_section.CrossSectionSpec,
+    length: float | None,
+) -> gf.Component:
+    accepted = _arm_keywords(spec)
+    options: _ArmOptions = {}
+    if "cross_section" in accepted:
+        options["cross_section"] = xs
+    if length is not None and "length" in accepted:
+        options["length"] = length
+    arm = gf.get_component(spec, **options)
+    if length is not None and "length" not in accepted:
+        span = abs(arm["o1"].x - arm["o2"].x)
+        if abs(span - length) > arm.kcl.dbu:
+            raise ValueError(
+                f"fixed MZI arm spans {span} um, incompatible with length_x={length} um"
+            )
+    return arm
+
+
 def mzi(
     delta_length: float = 10.0,
     length_y: float = 2.0,
@@ -75,7 +130,7 @@ def mzi(
     Args:
         delta_length: bottom arm vertical extra length.
         length_y: vertical length for both and top arms.
-        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        length_x: horizontal span in um. None or a nonpositive value uses the top arm's span.
         splitter: splitter function.
         combiner: combiner function.
         straight: straight function.
@@ -122,10 +177,10 @@ def mzi(
         when empty) joined by two arms of 90-degree Euler bends and straights, the
         lower arm `delta_length` longer (upper when negative). The combiner's
         lower port is joined to that arm in the recorded circuit. `straight_x_top`/
-        `straight_x_bot` (a straight when empty) are the long top/bottom straights,
-        `length_x` below 0 uses their own length. gdsfactory9 takes the splitter,
-        combiner, bend and straights as specs; here they are resolved by name
-        through the demo's `get_component`.
+        `straight_x_bot` (a straight when empty) are the long top/bottom straights.
+        Each horizontal arm receives only the length and cross-section
+        keywords its factory accepts. A fixed-length arm must span the
+        requested distance so both arms reach the combiner.
     """
     cross_section = gf.get_cross_section(cross_section)
     combiner = combiner or splitter
@@ -176,16 +231,12 @@ def mzi(
 
     syl = (c << _straight_y(bot_arm)).connect("o1", b5["o2"])
     b6 = (c << bend_component).connect("o1", syl["o2"])
-    if length_x > 0:
-        sxt = c << gf.get_component(
-            straight_x_top, length=length_x, cross_section=cross_section_x_top
-        )
-    else:
-        sxt = c << gf.get_component(straight_x_top, cross_section=cross_section_x_top)
-        length_x = abs(sxt["o1"].x - sxt["o2"].x)
-    sxb = c << gf.get_component(
-        straight_x_bot, length=length_x, cross_section=cross_section_x_bot
-    )
+
+    span = length_x if length_x is not None and length_x > 0 else None
+    sxt = c << _horizontal_arm(straight_x_top, cross_section_x_top, span)
+    if span is None:
+        span = abs(sxt["o1"].x - sxt["o2"].x)
+    sxb = c << _horizontal_arm(straight_x_bot, cross_section_x_bot, span)
     sxb.connect("o1", b6["o2"], mirror=mirror_bot)
     b1 = (c << bend_component).connect("o1", cp1_ports[port_e1_splitter])
     sytl = (c << _straight_y(top_arm)).connect("o1", b1["o2"])

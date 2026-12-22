@@ -1,5 +1,5 @@
 info: {}
-name: taper_strip_to_ridge_L10_W0p5_W0p5_WS0p15_WS6_LWWG_LSSLAB90_CSstrip_USPFalse_SPLNone
+name: taper_strip_to_ridge_L1_20ee6774
 settings:
   cross_section: strip
   layer_slab: SLAB90

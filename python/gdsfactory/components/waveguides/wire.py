@@ -20,7 +20,7 @@ def wire_corner(
     port_types: Sequence[str] = ("electrical", "electrical"),
     radius: float | None = None,
 ) -> gf.Component:
-    """Returns 45 degrees electrical corner wire.
+    """Return a square 90-degree electrical corner.
 
     Args:
         cross_section: spec.
@@ -31,6 +31,9 @@ def wire_corner(
 
     Notes:
         A square metal corner: in from the west (`e1`), out to the north (`e2`).
+        For a multiband profile the square and both ports use only the first
+        designated core. Use `wire_corner_sections` to turn all bands of a
+        symmetric profile. Its footprint and port positions can differ.
         `radius` is accepted and ignored, as gdsfactory9's.
     """
     return cf.wire_corner(

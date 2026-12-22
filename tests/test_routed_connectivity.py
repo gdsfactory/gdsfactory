@@ -431,6 +431,38 @@ def test_fiber_array_rejects_the_same_port_selected_twice() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("names", "options", "expected"),
+    [
+        (("r_e4", "l_e4"), {}, ("r_e4", "l_e4")),
+        (("l_e4", "r_e4"), {"grating_indices": [1, 0]}, ("l_e4", "r_e4")),
+        (("r_e4", "l_e4"), {"excluded_ports": ["r_e4"]}, ("l_e4",)),
+    ],
+)
+def test_pad_names_follow_connections(
+    names: tuple[str, ...], options: dict, expected: tuple[str, ...]
+) -> None:
+    child = gf.c.straight_heater_metal()
+    c = gf.routing.add_pads_bot(child, port_names=names, fanout_length=85, **options)
+    ref = next(i for i in c.insts if i.cell.name == child.name)
+    assert c.circuit_report()["unknown_targets"] == []
+    assert tuple(p.name for p in c.ports if p.name in names) == expected
+    for name in (*expected, "o1", "o2"):
+        assert _are_connected(c, f"interface:{name}", f"{ref.name},{name}")
+    assert c.stale_circuit_nets() == []
+
+
+def test_top_pad_row_reaches_the_placed_device() -> None:
+    child = gf.c.straight_heater_metal()
+    names = ("r_e2", "l_e2")
+    c = gf.routing.add_pads_top(child, port_names=names, fanout_length=85)
+    (row,) = c.insts
+    ref = next(i for i in row.cell.insts if i.cell.name == child.name)
+    for name in names:
+        assert _are_connected(c, f"interface:{name}", f"{row.name},{name}")
+        assert _are_connected(row.cell, f"interface:{name}", f"{ref.name},{name}")
+
+
 def test_higher_level_wrappers_record_connections() -> None:
     # add_fiber_array
     fa = gf.routing.add_fiber_array(gf.components.straight(length=20))

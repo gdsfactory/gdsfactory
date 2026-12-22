@@ -1,5 +1,5 @@
 info: {}
-name: free_propagation_region_output_W10_W20_L20_WW0p5_I10_O10_CSstrip
+name: free_propagation_region_2a316da4
 settings:
   cross_section: strip
   inputs: 10

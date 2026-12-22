@@ -1,8 +1,31 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions.rings.ring_single_bend_coupler import (
+    _coupler_bend_outer as _coupler_bend_outer_impl,
+)
 
 __all__ = ["coupler_bend", "coupler_ring_bend", "ring_single_bend_coupler"]
+
+
+@gf.cell(symbol="bend")
+def _coupler_bend_outer(
+    bend: gt.ComponentSpecOrComponent,
+    radius: float,
+    angle: float,
+    gap: float,
+    cross_section_inner: gf.cross_section.CrossSectionSpec,
+    cross_section_outer: gf.cross_section.CrossSectionSpec,
+) -> gf.Component:
+    """The bus beside a quarter turn, ending at the escape tangent."""
+    return _coupler_bend_outer_impl(
+        bend=bend,
+        radius=radius,
+        angle=angle,
+        gap=gap,
+        cross_section_inner=cross_section_inner,
+        cross_section_outer=cross_section_outer,
+    )
 
 
 @gf.cell(symbol="coupler-bend")
@@ -16,8 +39,6 @@ def coupler_bend(
     bend_output: gt.ComponentSpecOrComponent = "bend_euler",
 ) -> gf.Component:
     """Compact curved coupler with bezier escape.
-
-    TODO: fix for euler bends.
 
     Args:
         radius: um.
@@ -41,7 +62,10 @@ def coupler_bend(
         A compact curved coupler: an inner 90-degree bend and a shallower outer
         one over a `coupling_angle_coverage` arc, the outer escaping through a
         `bend_output` bend. Ports `o1`/`o2` at the outer/inner starts, `o3`/`o4` at
-        their ends. The bends are placed off-grid.
+        their ends. The bends are placed off-grid. With the built-in
+        all-angle Euler and TOPIC bends, the bus follows a normal offset
+        of the inner bend up to half the coverage angle. This requires
+        a positive gap, coverage up to 180 degrees and centred cores.
     """
     return cf.coupler_bend(
         radius=radius,
@@ -51,6 +75,7 @@ def coupler_bend(
         cross_section_outer=cross_section_outer,
         bend=bend,
         bend_output=bend_output,
+        _coupler_bend_outer=_coupler_bend_outer,
     )
 
 

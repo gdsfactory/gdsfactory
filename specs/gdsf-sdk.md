@@ -232,7 +232,9 @@ units.
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
   is omitted.
 - **Identity:** `new(name)`; `name()` (the gdsfactory name, `<leaf>_<params>`,
-  when `display_name` is set, else the raw name), `factory_name()` (the
+  when `display_name` is set, else the raw name; a display name is a structure
+  name, encoded and capped at `gdsf_types::export::DEFAULT_NAME_LENGTH`,
+  see `Session::display_name`), `factory_name()` (the
   qualified factory), `function_name()` (its leaf, `None` for an anonymous
   cell), `display_name()`/`set_display_name`;
   `set_name`/`set_key` (the backend's setters: `name` is the identity half of
@@ -462,9 +464,15 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
 - **`Placement`** (`src/placement.rs`) is the transform: reflect about the x
   axis, turn `angle` degrees, scale by `mag`, translate by an unrounded
   `origin` in database units. It provides `compose`, `inverse`, `apply`, and
-  ports and bounds placed. Quarter turns are exact. `port` places a port
-  rounded to the grid (half away from zero), its angle kept in `[0, 360)`;
-  `dport` keeps the position unrounded in `Port::exact`. Placed
+  ports and bounds placed. Quarter turns are exact. A placed port retains
+  an off-grid position in `Port::exact` and its angle lies in `[0, 360)`.
+  Magnification scales each signed band edge in the port frame and rounds
+  it once, half away from zero. Reflection changes the frame. Core indices,
+  layers, domain, selection label, minimum radius and simplification rules
+  stay unchanged. A changed aperture drops its producer origin. This applies
+  to array elements and inherited circuit profiles as well. `try_port`
+  reports invalid scales and unrepresentable profiles as `InvalidPortScale`.
+  Placed
   bounds are the box of the four placed corners, each rounded to the grid,
   as KLayout rounds a transformed shape's vertices. `strans()` is `None` for
   a plain translation.
@@ -586,9 +594,10 @@ because gdsfactory justifies the already-quantized glyph components.
 
 ### Flatten
 
-`Component::flatten_with(resolve, merge)` bakes each referenced child's
-geometry in, recursively, and drops the references, keeping the component's
-`dependencies`;
+`Component::flatten_with(resolve, merge)` recursively bakes each live
+reference and drops the references, keeping the component's `dependencies`.
+It skips tombstones before looking up elements because another reference
+can now occupy a removed reference's element index.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
 baked boundaries per layer, so a flattened cell is the region
 a GDS reader sees; the default is `merge = false`, which keeps the separate

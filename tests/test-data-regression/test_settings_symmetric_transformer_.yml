@@ -9,7 +9,7 @@ info:
   turns_primary: 2
   turns_secondary: 3
   width: 7
-name: symmetric_transformer_DO150_N2_N3_S8_W7_S2_CTPFalse_CTSFalse_VE0_PS0_R0p5777_I3p3303e-11_APFalse_PD180_PW4_PS2_LWM3_LUM2_LPM1_Vvia2
+name: symmetric_transformer_D_1da454e4
 settings:
   N1: 2
   N2: 3
