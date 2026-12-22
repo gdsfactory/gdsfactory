@@ -6,6 +6,10 @@ test *args:
     cargo test --workspace
     uv run --reinstall-package gdsfactory pytest {{args}}
 
+# Run the Python SDK suite, rebuilding the extension first.
+python-test *args:
+    uv run --reinstall-package gdsfactory pytest {{args}}
+
 # Create or refresh the full root environment: all extras, all dependency
 # groups, forced reinstall.
 #
@@ -17,6 +21,10 @@ test *args:
 venv:
     @if [ -L target ] && [ ! -d target ]; then mkdir -p "$(readlink target)"; fi
     uv sync -v --all-extras --all-groups --upgrade --force-reinstall
+
+# Fetch the reference layout submodule the Rust tests read.
+init:
+    git submodule update --init --recursive vendor/gdsfactory-test-data
 
 # Create or refresh the pinned gdsfactory9 reference environment: gdsfactory9 alone, in `upstream/.venv`.
 upstream-venv:
@@ -61,6 +69,10 @@ docs-gen:
     uv run python scripts/gen_notebook_docs.py
     uv run python scripts/divergences.py --check
 
+# Rebuild the vendored CodeMirror bundle for the guide's code blocks.
+docs-codemirror:
+    bash scripts/build-codemirror.sh
+
 # Build the SDK's Pyodide wheel on the current host (provisions emsdk).
 python-wasm:
     bash scripts/python-wasm.sh
@@ -99,6 +111,10 @@ docs port="8765":
 # single-threaded (excludes gdsfactory9 parity fuzzing — use `just parity`).
 test-ported *args:
     cd ported && PYTHONHASHSEED=0 uv run --group test pytest tests --ignore=tests/components/test_upstream_parity.py -p no:randomly {{args}}
+
+# Run a crate example: `just example gdsf-project fingerprints demo`.
+example crate name *args:
+    cargo run -p {{ crate }} --example {{ name }} -- {{ args }}
 
 # Sync the two pytest environments: the ported suite runs in
 # `ported/.venv`, the SDK suite in the root `.venv`, and each project's `gdsfactory`
