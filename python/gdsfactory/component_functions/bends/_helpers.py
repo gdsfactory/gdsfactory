@@ -41,7 +41,7 @@ def find_min_curv_bezier_control_points(
 
     def objective(p: np.ndarray) -> float:
         controls = [start_point, *zip(p[::2], p[1::2]), end_point]
-        path = geometry.bezier(controls, npoints)
+        path = np.asarray(geometry.bezier(controls, npoints))
         max_curv = float(np.abs(_numerics.curvature(path, t)).max())
         angles = _numerics.angles_deg(path)
         return float(

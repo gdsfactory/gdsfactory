@@ -48,6 +48,8 @@ def spiral_racetrack(
         bend at the second output so it faces down.
     """
     cross_section = gf.get_cross_section(cross_section)
+    if min_radius is None:
+        min_radius = cross_section.radius_min
     c = gf.Component("spiral_racetrack")
     _bend_s = gf.get_component(
         bend_s,
@@ -57,20 +59,23 @@ def spiral_racetrack(
     )
     bend_s_ref = c << _bend_s
     c.info["length"] = _bend_s.info["length"]
+    bends = [
+        gf.get_component(
+            bend,
+            angle=180.0,
+            radius=min_radius + sum(spacings[:i]),
+            cross_section=cross_section,
+            allow_min_radius_violation=allow_min_radius_violation,
+        )
+        for i in range(len(spacings))
+    ]
+    _straight = gf.get_component(
+        straight, length=straight_length, cross_section=cross_section
+    )
     ports = []
     for port in bend_s_ref.ports:
-        for i in range(len(spacings)):
-            _bend = gf.get_component(
-                bend,
-                angle=180.0,
-                radius=min_radius + sum(spacings[:i]),
-                cross_section=cross_section,
-                allow_min_radius_violation=allow_min_radius_violation,
-            )
+        for _bend in bends:
             bend_ref = (c << _bend).connect("o1", port)
-            _straight = gf.get_component(
-                straight, length=straight_length, cross_section=cross_section
-            )
             straight_ref = (c << _straight).connect("o1", bend_ref["o2"])
             port = straight_ref["o2"]
             c.info["length"] += _bend.info["length"] + _straight.info["length"]

@@ -53,9 +53,12 @@ def spiral_inductor(
         nonlocal points
         turn = math.radians(heading)
         cos, sin = math.cos(turn), math.sin(turn)
-        rotated = [(x * cos - y * sin, x * sin + y * cos) for x, y in segment]
-        dx, dy = points[-1][0] - rotated[0][0], points[-1][1] - rotated[0][1]
-        points += [(x + dx, y + dy) for x, y in rotated[1:]]
+        x0, y0 = segment[0]
+        rotated_x, rotated_y = x0 * cos - y0 * sin, x0 * sin + y0 * cos
+        dx, dy = points[-1][0] - rotated_x, points[-1][1] - rotated_y
+        points += [
+            (x * cos - y * sin + dx, x * sin + y * cos + dy) for x, y in segment[1:]
+        ]
 
     append(geometry.straight_points(tail))
     heading -= 90.0  # gdsfactory drops the tail's heading to the arc's start

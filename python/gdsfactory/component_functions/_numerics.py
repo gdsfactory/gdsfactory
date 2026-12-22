@@ -63,7 +63,7 @@ def bessel_i0(x: npt.ArrayLike) -> np.ndarray:
     for k in range(1, 80):
         term = term * quarter_square / (k * k)
         total = total + term
-        if np.all(np.abs(term) <= 1e-18 * np.abs(total)):
+        if (np.abs(term) <= 1e-18 * np.abs(total)).all():
             break
     return total
 
@@ -219,31 +219,51 @@ def nelder_mead(
     n = x0.size
     rho, chi, psi, sigma = 1.0, 2.0, 0.5, 0.5
     nonzdelt, zdelt = 0.05, 0.00025
-    sim = np.empty((n + 1, n))
-    sim[0] = x0
+    # Plain lists avoid numpy overhead on the tiny simplexes the cells use.
+    first = [float(value) for value in x0]
+    sim = [first]
     for k in range(n):
-        y = x0.copy()
+        y = list(first)
         y[k] = (1.0 + nonzdelt) * y[k] if y[k] != 0.0 else zdelt
-        sim[k + 1] = y
+        sim.append(y)
     if maxiter is None:
         maxiter = n * 200
-    fsim = np.array([func(vertex) for vertex in sim])
-    order = np.argsort(fsim)
-    sim, fsim = sim[order], fsim[order]
+
+    def evaluate(vertex: list[float]) -> float:
+        return float(func(np.asarray(vertex)))
+
+    def sorted_order(values: list[float]) -> list[int]:
+        if len(values) == 2:
+            return [0, 1] if values[0] <= values[1] else [1, 0]
+        return np.argsort(values).tolist()
+
+    fsim = [evaluate(vertex) for vertex in sim]
+    order = sorted_order(fsim)
+    sim = [sim[i] for i in order]
+    fsim = [fsim[i] for i in order]
     iterations = 1
     while iterations < maxiter:
         if (
-            np.max(np.abs(sim[1:] - sim[0])) <= xatol
-            and np.max(np.abs(fsim[0] - fsim[1:])) <= fatol
+            max(abs(sim[i][k] - sim[0][k]) for i in range(1, n + 1) for k in range(n))
+            <= xatol
+            and max(abs(fsim[0] - fsim[i]) for i in range(1, n + 1)) <= fatol
         ):
             break
-        centroid = np.add.reduce(sim[:-1], 0) / n
-        reflected = (1.0 + rho) * centroid - rho * sim[-1]
-        f_reflected = func(reflected)
+        centroid = []
+        for k in range(n):
+            total = sim[0][k]
+            for i in range(1, n):
+                total += sim[i][k]
+            centroid.append(total / n)
+        reflected = [(1.0 + rho) * centroid[k] - rho * sim[-1][k] for k in range(n)]
+        f_reflected = evaluate(reflected)
         shrink = False
         if f_reflected < fsim[0]:
-            expanded = (1.0 + rho * chi) * centroid - rho * chi * sim[-1]
-            f_expanded = func(expanded)
+            expanded = [
+                (1.0 + rho * chi) * centroid[k] - rho * chi * sim[-1][k]
+                for k in range(n)
+            ]
+            f_expanded = evaluate(expanded)
             if f_expanded < f_reflected:
                 sim[-1], fsim[-1] = expanded, f_expanded
             else:
@@ -251,27 +271,33 @@ def nelder_mead(
         elif f_reflected < fsim[-2]:
             sim[-1], fsim[-1] = reflected, f_reflected
         elif f_reflected < fsim[-1]:
-            contracted = (1.0 + psi * rho) * centroid - psi * rho * sim[-1]
-            f_contracted = func(contracted)
+            contracted = [
+                (1.0 + psi * rho) * centroid[k] - psi * rho * sim[-1][k]
+                for k in range(n)
+            ]
+            f_contracted = evaluate(contracted)
             if f_contracted <= f_reflected:
                 sim[-1], fsim[-1] = contracted, f_contracted
             else:
                 shrink = True
         else:
-            contracted = (1.0 - psi) * centroid + psi * sim[-1]
-            f_contracted = func(contracted)
+            contracted = [
+                (1.0 - psi) * centroid[k] + psi * sim[-1][k] for k in range(n)
+            ]
+            f_contracted = evaluate(contracted)
             if f_contracted < fsim[-1]:
                 sim[-1], fsim[-1] = contracted, f_contracted
             else:
                 shrink = True
         if shrink:
             for j in range(1, n + 1):
-                sim[j] = sim[0] + sigma * (sim[j] - sim[0])
-                fsim[j] = func(sim[j])
+                sim[j] = [sim[0][k] + sigma * (sim[j][k] - sim[0][k]) for k in range(n)]
+                fsim[j] = evaluate(sim[j])
         iterations += 1
-        order = np.argsort(fsim)
-        sim, fsim = sim[order], fsim[order]
-    return sim[0], fsim[0]
+        order = sorted_order(fsim)
+        sim = [sim[i] for i in order]
+        fsim = [fsim[i] for i in order]
+    return np.asarray(sim[0]), float(fsim[0])
 
 
 def cubic_spline(x: np.ndarray, y: np.ndarray, xnew: np.ndarray) -> np.ndarray:
@@ -304,13 +330,12 @@ def cubic_spline(x: np.ndarray, y: np.ndarray, xnew: np.ndarray) -> np.ndarray:
 
 
 def _centered_diff(values: np.ndarray) -> np.ndarray:
-    d = (np.roll(values, -1, axis=0) - np.roll(values, 1, axis=0)) / 2
-    return d[1:-1]
+    return (values[2:] - values[:-2]) / 2
 
 
 def _centered_diff2(values: np.ndarray) -> np.ndarray:
-    d = (np.roll(values, -1, axis=0) - values) - (values - np.roll(values, 1, axis=0))
-    return d[1:-1]
+    middle = values[1:-1]
+    return (values[2:] - middle) - (middle - values[:-2])
 
 
 def curvature(points: npt.ArrayLike, t: npt.ArrayLike) -> np.ndarray:
@@ -328,7 +353,9 @@ def curvature(points: npt.ArrayLike, t: npt.ArrayLike) -> np.ndarray:
 def angles_deg(points: np.ndarray) -> np.ndarray:
     """The direction of each segment of `points`, in degrees (gdsfactory9's)."""
     points = np.asarray(points, dtype=float)
-    rolled = np.roll(points, -1, 0)
-    return np.degrees(
-        np.arctan2(rolled[:, 1] - points[:, 1], rolled[:, 0] - points[:, 0])
-    )
+    if not len(points):
+        return np.empty(0)
+    deltas = np.empty_like(points)
+    deltas[:-1] = points[1:] - points[:-1]
+    deltas[-1] = points[0] - points[-1]
+    return np.degrees(np.arctan2(deltas[:, 1], deltas[:, 0]))
