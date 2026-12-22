@@ -1738,8 +1738,15 @@ its meaning and named port geometry agree; otherwise they declare a dedicated
 bundled SVG. Array glyphs depict the default count, not arbitrary parameter
 combinations. Closed ring cores, grating loopbacks and `text` have portless
 glyphs because their default layouts expose no ports. Contacted/heated variants
-have dedicated full-interface glyphs, including all four heater anchors on
-`ring-double-pn`.
+have dedicated full-interface glyphs. The default `ring-double-pn` has four
+heater anchors and four PN junction anchors. `ring_double_pn` centres each
+junction stack on the midpoint of its M1 arc. At the default radius, a
+stack centred on the end of the inner track would short a heater terminal.
+The outer tracks carry `sig_left` and `sig_right`, the inner ones `gnd_left`
+and `gnd_right`. Each north-facing contact is pinned. `pn_vias=None` leaves
+the tracks bare. Each stack must land on one M1 track. Overlapping contact
+footprints, a footprint over the ring waveguide and a heater touching
+a PN track on M1 are rejected.
 
 `python scripts/preview_symbols.py [crates/gdsf-types/symbols/*.svg ...]` writes a standalone
 review page to `scratch/symbol-port-review.html` with toggleable port names,
