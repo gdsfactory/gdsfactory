@@ -91,10 +91,11 @@ example crate name *args:
 # Benchmark
 
 # Run the benchmark: `just bench --only NAME --repeats 5 --no-ram`.
-[arg('args', help='arguments passed to bench.sh (--only, --repeats, --no-ram)')]
+[arg('args', help='arguments passed to bench.py (--only, --repeats, --no-ram)')]
 [group('benchmark')]
+[working-directory('bench')]
 bench *args:
-    bash scripts/bench.sh {{ quote(args) }}
+    uv run python bench.py {{ quote(args) }}
 
 # Compare two benchmark records as markdown.
 [arg('old', help='older benchmark record (benchmarks/<commit>.json)')]
