@@ -1,12 +1,10 @@
 info:
   length: 24.073
-name: bend_modified_hermite_R_a8439d66
+name: bend_modified_hermite_R_0ca63e42
 settings:
   allow_min_radius_violation: false
   angle: 90
-  inner_tangent_magnitude: 26.5
   npoints: 100
-  outer_tangent_magnitude: 30
   port1: o1
   port2: o2
   radius: 15

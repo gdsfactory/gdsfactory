@@ -473,29 +473,32 @@ ALL_ANGLE_USES: list[Callable[[ComponentSpec], Result]] = [
 
 ISSUES = "https://github.com/gdsfactory/gdsfactory/issues"
 # Shared with gdsfactory9: the reason links the issue filed there.
-HERMITE = f"bend_modified_hermite fails in routers and cells ({ISSUES}/4982)"
+HERMITE_COUPLER = (
+    f"bend_modified_hermite couplers need outer-wall matching ({ISSUES}/4982)"
+)
 SPIRAL_DOUBLE = f"spiral_double loses its loop spacing with every bend ({ISSUES}/4983)"
 
 KNOWN_FAILURES: dict[tuple[str, str], str] = {
+    **{(bend, "spiral_double"): SPIRAL_DOUBLE for bend in MANHATTAN_BENDS},
     **{
-        ("bend_modified_hermite", use.__name__): HERMITE
-        for use in MANHATTAN_USES
-        if use
-        not in (
-            spiral,
-            spiral_double,
-            cutback_bend90,
-            bend_chain,
-            mzi,
-            mzit,
-            delay_snake_sbend,
+        ("bend_modified_hermite", use): HERMITE_COUPLER
+        for use in (
+            "coupler90bend",
+            "ring_double",
+            "ring_double_heater",
+            "ring_single_bend_coupler_output",
+            "coupler_ring_bend_output",
         )
     },
     **{
-        ("bend_modified_hermite_all_angle", use.__name__): HERMITE
-        for use in ALL_ANGLE_USES
+        ("bend_modified_hermite_all_angle", use): HERMITE_COUPLER
+        for use in (
+            "coupler_bend",
+            "ring_single_bend_coupler",
+            "ring_double_bend_coupler",
+            "coupler_ring_bend",
+        )
     },
-    **{(bend, "spiral_double"): SPIRAL_DOUBLE for bend in MANHATTAN_BENDS},
 }
 
 

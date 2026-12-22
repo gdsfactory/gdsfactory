@@ -220,6 +220,15 @@ sweep reports.
   A sweep offsets its ends facing the path's heading, and `bend_s` takes the
   headings from its Bezier control points, so a negative x `size` mirrors the
   polygon and ports without self-intersection.
+- `bend_modified_hermite` and `bend_modified_hermite_all_angle` take a
+  common `width`. An explicit `width1` or `width2` wins at its own end.
+  Omitted wall tangents scale the 15 µm quarter-turn design by the radius
+  and the tangent of a quarter of the angle. Between 90° and 180° they
+  blend into the cubic whose midpoint lies at that wall's mean radius,
+  so successive U-bends keep their spacing. Automatic turns above 180°
+  use two equal cubics to avoid the singularity at 360°. Explicit
+  tangents retain the single cubic. The S-bend and 180° convenience
+  factories still pass their historical values explicitly.
 - `spiral_racetrack_fixed_length` starts its length search at the shortest
   sampled inner S-bend that meets the S-bend profile's `radius_min`. The
   length probes and the final spiral use that profile and validate the bends.

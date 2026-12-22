@@ -38,6 +38,16 @@ kind = "model"
 checks = ["parity"]
 reason = "gdsfactory9's arm routing collides and marks error paths on layer 1000; gdsfactory10's router routes"
 
+[cells.bend_modified_hermite]
+kind = "model"
+checks = ["parity"]
+reason = "gdsfactory10 scales the default wall tangents with the radius and angle to keep routed bends usable. gdsfactory9 fixes them at the 15 um quarter-turn values."
+
+[cells.bend_modified_hermite_all_angle]
+kind = "model"
+checks = ["parity"]
+reason = "The all-angle modified Hermite bend uses the same size-dependent tangents as its Manhattan counterpart."
+
 [cells.component_sequence]
 kind = "labels"
 checks = ["gds"]
