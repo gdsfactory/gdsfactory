@@ -177,11 +177,15 @@ params)`, `unknown_inputs(factory, params)` (the stored
   frames (pose including exact point and reflection, and effective domain),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
-  a transition. Stored and directly composed polygon sweeps orient an
-  asymmetric profile per edge: the starting terminal's mirror bit, or the
-  opposite of the ending terminal's bit when only that terminal is known,
-  selects reversed samples. Equal bits on two terminals are incompatible.
-  Symmetric profiles and edges without terminals keep the given point order.
+  a transition. Stored and directly composed polygon sweeps orient each
+  asymmetric spine from the starting frame or the opposite of the ending
+  frame. Equal bits on two facing terminals are incompatible. Through a
+  junction, the opposite reserved arm supplies the remote terminal's hand
+  at the local position and angle, even on a junction-to-junction edge.
+  Perpendicular taps do not set the trunk's hand. An asymmetric run with
+  no reachable through terminal is ambiguous. The built-in sweep also
+  rejects a T whose tap ends at the centreline short of a band entirely
+  on the vacant side. Symmetric profiles retain their given point order.
   `route_materialization(request)` reads its current internal cell artifact;
   missing referenced cells or consumed artifacts make it a miss.
   `Project::store_route_materialization(request, elements)` stores polygon
@@ -226,8 +230,9 @@ units.
   unplaced. The composed cell carries the module's interface ports: a **placed**
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward
-  direction `(angle + 180°) % 360`, adopting its partner instance port's
-  cross-section when explicitly inherited). Sources must agree on the value,
+  direction `(angle + 180°) % 360`, complementing the mirror bit for an
+  asymmetric profile after inheritance and overrides). The exported port
+  retains its outward angle and mirror bit. Sources must agree on the value,
   label, handedness and effective domain; different origins and disagreeing
   info entries are dropped. Explicit factory bindings resolve to a realized
   cross-section, literals require a matching grid. Terminal overrides apply

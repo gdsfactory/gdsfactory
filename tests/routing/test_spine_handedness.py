@@ -142,6 +142,27 @@ def test_reversed_sweep_keeps_named_ports_at_the_requested_ends() -> None:
     assert not c["in"].mirror and c["out"].mirror
 
 
+@pytest.mark.parametrize("method", [None, cells])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_inward_interface_keeps_its_owner_and_outward_aperture(
+    method: Pass | None, reverse: bool
+) -> None:
+    c = gf.Component()
+    xs = offset_pair()
+    pad = c << gf.c.straight(length=10, cross_section=xs)
+    pad.dmove((100, 0))
+    c.add_port("in", center=(0, 0), orientation=180, cross_section=xs, mirror=True)
+    p, q = c.ports["in"].inward(), pad["o1"]
+    assert not p.is_free and not p.mirror and p.angle == 0
+    if reverse:
+        p, q = q, p
+    gf.route(c, gf.Spine(gf.route_spine(p, q), p, q), method)
+    assert c.ports["in"].angle == 180 and c.ports["in"].mirror
+    c.flatten(merge=True)
+    (band,) = c.get_polygons_points(by="tuple")[(2, 0)]
+    assert {y for _, y in band} == {-0.75, -0.25}
+
+
 def test_impossible_join_is_not_a_successful_route() -> None:
     c = gf.Component()
     pad = gf.c.straight(length=10, cross_section=offset_pair())

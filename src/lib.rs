@@ -3728,6 +3728,14 @@ impl PortView {
     fn mirror(&self) -> bool {
         self.inner.mirror
     }
+    /// The inward routing view of a placed interface. Unlike a free
+    /// flipped copy this still identifies the same terminal for linking.
+    fn inward(&self) -> PortView {
+        let mut port = self.clone();
+        port.inner = port.inner.into_inward();
+        port
+    }
+
     fn flipped(&self) -> PortView {
         let mut port = self.clone();
         port.origin = None;

@@ -2029,8 +2029,12 @@ offset before reflection. A missing bend hand leaves that corner unplaced.
 Polygon passes reverse only the sweep samples, keeping named ports at their
 requested ends. Two placed terminals requiring opposite sides are incompatible.
 Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the
-hand of a free port; a host can supply `frames` (two `{angle, mirror}` objects
-or nulls for junctions) alongside `from` and `to` in `materialize_routes`.
+hand of a free port. `port.inward()` returns the same owned terminal facing
+into the circuit with the asymmetric mirror bit complemented, without
+changing the exported port. A host can supply `frames` (two `{angle, mirror}`
+objects or nulls for unconstrained ends) alongside `from` and `to` in
+`materialize_routes`. Through-junction frames carry the remote terminal's
+hand at the junction's own angle.
 
 A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
