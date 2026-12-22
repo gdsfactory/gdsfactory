@@ -107,8 +107,8 @@ def component_methods(stub: str) -> str:
     lines.insert(component.end_lineno or component.lineno, "\n".join(methods) + "\n")
     return (
         "import pathlib\nimport trimesh\nfrom typing import Unpack, overload\n"
-        "from . import kdb, typings as gt\n"
-        "from ._component import PolygonContours, VirtualInstance, _PlotOptions\n"
+        "from .. import kdb, typings as gt\n"
+        "from .._component import PolygonContours, VirtualInstance, _PlotOptions\n"
         + "".join(lines)
     )
 

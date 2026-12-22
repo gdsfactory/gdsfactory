@@ -1109,7 +1109,6 @@ def check_geometry_fixtures(mismatches, known_partial):
         mismatches.append(("key_overlapping_multi", 0))
 
     # Split/andnot APIs return Python lists, matching KLayout's Region[] results.
-    split_region_kl = db.Region(db.Box(0, 0, 10, 10))
     split_region_my = K.Region(
         [K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]
     ).merged()
