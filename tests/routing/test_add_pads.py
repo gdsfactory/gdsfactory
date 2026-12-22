@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 import gdsfactory as gf
 import pytest
+import shapely
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
 from pytest_regressions.data_regression import DataRegressionFixture
@@ -45,6 +46,59 @@ def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
 def test_settings(component: Component, data_regression: DataRegressionFixture) -> None:
     """Avoid regressions when exporting settings."""
     data_regression.check(component.to_dict())
+
+
+def test_add_pads_top_routes_above_the_heater() -> None:
+    """The north-facing contacts stay on the upper arm of the MZI (#4956)."""
+    device = gf.c.mzi(
+        delta_length=0, length_x=200, straight_x_top="straight_heater_metal"
+    )
+    names = ("e3", "e4")
+    c = gf.routing.add_pads_top(device, port_names=names, fanout_length=80)
+    for p in device.ports:
+        q = c.ports[p.name]
+        if p.name in names:
+            assert q.y > device.ymax
+        else:
+            assert q.center == pytest.approx(p.center)
+            assert q.orientation == p.orientation
+
+    def shapes(cell: Component, layer: str) -> shapely.Geometry:
+        polygons = cell.get_polygons()[gf.get_layer_tuple(layer)]
+        return shapely.union_all([shapely.Polygon(p) for p in polygons])
+
+    assert shapes(c, "WG").equals(shapes(device, "WG"))
+    fanout = shapes(c, "M3") - shapes(device, "M3")
+    assert fanout.bounds[1] >= device.ymax
+
+
+@pytest.mark.parametrize("add_pads", [gf.routing.add_pads_bot, gf.routing.add_pads_top])
+def test_no_electrical_contacts(
+    add_pads: collections.abc.Callable[..., gf.Component],
+) -> None:
+    with pytest.raises(ValueError, match="did not match any ports"):
+        add_pads(gf.c.straight())
+
+
+def test_add_pads_top_selects_before_reflection() -> None:
+    device = gf.c.straight_heater_metal()
+    c = gf.routing.add_pads_top(
+        device,
+        select_ports=lambda ports: [p for p in ports if p.orientation == 90],
+        fanout_length=80,
+    )
+    for name in ("l_e2", "r_e2"):
+        assert c.ports[name].y > device.ymax
+    for name in ("l_e4", "r_e4"):
+        assert c.ports[name].center == device.ports[name].center
+
+
+def test_add_pads_top_warns_on_south_facing_ports() -> None:
+    from gdsfactory._migration import GdsfDivergenceWarning
+
+    device = gf.c.straight_heater_metal()
+    with pytest.warns(GdsfDivergenceWarning, match="south-facing"):
+        gf.routing.add_pads_top(device, port_names=("l_e4", "r_e4"), fanout_length=80)
 
 
 @pytest.mark.parametrize("add_pads", [gf.routing.add_pads_bot, gf.routing.add_pads_top])
