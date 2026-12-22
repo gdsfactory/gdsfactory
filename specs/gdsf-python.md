@@ -148,10 +148,11 @@ return a list of such arrays.
 These match gdsfactory; a component that departs from them is a bug the parity
 sweep reports.
 
-- A port's orientation is rounded to 8 decimal places and wrapped into
-  `[0, 360)` when a sweep adds one (`_geometry.port_orientation`), so a full
-  turn that floating point left a sliver short reads as `0`, as kfactory
-  stores one.
+- A port's orientation is wrapped into `[0, 360)` whenever a port is added or
+  constructed (`Component.add_port`, `Port(...)`) and when metadata is read or
+  written, so `-90` reads as `270` and `450` as `90`. A sweep also rounds it to
+  8 decimal places (`_geometry.port_orientation`), so a full turn that floating
+  point left a sliver short reads as `0`, as kfactory stores one.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
