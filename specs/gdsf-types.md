@@ -20,7 +20,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `bbox` — [`Bbox`], an axis-aligned integer box in database units.
 - `transform` — [`Transform`], a 2x3 affine placement transform.
 - `geometry` — predicates: `bboxes_overlap`, `polygons_overlap`,
-  `point_in_polygon`, `port_touch`.
+  `point_in_polygon`, `port_touch`, and `polygon_outline_error` (checks that
+  an authored outline has at least three distinct points; zero-area and
+  self-touching outlines remain allowed).
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
 - `contours` — each `Boundary.geometry` owns an exterior and zero or more
@@ -896,7 +898,10 @@ them with `gdsii::writer::GdsWriter`:
   followed by its `Property` events, so properties land inside the right
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
-  is not representable is a `GdsWriteError::Float`.
+  is not representable is a `GdsWriteError::Float`. A boundary whose exterior
+  has fewer than four XY points (a closed triangle has four) is a
+  `GdsWriteError`; OASIS likewise requires at least three vertices for a
+  boundary and never writes a shorter polygon.
 - A boundary with more points than `GdsWriteOptions::max_points` (by default
   `gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
   32756-byte record, under the `0x7FFF` a reader that treats the length as a

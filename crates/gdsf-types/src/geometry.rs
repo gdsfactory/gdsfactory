@@ -51,6 +51,35 @@ pub fn polygons_overlap(a: &[i32], b: &[i32]) -> bool {
     point_in_polygon_i64(pa[0], &pb) || point_in_polygon_i64(pb[0], &pa)
 }
 
+/// Why a polygon outline is too short to form a boundary, or `None` when it
+/// has at least three distinct vertices.
+///
+/// A repeated closing point is ignored. Zero-area and self-touching outlines
+/// remain allowed to match gdsfactory9 and existing cells.
+#[must_use]
+pub fn polygon_outline_error(points: &[[i32; 2]]) -> Option<&'static str> {
+    let mut ring = points;
+    if ring.len() > 1 && ring.first() == ring.last() {
+        ring = &ring[..ring.len() - 1];
+    }
+    let mut distinct = [[0_i32; 2]; 3];
+    let mut distinct_count = 0;
+    for &point in ring {
+        if distinct[..distinct_count].contains(&point) {
+            continue;
+        }
+        let Some(slot) = distinct.get_mut(distinct_count) else {
+            break;
+        };
+        *slot = point;
+        distinct_count += 1;
+    }
+    if distinct_count < 3 {
+        return Some("polygon needs at least three distinct points");
+    }
+    None
+}
+
 /// True if `point` lies inside `polygon` (boundary counts as inside).
 #[must_use]
 pub fn point_in_polygon(point: [i32; 2], polygon: &[i32]) -> bool {
@@ -130,4 +159,33 @@ fn point_in_polygon_i64(p: [i64; 2], poly: &[[i64; 2]]) -> bool {
         j = i;
     }
     inside
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_outlines_have_no_outline_error() {
+        assert!(polygon_outline_error(&[[0, 0], [10, 0], [10, 10], [0, 10]]).is_none());
+        assert!(polygon_outline_error(&[[0, 0], [10, 0], [0, 10], [0, 0]]).is_none());
+        assert!(polygon_outline_error(&[[0, 0], [1, 0], [2, 0]]).is_none());
+        assert!(polygon_outline_error(&[[0, 0], [2, 2], [2, 0], [0, 2]]).is_none());
+    }
+
+    #[test]
+    fn fewer_than_three_distinct_points_is_reported() {
+        assert_eq!(
+            polygon_outline_error(&[[0, 0], [1, 1]]),
+            Some("polygon needs at least three distinct points")
+        );
+        assert_eq!(
+            polygon_outline_error(&[[0, 0], [1, 1], [0, 0]]),
+            Some("polygon needs at least three distinct points")
+        );
+        assert_eq!(
+            polygon_outline_error(&[]),
+            Some("polygon needs at least three distinct points")
+        );
+    }
 }

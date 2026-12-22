@@ -15,3 +15,11 @@ def test_route_quad() -> None:
         width2=None,
         manhattan_target_step=0.1,
     )
+
+
+def test_route_quad_skips_a_collinear_quad() -> None:
+    c = gf.Component()
+    p1 = c.add_port("p1", center=(0, 0), orientation=180, width=10, layer=(1, 0))
+    p2 = c.add_port("p2", center=(0, 0), orientation=180, width=20, layer=(1, 0))
+    gf.routing.route_quad(c, p1, p2, layer=(1, 0))
+    assert c.element_count() == 0

@@ -800,6 +800,17 @@ fn write_element(
     max_points: usize,
 ) -> Result<(), GdsWriteError> {
     let properties: &[Property] = match element {
+        Element::Boundary(b) if b.geometry.exterior().points().len() < 4 => {
+            let count = b.geometry.exterior().points().len();
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!(
+                    "boundary on layer {}/{} has {count} XY points; GDS needs at least four (a closed polygon)",
+                    b.layer, b.datatype
+                ),
+            )
+            .into());
+        }
         Element::Boundary(b) if b.geometry.hole_count() > 0 => {
             for piece in crate::boolean::project_boundary(b)? {
                 write_element(writer, &piece, scratch, max_points)?;
@@ -1556,6 +1567,34 @@ mod record_tests {
             (area - expected).abs() < 1.0,
             "the pieces cover {area}, expected {expected}"
         );
+    }
+
+    #[test]
+    fn a_boundary_with_two_points_is_not_exported() {
+        let boundary = crate::model::Boundary {
+            elflags: None,
+            plex: None,
+            layer: 1,
+            datatype: 0,
+            geometry: vec![0, 0, 1000, 1000].into(),
+            props: Vec::new(),
+        };
+        let cell = Cell {
+            id: CellId::new(0),
+            name: "short".to_owned(),
+            timestamps: [0; 12],
+            elements: vec![Element::Boundary(boundary)],
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: crate::bbox::Bbox::EMPTY,
+        };
+        let library =
+            Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), vec![cell])
+                .unwrap();
+        let error = to_gds(&library).unwrap_err().to_string();
+        assert!(error.contains("at least four"), "{error}");
+        let error = crate::oasis::to_oasis(&library).unwrap_err().to_string();
+        assert!(error.contains("at least three"), "{error}");
     }
 
     #[test]
