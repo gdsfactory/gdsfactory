@@ -25,6 +25,10 @@
 //! skipped. The library name is `LIB` and its version 600.
 use std::borrow::Cow;
 use std::collections::HashMap;
+#[cfg(not(target_family = "wasm"))]
+use std::sync::mpsc::{self, Receiver, Sender};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::Mutex;
 
 use crate::bbox::Bbox;
 use crate::error::IngestError;
@@ -53,6 +57,18 @@ pub enum OasisReadError {
 // Keep the hot reader Result small: OasisReadError is large, and boxing only on
 // the error path lets Ok values return in registers.
 type Result<T> = std::result::Result<T, Box<OasisReadError>>;
+
+#[cfg(not(target_family = "wasm"))]
+struct Pipeline {
+    tx: Sender<(usize, Result<ConvertedCell>)>,
+    rx: Mutex<Receiver<(usize, Result<ConvertedCell>)>>,
+    next_index: usize,
+    active: bool,
+}
+
+// Below this size, spawning conversion tasks while parsing costs more than the overlap saves.
+#[cfg(not(target_family = "wasm"))]
+const OASIS_PIPELINE_MIN_BYTES: usize = 64 * 1024;
 
 #[cold]
 #[inline(never)]
@@ -107,6 +123,19 @@ fn from_oasis_inner(bytes: &[u8], metadata: bool) -> Result<Library> {
         return invalid("missing %SEMI-OASIS magic");
     };
     let mut state = State::default();
+    #[cfg(not(target_family = "wasm"))]
+    if rest.len() >= OASIS_PIPELINE_MIN_BYTES
+        && rayon::current_num_threads() > 1
+        && rayon::current_thread_index().is_none()
+    {
+        let (tx, rx) = mpsc::channel();
+        state.pipeline = Some(Pipeline {
+            tx,
+            rx: Mutex::new(rx),
+            next_index: 0,
+            active: true,
+        });
+    }
     let mut cursor = Cursor { data: rest, pos: 0 };
     state.records(&mut cursor, false)?;
     if !state.ended {
@@ -577,6 +606,9 @@ struct State {
     next_property_string: u64,
     file_properties: Vec<RawProperty>,
     cells: Vec<RawCell>,
+    #[cfg(not(target_family = "wasm"))]
+    pipeline: Option<Pipeline>,
+    cell_requires_state: bool,
     target: Target,
     modal: Modal,
 }
@@ -588,6 +620,34 @@ fn need<T: Clone>(value: &Option<T>, what: &str) -> Result<T> {
 }
 
 impl State {
+    #[cfg(not(target_family = "wasm"))]
+    fn dispatch_completed_cell(&mut self) {
+        let Some(pipeline) = self.pipeline.as_mut() else {
+            return;
+        };
+        if !pipeline.active {
+            return;
+        }
+        if self.cell_requires_state {
+            pipeline.active = false;
+            return;
+        }
+        let Some(cell) = self.cells.pop() else {
+            return;
+        };
+        let index = pipeline.next_index;
+        pipeline.next_index += 1;
+        let tx = pipeline.tx.clone();
+        rayon::spawn(move || {
+            let worker = State::default();
+            let result = worker.convert_cell_geometry(&cell);
+            let _ = tx.send((index, result));
+        });
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn dispatch_completed_cell(&mut self) {}
+
     fn records(&mut self, c: &mut Cursor<'_>, in_cblock: bool) -> Result<()> {
         while !c.at_end() {
             if self.ended {
@@ -650,15 +710,17 @@ impl State {
                     self.target = Target::Ignored;
                 }
                 13 | 14 => {
+                    let (element_hint, point_hint) = self
+                        .cells
+                        .last()
+                        .map_or((0, 0), |cell| (cell.elements.len(), cell.points.len()));
+                    self.dispatch_completed_cell();
                     let name = if id == 13 {
                         Name::Ref(c.uint()?)
                     } else {
                         Name::Inline(c.string()?)
                     };
-                    let (element_hint, point_hint) = self
-                        .cells
-                        .last()
-                        .map_or((0, 0), |cell| (cell.elements.len(), cell.points.len()));
+                    self.cell_requires_state = matches!(name, Name::Ref(_));
                     self.cells.push(RawCell {
                         name,
                         elements: Vec::with_capacity(element_hint),
@@ -877,6 +939,9 @@ impl State {
             });
         }
         let cell = need(&self.modal.placement_cell, "placement cell")?;
+        if matches!(cell, Name::Ref(_)) {
+            self.cell_requires_state = true;
+        }
         let (mag, angle) = if general {
             let mag = if info & 0x04 != 0 { c.real()? } else { 1.0 };
             let angle = if info & 0x02 != 0 { c.real()? } else { 0.0 };
@@ -910,6 +975,9 @@ impl State {
             });
         }
         let string = need(&self.modal.text_string, "text string")?;
+        if matches!(string, Name::Ref(_)) {
+            self.cell_requires_state = true;
+        }
         if info & 1 != 0 {
             self.modal.textlayer = Some(c.uint()?);
         }
@@ -1287,11 +1355,13 @@ impl State {
         match self.target {
             Target::File => self.file_properties.push(property),
             Target::Cell => {
+                self.cell_requires_state = true;
                 if let Some(cell) = self.cells.last_mut() {
                     cell.properties.push(property);
                 }
             }
             Target::Element => {
+                self.cell_requires_state = true;
                 if let Some(element) = self.cells.last_mut().and_then(|c| c.elements.last_mut()) {
                     element.properties.push(property);
                 }
@@ -1369,7 +1439,9 @@ impl State {
         Ok(out)
     }
 
-    fn finish(self, read_metadata: bool) -> Result<Library> {
+    fn finish(mut self, read_metadata: bool) -> Result<Library> {
+        #[cfg(not(target_family = "wasm"))]
+        let pipeline = self.pipeline.take();
         // Layout-level `KLAYOUT_CONTEXT` has no place in the model, which
         // carries metadata per cell (as GDS ingest does); only gdsfactory's
         // cross-section and layer-enclosure entries are read from it, to name a
@@ -1411,6 +1483,29 @@ impl State {
             Ok((name, cell_metadata, elements, cell_discarded, bbox))
         };
         #[cfg(not(target_family = "wasm"))]
+        let mut pipelined = if let Some(pipeline) = pipeline {
+            let count = pipeline.next_index;
+            drop(pipeline.tx);
+            let rx = pipeline
+                .rx
+                .into_inner()
+                .map_err(|_| invalid_error("OASIS cell conversion task failed"))?;
+            let mut received = Vec::with_capacity(count);
+            for _ in 0..count {
+                let (index, result) = rx
+                    .recv()
+                    .map_err(|_| invalid_error("OASIS cell conversion task failed"))?;
+                received.push((index, result));
+            }
+            received.sort_unstable_by_key(|(index, _)| *index);
+            received
+                .into_iter()
+                .map(|(_, result)| result)
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
+        #[cfg(not(target_family = "wasm"))]
         let converted = {
             let total_elements: usize = self.cells.iter().map(|cell| cell.elements.len()).sum();
             if self.cells.len() > 1
@@ -1435,6 +1530,13 @@ impl State {
             .iter()
             .map(&convert_cell)
             .collect::<Result<Vec<_>>>()?;
+        #[cfg(not(target_family = "wasm"))]
+        let converted = if pipelined.is_empty() {
+            converted
+        } else {
+            pipelined.extend(converted);
+            pipelined
+        };
         let mut discarded = 0;
         let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
         let mut cells = Vec::with_capacity(converted.len());
@@ -1466,6 +1568,17 @@ impl State {
         )?;
         library.discarded_origins = discarded;
         Ok(library)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn convert_cell_geometry(&self, cell: &RawCell) -> Result<ConvertedCell> {
+        let name = Self::name(&self.cell_names, &cell.name, "cell name")?.to_owned();
+        let mut elements = Vec::with_capacity(cell.elements.len());
+        let mut bbox = Bbox::EMPTY;
+        for element in &cell.elements {
+            self.convert(element, &cell.points, &mut elements, &mut bbox)?;
+        }
+        Ok((name, None, elements, 0, bbox))
     }
 
     fn convert(
