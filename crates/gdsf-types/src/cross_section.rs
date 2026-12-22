@@ -3,8 +3,8 @@
 //! A [`CrossSection`] is a pure transverse profile: an ordered list of
 //! [`Band`]s (a layer pair and a signed transverse extent, in database units),
 //! with the first band the core. [`extrude`] sweeps a profile along a polyline
-//! path, producing one boundary polygon per band plus a port at each end of the
-//! core band. The only extrusion policy a profile carries is its per-band
+//! path, producing one or more boundary polygons per band plus a port at each
+//! end of the core band. The only extrusion policy a profile carries is its per-band
 //! simplification tolerances (gdsfactory's `cladding_simplify`); port maps,
 //! insets and transitions stay the caller's.
 
@@ -301,7 +301,8 @@ pub fn unify_route_profile(profiles: &[CrossSection], lenient: bool) -> Option<C
 /// What [`extrude`] produced: boundary polygons and ports.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Extrusion {
-    /// One boundary per band, on the band's own layer pair, in database units.
+    /// One or more boundaries per band, on the band's own layer pair, in
+    /// database units.
     pub elements: Vec<Element>,
     /// The core group's ports first, then each `extra_ports` band's.
     pub ports: Vec<Port>,
@@ -404,7 +405,7 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 }
 
 /// Sweeps `cross_section` along `path` (a polyline of database-unit points),
-/// one boundary polygon per band.
+/// one or more boundary polygons per band.
 ///
 /// `ports` names the core group's port at each end (`None` omits it). Each
 /// `extra_ports` entry `(band, start, end)` adds a port on that band at each
@@ -536,24 +537,43 @@ pub fn extrude(
                     .find(|(band, _)| *band == index)
                     .map(|(_, tolerance)| *tolerance as f64)
             });
+        let raw = tolerance
+            .is_some()
+            .then(|| (rounded_points(&far), rounded_points(&near)));
         if let Some(tolerance) = tolerance {
             far = crate::simplify(&far, tolerance);
             near = crate::simplify(&near, tolerance);
         }
-        let mut xy: Vec<i32> = Vec::with_capacity((far.len() + near.len() + 1) * 2);
-        for point in far.iter().chain(near.iter().rev()) {
-            xy.push(point[0].round() as i32);
-            xy.push(point[1].round() as i32);
-        }
-        xy.push(far[0][0].round() as i32);
-        xy.push(far[0][1].round() as i32);
-        elements.push(Element::Boundary(Boundary {
-            elflags: None,
-            plex: None,
-            layer: band.layer,
-            datatype: band.datatype,
-            geometry: xy.into(),
-            props: Vec::new(),
+        let far_xy = rounded_points(&far);
+        let near_xy = rounded_points(&near);
+        let mut outline_points: Vec<[i32; 2]> =
+            Vec::with_capacity(far_xy.len() + near_xy.len() + 1);
+        outline_points.extend_from_slice(&far_xy);
+        outline_points.extend(near_xy.iter().rev().copied());
+        outline_points.push(outline_points[0]);
+        let xy: Vec<i32> = outline_points.iter().flatten().copied().collect();
+        let outline: crate::Contours = xy.into();
+        // Standard GDSII/OASIS software rejects an outline that crosses itself.
+        let pieces = if is_simple_outline(&outline_points) {
+            vec![outline]
+        } else {
+            let (raw_far, raw_near) = raw.unwrap_or((far_xy, near_xy));
+            let pieces = swept_pieces(&raw_far, &raw_near);
+            if pieces.is_empty() {
+                vec![outline]
+            } else {
+                pieces
+            }
+        };
+        elements.extend(pieces.into_iter().map(|geometry| {
+            Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: band.layer,
+                datatype: band.datatype,
+                geometry,
+                props: Vec::new(),
+            })
         }));
     }
 
@@ -825,6 +845,55 @@ fn offset_polyline_varying(
         out.push(out[0]);
     }
     out
+}
+
+fn rounded_points(points: &[[f64; 2]]) -> Vec<[i32; 2]> {
+    points
+        .iter()
+        .map(|p| [p[0].round() as i32, p[1].round() as i32])
+        .collect()
+}
+
+/// Whether the closed outline is one simple polygon, without crossings,
+/// reversals or contacts beyond straight continuations.
+fn is_simple_outline(points: &[[i32; 2]]) -> bool {
+    if points.len() <= 17 {
+        crate::contours::validate::simple_grid(points)
+    } else {
+        let floats: Vec<[f64; 2]> = points.iter().map(|p| p.map(f64::from)).collect();
+        crate::contours::validate::simple(&floats)
+    }
+}
+
+/// The area a folded band covers, as the union of one quad per path segment
+/// between its far and near edges. Every quad is wound positively, so crossing
+/// lobes add instead of cancelling.
+fn swept_pieces(far: &[[i32; 2]], near: &[[i32; 2]]) -> Vec<crate::Contours> {
+    let quads: Vec<crate::Contours> = far
+        .windows(2)
+        .zip(near.windows(2))
+        .filter_map(|(far, near)| {
+            let mut ring = [far[0], far[1], near[1], near[0]];
+            let twice: i128 = (0..4)
+                .map(|i| {
+                    let (a, b) = (ring[i], ring[(i + 1) % 4]);
+                    i128::from(a[0]) * i128::from(b[1]) - i128::from(b[0]) * i128::from(a[1])
+                })
+                .sum();
+            if twice == 0 {
+                return None;
+            }
+            if twice < 0 {
+                ring.reverse();
+            }
+            let mut xy = Vec::with_capacity(10);
+            for point in ring.iter().chain(std::iter::once(&ring[0])) {
+                xy.extend(point.iter().copied());
+            }
+            Some(crate::Contours::from(xy))
+        })
+        .collect();
+    crate::boolean::union_polygons(&quads, false)
 }
 
 /// The right-hand normal of a unit direction `(dx, dy)`.
