@@ -35,6 +35,7 @@ use crate::ingest::{
 use crate::model::{
     Aref, Boundary, Element, Library, Path, Port, Property, Sref, Strans, Text, Units,
 };
+use crate::Contours;
 
 use super::{CONTEXT_PROPERTY, GDS_PROPERTY, MAGIC};
 
@@ -260,13 +261,13 @@ impl Cursor<'_> {
         }
     }
 
-    /// A point list as vertices relative to the element position, starting
-    /// with `(0, 0)`. Type 0 and 1 lists of polygons get their implied last
-    /// vertex.
-    fn point_list(&mut self, polygon: bool) -> Result<Vec<[i64; 2]>> {
+    /// Appends a point list as vertices relative to the element position,
+    /// starting with `(0, 0)`. Type 0 and 1 lists of polygons get their
+    /// implied last vertex.
+    fn point_list_into(&mut self, polygon: bool, points: &mut Vec<[i64; 2]>) -> Result<()> {
         let kind = self.uint()?;
         let count = usize::try_from(self.uint()?).map_err(|_| invalid_error("point count"))?;
-        let mut points = Vec::with_capacity(count.min(1 << 20) + 2);
+        points.reserve(count.min(1 << 20) + 2);
         let mut p = [0i64; 2];
         points.push(p);
         let add = |p: [i64; 2], d: [i64; 2]| -> Result<[i64; 2]> {
@@ -318,7 +319,7 @@ impl Cursor<'_> {
             }
             other => return invalid(format!("unknown point-list type {other}")),
         }
-        Ok(points)
+        Ok(())
     }
 
     fn repetition(&mut self, modal: &Option<Repetition>) -> Result<Repetition> {
@@ -472,7 +473,7 @@ enum Shape {
     Polygon {
         layer: u64,
         datatype: u64,
-        points: Vec<[i64; 2]>,
+        points: PointSpan,
     },
     Path {
         layer: u64,
@@ -480,7 +481,7 @@ enum Shape {
         half_width: i64,
         start: Extension,
         end: Extension,
-        points: Vec<[i64; 2]>,
+        points: PointSpan,
     },
     Circle {
         layer: u64,
@@ -498,7 +499,7 @@ enum Shape {
 struct RawElement {
     shape: Shape,
     at: [i64; 2],
-    repetition: Option<Repetition>,
+    repetition: Option<Box<Repetition>>,
     properties: Vec<RawProperty>,
 }
 
@@ -506,6 +507,7 @@ struct RawElement {
 struct RawCell {
     name: Name,
     elements: Vec<RawElement>,
+    points: Vec<[i64; 2]>,
     properties: Vec<RawProperty>,
 }
 
@@ -520,6 +522,12 @@ enum Target {
     Element,
     /// A name record or other record that cannot carry model properties.
     Ignored,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct PointSpan {
+    start: u32,
+    len: u32,
 }
 
 #[derive(Default)]
@@ -540,9 +548,9 @@ struct Modal {
     relative: bool,
     geometry_w: Option<i64>,
     geometry_h: Option<i64>,
-    polygon_points: Option<Vec<[i64; 2]>>,
+    polygon_points: Option<PointSpan>,
     path_half_width: Option<i64>,
-    path_points: Option<Vec<[i64; 2]>>,
+    path_points: Option<PointSpan>,
     path_start: Option<i64>,
     path_end: Option<i64>,
     ctrapezoid_type: Option<u64>,
@@ -647,9 +655,14 @@ impl State {
                     } else {
                         Name::Inline(c.string()?)
                     };
+                    let (element_hint, point_hint) = self
+                        .cells
+                        .last()
+                        .map_or((0, 0), |cell| (cell.elements.len(), cell.points.len()));
                     self.cells.push(RawCell {
                         name,
-                        elements: Vec::new(),
+                        elements: Vec::with_capacity(element_hint),
+                        points: Vec::with_capacity(point_hint),
                         properties: Vec::new(),
                     });
                     self.modal = Modal::default();
@@ -819,15 +832,12 @@ impl State {
         Ok(Some(repetition))
     }
 
-    #[inline]
+    #[inline(always)]
     fn push(&mut self, shape: Shape, at: [i64; 2], repetition: Option<Repetition>) -> Result<()> {
-        if let Shape::Placement { .. } = &shape {
-            self.has_references = true;
-        }
         self.cell()?.elements.push(RawElement {
             shape,
             at,
-            repetition,
+            repetition: repetition.map(Box::new),
             properties: Vec::new(),
         });
         self.target = Target::Element;
@@ -877,6 +887,7 @@ impl State {
         let x = self.coordinate(c, info & 0x20 != 0, Axis::PlacementX)?;
         let y = self.coordinate(c, info & 0x10 != 0, Axis::PlacementY)?;
         let repetition = self.repetition(c, info & 0x08 != 0)?;
+        self.has_references = true;
         self.push(
             Shape::Placement {
                 cell,
@@ -928,11 +939,20 @@ impl State {
         Ok([x, y])
     }
 
+    fn store_points(&mut self, points: &[[i64; 2]]) -> Result<PointSpan> {
+        let cell = self.cell()?;
+        let start =
+            u32::try_from(cell.points.len()).map_err(|_| invalid_error("point arena overflow"))?;
+        let len = u32::try_from(points.len()).map_err(|_| invalid_error("point arena overflow"))?;
+        cell.points.extend_from_slice(points);
+        Ok(PointSpan { start, len })
+    }
+
     fn polygon_at(
         &mut self,
         layer: u64,
         datatype: u64,
-        points: Vec<[i64; 2]>,
+        points: PointSpan,
         at: [i64; 2],
         repetition: Option<Repetition>,
     ) -> Result<()> {
@@ -949,6 +969,30 @@ impl State {
 
     fn rectangle(&mut self, c: &mut Cursor<'_>) -> Result<()> {
         let info = c.byte()?;
+        if info == 0x7B && !self.modal.relative {
+            let layer = c.uint()?;
+            let datatype = c.uint()?;
+            let width = magnitude(c.uint()?)?;
+            let height = magnitude(c.uint()?)?;
+            let x = c.sint()?;
+            let y = c.sint()?;
+            self.modal.layer = Some(layer);
+            self.modal.datatype = Some(datatype);
+            self.modal.geometry_w = Some(width);
+            self.modal.geometry_h = Some(height);
+            self.modal.geometry_x = x;
+            self.modal.geometry_y = y;
+            return self.push(
+                Shape::Rectangle {
+                    layer,
+                    datatype,
+                    width,
+                    height,
+                },
+                [x, y],
+                None,
+            );
+        }
         let (layer, datatype) = self.layer_pair(c, info)?;
         if info & 0x40 != 0 {
             self.modal.geometry_w = Some(magnitude(c.uint()?)?);
@@ -984,7 +1028,17 @@ impl State {
         let info = c.byte()?;
         let (layer, datatype) = self.layer_pair(c, info)?;
         if info & 0x20 != 0 {
-            self.modal.polygon_points = Some(c.point_list(true)?);
+            let span = {
+                let cell = self.cell()?;
+                let start = u32::try_from(cell.points.len())
+                    .map_err(|_| invalid_error("point arena overflow"))?;
+                let len_before = cell.points.len();
+                c.point_list_into(true, &mut cell.points)?;
+                let len = u32::try_from(cell.points.len() - len_before)
+                    .map_err(|_| invalid_error("point arena overflow"))?;
+                PointSpan { start, len }
+            };
+            self.modal.polygon_points = Some(span);
         }
         let points = need(&self.modal.polygon_points, "polygon point list")?;
         let at = self.geometry_position(c, info)?;
@@ -1026,7 +1080,17 @@ impl State {
         let start = resolve(start, &mut self.modal.path_start)?;
         let end = resolve(end, &mut self.modal.path_end)?;
         if info & 0x20 != 0 {
-            self.modal.path_points = Some(c.point_list(false)?);
+            let span = {
+                let cell = self.cell()?;
+                let start = u32::try_from(cell.points.len())
+                    .map_err(|_| invalid_error("point arena overflow"))?;
+                let len_before = cell.points.len();
+                c.point_list_into(false, &mut cell.points)?;
+                let len = u32::try_from(cell.points.len() - len_before)
+                    .map_err(|_| invalid_error("point arena overflow"))?;
+                PointSpan { start, len }
+            };
+            self.modal.path_points = Some(span);
         }
         let points = need(&self.modal.path_points, "path point list")?;
         let at = self.geometry_position(c, info)?;
@@ -1075,6 +1139,7 @@ impl State {
                 [w, (-a).max(0)],
             ]
         };
+        let points = self.store_points(&points)?;
         self.polygon_at(layer, datatype, points, at, repetition)
     }
 
@@ -1141,6 +1206,7 @@ impl State {
         };
         self.modal.geometry_w = Some(w);
         self.modal.geometry_h = Some(h);
+        let points = self.store_points(&points)?;
         self.polygon_at(layer, datatype, points, at, repetition)
     }
 
@@ -1340,7 +1406,7 @@ impl State {
             let mut elements = Vec::with_capacity(cell.elements.len());
             let mut bbox = Bbox::EMPTY;
             for element in &cell.elements {
-                self.convert(element, &mut elements, &mut bbox)?;
+                self.convert(element, &cell.points, &mut elements, &mut bbox)?;
             }
             Ok((name, cell_metadata, elements, cell_discarded, bbox))
         };
@@ -1402,7 +1468,13 @@ impl State {
         Ok(library)
     }
 
-    fn convert(&self, element: &RawElement, out: &mut Vec<Element>, bbox: &mut Bbox) -> Result<()> {
+    fn convert(
+        &self,
+        element: &RawElement,
+        arena: &[[i64; 2]],
+        out: &mut Vec<Element>,
+        bbox: &mut Bbox,
+    ) -> Result<()> {
         let props = self.element_properties(&element.properties)?;
         let [x, y] = element.at;
         if let Shape::Placement {
@@ -1420,7 +1492,7 @@ impl State {
                 mag: *mag,
                 angle: *angle,
             });
-            let lattice = match &element.repetition {
+            let lattice = match element.repetition.as_deref() {
                 Some(Repetition::Lattice(n, m, a, b))
                     if (*n > 1 || *m > 1)
                         && *n <= i64::from(i16::MAX)
@@ -1460,7 +1532,7 @@ impl State {
         }
         for &[dx, dy] in self.positions(element).as_ref() {
             let (converted, element_bbox) =
-                self.convert_one(element, x + dx, y + dy, props.clone())?;
+                self.convert_one(element, arena, x + dx, y + dy, props.clone())?;
             *bbox = bbox.union(element_bbox);
             out.push(converted);
         }
@@ -1470,6 +1542,7 @@ impl State {
     fn convert_one(
         &self,
         element: &RawElement,
+        arena: &[[i64; 2]],
         ox: i64,
         oy: i64,
         props: Vec<Property>,
@@ -1496,11 +1569,11 @@ impl State {
                 let left = coordinate(ox)?;
                 let bottom = coordinate(oy)?;
                 let geometry = if w == 0 {
-                    vec![left, bottom, left, top, right, top, left, bottom]
+                    Contours::from_xy_slice(&[left, bottom, left, top, right, top, left, bottom])
                 } else {
-                    vec![
+                    Contours::from_xy_slice(&[
                         left, bottom, left, top, right, top, right, bottom, left, bottom,
-                    ]
+                    ])
                 };
                 let bbox = Bbox {
                     min: [left.min(right), bottom.min(top)],
@@ -1511,7 +1584,7 @@ impl State {
                     plex: None,
                     layer: number(*layer)?,
                     datatype: number(*datatype)?,
-                    geometry: geometry.into(),
+                    geometry,
                     props,
                 });
                 (converted, bbox)
@@ -1521,6 +1594,7 @@ impl State {
                 datatype,
                 points,
             } => {
+                let points = &arena[points.start as usize..][..points.len as usize];
                 let closed = points.len() > 1 && points.first() == points.last();
                 let count = points.len() + usize::from(!closed && !points.is_empty());
                 let mut xy = Vec::with_capacity(count * 2);
@@ -1568,7 +1642,8 @@ impl State {
                 end,
                 points,
             } => {
-                let (pathtype, bgn_extn, end_extn) = match (start, end) {
+                let points = &arena[points.start as usize..][..points.len as usize];
+                let (pathtype, bgn_extn, end_extn) = match (*start, *end) {
                     (Extension::Flush, Extension::Flush) => (0, None, None),
                     (Extension::Half, Extension::Half) => (2, None, None),
                     _ => {
@@ -1648,7 +1723,7 @@ impl State {
     }
 
     fn positions<'a>(&self, element: &'a RawElement) -> Cow<'a, [[i64; 2]]> {
-        match &element.repetition {
+        match element.repetition.as_deref() {
             None => Cow::Borrowed(&ORIGIN),
             Some(Repetition::Positions(positions)) => Cow::Borrowed(positions),
             Some(repetition) => Cow::Owned(repetition.positions()),
