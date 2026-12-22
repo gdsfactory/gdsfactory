@@ -322,18 +322,19 @@ impl Contours {
             let points: &[[i32; 2]; 5] = points.try_into().unwrap();
             let mut inline = [0i32; INLINE_COORDS];
             let mut placed = [[0.0f64; 2]; 5];
-            let mut off_grid = false;
+            // Accumulate in a byte to keep the per-point check branchless.
+            let mut off_grid = 0_u8;
             for (index, &point) in points.iter().enumerate() {
                 let value = apply([f64::from(point[0]), f64::from(point[1])]);
                 let [rx, ry] = [value[0].round(), value[1].round()];
                 inline[index * 2] = rx as i32;
                 inline[index * 2 + 1] = ry as i32;
-                if (value[0] - rx).abs() >= 1e-6 || (value[1] - ry).abs() >= 1e-6 {
-                    off_grid = true;
-                }
+                let off_x = (value[0] - rx).abs() >= 1e-6;
+                let off_y = (value[1] - ry).abs() >= 1e-6;
+                off_grid |= u8::from(off_x | off_y);
                 placed[index] = value;
             }
-            let exact: Option<Box<[[f64; 2]]>> = if off_grid {
+            let exact: Option<Box<[[f64; 2]]>> = if off_grid != 0 {
                 Some(Box::new(placed))
             } else {
                 None
