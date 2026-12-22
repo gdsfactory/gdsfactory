@@ -490,7 +490,10 @@ pub fn extrude(
         if band.width() <= 0 {
             continue;
         }
-        let (points, _, _) = path_for(index);
+        let (points, start, end) = path_for(index);
+        // The end faces lie on the ports. The first and last segments of a
+        // sampled curve are turned from its heading by half a step.
+        let facing = angles.map_or((None, None), |_| (start, end));
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
@@ -503,8 +506,8 @@ pub fn extrude(
                 vec![f64::from(band.min); points.len()],
             ),
         };
-        let mut far = offset_polyline_varying(points, &far_at);
-        let mut near = offset_polyline_varying(points, &near_at);
+        let mut far = offset_polyline_varying(points, &far_at, facing);
+        let mut near = offset_polyline_varying(points, &near_at, facing);
         let tolerance = simplify
             .iter()
             .find(|(band, _)| *band == index)
@@ -541,8 +544,8 @@ pub fn extrude(
     let mut core_ports = 0;
     if let (Some(_), Some((start, end))) = (cross_section.core(), ports) {
         let (spine, a, b) = path_for(cross_section.core_bands[0]);
-        let (start_at, start_angle) = band_end(spine, false, 0.0, a);
-        let (end_at, end_angle) = band_end(spine, true, 0.0, b);
+        let (start_at, start_angle) = band_end(spine, false, 0.0, a, angles.and(a));
+        let (end_at, end_angle) = band_end(spine, true, 0.0, b, angles.and(b));
         let (mut start_reference, mut end_reference) = if let Some((a, b)) = profiles {
             (a.clone(), b.clone())
         } else {
@@ -633,8 +636,8 @@ pub fn extrude(
         let (start_centre, start_reference) = face(false);
         let (end_centre, end_reference) = face(true);
         let (spine, a, b) = path_for(index);
-        let (start_at, start_angle) = band_end(spine, false, start_centre, a);
-        let (end_at, end_angle) = band_end(spine, true, end_centre, b);
+        let (start_at, start_angle) = band_end(spine, false, start_centre, a, angles.and(a));
+        let (end_at, end_angle) = band_end(spine, true, end_centre, b, angles.and(b));
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
@@ -710,6 +713,7 @@ fn band_end(
     from_end: bool,
     offset: f64,
     angle: Option<f64>,
+    facing: Option<f64>,
 ) -> ([i32; 2], f64) {
     let last = points.len() - 1;
     let i = if from_end { last - 1 } else { 0 };
@@ -717,10 +721,19 @@ fn band_end(
     let dy = points[i + 1][1] - points[i][1];
     let len = dx.hypot(dy);
     let base = points[if from_end { last } else { 0 }];
-    let position = if offset == 0.0 || len == 0.0 {
+    let (y, x) = facing
+        .unwrap_or_else(|| dy.atan2(dx).to_degrees())
+        .to_radians()
+        .sin_cos();
+    let dir = match facing {
+        Some(_) => (x, y),
+        None if len == 0.0 => (x, y),
+        None => (dx / len, dy / len),
+    };
+    let position = if offset == 0.0 || (facing.is_none() && len == 0.0) {
         base
     } else {
-        shift(base, (dx / len, dy / len), offset)
+        shift(base, dir, offset)
     };
     let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
     (
@@ -762,7 +775,11 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
 /// The result stays in database units as `f64`, so a caller can simplify
 /// before rounding.
 ///
-fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
+fn offset_polyline_varying(
+    points: &[[f64; 2]],
+    offsets: &[f64],
+    facing: (Option<f64>, Option<f64>),
+) -> Vec<[f64; 2]> {
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
@@ -775,13 +792,17 @@ fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]
         let len = dx.hypot(dy);
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
+    let unit = |degrees: f64| {
+        let (y, x) = degrees.to_radians().sin_cos();
+        (x, y)
+    };
     for (index, point) in points.iter().enumerate() {
         let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
-            (None, Some(dir)) => shift(p, dir, d(index)),
-            (Some(dir), None) => shift(p, dir, d(index)),
+            (None, Some(dir)) => shift(p, facing.0.map_or(dir, unit), d(index)),
+            (Some(dir), None) => shift(p, facing.1.map_or(dir, unit), d(index)),
             (Some(a), Some(b)) => miter(p, a, b, d(index)),
             (None, None) => p,
         });

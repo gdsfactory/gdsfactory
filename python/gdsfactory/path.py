@@ -171,8 +171,9 @@ class Path:
     ) -> Path:
         """Reflect the path across the `p1`-`p2` line, as gdsfactory9's."""
         self.points = reflect_points(self.points, p1, p2)
-        self.start_angle = 180 - self.start_angle
-        self.end_angle = 180 - self.end_angle
+        line = math.degrees(math.atan2(p2[1] - p1[1], p2[0] - p1[0]))
+        self.start_angle = (2 * line - self.start_angle) % 360
+        self.end_angle = (2 * line - self.end_angle) % 360
         return self
 
     def rotate(self, angle: float = 45) -> Path:

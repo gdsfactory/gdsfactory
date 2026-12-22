@@ -786,7 +786,10 @@ terminal together. The edges are offset from `exact` before rounding when the
 caller has it (the Python binding passes its input points), and are rounded
 once: between vertices a few DBU apart the rounded path turns by many degrees,
 and an edge offset along it folds over itself. An empty or wrong-length `exact`
-is ignored, for edges and inset spines alike.
+is ignored, for edges and inset spines alike. The end faces are square to the
+path's headings (`angles`) when the caller has them, so they lie on the ports,
+and to the first and last segment of the unrounded path otherwise. A trimmed
+inset end keeps the segment heading.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
