@@ -321,6 +321,10 @@ struct Component {
     /// The library store this component was realized or loaded from, so `flatten`/`boolean`/`show` resolve its children against the
     /// right store even after the process builds in another library.
     store_path: Option<String>,
+    /// For each cell remembered from another store, the path of the store it
+    /// came from, so export and `Instance.cell` read its settings there even
+    /// after that store leaves the session pool.
+    remembered_origins: std::collections::BTreeMap<String, String>,
 }
 
 impl Component {
@@ -341,6 +345,7 @@ impl Component {
             inner,
             technology: self.technology.clone(),
             store_path: self.store_path.clone(),
+            remembered_origins: self.remembered_origins.clone(),
             ..Self::default()
         }
     }
@@ -373,11 +378,73 @@ impl Component {
             derived_from: None,
             routes: None,
             store_path: current::current_store_path(),
+            remembered_origins: std::collections::BTreeMap::new(),
         }
     }
 
     fn origin_session(&self, py: Python<'_>) -> PyResult<Option<Py<Session>>> {
         current::session_for_path(py, self.store_path.as_deref(), self.inner.units())
+    }
+
+    /// Keeps the cells of a `child` built in another store, which this
+    /// component's own store cannot resolve.
+    fn remember_from_other_store(&mut self, py: Python<'_>, child: &Component) -> PyResult<()> {
+        if child.store_path.is_none() || child.store_path == self.store_path {
+            return Ok(());
+        }
+        // A build publishes into one store, and refuses this child by name.
+        let current = current::current_session(py);
+        if current.is_some_and(|session| !session.borrow(py).building().files.is_empty()) {
+            return Ok(());
+        }
+        let other_path = child.store_path.clone().expect("checked above");
+        let Some(session) = child.origin_session(py)? else {
+            return Err(PyRuntimeError::new_err(format!(
+                "cannot read the store at {other_path}; its cells cannot be remembered here"
+            )));
+        };
+        let session = session.borrow(py);
+        let origin_of = |name: &str| {
+            child
+                .remembered_origins
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| other_path.clone())
+        };
+        let mut pending = referenced_names(&child.inner.to_cell());
+        if child.inner.key() != 0 {
+            pending.push(child.inner.cell_name());
+        }
+        while let Some(name) = pending.pop() {
+            let origin = origin_of(&name);
+            if let Some(existing) = self.inner.in_memory().get(&name) {
+                if self.remembered_origins.get(&name) == Some(&origin) {
+                    continue;
+                }
+                let Some(cell) = child
+                    .inner
+                    .in_memory()
+                    .get(&name)
+                    .cloned()
+                    .or_else(|| session.load_cell(&name))
+                else {
+                    continue;
+                };
+                if existing.elements != cell.elements || existing.ports != cell.ports {
+                    return Err(PyValueError::new_err(format!(
+                        "cell {name:?} from {origin} has the same name as a cell already remembered here"
+                    )));
+                }
+                continue;
+            }
+            let bare = child.inner.in_memory().get(&name).cloned();
+            if let Some(cell) = bare.or_else(|| session.load_cell(&name)) {
+                pending.extend(referenced_names(&cell));
+                self.inner.remember_in_memory(name.clone(), cell);
+                self.remembered_origins.insert(name, origin);
+            }
+        }
+        Ok(())
     }
 
     /// The recorded circuit's JSON, with the `derived_from` override applied.
@@ -1022,6 +1089,7 @@ impl Component {
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
+            remembered_origins: self.remembered_origins.clone(),
         }
     }
 
@@ -1078,6 +1146,7 @@ impl Component {
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
+            remembered_origins: self.remembered_origins.clone(),
         })
     }
 
@@ -2711,6 +2780,7 @@ impl Component {
             )?;
         }
         let mut parent = slf.borrow_mut();
+        parent.remember_from_other_store(slf.py(), &child)?;
         // A single reference is settled by the kind of transform (issue #29): a Manhattan one is snapped to the grid, as
         // gdsfactory snaps an instance, and an all-angle one places exactly,
         // so no caller has to choose. An array is a GDS AREF, whose origin is
@@ -2778,6 +2848,7 @@ impl Component {
         }
         .cleaned();
         let mut parent = slf.borrow_mut();
+        parent.remember_from_other_store(slf.py(), &child)?;
         let id = parent.inner.add_ref_exact(&child.inner, placement);
         Ok(Instance {
             parent: slf.clone().unbind(),
@@ -4238,7 +4309,12 @@ impl Instance {
             return Py::new(py, component);
         }
         let parent = self.parent.borrow(py);
-        if let Some(session) = parent.origin_session(py)? {
+        let origin = parent
+            .remembered_origins
+            .get(&name)
+            .map(String::as_str)
+            .or(parent.store_path.as_deref());
+        if let Some(session) = current::session_for_path(py, origin, parent.inner.units())? {
             if let Some(mut loaded) = session.borrow(py).load_with_settings(&name)? {
                 loaded.technology = parent.technology.clone();
                 return Py::new(py, loaded);
@@ -4296,7 +4372,7 @@ impl Instance {
             ));
         }
         let id = slf.instance_id();
-        let (holder, parent_store) = {
+        let (holder, parent_store, parent_origins) = {
             let parent = slf.parent.borrow(py);
             (
                 parent
@@ -4304,6 +4380,7 @@ impl Instance {
                     .reference_component(id)
                     .map_err(component_error)?,
                 parent.store_path.clone(),
+                parent.remembered_origins.clone(),
             )
         };
         let session = current::session_for_path(py, parent_store.as_deref(), holder.units())?;
@@ -4349,6 +4426,7 @@ impl Instance {
                 derived_from: None,
                 routes: None,
                 store_path: parent_store,
+                remembered_origins: parent_origins,
             },
         )
     }
@@ -5948,6 +6026,7 @@ fn text_freetype(
         derived_from: None,
         routes: None,
         store_path: current::current_store_path(),
+        remembered_origins: std::collections::BTreeMap::new(),
     })
 }
 
@@ -7983,26 +8062,33 @@ fn write_gds(
     //
     let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
         std::collections::BTreeMap::new();
-    for cell in cells {
-        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if let Some(meta) = session.definition(factory).map_err(to_py)? {
-            param_order.insert(
-                cell.name.clone(),
-                meta.1.iter().map(|(name, _)| name.clone()).collect(),
-            );
+    // A component may keep cells of children built in other stores; each
+    // remembered cell is named from the store it came from.
+    let mut origins: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    for component in &components {
+        for (name, path) in &component.remembered_origins {
+            origins.insert(name.as_str(), path.as_str());
         }
     }
-    let store = session.project.session().map_err(to_py)?;
+    let mut own: Vec<&Cell> = Vec::new();
+    let mut by_store: std::collections::BTreeMap<&str, Vec<&Cell>> =
+        std::collections::BTreeMap::new();
     for cell in cells {
-        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if !settings.contains_key(&cell.name) {
-            if let Ok(Some(artifact)) = store.artifact(key) {
-                settings.insert(cell.name.clone(), artifact.params);
-            }
+        match origins.get(cell.name.as_str()) {
+            Some(path) => by_store.entry(*path).or_default().push(cell),
+            None => own.push(cell),
+        }
+    }
+    name_from_store(session, &own, &mut settings, &mut param_order)?;
+    let py = components.first().map(|c| c.py());
+    let units = components.first().map(|c| c.inner.units());
+    if let (Some(py), Some(units)) = (py, units) {
+        for (path, store_cells) in by_store {
+            let Some(origin) = current::session_for_path(py, Some(path), units)? else {
+                continue;
+            };
+            let origin = origin.borrow(py);
+            name_from_store(&origin, &store_cells, &mut settings, &mut param_order)?;
         }
     }
     let options = GdsWriteOptions {
@@ -8023,6 +8109,42 @@ fn write_gds(
             .map_err(|error| PyValueError::new_err(error.to_string()))?
     };
     std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
+    Ok(())
+}
+
+/// Adds the settings and parameter order `session` holds for `cells` that have
+/// none yet.
+fn name_from_store(
+    session: &Session,
+    cells: &[&Cell],
+    settings: &mut std::collections::BTreeMap<String, Params>,
+    param_order: &mut std::collections::BTreeMap<String, Vec<String>>,
+) -> PyResult<()> {
+    for cell in cells {
+        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if param_order.contains_key(&cell.name) {
+            continue;
+        }
+        if let Some(meta) = session.definition(factory).map_err(to_py)? {
+            param_order.insert(
+                cell.name.clone(),
+                meta.1.iter().map(|(name, _)| name.clone()).collect(),
+            );
+        }
+    }
+    let store = session.project.session().map_err(to_py)?;
+    for cell in cells {
+        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if !settings.contains_key(&cell.name) {
+            if let Ok(Some(artifact)) = store.artifact(key) {
+                settings.insert(cell.name.clone(), artifact.params);
+            }
+        }
+    }
     Ok(())
 }
 

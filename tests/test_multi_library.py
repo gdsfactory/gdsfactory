@@ -465,3 +465,111 @@ def test_export_names_do_not_depend_on_the_current_library(tmp_path: Path) -> No
         """,
     )
     assert json.loads(out) == [["pair_W2", "leaf_W2"]] * 4
+
+
+def test_a_component_places_cells_of_several_libraries(tmp_path: Path) -> None:
+    """A hand-built component keeps the whole hierarchy of each child it places."""
+    _write_two_pdks(tmp_path)
+    out = _run_python(
+        tmp_path,
+        """
+        import json
+        import gdsfactory as gf
+        from pdk_a import cells as a
+        from pdk_b import cells as b
+
+        chip = gf.Component("chip")
+        chip << a.pair(width=2)
+        (chip << b.pair(width=3)).movey(10)
+        result = {
+            "children": [[r.cell.name, r.cell.xmax] for r in chip.insts],
+            "polygons": sorted(chip.get_polygons_points(by="tuple")),
+        }
+        for suffix in ("gds", "oas"):
+            chip.write(f"chip.{suffix}", with_metadata=False)
+            read = gf.import_gds(f"chip.{suffix}")
+            result[suffix] = [
+                [ref.cell.name, *(leaf.cell.name for leaf in ref.cell.insts)]
+                for ref in read.insts
+            ]
+        chip.flatten()
+        result["flat"] = [sorted(chip.layers), len(chip.insts)]
+        print(json.dumps(result))
+        """,
+    )
+    written = [["pair_W2", "leaf_W2"], ["pair_W3", "leaf_W3"]]
+    assert json.loads(out) == {
+        "children": [["pair_W2", 2.0], ["pair_W3", 3.0]],
+        "polygons": [[10, 0], [20, 0]],
+        "gds": written,
+        "oas": written,
+        "flat": [[[10, 0], [20, 0]], 0],
+    }
+
+
+def test_remembered_names_survive_a_store_switch(tmp_path: Path) -> None:
+    """Export names and `Instance.cell` read settings from each child's store."""
+    _write_two_pdks(tmp_path)
+    out = _run_python(
+        tmp_path,
+        """
+        import json
+        import gdsfactory as gf
+        from pdk_a import cells as a
+        from pdk_b import cells as b
+
+        first = a.pair(width=2)
+        second = b.pair(width=3)
+        gf.open_store(second.store_path)
+        chip = gf.Component("chip")
+        chip << first
+        (chip << second).movey(10)
+        names = [ref.cell.name for ref in chip.insts]
+        widths = [ref.cell.settings["width"] for ref in chip.insts]
+        chip.write("chip.gds", with_metadata=False)
+        read = gf.import_gds("chip.gds")
+        print(json.dumps([names, widths, [ref.cell.name for ref in read.insts]]))
+        """,
+    )
+    assert json.loads(out) == [
+        ["pair_W2", "pair_W3"],
+        [2, 3],
+        ["pair_W2", "pair_W3"],
+    ]
+
+
+def test_a_build_refuses_a_cell_realized_in_another_library(tmp_path: Path) -> None:
+    """A factory's result stays in one store, and the error says what is wrong."""
+    _write_two_pdks(tmp_path)
+    _write(
+        tmp_path,
+        "mixed.py",
+        """
+        import gdsfactory as gf
+        from pdk_a.cells import leaf
+        from pdk_b import cells as b
+
+        realized = b.pair()
+
+        @gf.cell
+        def mixed() -> gf.Component:
+            c = gf.Component()
+            c << leaf()
+            c << realized
+            return c
+        """,
+    )
+    out = _run_python(
+        tmp_path,
+        """
+        import gdsfactory as gf
+        import mixed
+
+        try:
+            with gf.build(library="pdk_a"):
+                mixed.mixed()
+        except RuntimeError as error:
+            print(error)
+        """,
+    )
+    assert "built against another store" in out

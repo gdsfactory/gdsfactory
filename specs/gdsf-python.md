@@ -3006,6 +3006,14 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   After an explicit store switch, a
   hierarchy read reopens the recorded store for that operation only, checks
   its grid and leaves the active destination and factory registrations alone.
+  Outside a build, placing a child from another store makes the parent remember
+  the child's cells, so one hand-built component can place cells of several
+  libraries and still be written, flattened and read. Each remembered cell
+  keeps the path of the store it came from, so export names and
+  `Instance.cell` read its settings there even after that store leaves the
+  session pool. A second cell with the same plain name and different content
+  is refused. A build publishes into one store and refuses a placed child
+  that was realized in another.
   `gdsfactory.show` sends `{library, realization}`
   over the show channel.
 
