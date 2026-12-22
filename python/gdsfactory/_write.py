@@ -130,7 +130,10 @@ def write_oas(
     """Write components to an OASIS (`.oas`) file, resolving referenced cells
     from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
 
-    Naming options are the same as for `write_gds`.
+    Naming options are the same as for `write_gds`. OASIS text strings are
+    printable ASCII (`0x20`..`0x7e`); a label with any other byte raises
+    `ValueError` naming its text and layer instead of writing an unreadable
+    file. GDS text strings are unrestricted.
     """
     _write_layout(
         components,

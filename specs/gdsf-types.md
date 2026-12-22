@@ -1013,8 +1013,12 @@ counterparts of export and ingest, over the same [`Library`].
   properties carrying the same `META('…')=…` lines the GDS writer puts in
   `$$$CONTEXT_INFO$$$`. What OASIS cannot express — a `NODE`, a round-ended
   path, an odd or absolute width, an absolute magnification or rotation, a
-  negative number, a non-integral array step — is an `OasisWriteError`, never a
-  silent drop. `to_oasis_with_options(library, options)` applies the same
+  negative number, a non-integral array step, or a `TEXT` string with a byte
+  outside printable ASCII `0x20`..`0x7e` (an OASIS a-string) — is an
+  `OasisWriteError`, never a silent drop or a label that standard GDSII/OASIS
+  software refuses. Property values, including `KLAYOUT_CONTEXT` metadata, are
+  written as b-strings and may carry non-ASCII text.
+  `to_oasis_with_options(library, options)` applies the same
   `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
 - The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
   tables with implicit and explicit numbers and forward references, modal
