@@ -13,7 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
-- `rayon` (parallel GDS element encoding, polygon unions and import validation; single-threaded fallback on wasm).
+- `rayon` (parallel GDS and OASIS encoding, polygon unions and import validation; single-threaded fallback on wasm).
 
 ## Modules
 
@@ -1035,6 +1035,10 @@ counterparts of export and ingest, over the same [`Library`].
   written as b-strings and may carry non-ASCII text.
   `to_oasis_with_options(library, options)` applies the same
   `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
+  Multi-cell libraries with at least 4096 elements encode cells on Rayon's
+  pool into per-cell buffers and concatenate them in file order; smaller
+  libraries, single-cell libraries, and wasm use the serial loop. Both paths
+  produce byte-identical output.
 - The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
   tables with implicit and explicit numbers and forward references, modal
   variables, relative coordinates, every point-list and repetition type,

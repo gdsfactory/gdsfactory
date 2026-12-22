@@ -86,16 +86,20 @@ def _taper_cell(
     return taper_component
 
 
-def _attach(
+def attach_auto_taper(
     component: _gdsf.Component,
     port: _gdsf.Port,
     taper_component: _gdsf.Component | None,
 ) -> gf.Port:
+    """Attach a pre-built taper component to `port`, returning its free port."""
     if taper_component is None:
         return port
     reference = component << taper_component
     reference.connect(taper_component.ports[0].name, port)
     return list(reference.ports)[1]
+
+
+_attach = attach_auto_taper
 
 
 @mirrors("gdsfactory.routing.auto_taper.add_auto_tapers")
@@ -140,11 +144,12 @@ def add_auto_tapers(
     ]
 
 
-def _auto_taper_cells(
+def plan_auto_tapers(
     ports: Iterable[Port],
     cross_section: CrossSectionSpec,
     layer_transitions: LayerTransitions | None = None,
 ) -> list[tuple[Port, Component | None]]:
+    """Build the taper cell needed for each port without placing it."""
     from gdsfactory.pdk import get_cross_section, get_technology
 
     cross_section = get_cross_section(cross_section)
@@ -172,6 +177,9 @@ def _auto_taper_cells(
             taper = layer_transitions.get(layer, WIDTH_TAPER)
         result.append((port, _taper_cell(port, cross_section, taper)))
     return result
+
+
+_auto_taper_cells = plan_auto_tapers
 
 
 WIDTH_TAPER = "taper"

@@ -156,7 +156,9 @@ c.plot()
 
 `add_pads_bot` and `add_pads_top` route a component's electrical ports out to a
 row of pads below or above it. `port_names` selects the ports and `fanout_length`
-controls the fan of transitional traces — a longer fanout is more gradual.
+controls the fan of transitional traces — with `auto_taper=True`, the row moves
+out automatically if the requested fanout leaves too little room between the
+ends of the tapers.
 
 ```gdsf
 c = gf.components.straight_heater_metal(length=110)

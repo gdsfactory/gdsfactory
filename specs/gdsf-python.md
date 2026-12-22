@@ -2307,6 +2307,11 @@ fiber. `add_pads_top` selects ports on the original device, reflects its
 instance for the south-facing router, then reflects the completed row.
 The pads end up above the device and the device retains its orientation;
 passing south-facing ports emits a `GdsfDivergenceWarning`.
+When `auto_taper=True`, electrical pad rows measure the clear gap between
+the closest route endpoints after auto-tapering and reserve at least twice
+the sum of route width and separation so nearly aligned contacts have room
+for a dogleg, attaching pad tapers at the final row position;
+`auto_taper=False` keeps the unadjusted row spacing.
 They take every `route_fiber_array` argument they
 forward explicitly, as gdsfactory forwards its `**kwargs` (`start_angles`,
 `end_angles`, `layer_label`, `show_waypoints` and `layer_marker` included);
