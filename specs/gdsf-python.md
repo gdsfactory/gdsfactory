@@ -2268,11 +2268,8 @@ ports are empty.
 port routes through the pin's port facing the component and the one facing the
 fiber. `add_pads_top` selects ports on the original device, reflects its
 instance for the south-facing router, then reflects the completed row.
-The pads end up above the device and the device retains its orientation.
-Electrical rows use the closest route endpoints after auto-tapering to
-measure the clear gap. Reserving at least twice the sum of route width and
-separation leaves room for an extra pair of square corners between nearly
-aligned contacts. The pad tapers land on the final row position.
+The pads end up above the device and the device retains its orientation;
+passing south-facing ports emits a `GdsfDivergenceWarning`.
 They take every `route_fiber_array` argument they
 forward explicitly, as gdsfactory forwards its `**kwargs` (`start_angles`,
 `end_angles`, `layer_label`, `show_waypoints` and `layer_marker` included);

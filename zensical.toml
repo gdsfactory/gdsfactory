@@ -144,6 +144,7 @@ nav = [
       { "Netlist defaults" = "migration/divergences/netlist-defaults.md" },
       { "Recorded netlist nets" = "migration/divergences/recorded-nets.md" },
       { "show writes GDS" = "migration/divergences/show-format.md" },
+      { "add_pads_top orientation" = "migration/divergences/add-pads-top.md" },
       { "ring_single_pn undoped slab" = "migration/divergences/ring-single-pn.md" },
       { "Per-cell divergences" = "migration/divergences/cells.md" },
     ] },

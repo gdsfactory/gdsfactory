@@ -240,6 +240,7 @@ def _pad_row(
 ) -> Component:
     """Route in the bottom row's frame, keeping selection in the device frame."""
     from gdsfactory import Component
+    from gdsfactory._migration import GdsfDivergenceWarning
     from gdsfactory._resolve import get_component
     from gdsfactory.port import select_ports_electrical
     from gdsfactory.routing.route_fiber_array import route_fiber_array
@@ -251,6 +252,22 @@ def _pad_row(
     if port_names is None:
         port_names = [p.name for p in select_ports(list(reference.ports))]
     if top:
+        south_facing = [
+            name
+            for name in port_names
+            if name in reference.ports
+            and round(reference.ports[name].orientation) % 360 == 270
+        ]
+        if south_facing:
+            import warnings
+
+            warnings.warn(
+                "add_pads_top keeps the device upright (unlike gdsfactory9); "
+                f"selected south-facing port(s) {south_facing!r} face away from the top pads. "
+                "Select north-facing ports for a direct fanout.",
+                GdsfDivergenceWarning,
+                stacklevel=3,
+            )
         # The final reflection moves the pads north and restores the device.
         reference.mirror_y()
     pad_component = get_component(pad)

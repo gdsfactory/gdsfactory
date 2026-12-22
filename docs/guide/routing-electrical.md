@@ -155,9 +155,8 @@ c.plot()
 ## Routing a device to pads
 
 `add_pads_bot` and `add_pads_top` route a component's electrical ports out to a
-row of pads below or above it. `port_names` selects the contacts. The row
-moves out if the requested `fanout_length` leaves too little room for the
-bends between the ends of the tapers.
+row of pads below or above it. `port_names` selects the ports and `fanout_length`
+controls the fan of transitional traces — a longer fanout is more gradual.
 
 ```gdsf
 c = gf.components.straight_heater_metal(length=110)
