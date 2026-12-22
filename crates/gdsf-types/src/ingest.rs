@@ -421,6 +421,13 @@ fn decode_fixed_boundary(record: &[u8; 64]) -> Option<Boundary> {
 }
 
 #[cfg(not(target_family = "wasm"))]
+fn take_fixed_boundary(records: &mut RawRecords<'_>) -> Option<Boundary> {
+    let boundary = decode_fixed_boundary(records.rest.first_chunk::<64>()?)?;
+    records.rest = &records.rest[64..];
+    Some(boundary)
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn parse_uniform_boundaries(rest: &[u8]) -> Option<(Vec<Element>, Bbox)> {
     const ENDSTR_HEADER: [u8; 4] = [0, 4, RecordType::EndStr as u8, DataType::NoData as u8];
 
@@ -472,6 +479,11 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
                 break;
             }
             0x08 => {
+                if let Some(boundary) = take_fixed_boundary(&mut records) {
+                    include_xy(&mut bbox, boundary.geometry.exterior().xy);
+                    elements.push(Element::Boundary(boundary));
+                    continue;
+                }
                 records.take(0x08, 0x00)?;
                 let (elflags, plex) = if records.peek_is(0x0D) {
                     (None, None)
