@@ -198,7 +198,7 @@ reason = "rounding-scale XOR sliver"
 [cells.ring_double_pn]
 kind = "model"
 checks = ["gds", "parity"]
-reason = "gdsfactory10 adds four junction via stacks and pinned electrical ports (#4940). The ring and slab also round differently from gdsfactory9's off-grid assembly."
+reason = "gdsfactory10 adds four mid-arc junction via stacks and pinned electrical ports (#4940), raising ValueError when tight geometries short or overlap contacts (pass pn_vias=None for bare tracks). The ring and slab also round differently from gdsfactory9's off-grid assembly."
 
 [cells.ring_single_bend_coupler]
 kind = "rounding"
