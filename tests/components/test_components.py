@@ -110,6 +110,7 @@ SLIVER_DIVERGENCE = frozenset(
         "cutback_component",
         "cutback_component_mirror",
         "cutback_splitter",
+        "dash",
         "delay_snake",
         "delay_snake2",
         "grating_coupler_rectangular",

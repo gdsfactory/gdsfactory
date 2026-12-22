@@ -39,6 +39,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `cutback_component` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_component_mirror` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_splitter` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
+| `dash` | Model | gds, parity | gdsfactory9's tip Bezier control points cross the tip axis and self-intersect; gdsfactory10 caps the handles so the tip arch stays simple |
 | `delay_snake` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `delay_snake2` | Model | gds, netlist, parity | gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not ([more](instance-labels.md)) |
 | `mzi_pads_center` | Model | parity | gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router |
@@ -66,4 +67,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-49 cells: 11 rounding, 1 labels, 24 model, 9 netlist, 4 uncomparable.
+50 cells: 11 rounding, 1 labels, 25 model, 9 netlist, 4 uncomparable.
