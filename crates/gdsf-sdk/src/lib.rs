@@ -61,7 +61,7 @@ pub mod python;
 pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
-    cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
+    cell_has_off_grid_placements, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
     ConnectKind, ConnectOptions, InstanceId, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
@@ -3549,7 +3549,7 @@ impl Session<'_> {
             .collect();
         let mut cells = Vec::with_capacity(library.cells().len() + 1);
         for cell in library.cells() {
-            if crate::component::cell_has_off_grid_srefs(cell) {
+            if crate::component::cell_has_off_grid_placements(cell) {
                 let mut comp = Component::from_cell(cell.clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name
@@ -3623,7 +3623,7 @@ impl Session<'_> {
         if !library
             .cells()
             .iter()
-            .any(crate::component::cell_has_off_grid_srefs)
+            .any(crate::component::cell_has_off_grid_placements)
         {
             return Ok(library);
         }
@@ -3634,7 +3634,7 @@ impl Session<'_> {
             .collect();
         let mut cells = Vec::with_capacity(library.cells().len());
         for cell in library.cells() {
-            if crate::component::cell_has_off_grid_srefs(cell) {
+            if crate::component::cell_has_off_grid_placements(cell) {
                 let mut comp = Component::from_cell(cell.clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name
@@ -3688,7 +3688,7 @@ impl Session<'_> {
             let found = by_name
                 .get(name.as_str())
                 .ok_or_else(|| SdkError::NotFound(name.clone()))?;
-            let cell_to_write = if crate::component::cell_has_off_grid_srefs(found) {
+            let cell_to_write = if crate::component::cell_has_off_grid_placements(found) {
                 let mut comp = Component::from_cell((*found).clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name

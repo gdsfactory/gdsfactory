@@ -8088,10 +8088,11 @@ fn component_library(
                     }
                 },
             };
-            // A stored cell with explicitly exact off-grid references must bake
-            // them before GDS/OASIS export so no off-grid Sref is written
-            // hierarchically and rounded twice on read-back.
-            if gdsf_sdk::cell_has_off_grid_srefs(&cell) {
+            // A nested cell with off-grid references or arrays must bake them
+            // before GDS/OASIS export, so none is written hierarchically and
+            // rounded twice on read-back. An array turned off the quarter turns
+            // has no whole-DBU steps, which OASIS cannot hold at all.
+            if gdsf_sdk::cell_has_off_grid_placements(&cell) {
                 let building = session.building();
                 let store = session.project.session().map_err(to_py)?;
                 let mut comp = gdsf_sdk::Component::from_cell(cell);
