@@ -133,6 +133,60 @@ def _pn_ring_double(
     return r
 
 
+def _add_pn_contacts(
+    c: gf.Component,
+    ring: gf.Instance,
+    radius: float,
+    profile: gf.CrossSection,
+    pn_vias: gt.ComponentSpecOrComponent,
+    width: float,
+    heaters: list[gf.Instance],
+) -> None:
+    """Contact the two M1 tracks of each clockwise doped arc."""
+    contacts = _contact_ports(profile)
+    if not contacts:
+        return
+    m1 = get_layer("M1")
+    tracks = ring.to_component().extract([m1])
+    # At large doping angles the heater can already touch the end of a
+    # track. Checking the new stacks alone would miss this short on M1.
+    if any(gf.select(h, tracks, "interacting", layer1=m1).layers for h in heaters):
+        raise ValueError("A heater contact touches a PN track on M1")
+    via = gf.get_component(pn_vias, size=(width, width))
+    bands = profile.bands()
+    occupied = list(heaters)
+    for index, (start, _) in contacts.items():
+        _, low, high = bands[index]
+        # The e1_top track is inside the ring, e2_bot outside. A 3 um
+        # square centred on e1_top covers a heater terminal at radius 5.
+        # At each arc's midpoint the normal is horizontal, so the signed
+        # band offset gives the landing radius directly.
+        track = radius - (low + high) / 2
+        terminal = "gnd" if start == "e1_top" else "sig"
+        near = track - via.xsize / 2
+        far = math.hypot(track + via.xsize / 2, via.ysize / 2)
+        if near <= radius + profile.width / 2 and far >= radius - profile.width / 2:
+            raise ValueError("PN via footprint overlaps the ring waveguide")
+        for side, sign in (("left", -1), ("right", 1)):
+            name = f"{terminal}_{side}"
+            ref = c << via
+            ref.center = (sign * track, 0)
+            if any(
+                ref.xmin <= other.xmax
+                and ref.xmax >= other.xmin
+                and ref.ymin <= other.ymax
+                and ref.ymax >= other.ymin
+                for other in occupied
+            ):
+                raise ValueError(f"PN via {name} overlaps another contact")
+            occupied.append(ref)
+            landing = gf.select(tracks, ref, "overlapping", layer1=m1)
+            if len(landing.polygons(m1)) != 1:
+                raise ValueError(f"PN via {name} must land on exactly one M1 track")
+            c.add_port(name, port=ref["e2"])
+            c.add_pin(name, [name])
+
+
 def ring_double_pn(
     add_gap: float = 0.3,
     drop_gap: float = 0.3,
@@ -147,6 +201,8 @@ def ring_double_pn(
     doped_heater_waveguide_offset: float = 2.175,
     heater_vias: gt.ComponentSpecOrComponent = "via_stack_heater_ring_pn",
     with_drop: bool = True,
+    pn_vias: gt.ComponentSpecOrComponent | None = "via_stack_slab_m3",
+    pn_vias_width: float = 3.0,
     *,
     straight: gt.ComponentSpecOrComponent,
     _pn_ring_double: gt.ComponentSpecOrComponent,
@@ -168,11 +224,16 @@ def ring_double_pn(
         doped_heater_waveguide_offset: distance from the center of the ring waveguide to the center of the doped heater.
         heater_vias: components specifications for heater vias
         with_drop: boolean for if we include drop waveguide or not.
+        pn_vias: junction via stack with a north-facing e2 port. None omits the stacks.
+        pn_vias_width: side length of the square junction via stacks in um.
 
     Notes:
         An add-drop pn ring with an optional doped heater: a `_pn_ring_double`
         between an add and a drop waveguide, with a heater arc above and below.
         Ports `o1`/`o2` (add), `o3`/`o4` (drop) and `htr_*` on the heater.
+        The M1 tracks on each doped arc carry `sig_left` and `gnd_left` or
+        `sig_right` and `gnd_right`. The stacks sit midway along the tracks
+        to keep the junction contacts clear of the heater contacts.
     """
     cross_section = gf.get_cross_section(cross_section)
     pn_profile = gf.get_cross_section(pn_cross_section)
@@ -197,6 +258,7 @@ def ring_double_pn(
 
     drop_waveguide_dy = radius + drop_gap + th["o1"].width / 2 + pn_width / 2
 
+    heaters = []
     if doped_heater:
         heater_radius = radius - doped_heater_waveguide_offset
         heater_angle = undoping_angle - doped_heater_angle_buffer
@@ -237,6 +299,7 @@ def ring_double_pn(
         c.add_pin("htr_top_gnd", ["htr_top_gnd"])
         c.add_pin("htr_bot_sig", ["htr_bot_sig"])
         c.add_pin("htr_bot_gnd", ["htr_bot_gnd"])
+        heaters = [bl, br, tl, tr]
 
     c.add_port("o1", port=th["o1"])
     c.add_port("o2", port=th["o2"])
@@ -247,6 +310,8 @@ def ring_double_pn(
         drop.y = drop_waveguide_dy
         c.add_port("o3", port=drop["o2"])
         c.add_port("o4", port=drop["o1"])
+    if pn_vias is not None:
+        _add_pn_contacts(c, ring, radius, pn_profile, pn_vias, pn_vias_width, heaters)
     c.flatten()
     return c
 

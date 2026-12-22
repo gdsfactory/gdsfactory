@@ -196,8 +196,13 @@ fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteEr
             if ring.len() > 1 && ring.first() == ring.last() {
                 ring.pop();
             }
-            if ring.is_empty() {
-                return Err(OasisWriteError("boundary without vertices".into()));
+            if ring.len() < 3 {
+                return Err(OasisWriteError(format!(
+                    "boundary on layer ({}, {}) has {} vertices; OASIS polygons need at least three",
+                    b.layer,
+                    b.datatype,
+                    ring.len()
+                )));
             }
             if let Some([x0, y0, x1, y1]) = rectangle(&ring) {
                 out.rectangle(layer, datatype, [x0, y0, x1, y1]);
