@@ -331,17 +331,37 @@ def test_triage_server_interactive_mutations(tmp_path: Path) -> None:
         server.server_close()
 
 
+def _symlink(link: Path, target: Path, *, directory: bool = False) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=directory)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows did not grant symlink creation privileges")
+        raise
+
+
 def test_model_page_is_created_only_as_a_new_file(tmp_path: Path) -> None:
     docs = tmp_path / "docs/migration/divergences"
     docs.mkdir(parents=True)
-    outside = tmp_path / "outside.md"
-    (docs / "linked.md").symlink_to(outside)
+    page = docs / "existing.md"
+    page.write_text("original")
     payload = {"title": "Title", "summary": "Summary"}
     with pytest.raises(ValueError, match="already exists"):
-        triage.create_model_page({**payload, "slug": "linked"}, root=tmp_path)
-    assert not outside.exists()
+        triage.create_model_page({**payload, "slug": "existing"}, root=tmp_path)
+    assert page.read_text() == "original"
     with pytest.raises(ValueError, match="invalid slug"):
         triage.create_model_page({**payload, "slug": "../other"}, root=tmp_path)
+
+
+def test_model_page_rejects_a_dangling_symlink(tmp_path: Path) -> None:
+    docs = tmp_path / "docs/migration/divergences"
+    docs.mkdir(parents=True)
+    outside = tmp_path / "outside.md"
+    _symlink(docs / "linked.md", outside)
+    payload = {"title": "Title", "summary": "Summary", "slug": "linked"}
+    with pytest.raises(ValueError, match="already exists"):
+        triage.create_model_page(payload, root=tmp_path)
+    assert not outside.exists()
 
 
 def test_triage_netlist_comparison_and_live_check(tmp_path: Path) -> None:
@@ -1127,7 +1147,7 @@ def test_triage_mkdir_p_repairs_dangling_symlink(tmp_path: Path) -> None:
     """`_mkdir_p` recreates the missing target of a dangling symlink (e.g. `mbx gc`)."""
     real_target = tmp_path / "cache" / "target"
     link = tmp_path / "target"
-    link.symlink_to(real_target, target_is_directory=True)
+    _symlink(link, real_target, directory=True)
     assert link.is_symlink() and not link.exists()
 
     leaf = link / "triage" / "cache"

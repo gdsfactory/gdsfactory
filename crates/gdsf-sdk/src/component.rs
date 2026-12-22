@@ -308,6 +308,9 @@ impl CircuitReport {
 /// Why a reference operation failed.
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ComponentError {
+    /// A placement cannot produce a valid physical aperture on the grid.
+    #[error("invalid port magnification or scaled profile outside the database grid")]
+    InvalidPortScale,
     /// A setback would leave no usable path, or cannot be applied to the band.
     #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
     InvalidInset,
@@ -2172,13 +2175,17 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// [`ComponentError::NoInstance`] for a handle of another component.
+    /// [`ComponentError::NoInstance`] for a handle of another component, or
+    /// [`ComponentError::InvalidPortScale`] for an invalid scaled aperture.
     pub fn instance_ports(&self, id: InstanceId) -> Result<Vec<Port>, ComponentError> {
         let placed = self.placed(id)?;
         let mut ports = Vec::new();
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
-            ports.extend(placed.child.ports.iter().map(|port| placement.port(port)));
+            ports.reserve(placed.child.ports.len());
+            for port in &placed.child.ports {
+                ports.push(placement.try_port(port)?);
+            }
         }
         Ok(ports)
     }
@@ -2191,12 +2198,12 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// [`ComponentError::NoInstance`], or [`ComponentError::NoPort`] when
-    /// the child has no such port.
+    /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`] when
+    /// the child has no such port, or [`ComponentError::InvalidPortScale`].
     pub fn instance_port(&self, id: InstanceId, name: &str) -> Result<Port, ComponentError> {
         let placed = self.placed(id)?;
         let own = placed_child_port(placed, name)?;
-        Ok(placed.placement.port(&own))
+        placed.placement.try_port(&own)
     }
 
     /// A reference's labels, placed.

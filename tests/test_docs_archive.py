@@ -129,7 +129,12 @@ class DocsArchiveTests(unittest.TestCase):
 
     def test_symlink_input_is_rejected_before_archive_replacement(self) -> None:
         _write(self.site, "9/index.html", "previous archive")
-        self.legacy.joinpath("linked.html").symlink_to(self.site / "index.html")
+        try:
+            self.legacy.joinpath("linked.html").symlink_to(self.site / "index.html")
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows did not grant symlink creation privileges")
+            raise
         before = _snapshot(self.site)
         with self.assertRaisesRegex(ValueError, "must not contain symlinks"):
             assemble_docs.assemble_docs(self.site, self.legacy)

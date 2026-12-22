@@ -59,13 +59,18 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   kept under a `Notes:` section, and each thin `gf.components` wrapper
   (`return cf.<name>(...)`) copies it verbatim, so `help()`, `__doc__` and an
   editor's hover document both layers; the sub-cells a body builds are
-  **parameters** — a keyword-only, default-less spec (a name or a callable)
+  **parameters** — a keyword-only, normally default-less spec (a name or a callable)
   resolved with `gf.get_cell(part)(…)`, passed by the wrapper (its own parameter
   of that name, a literal name for late binding, or the SDK callable for
   a fixed implementation), so a body's child is a factory reference
   rather than a content address;
   they are generated from the implementations by a script in the development
   repository, which also checks them for staleness.
+- `mzi` supplies `length` and `cross_section` to the horizontal arm factories
+  when their signatures accept those keywords. For `length_x=None` or
+  a nonpositive length the top arm sets the horizontal span. A fixed-length
+  arm that misses the required span by more than one grid unit raises
+  `ValueError` because the arms would miss the combiner.
 - `coupler_adiabatic` measures input, coupling and output separations
   edge to edge. Its two tapers span `length2`; the zero-length straight
   sets their gap without adding to the total `length1 + length2 + length3`.
@@ -197,6 +202,17 @@ sweep reports.
 - `spiral_racetrack_fixed_length` starts its length search at the shortest
   sampled inner S-bend that meets the S-bend profile's `radius_min`. The
   length probes and the final spiral use that profile and validate the bends.
+- For the built-in all-angle Euler and TOPIC bends, `coupler_bend`
+  offsets the inner quarter turn by the gap plus half of each core width.
+  It clips at half the coverage angle measured along the tangent, then
+  attaches `bend_output` at the bus's exact exit. Both guides need one
+  centred, unsimplified core on its own layer, a positive gap and coverage
+  in (0, 180] degrees. The gap check compares corresponding vertices and
+  the clipped end against the inner edge on the database grid. A closed
+  gap or a deviation over two grid units raises an error.
+  The circular construction keeps its concentric arcs. The component
+  function defaults the new bus factory to its name so existing direct
+  calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
@@ -209,6 +225,11 @@ sweep reports.
   radius, domain and simplification; only an unchanged profile keeps
   its factory origin. The electrical wrapper and other built-in taper
   dependencies use the SDK callable.
+- `path.transition_adiabatic` and `taper_adiabatic` integrate the inverse
+  width equation from the narrow to the wide end and sample both endpoints.
+  `max_length` bounds the unscaled curve and a shorter limit raises
+  `ValueError`. An explicit taper length scales the full curve along x.
+  Equal widths need a positive explicit length to draw a straight segment.
 - A transition label selects a factory, not a physical profile. Both
   automatic helpers pass the target stack to the resolved SDK width
   taper, whether named or supplied directly, and check the source width
@@ -481,6 +502,12 @@ converts microns to database units and back, and holds no geometry logic:
   `add_port`, including `add_port(port=…)`, or `add_ports`), facing the same
   way, takes that port's links under its new name, as gdsfactory links ports
   by where they are. A port reusing a cleared name elsewhere has no link.
+
+  `ref.ports` and indexed array ports expose the magnified aperture.
+  A straight built from `ref["o2"].cross_section` therefore uses the placed
+  widths and offsets. The child retains its own profile. A changed aperture
+  has no `cross_section_origin`. An invalid magnification or a scaled band
+  outside the grid's representable range raises `ValueError` on port access.
 
   `add_ref` decides from the kind of transform (issue #29):
   a Manhattan reference (a multiple of 90 degrees, integer magnification)
@@ -1449,7 +1476,9 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    records the pcell's **source location** — the decorated function's own file
    (`_source_file`, through `functools.wraps` layers) relative to the project
    root (the nearest `pyproject.toml` above the file, falling back to the
-   store's directory) and the 1-based line of the `@cell` decorator, read from
+   store's directory). Across Windows drives or UNC shares the package's
+   import root supplies the relative path instead. The 1-based line of
+   the `@cell` decorator is read from
    the function's code object (`co_firstlineno`, `_source_line`) — so a
    scanner can match it by location.
 2. A call first refuses a **stale wrapper**:
@@ -1733,9 +1762,13 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 `port_type`, `port_types`, or a primary `Section.port_types` when `domain=` is
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
-(`get_default_bend`) reads the cross-section's domain: an electrical one takes
-`wire_corner`. Wire corners resolve the default `metal_routing` by name
-in the build's process only when needed. A complete layer/width pair
+(`get_default_bend`) selects `wire_corner` for single-band electrical
+profiles and `wire_corner_sections` for multiband electrical profiles.
+An explicit `wire_corner` draws a square on the first designated core.
+For a multiband input its ports carry just that centred band with the original
+domain, minimum radius and core simplification tolerance. A single-band
+input retains its factory binding. Wire corners resolve the default
+`metal_routing` by name in the build's process only when needed. A complete layer/width pair
 needs no default; partial overrides, wire corners and taper helpers read
 the first designated core, not necessarily band zero. Straight metal
 heaters also take profile names as defaults and only resolve the undercut
@@ -2368,6 +2401,13 @@ resolution against cells already in the target layout; gdsfactory10 reads each f
 its own, so they are dropped with a `GdsfDivergenceWarning`.
 
 ### Layout utilities (Python)
+
+`labels.write_test_manifest` writes one CSV row per `kfnetlist` instance.
+The bounding box centre and the JSON `ports` map use the parent layout's
+micron coordinates. Each entry carries the placed port's centre, width
+in microns, orientation in degrees, type and cross-section name. An array
+uses one-based `name_row_column` keys to distinguish repeated port names.
+A row without a reference has blank coordinates and an empty port map.
 
 `gf.grid(components, spacing, shape, align_x, align_y, rotation, mirror,
 flex)` places as kfactory's `grid`/`flexgrid` that gdsfactory 9.51 calls: each

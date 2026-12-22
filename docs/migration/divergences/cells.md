@@ -50,6 +50,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `staircase` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `straight_heater_doped_strip` | Model | gds, parity | gdsfactory9 pairs transition sections by name, gdsfactory10's cross-sections keep bands only and pair by layer, so gdsfactory10 draws the doped heater bands across the taper where gdsfactory9 drops them |
 | `switch_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
+| `taper_adiabatic` | Model | gds, parity | The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port. |
 | `text_freetype` | Model | gds, parity | licensing: the default font is a public-domain OCR-A, not gdsfactory9's proprietary Monotype OCR-A, so the glyphs differ |
 | `wire_corner45` | Model | gds, parity | The acute tips are squared off and e1/e2 sit at the metal ends (gdsfactory #4954); v9.51 draws a parallelogram whose tips reach sqrt(2)*width past its ports |
 | `add_fiber_array_optical_south_electrical_north` | Netlist | netlist, parity | gdsfactory9 get_netlist errors; its route_bundle also collides and marks error paths, which gdsfactory10's router does not |

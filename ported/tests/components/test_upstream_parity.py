@@ -113,6 +113,7 @@ _TIME_DEPENDENT = frozenset(
         "staircase",
         "straight_heater_doped_strip",
         "switch_tree",
+        "taper_adiabatic",
         "text_freetype",
         "torus_wave",
         "version_stamp",

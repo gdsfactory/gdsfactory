@@ -1901,6 +1901,8 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
     assert_eq!(out_port.position, [200, 0]);
     assert_eq!(out_port.angle, 0.0);
 
+    check_magnified_ports(&session, module.clone());
+
     // A literal is an assertion, not permission to silently substitute
     // whatever terminal happens to be first on the net.
     module.interface.ports[1].cross_section = gdsf_types::PortBinding::rectangle(1, 0, 0);
@@ -1945,6 +1947,74 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         .unwrap_err()
         .to_string()
         .contains("incompatible profile grid"));
+}
+
+fn check_magnified_ports(session: &gdsf_sdk::Session<'_>, mut magnified: gdsf_types::Module) {
+    // A promoted port and a routed interface must inherit the aperture
+    // of the placed instance, including its magnification.
+    magnified.body.instances[0].layout.as_mut().unwrap().strans = Some(gdsf_types::Strans {
+        mag: 2.0,
+        ..Default::default()
+    });
+    magnified.interface.ports[1].cross_section = gdsf_types::PortBinding::InheritFrom {
+        instance: "c1".into(),
+        port: "o2".into(),
+    };
+    let scaled = session
+        .compose_layout(&magnified, "scaled")
+        .unwrap()
+        .unwrap();
+    assert_eq!(scaled.ports.len(), 2);
+    for port in &scaled.ports {
+        assert_eq!(port.cross_section.primary().width(), 20);
+    }
+    assert_eq!(
+        scaled
+            .ports
+            .iter()
+            .find(|p| p.name == "out")
+            .unwrap()
+            .position,
+        [300, 0]
+    );
+
+    // An invalid anchor cannot supply a route endpoint or place its neighbour.
+    let anchor = gdsf_types::Terminal::Port {
+        instance: "c1".into(),
+        port: "o2".into(),
+    };
+    magnified.body.instances[0].layout.as_mut().unwrap().strans = Some(gdsf_types::Strans {
+        mag: 0.0,
+        ..Default::default()
+    });
+    assert!(matches!(
+        session.module_port(&magnified, &anchor),
+        Err(SdkError::Component(
+            gdsf_sdk::ComponentError::InvalidPortScale
+        ))
+    ));
+    let mut neighbour = magnified.body.instances[0].clone();
+    neighbour.name = "c2".into();
+    neighbour.layout = None;
+    magnified.body.instances.push(neighbour);
+    magnified.interface.ports.clear();
+    magnified.layout.networks.clear();
+    magnified.body.nets = vec![gdsf_types::ModuleNet {
+        name: "join".into(),
+        terminals: vec![
+            anchor,
+            gdsf_types::Terminal::Port {
+                instance: "c2".into(),
+                port: "o1".into(),
+            },
+        ],
+    }];
+    assert!(matches!(
+        session.compose_layout(&magnified, "invalid"),
+        Err(SdkError::Component(
+            gdsf_sdk::ComponentError::InvalidPortScale
+        ))
+    ));
 }
 
 #[test]

@@ -51,7 +51,7 @@ def mzi(
     Args:
         delta_length: bottom arm vertical extra length.
         length_y: vertical length for both and top arms.
-        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        length_x: horizontal span in um. None or a nonpositive value uses the top arm's span.
         splitter: splitter function.
         combiner: combiner function.
         straight: straight function.
@@ -98,10 +98,10 @@ def mzi(
         when empty) joined by two arms of 90-degree Euler bends and straights, the
         lower arm `delta_length` longer (upper when negative). The combiner's
         lower port is joined to that arm in the recorded circuit. `straight_x_top`/
-        `straight_x_bot` (a straight when empty) are the long top/bottom straights,
-        `length_x` below 0 uses their own length. gdsfactory9 takes the splitter,
-        combiner, bend and straights as specs; here they are resolved by name
-        through the demo's `get_component`.
+        `straight_x_bot` (a straight when empty) are the long top/bottom straights.
+        Each horizontal arm receives only the length and cross-section
+        keywords its factory accepts. A fixed-length arm must span the
+        requested distance so both arms reach the combiner.
     """
     return cf.mzi(
         delta_length=delta_length,

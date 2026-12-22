@@ -490,9 +490,19 @@ def _relative_source(file: str) -> str:
 
     The root is the nearest `pyproject.toml` above the file; failing that, the
     directory the store was opened in; failing that, the file's directory.
+    A store on a different volume cannot be a relative path base.
     """
     absolute = os.path.abspath(file)
-    return os.path.relpath(absolute, _project_root(absolute)).replace(os.sep, "/")
+    root = _project_root(absolute)
+    try:
+        relative = os.path.relpath(absolute, root)
+    except ValueError:
+        # On Windows the store and an imported package can live on different
+        # drives or UNC shares. Keep its package path just as fingerprints do.
+        from gdsfactory._fingerprints import _import_root
+
+        relative = os.path.relpath(absolute, _import_root(absolute))
+    return relative.replace(os.sep, "/")
 
 
 def _project_root(absolute: str) -> str:

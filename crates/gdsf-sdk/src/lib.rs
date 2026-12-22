@@ -2593,9 +2593,18 @@ impl Session<'_> {
                         if !spec.cross_section.accepts_source(instance, port) {
                             continue;
                         }
-                        let Some(next) = self.instance_port(module, instance, port)? else {
+                        let Some(mut next) = self.instance_port(module, instance, port)? else {
                             continue;
                         };
+                        // Inherit the placed aperture even when the interface
+                        // has its own position and direction.
+                        if let Some(transform) = module
+                            .instance(instance)
+                            .and_then(|i| i.layout.as_ref())
+                            .and_then(|layout| layout.strans)
+                        {
+                            placement::magnify_aperture(&mut next.cross_section, transform.mag)?;
+                        }
                         if let Some(previous) = &mut candidate {
                             if previous.cross_section.value() != next.cross_section.value()
                                 || previous.cross_section.label() != next.cross_section.label()
@@ -2648,7 +2657,8 @@ impl Session<'_> {
         let at = Placement::from_strans(placement.strans.as_ref(), placement.origin);
         Ok(self
             .instance_port(module, instance, port)?
-            .map(|port| at.port(&port)))
+            .map(|port| at.try_port(&port))
+            .transpose()?)
     }
 
     /// The placement a connection gives an unplaced instance:
@@ -2699,7 +2709,7 @@ impl Session<'_> {
             antecedent.mirror = relative.mirror.is_on();
         }
         let target =
-            Placement::from_strans(other_at.strans.as_ref(), other_at.origin).port(&theirs);
+            Placement::from_strans(other_at.strans.as_ref(), other_at.origin).try_port(&theirs)?;
         let connection = Placement {
             angle: 180.0,
             mirror: false,
