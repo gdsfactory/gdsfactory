@@ -470,3 +470,157 @@ fn malformed_streams_are_errors() {
     // Truncated before END.
     assert!(from_oasis(&bytes[..bytes.len() - 300]).is_err());
 }
+
+#[test]
+fn parallel_oasis_encode_matches_serial_byte_for_byte() {
+    use gdsf_types::model::{Boundary, Cell, CellId, Path, Text};
+    use gdsf_types::{Bbox, Info, Units};
+
+    // 8 cells x 600 elements = 4800 elements (> OASIS_PARALLEL_MIN_ELEMENTS).
+    let mut cells = Vec::new();
+    for cell_idx in 0..8usize {
+        let mut elements = Vec::with_capacity(600);
+        for i in 0..500i32 {
+            let x = i * 200;
+            // Axis-aligned rectangle
+            elements.push(Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: 1,
+                datatype: 0,
+                geometry: vec![x, 0, x + 100, 0, x + 100, 100, x, 100, x, 0].into(),
+                props: Vec::new(),
+            }));
+        }
+        for i in 0..50i32 {
+            // Non-rectangular polygon
+            let x = i * 300;
+            elements.push(Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: 2,
+                datatype: 1,
+                geometry: vec![x, 200, x + 150, 200, x + 100, 350, x, 200].into(),
+                props: Vec::new(),
+            }));
+        }
+        for i in 0..49i32 {
+            let x = i * 400;
+            elements.push(Element::Path(Path {
+                elflags: None,
+                plex: None,
+                layer: 3,
+                datatype: 0,
+                pathtype: Some(2),
+                width: Some(200),
+                bgn_extn: None,
+                end_extn: None,
+                xy: vec![x, 500, x + 200, 500, x + 200, 700],
+                props: Vec::new(),
+            }));
+        }
+        elements.push(Element::Text(Text {
+            elflags: None,
+            plex: None,
+            layer: 66,
+            texttype: 0,
+            presentation: None,
+            pathtype: None,
+            width: None,
+            strans: None,
+            origin: [0, 0],
+            string: format!("cell_{cell_idx}"),
+            props: Vec::new(),
+        }));
+        cells.push(Cell {
+            id: CellId::new(cell_idx as u32),
+            name: format!("c_{cell_idx}"),
+            timestamps: [0; 12],
+            elements,
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: Bbox::EMPTY,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), cells).unwrap();
+
+    let serial_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let parallel_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .unwrap();
+
+    let serial = serial_pool.install(|| to_oasis(&library).unwrap());
+    let parallel = parallel_pool.install(|| to_oasis(&library).unwrap());
+    assert_eq!(serial, parallel);
+
+    // Round-trip sanity check.
+    let round_tripped = from_oasis(&parallel).unwrap();
+    assert_eq!(round_tripped.cells().len(), 8);
+    assert_eq!(round_tripped.cells()[0].elements.len(), 600);
+}
+
+#[test]
+fn parallel_oasis_encode_reports_first_error_in_file_order() {
+    use gdsf_types::model::{Boundary, Cell, CellId, Text};
+    use gdsf_types::{Bbox, Info, Units};
+
+    let mut cells = Vec::new();
+    for cell_idx in 0..6usize {
+        let mut elements = Vec::with_capacity(800);
+        for i in 0..799i32 {
+            let x = i * 200;
+            elements.push(Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: 1,
+                datatype: 0,
+                geometry: vec![x, 0, x + 100, 0, x + 100, 100, x, 100, x, 0].into(),
+                props: Vec::new(),
+            }));
+        }
+        // Inject distinct errors into cells 2 and 4; cell 2 must win.
+        if cell_idx == 2 || cell_idx == 4 {
+            elements.push(Element::Text(Text {
+                elflags: None,
+                plex: None,
+                layer: cell_idx as i16,
+                texttype: 0,
+                presentation: None,
+                pathtype: None,
+                width: None,
+                strans: None,
+                origin: [0, 0],
+                string: "bad\ttext".to_owned(),
+                props: Vec::new(),
+            }));
+        }
+        cells.push(Cell {
+            id: CellId::new(cell_idx as u32),
+            name: format!("c_{cell_idx}"),
+            timestamps: [0; 12],
+            elements,
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: Bbox::EMPTY,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), cells).unwrap();
+
+    let parallel_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .unwrap();
+    let error = parallel_pool
+        .install(|| to_oasis(&library).unwrap_err())
+        .to_string();
+    assert!(
+        error.contains("(2, 0)"),
+        "expected cell 2 error, got: {error}"
+    );
+}
