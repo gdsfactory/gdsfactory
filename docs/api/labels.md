@@ -179,20 +179,24 @@ csv.read_text(encoding="utf-8")
 def write_test_manifest(component: Component, csvpath: str | Path, search_strings: Iterable[str] | None = None, parameters: Sequence[str] = ('doe', 'analysis', 'analysis_parameters', 'measurement', 'measurement_parameters', 'ports_optical', 'ports_electrical'), warn_if_missing: bool = True) -> None
 ```
 
-*Source: [`python/gdsfactory/labels/write_test_manifest.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_test_manifest.py#L27)*
+*Source: [`python/gdsfactory/labels/write_test_manifest.py:46`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_test_manifest.py#L46)*
 
 Write a CSV test manifest for a component, as gdsfactory9's.
 
-Re-modeled: the rows come from the Rust `kfnetlist` (so `info`/`ports` are
-empty and there is no `doe` filter), with the instance `x`/`y` from the
-parent's references.
+Each row corresponds to a `kfnetlist` instance. The bounding box centre
+(`x`, `y`), port centres and widths are in microns in the parent layout.
+The `ports` column is a JSON object keyed by port name. Arrays use
+`name_row_column` with one-based indices. An instance without a placed
+reference has blank coordinates and an empty port map.
+
+The `info` column remains an empty JSON object. Rows are unfiltered.
 
 Args:
     component: the component to write the test manifest for.
     csvpath: the path to the CSV file to write.
-    search_strings: the search_strings of the cells to include in the test manifest. If None, all cells one level below top cell are included.
-    parameters: the parameters to include in the test manifest as columns.
-    warn_if_missing: if True, warn if a parameter is missing from a cell's info dictionary.
+    search_strings: accepted for compatibility. Does not filter the instance rows.
+    parameters: settings to include as additional columns.
+    warn_if_missing: if True, report missing settings.
 
 Returns:
     None.
