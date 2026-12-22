@@ -3730,8 +3730,10 @@ trait Reads {
         fingerprint: CodeHash,
     ) -> Result<Option<DefinitionMeta>, DbError>;
     fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError>;
+    fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError>;
     fn candidates(&self, factory: DefinitionId, call: CellKey) -> Result<Vec<CellKey>, DbError>;
     fn cell(&self, name: &str) -> Result<Option<StoredCell>, DbError>;
+    fn cell_exists(&self, name: &str) -> Result<bool, DbError>;
 }
 
 macro_rules! impl_reads {
@@ -3757,6 +3759,9 @@ macro_rules! impl_reads {
             fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
                 <$ty>::artifact(self, id)
             }
+            fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
+                <$ty>::artifact_exists(self, id)
+            }
             fn candidates(
                 &self,
                 factory: DefinitionId,
@@ -3766,6 +3771,9 @@ macro_rules! impl_reads {
             }
             fn cell(&self, name: &str) -> Result<Option<StoredCell>, DbError> {
                 <$ty>::cell(self, name)
+            }
+            fn cell_exists(&self, name: &str) -> Result<bool, DbError> {
+                <$ty>::cell_exists(self, name)
             }
         }
     };
@@ -3851,7 +3859,18 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn canonical_params(&self, factory: DefinitionId, params: &Params) -> Result<Params, SdkError> {
-        let schema = self.current_revision(factory)?.map(|meta| meta.params);
+        let Some(fingerprint) = self.fingerprint(factory)? else {
+            return self.canonicalize(None, params, 0);
+        };
+        if let Some(meta) = self.current.schemas.get(&factory) {
+            if meta.code_hash == fingerprint {
+                return self.canonicalize(Some(&meta.params), params, 0);
+            }
+        }
+        let schema = self
+            .reads
+            .revision(factory, fingerprint)?
+            .map(|meta| meta.params);
         self.canonicalize(schema.as_deref(), params, 0)
     }
 
@@ -3873,7 +3892,19 @@ impl<R: Reads> Resolver<'_, R> {
         if depth > 16 {
             return Ok(out);
         }
-        let names: Vec<String> = out.iter().map(|(name, _)| name.to_owned()).collect();
+        let names: Vec<String> = out
+            .iter()
+            .filter_map(|(name, value)| {
+                matches!(
+                    value,
+                    ParamValue::Cell(_) | ParamValue::CrossSection(_)
+                )
+                .then(|| name.to_owned())
+            })
+            .collect();
+        if names.is_empty() {
+            return Ok(out);
+        }
         for name in names {
             let value = match out.get(&name) {
                 Some(ParamValue::Cell(reference)) => (true, reference.clone()),
@@ -4105,7 +4136,7 @@ impl<R: Reads> Resolver<'_, R> {
             collect_references(value, &mut references);
         }
         for id in &consumed {
-            if build.get(*id).is_none() && self.reads.artifact(*id)?.is_none() {
+            if build.get(*id).is_none() && !self.reads.artifact_exists(*id)? {
                 return Err(SdkError::ForeignReference(format!(
                     "artifact {:016x}",
                     id.0
@@ -4113,7 +4144,7 @@ impl<R: Reads> Resolver<'_, R> {
             }
         }
         if let Output::Cell(cell) | Output::Realized(cell, _) = &output {
-            let mut seen = BTreeSet::new();
+            let mut seen = std::collections::HashSet::new();
             self.placed_artifacts(build, in_memory, cell, &mut consumed, &mut seen)?;
             // Physical output bindings are not recipes. Producers are consumed at construction.
         }
@@ -4194,7 +4225,7 @@ impl<R: Reads> Resolver<'_, R> {
         in_memory: &std::collections::HashMap<String, Cell>,
         cell: &Cell,
         consumed: &mut BTreeSet<CellKey>,
-        seen: &mut BTreeSet<String>,
+        seen: &mut std::collections::HashSet<String>,
     ) -> Result<(), SdkError> {
         for element in &cell.elements {
             let target = match element {
@@ -4202,9 +4233,10 @@ impl<R: Reads> Resolver<'_, R> {
                 Element::Aref(aref) => &aref.sname,
                 _ => continue,
             };
-            if !seen.insert(target.clone()) {
+            if seen.contains(target) {
                 continue;
             }
+            seen.insert(target.clone());
             if let Some((_, key)) = parse_cell_name(target) {
                 // Its cell must be there too, under this name: publish checks
                 // the same, so a renamed placement fails here, not later.
@@ -4215,7 +4247,7 @@ impl<R: Reads> Resolver<'_, R> {
                         .is_some_and(|cell| &cell.name == target)
                 });
                 if staged
-                    || (self.reads.artifact(key)?.is_some() && self.reads.cell(target)?.is_some())
+                    || (self.reads.artifact_exists(key)? && self.reads.cell_exists(target)?)
                 {
                     consumed.insert(key);
                     continue;
@@ -4534,7 +4566,7 @@ impl Transaction<'_> {
             // cleanup may have run since it was staged — or nothing of the
             // build is published. Earlier staged artifacts are already written here.
             for consumed in &staged.artifact.consumed {
-                if self.inner.artifact(*consumed)?.is_none() {
+                if !self.inner.artifact_exists(*consumed)? {
                     return Err(SdkError::ForeignReference(format!(
                         "artifact {:016x}",
                         consumed.0
@@ -4555,7 +4587,7 @@ impl Transaction<'_> {
                     &std::collections::HashMap::new(),
                     cell,
                     &mut placed,
-                    &mut BTreeSet::new(),
+                    &mut std::collections::HashSet::new(),
                 )?;
                 if let Some(other) = placed
                     .iter()
@@ -4567,7 +4599,7 @@ impl Transaction<'_> {
                     )));
                 }
             }
-            if self.inner.artifact(staged.id)?.is_some() {
+            if self.inner.artifact_exists(staged.id)? {
                 // Built again: it becomes the newest candidate.
                 self.inner.add_candidate(
                     staged.artifact.factory,

@@ -2147,28 +2147,35 @@ def bends_and_straights(
 def _plan_runs(
     spines: list[Spine],
     *,
-    straight: str | None = None,
-    bend: str | None = None,
-    bend_right: str | None = None,
+    straight: str | gt.ComponentFactory | None = None,
+    bend: str | gt.ComponentFactory | None = None,
+    bend_right: str | gt.ComponentFactory | None = None,
     radius: float | None = None,
-    transition: str | None = None,
+    transition: str | gt.ComponentFactory | None = None,
     route_profile: gf.CrossSection | None = None,
     fixed_bend: gf.Component | None = None,
     fixed_bend_right: gf.Component | None = None,
 ) -> list[_Placements]:
     """Plan every spine's straights and corners.
 
-    `bend` / `bend_right` are encoded references, built at each spine's radius.
-    `fixed_bend` / `fixed_bend_right` are live built cells that win over the
-    encoding: the router hands a built bend over as the cell itself so the
-    materializer places exactly the cell the planner measured, instead of
-    rebuilding its reference at the route's radius.
+    `straight` / `bend` / `bend_right` / `transition` are encoded references
+    or live factories, built at each spine's radius. `fixed_bend` /
+    `fixed_bend_right` are live built cells that win over the encoding: the
+    router hands a built bend over as the cell itself so the materializer
+    places exactly the cell the planner measured, instead of rebuilding its
+    reference at the route's radius.
     """
     import json
     from functools import partial
 
-    def factory(encoded: str | None) -> gt.ComponentFactory | None:
-        return _resolve_pcell(json.loads(encoded)) if encoded else None
+    def factory(
+        spec: str | gt.ComponentFactory | None,
+    ) -> gt.ComponentFactory | None:
+        if spec is None:
+            return None
+        if isinstance(spec, str):
+            return _resolve_pcell(json.loads(spec)) if spec else None
+        return spec
 
     straight_factory = factory(straight)
     bend_factory = fixed_bend if fixed_bend is not None else factory(bend)

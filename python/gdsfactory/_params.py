@@ -41,22 +41,26 @@ def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
 
 
 def _canonical_arguments(
-    bound: inspect.BoundArguments, param_specs: Sequence[tuple[str, str, bool, object]]
+    bound: inspect.BoundArguments,
+    param_specs: Sequence[tuple[str, str, bool, object]],
+    types: dict[str, str] | None = None,
+    defaults: dict[str, object] | None = None,
 ) -> None:
     """Give the body the values its call key names:
     `10.0` for a float parameter given `10`, `10` for an int one given
     `10.0`, as the store canonicalizes them."""
-    types = {spec[0]: spec[1] for spec in param_specs}
-    defaults = {spec[0]: spec[3] for spec in param_specs}
-    for name, value in list(bound.arguments.items()):
-        if (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and not -(2**63) <= value < 2**63
+    if types is None:
+        types = {spec[0]: spec[1] for spec in param_specs}
+    if defaults is None:
+        defaults = {spec[0]: spec[3] for spec in param_specs}
+    for name, value in bound.arguments.items():
+        if type(value) is int or (
+            isinstance(value, int) and not isinstance(value, bool)
         ):
-            raise OverflowError(
-                f"{name}={value} does not fit a 64-bit integer parameter"
-            )
+            if not -(2**63) <= value < 2**63:
+                raise OverflowError(
+                    f"{name}={value} does not fit a 64-bit integer parameter"
+                )
         kind = types.get(name)
         if kind == "sequence":
             # Check before tuple conversion can strip the DBU tag.
@@ -102,10 +106,13 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
     for parameter, value in bound.arguments.items():
-        _check_argument(value, name, parameter)
+        if value is not None and type(value) not in (int, float, str, bool):
+            _check_argument(value, name, parameter)
 
 
 def _check_argument(value: object, name: str, parameter: str) -> None:
+    if value is None or type(value) in (int, float, str, bool):
+        return
     reference = getattr(value, "reference", None)
     if reference is None:
         # Match _param: literal maps contain values, not reference envelopes.
@@ -332,6 +339,8 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
+    if value is None or type(value) in (int, float, str, bool):
+        return value
     reference = getattr(value, "reference", None)
     if isinstance(value, CrossSection) and (
         reference is None or reference["definition"] == "gdsf.builtin.rect"

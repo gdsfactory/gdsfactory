@@ -655,9 +655,14 @@ def route_bundle(
 
         resolved, run = _default_cells(cross_section, radius, bend, straight)
         _require_bend_radius(cross_section, radius, resolved)
-        planning_radius = max(
-            _corner_reserve(port, resolved, radius) for port, _ in pairs
-        )
+        # The reserve depends only on the bend and the port's domain, so
+        # measure one sample per domain rather than once per port.
+        reserves: dict[object, float] = {}
+        for port, _ in pairs:
+            domain = getattr(port, "domain", None)
+            if domain not in reserves:
+                reserves[domain] = _corner_reserve(port, resolved, radius)
+        planning_radius = max(reserves.values())
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
     routers = route_smart(

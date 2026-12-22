@@ -271,7 +271,11 @@ so new code can be written in the module's own terms:
     moves a directory's stamp, refreshing the vouch's mtime in place): those
     its candidates were probed in vain (or their nearest existing ancestors,
     found top-down from cached directory listings), and those of the modules
-    found. A module appearing or disappearing in one moves its time.
+    found. A module appearing or disappearing in one moves its time;
+  - resolved symbol lookups shared by files importing the same names, keyed
+    by root, import bases, package scope, module and symbol. Each remembers
+    the directories it probed and the module facts it read, so a moved
+    directory or an edited re-exporting module invalidates it.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a
@@ -296,7 +300,9 @@ so new code can be written in the module's own terms:
   - that an edit moves every importer and nothing else;
   - that a module that does not parse names nothing;
   - that `disk_closure` gives the in-memory fingerprint, closure and digests,
-    skips hidden and missing files, and ignores a byte-order mark.
+    skips hidden and missing files, and ignores a byte-order mark;
+  - that cached symbol resolutions follow edits to the re-exporting module and
+    notice a new package shadowing a re-exported symbol.
 - The `analysis` unit tests check that one parse gives definitions and
   imports, and that a syntax error keeps what parses but names no imports.
 - The `bindings` unit tests check aliases, relative imports, assignments,

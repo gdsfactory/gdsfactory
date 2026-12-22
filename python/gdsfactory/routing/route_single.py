@@ -24,7 +24,7 @@ from gdsfactory._resolve import (
     _spec_name,
     _spec_settings,
 )
-from gdsfactory._routes import _declared_radius, _default_radius
+from gdsfactory._routes import _declared_radius, _default_radius, _signature_parameters
 
 from ._smart import route_smart
 from ._trans import _dbu, _trans_of, _um
@@ -177,7 +177,6 @@ def _default_cells(
     continuous without mirroring.
     """
     import functools
-    import inspect
 
     import gdsfactory as gf
     from gdsfactory._routes import _accepts_angle
@@ -203,10 +202,7 @@ def _default_cells(
         factory = _factory(spec, fallback)
         if not callable(factory):
             return factory
-        try:
-            parameters = inspect.signature(factory).parameters
-        except (TypeError, ValueError):
-            parameters = {}
+        parameters = _signature_parameters(factory) or ()
         bound = factory.keywords if isinstance(factory, functools.partial) else {}
         kwargs = {}
         if (
@@ -486,23 +482,31 @@ def _plan_builtin(
     radius: float,
     cross_section: gt.CrossSectionSpec | None,
 ) -> list[_Placements]:
-    """Use the same encoded cell references as the serializable materializer.
+    """Plan the route through the materializer's bend-and-straight pass.
 
     A **built** bend travels as the cell itself (`fixed_bend`), so the
     materializer places exactly the cell the planner measured instead of
-    rebuilding its reference at the route's `radius`. A factory keeps its
-    reference and is built at the route's `radius`.
+    rebuilding its reference at the route's `radius`. A factory travels
+    live, without the reference round-trip a serializable config needs.
     """
     import json
 
     from gdsfactory._materializers import _plan_runs
 
     left, right = _bend_pair(bend)
+
+    def spec(factory: object) -> object:
+        if factory is None or callable(factory):
+            return factory
+        return json.dumps(_param(factory))
+
     return _plan_runs(
         spines,
-        straight=json.dumps(_param(straight)),
-        bend=json.dumps(_param(left)),
-        bend_right=None if right is None else json.dumps(_param(right)),
+        straight=spec(straight),
+        bend=None if isinstance(left, gf.Component) else spec(left),
+        bend_right=None
+        if right is None or isinstance(right, gf.Component)
+        else spec(right),
         route_profile=gf.get_cross_section(cross_section)
         if cross_section is not None
         else None,

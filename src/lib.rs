@@ -6001,6 +6001,26 @@ fn declared(
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The settings-bearing display name of a realization from its declared schema,
+/// avoiding a store read when this process declared the factory.
+fn declared_display_name(factory: DefinitionId, params: &Params) -> Option<String> {
+    if factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL) {
+        if let Some(ParamValue::Str(name)) = params.get("name") {
+            return Some(name.clone());
+        }
+    }
+    let declared = declared();
+    let meta = declared.get(&factory)?;
+    let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
+    Some(gdsf_sdk::gdsf_types::export::parameterized_name(
+        &meta.name,
+        params,
+        &order,
+        None,
+        None,
+    ))
+}
+
 /// Every revision this process declared, by factory and fingerprint: a
 /// wrapper stages under the revision it was declared with, even after a newer
 /// declaration of the same factory.
@@ -6097,6 +6117,10 @@ struct Session {
     units: Units,
     /// The store's directory, as opened.
     path: String,
+    /// Computed hulls of immutable stored cells, shared by lookup hits.
+    hull_cache: std::sync::Arc<
+        std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<Vec<[i32; 2]>>>>,
+    >,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6131,6 +6155,7 @@ impl Session {
             display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
             units,
             path: path.to_owned(),
+            hull_cache: Default::default(),
         }
     }
 
@@ -6406,6 +6431,43 @@ impl Session {
         if let Some(frame) = self.building().bindings.last_mut() {
             frame.push(binding);
         }
+    }
+
+    /// The gdsfactory name for a realization whose artifact is already in hand.
+    fn display_name_for(
+        &self,
+        key: u64,
+        factory: DefinitionId,
+        params: &Params,
+    ) -> PyResult<Option<String>> {
+        if let Some(name) = self
+            .display_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&key)
+        {
+            return Ok(Some(name.clone()));
+        }
+        let name = match declared_display_name(factory, params) {
+            Some(name) => Some(name),
+            None => {
+                let session = self.project.session().map_err(to_py)?;
+                let name = session
+                    .display_name(CellKey(key))
+                    .map_err(to_py)?;
+                match name {
+                    Some(name) => Some(name),
+                    None => self.staged_display_name(key)?,
+                }
+            }
+        };
+        if let Some(name) = &name {
+            self.display_names
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(key, name.clone());
+        }
+        Ok(name)
     }
 
     fn lookup_hit(
@@ -7034,24 +7096,30 @@ impl Session {
             return Ok(None);
         };
         let id = hit.id;
-        let circuit = hit.artifact.circuit.clone();
         let Some(cell) = hit.cell else {
             return Ok(None);
         };
+        let mut artifact = hit.artifact;
+        let circuit = artifact.circuit.take();
+        let factory = artifact.factory;
+        let settings = artifact.params;
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
         component.inner.set_units(self.units);
         let tech = Python::attach(|py| current::component_technology(py, None))?;
         component.technology = Some(std::sync::Arc::new(tech));
         component.inner.set_key(id.0);
-        component.settings = hit.artifact.params;
         component
             .inner
-            .set_reference(Some(Reference::new(name, component.settings.clone())));
+            .set_hull_cache(self.hull_cache.clone());
+        component
+            .inner
+            .set_reference(Some(Reference::new(name, settings.clone())));
+        component.settings = settings;
         component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
-        if let Ok(Some(display)) = self.display_name(id.0) {
+        if let Ok(Some(display)) = self.display_name_for(id.0, factory, &component.settings) {
             component.inner.set_display_name(Some(display));
         }
         if let Some(circuit) = circuit {
@@ -7168,18 +7236,25 @@ impl Session {
         // placements). An off-grid component keeps its exact boundary points;
         // any other drops them (issue #29).
         let off_grid = component.inner.is_off_grid();
-        let mut component = if component.inner.has_settled_off_grid_placements() {
+        let mut owned = if component.inner.has_settled_off_grid_placements() {
             let session = self.session_for(name, code_hash, context)?;
             let building = self.building();
-            session
-                .flatten_to_grid(&building.build, &component.inner, true)
-                .map_err(to_py)?
+            Some(
+                session
+                    .flatten_to_grid(&building.build, &component.inner, true)
+                    .map_err(to_py)?,
+            )
+        } else if !off_grid && component.inner.has_exact_boundaries() {
+            Some(component.inner.clone())
         } else {
-            component.inner.clone()
+            None
         };
-        if !off_grid {
-            component.drop_exact_unless_off_grid();
+        if let Some(component) = &mut owned {
+            if !off_grid {
+                component.drop_exact_unless_off_grid();
+            }
         }
+        let component = owned.as_ref().unwrap_or(&component.inner);
         // The bare children this component placed are published with the
         // build, in its one write.
         for (child_name, cell) in component.in_memory() {
@@ -7370,6 +7445,7 @@ impl Session {
         let mut component = Component::from_cell(cell);
         component.technology = technology;
         component.inner.set_units(self.units);
+        component.inner.set_hull_cache(self.hull_cache.clone());
         component.store_path = Some(self.path.clone());
         if let Some(circuit) = self.load_circuit_for(name) {
             component.inner.adopt_recorded(circuit);
@@ -7437,26 +7513,10 @@ impl Session {
             return Ok(None);
         };
         let artifact = &staged.artifact;
-        if artifact.factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL)
-        {
-            if let Some(ParamValue::Str(name)) = artifact.params.get("name") {
-                return Ok(Some(name.clone()));
-            }
-        }
         // The **declared** schema, not a store read: a session opened here would
         // be a second reader while the build's own transaction is open (LMDB
         // refuses the slot), and the process already holds the declaration.
-        let Some(meta) = declared().get(&artifact.factory).cloned() else {
-            return Ok(None);
-        };
-        let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
-        Ok(Some(gdsf_sdk::gdsf_types::export::parameterized_name(
-            &meta.name,
-            &artifact.params,
-            &order,
-            None,
-            None,
-        )))
+        Ok(declared_display_name(artifact.factory, &artifact.params))
     }
 
     /// Reads a project circuit file into a `Circuit`, for its flat exports.

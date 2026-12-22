@@ -654,12 +654,38 @@ fn full(root: &Path, relative: &str) -> PathBuf {
 pub struct ScanCache {
     files: HashMap<OsString, CachedFile>,
     dirs: HashMap<OsString, CachedDir>,
+    /// Symbol resolutions shared by files that import the same names. Each
+    /// entry remembers the directories probed and the module facts read, so a
+    /// moved directory or an edited module invalidates it.
+    symbols: HashMap<SymbolKey, CachedSymbol>,
     /// The walk iteration the directory and file stamps were read in
     /// ([`disk_closure_cached`]). A directory or file is stamped once per
     /// iteration, not once per candidate probed in it; the next iteration
     /// stamps it again, so a directory that moved is seen and the walk
     /// converges.
     generation: u64,
+}
+
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct SymbolKey {
+    root: PathBuf,
+    bases: Vec<String>,
+    package: Option<(String, String)>,
+    module: String,
+    name: String,
+}
+
+#[derive(Debug)]
+struct CachedSymbol {
+    result: Option<String>,
+    dirs: Vec<Vouch>,
+    facts: Vec<(String, Option<Arc<SymbolFacts>>)>,
+}
+
+#[derive(Debug, Default)]
+struct SymbolTrace {
+    dirs: BTreeSet<OsString>,
+    facts: Vec<(String, Option<Arc<SymbolFacts>>)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -968,14 +994,7 @@ impl ScanCache {
                     symbol_splits(name)
                         .into_iter()
                         .find_map(|(parent, symbol)| {
-                            self.resolve_symbol(
-                                root,
-                                parent,
-                                symbol,
-                                &bases,
-                                scope,
-                                &mut BTreeSet::new(),
-                            )
+                            self.resolve_symbol_cached(root, parent, symbol, &bases, scope)
                         });
                 if let Some(found_path) = resolved_symbol {
                     if let Some(parent_dir) = full(root, &found_path).parent() {
@@ -1216,6 +1235,103 @@ impl ScanCache {
         file.facts.clone()
     }
 
+    /// One module's [`SymbolFacts`], also recording the files it consulted
+    /// in `trace` so a cached symbol resolution can be validated.
+    fn symbol_facts_traced(
+        &mut self,
+        root: &Path,
+        relative: &str,
+        trace: &mut SymbolTrace,
+    ) -> Option<Arc<SymbolFacts>> {
+        let facts = self.symbol_facts(root, relative);
+        trace.facts.push((relative.to_owned(), facts.clone()));
+        facts
+    }
+
+    /// A symbol resolution from the cache while the directories it probed and
+    /// the module facts it read are current, else computed and cached.
+    fn resolve_symbol_cached(
+        &mut self,
+        root: &Path,
+        module: &str,
+        name: &str,
+        bases: &[String],
+        scope: PackageScope<'_>,
+    ) -> Option<String> {
+        let package = match scope {
+            PackageScope::Project => None,
+            PackageScope::Package { top, prefix } => Some((top.to_owned(), prefix.to_owned())),
+            PackageScope::SingleFile => return None,
+        };
+        let key = SymbolKey {
+            root: root.to_owned(),
+            bases: bases.to_vec(),
+            package,
+            module: module.to_owned(),
+            name: name.to_owned(),
+        };
+        if let Some(entry) = self.symbols.remove(&key) {
+            if self.cached_symbol_current(root, &entry) {
+                let result = entry.result.clone();
+                self.symbols.insert(key, entry);
+                return result;
+            }
+        }
+        let mut trace = SymbolTrace::default();
+        let result = self.resolve_symbol(
+            root,
+            module,
+            name,
+            bases,
+            scope,
+            &mut BTreeSet::new(),
+            &mut trace,
+        );
+        let mut dirs = Vec::with_capacity(trace.dirs.len());
+        for dir_os in trace.dirs {
+            let directory = PathBuf::from(dir_os);
+            let cached = self.dir(&directory);
+            let Some(mtime_ns) = cached.mtime_ns else {
+                continue;
+            };
+            dirs.push(Vouch {
+                dir: directory,
+                mtime_ns,
+                relevant: Arc::clone(&cached.relevant),
+            });
+        }
+        self.symbols.insert(
+            key,
+            CachedSymbol {
+                result: result.clone(),
+                dirs,
+                facts: trace.facts,
+            },
+        );
+        result
+    }
+
+    /// Whether a cached symbol resolution still describes the disk: every
+    /// directory it probed holds the same relevant names, and every module
+    /// fact it read is the same cached parse.
+    fn cached_symbol_current(&mut self, root: &Path, entry: &CachedSymbol) -> bool {
+        for vouch in &entry.dirs {
+            let (current, _) = self.check_vouch_in_gen(vouch);
+            if !current {
+                return false;
+            }
+        }
+        for (relative, cached) in &entry.facts {
+            let now = self.symbol_facts(root, relative);
+            match (cached, now) {
+                (Some(cached), Some(now)) if Arc::ptr_eq(cached, &now) => {}
+                (None, None) => {}
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// The file a dotted module name resolves to, under any of `bases`.
     fn module_path(
         &mut self,
@@ -1223,6 +1339,7 @@ impl ScanCache {
         dotted: &str,
         bases: &[String],
         scope: PackageScope<'_>,
+        trace: &mut SymbolTrace,
     ) -> Option<String> {
         if let PackageScope::Package { top, .. } = scope {
             let first = dotted.split('.').next().unwrap_or(dotted);
@@ -1232,11 +1349,15 @@ impl ScanCache {
         }
         for base in bases {
             for candidate in candidates(base, dotted) {
-                if matches!(
-                    self.probe_candidate(root, &candidate, scope),
-                    Some(Probe::Found(_))
-                ) {
-                    return Some(candidate);
+                match self.probe_candidate(root, &candidate, scope) {
+                    Some(Probe::Found(dir)) => {
+                        trace.dirs.insert(dir.into_os_string());
+                        return Some(candidate);
+                    }
+                    Some(Probe::Absent(dir)) => {
+                        trace.dirs.insert(dir.into_os_string());
+                    }
+                    None => {}
                 }
             }
         }
@@ -1252,6 +1373,7 @@ impl ScanCache {
         bases: &[String],
         scope: PackageScope<'_>,
         seen: &mut BTreeSet<(String, String)>,
+        trace: &mut SymbolTrace,
     ) -> Option<String> {
         if let PackageScope::Package { top, .. } = scope {
             let first = module.split('.').next().unwrap_or(module);
@@ -1262,11 +1384,12 @@ impl ScanCache {
         if !seen.insert((module.to_owned(), name.to_owned())) {
             return None;
         }
-        if let Some(path) = self.module_path(root, &format!("{module}.{name}"), bases, scope) {
+        if let Some(path) = self.module_path(root, &format!("{module}.{name}"), bases, scope, trace)
+        {
             return Some(path);
         }
-        let module_path = self.module_path(root, module, bases, scope)?;
-        let facts = self.symbol_facts(root, &module_path)?;
+        let module_path = self.module_path(root, module, bases, scope, trace)?;
+        let facts = self.symbol_facts_traced(root, &module_path, trace)?;
         if facts.defined.contains(name) {
             return Some(module_path);
         }
@@ -1282,14 +1405,16 @@ impl ScanCache {
         if let Some(sources) = facts.re_exports.get(name) {
             for source_module in sources {
                 if let Some(path) =
-                    self.resolve_symbol(root, source_module, name, bases, scope, seen)
+                    self.resolve_symbol(root, source_module, name, bases, scope, seen, trace)
                 {
                     return Some(path);
                 }
             }
         }
         for source_module in &facts.star_exports {
-            if let Some(path) = self.resolve_symbol(root, source_module, name, bases, scope, seen) {
+            if let Some(path) =
+                self.resolve_symbol(root, source_module, name, bases, scope, seen, trace)
+            {
                 return Some(path);
             }
         }
@@ -1928,5 +2053,83 @@ mod tests {
         let after = disk_closure_cached(&mut cache, &root, "a.py", true).unwrap();
         assert_eq!(before.fingerprint, after.fingerprint);
         assert_eq!(after.files.len(), 1);
+    }
+
+    #[test]
+    fn closures_reusing_a_symbol_resolution_follow_its_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::create_dir(root.join("pkg")).unwrap();
+        std::fs::write(root.join("pkg/__init__.py"), "from .impl import width\n").unwrap();
+        std::fs::write(root.join("pkg/impl.py"), "width = 1\n").unwrap();
+        for name in ["a.py", "b.py", "c.py"] {
+            std::fs::write(root.join(name), "from pkg import width\nX = width\n").unwrap();
+        }
+        let mut cache = ScanCache::default();
+        let first = disk_closure_cached(&mut cache, &root, "a.py", true).unwrap();
+        assert!(first.files.iter().any(|file| file.path == "pkg/impl.py"));
+        let second = disk_closure_cached(&mut cache, &root, "b.py", true).unwrap();
+        assert!(second.files.iter().any(|file| file.path == "pkg/impl.py"));
+
+        // Same directory entries, new content: the next closure resolving the
+        // same symbol must see the re-exporting module's new definition.
+        std::fs::write(root.join("pkg/__init__.py"), "width = 5\n").unwrap();
+        let third = disk_closure_cached(&mut cache, &root, "c.py", true).unwrap();
+        assert!(third
+            .files
+            .iter()
+            .any(|file| file.path == "pkg/__init__.py"));
+        assert!(!third.files.iter().any(|file| file.path == "pkg/impl.py"));
+    }
+
+    #[test]
+    fn a_cached_symbol_resolution_follows_file_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::create_dir(root.join("pkg")).unwrap();
+        std::fs::write(root.join("pkg/__init__.py"), "from .impl import width\n").unwrap();
+        std::fs::write(root.join("pkg/impl.py"), "width = 1\n").unwrap();
+        let mut cache = ScanCache::default();
+        let bases = vec![String::new()];
+        let resolve = |cache: &mut ScanCache| {
+            cache.resolve_symbol_cached(&root, "pkg", "width", &bases, PackageScope::Project)
+        };
+        assert_eq!(resolve(&mut cache).as_deref(), Some("pkg/impl.py"));
+        assert_eq!(resolve(&mut cache).as_deref(), Some("pkg/impl.py"));
+
+        // Same directory entries, new content: the cached module facts must
+        // invalidate the resolution.
+        std::fs::write(root.join("pkg/__init__.py"), "width = 5\n").unwrap();
+        cache.generation += 1;
+        assert_eq!(resolve(&mut cache).as_deref(), Some("pkg/__init__.py"));
+    }
+
+    #[test]
+    fn a_cached_symbol_resolution_notices_a_new_module() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::create_dir(root.join("pkg")).unwrap();
+        std::fs::write(root.join("pkg/__init__.py"), "from .impl import width\n").unwrap();
+        std::fs::write(root.join("pkg/impl.py"), "width = 1\n").unwrap();
+        let mut cache = ScanCache::default();
+        let bases = vec![String::new()];
+        let resolve = |cache: &mut ScanCache| {
+            cache.resolve_symbol_cached(&root, "pkg", "width", &bases, PackageScope::Project)
+        };
+        assert_eq!(resolve(&mut cache).as_deref(), Some("pkg/impl.py"));
+
+        // A package `pkg/width/` appearing in a directory the cached
+        // resolution probed shadows the re-exported symbol.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::fs::create_dir(root.join("pkg/width")).unwrap();
+        std::fs::write(root.join("pkg/width/__init__.py"), "width = 2\n").unwrap();
+        cache.generation += 1;
+        assert_eq!(
+            resolve(&mut cache).as_deref(),
+            Some("pkg/width/__init__.py")
+        );
     }
 }
