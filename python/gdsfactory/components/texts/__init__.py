@@ -1,15 +1,39 @@
 """Texts component factories."""
 
-from .text import text, text_lines
-from .text_freetype import text_freetype
-from .text_rectangular import text_rectangular, text_rectangular_multi_layer
-from .text_rectangular_font import pixel_array
+from __future__ import annotations
 
-__all__ = [
-    "pixel_array",
-    "text",
-    "text_freetype",
-    "text_lines",
-    "text_rectangular",
-    "text_rectangular_multi_layer",
-]
+from typing import TYPE_CHECKING
+
+from gdsfactory._lazy import _lazy_getattr, _lazy_package
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_MODULES = ()
+
+# fmt: off
+_EXPORTS = {
+    "pixel_array": "text_rectangular_font",
+    "text": "text",
+    "text_freetype": "text_freetype",
+    "text_lines": "text",
+    "text_rectangular": "text_rectangular",
+    "text_rectangular_multi_layer": "text_rectangular",
+}
+# fmt: on
+
+if not TYPE_CHECKING:
+
+    @_lazy_package
+    def __getattr__(name: str) -> object:
+        return _lazy_getattr(__name__, globals(), _EXPORTS, _MODULES, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES))
+
+
+__all__ = [*_EXPORTS]

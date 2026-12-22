@@ -1,21 +1,41 @@
 """Mems component factories."""
 
-from .anchored_flexure import anchored_flexure
-from .bent_beam import bent_beam
-from .bolometer import bolometer
-from .cantilever import cantilever
-from .comb_drive import comb_drive
-from .doubly_clamped_beam import doubly_clamped_beam
-from .folded_spring import folded_spring
-from .gear import gear
+from __future__ import annotations
 
-__all__ = [
-    "anchored_flexure",
-    "bent_beam",
-    "bolometer",
-    "cantilever",
-    "comb_drive",
-    "doubly_clamped_beam",
-    "folded_spring",
-    "gear",
-]
+from typing import TYPE_CHECKING
+
+from gdsfactory._lazy import _lazy_getattr, _lazy_package
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_MODULES = ()
+
+# fmt: off
+_EXPORTS = {
+    "anchored_flexure": "anchored_flexure",
+    "bent_beam": "bent_beam",
+    "bolometer": "bolometer",
+    "cantilever": "cantilever",
+    "comb_drive": "comb_drive",
+    "doubly_clamped_beam": "doubly_clamped_beam",
+    "folded_spring": "folded_spring",
+    "gear": "gear",
+}
+# fmt: on
+
+if not TYPE_CHECKING:
+
+    @_lazy_package
+    def __getattr__(name: str) -> object:
+        return _lazy_getattr(__name__, globals(), _EXPORTS, _MODULES, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES))
+
+
+__all__ = [*_EXPORTS]

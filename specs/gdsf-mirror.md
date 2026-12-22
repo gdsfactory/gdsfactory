@@ -41,8 +41,9 @@ other module requires its own public definitions the usual way.
   `removed(module, name, …)` call (`missing_names`). The checker expands starred names in `__all__`
   from preceding literal lists, tuples, sets and dictionary keys. This is a
   re-export declaration even when the module resolves the name lazily (a PEP
-  562 `__getattr__`), which is how `gf.components` keeps its surface while
-  importing only the category a name needs;
+  562 `__getattr__`), which is how `gf.components`, `gf.component_functions`
+  and their category packages keep their surfaces while importing only the
+  module a name needs;
 - a refused name not bound in its one canonical home — `gdsfactory/kf.py`,
   `gdsfactory/kdb.py` or `gdsfactory/kcl.py` (`missing_refused`);
 - a parameter of a `@mirrors`-decorated callable with no declared disposition

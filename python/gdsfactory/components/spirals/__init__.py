@@ -1,38 +1,49 @@
 """Spirals component factories."""
 
-from .delay_snake import delay_snake
-from .delay_snake2 import delay_snake2
-from .delay_snake_sbend import delay_snake_sbend
-from .spiral import spiral
-from .spiral_archimedes import spiral_archimedes
-from .spiral_double import _spiral_archimedean, spiral_double
-from .spiral_fermat import spiral_fermat
-from .spiral_heater import (
-    _electrical_straight,
-    spiral_racetrack,
-    spiral_racetrack_fixed_length,
-    spiral_racetrack_heater_doped,
-    spiral_racetrack_heater_metal,
-)
-from .spiral_inductor import spiral_inductor
-from .spiral_logarithmic import spiral_logarithmic
-from .spiral_rectangular import spiral_rectangular
+from __future__ import annotations
 
-__all__ = [
-    "_electrical_straight",
-    "_spiral_archimedean",
-    "delay_snake",
-    "delay_snake2",
-    "delay_snake_sbend",
-    "spiral",
-    "spiral_archimedes",
-    "spiral_double",
-    "spiral_fermat",
-    "spiral_inductor",
-    "spiral_logarithmic",
-    "spiral_racetrack",
-    "spiral_racetrack_fixed_length",
-    "spiral_racetrack_heater_doped",
-    "spiral_racetrack_heater_metal",
-    "spiral_rectangular",
-]
+from typing import TYPE_CHECKING
+
+from gdsfactory._lazy import _lazy_getattr, _lazy_package
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_MODULES = ()
+
+# fmt: off
+_EXPORTS = {
+    "_electrical_straight": "spiral_heater",
+    "_spiral_archimedean": "spiral_double",
+    "delay_snake": "delay_snake",
+    "delay_snake2": "delay_snake2",
+    "delay_snake_sbend": "delay_snake_sbend",
+    "spiral": "spiral",
+    "spiral_archimedes": "spiral_archimedes",
+    "spiral_double": "spiral_double",
+    "spiral_fermat": "spiral_fermat",
+    "spiral_inductor": "spiral_inductor",
+    "spiral_logarithmic": "spiral_logarithmic",
+    "spiral_racetrack": "spiral_heater",
+    "spiral_racetrack_fixed_length": "spiral_heater",
+    "spiral_racetrack_heater_doped": "spiral_heater",
+    "spiral_racetrack_heater_metal": "spiral_heater",
+    "spiral_rectangular": "spiral_rectangular",
+}
+# fmt: on
+
+if not TYPE_CHECKING:
+
+    @_lazy_package
+    def __getattr__(name: str) -> object:
+        return _lazy_getattr(__name__, globals(), _EXPORTS, _MODULES, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES))
+
+
+__all__ = [*_EXPORTS]

@@ -1,74 +1,69 @@
 """Shapes component factories."""
 
-from .bbox import bbox, bbox_to_points
-from .C import C
-from .circle import circle
-from .circle_wave import circle_wave
-from .compass import compass
-from .cross import cross
-from .dash import dash
-from .ellipse import ellipse
-from .fiducial_squares import fiducial_squares
-from .fractal import fractal
-from .L import L
-from .nxn import nxn
-from .pie_arc import pie_arc
-from .rect_su_shape import rect_su_shape
-from .rect_taper import rect_taper
-from .rectangle import (
-    grating_coupler_dual_pol_unit_cell,
-    marker_te,
-    marker_tm,
-    rectangle,
-    rectangles,
-)
-from .regular_polygon import hexagon, octagon, regular_polygon
-from .rounded_rectangle import rounded_rectangle
-from .star import star
-from .torus import torus
-from .torus_wave import torus_wave
-from .triangles import (
-    triangle,
-    triangle2,
-    triangle2_thin,
-    triangle4,
-    triangle4_thin,
-    triangle_thin,
-)
+from __future__ import annotations
 
-__all__ = [
-    "C",
-    "L",
-    "bbox",
-    "bbox_to_points",
-    "circle",
-    "circle_wave",
-    "compass",
-    "cross",
-    "dash",
-    "ellipse",
-    "fiducial_squares",
-    "fractal",
-    "grating_coupler_dual_pol_unit_cell",
-    "hexagon",
-    "marker_te",
-    "marker_tm",
-    "nxn",
-    "octagon",
-    "pie_arc",
-    "rect_su_shape",
-    "rect_taper",
-    "rectangle",
-    "rectangles",
-    "regular_polygon",
-    "rounded_rectangle",
-    "star",
-    "torus",
-    "torus_wave",
-    "triangle",
-    "triangle2",
-    "triangle2_thin",
-    "triangle4",
-    "triangle4_thin",
-    "triangle_thin",
-]
+from typing import TYPE_CHECKING
+
+from gdsfactory._lazy import _lazy_getattr, _lazy_package
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    from .bbox import bbox_to_points as bbox_to_points
+
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_MODULES = ()
+
+# fmt: off
+_EXPORTS = {
+    "C": "C",
+    "L": "L",
+    "bbox": "bbox",
+    "bbox_to_points": "bbox",
+    "circle": "circle",
+    "circle_wave": "circle_wave",
+    "compass": "compass",
+    "cross": "cross",
+    "dash": "dash",
+    "ellipse": "ellipse",
+    "fiducial_squares": "fiducial_squares",
+    "fractal": "fractal",
+    "grating_coupler_dual_pol_unit_cell": "rectangle",
+    "hexagon": "regular_polygon",
+    "marker_te": "rectangle",
+    "marker_tm": "rectangle",
+    "nxn": "nxn",
+    "octagon": "regular_polygon",
+    "pie_arc": "pie_arc",
+    "rect_su_shape": "rect_su_shape",
+    "rect_taper": "rect_taper",
+    "rectangle": "rectangle",
+    "rectangles": "rectangle",
+    "regular_polygon": "regular_polygon",
+    "rounded_rectangle": "rounded_rectangle",
+    "star": "star",
+    "torus": "torus",
+    "torus_wave": "torus_wave",
+    "triangle": "triangles",
+    "triangle2": "triangles",
+    "triangle2_thin": "triangles",
+    "triangle4": "triangles",
+    "triangle4_thin": "triangles",
+    "triangle_thin": "triangles",
+}
+# fmt: on
+
+if not TYPE_CHECKING:
+
+    @_lazy_package
+    def __getattr__(name: str) -> object:
+        return _lazy_getattr(__name__, globals(), _EXPORTS, _MODULES, name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES))
+
+
+__all__ = [*_EXPORTS]

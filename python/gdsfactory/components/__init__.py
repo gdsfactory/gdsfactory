@@ -5,11 +5,11 @@ package re-exports every category, explicitly (no star imports).
 `gdsfactory.c` is this package.
 
 The re-exports are **lazy** (PEP 562): importing this package
-binds no category, so `import gdsfactory.components` and `gf.c` no longer execute
-every mirrored module. Accessing a name imports only the category that declares
-it, so `gf.c.<name>` — and a project that composes it, a PDK's cells — pays
-for one category, not the whole library. `__all__` and `dir()` still name every
-export, so the library's enumeration (`get_cells([gdsfactory.components])`, a project
+binds no category, and each category package resolves its own names lazily too.
+Accessing a name imports only the leaf module that declares it, so
+`gf.c.<name>` — and a project that composes it, a PDK's cells — pays for one
+module, not the whole library. `__all__` and `dir()` still name every export,
+so the library's enumeration (`get_cells([gdsfactory.components])`, a project
 scan, the mirror surface check) sees them all; wanting the full list still
 imports the full list.
 
@@ -87,8 +87,7 @@ _CATEGORIES = (
 )
 
 #: Every public name, and the category that re-exports it. A name exported
-#: by more than one category keeps the last, as the eager imports it replaces
-#: did.
+#: by more than one category keeps the last in `_CATEGORIES` order.
 # fmt: off
 _EXPORTS = {
     "C": "shapes",
@@ -469,7 +468,7 @@ _EXPORTS = {
 if not TYPE_CHECKING:
 
     def __getattr__(name: str) -> ModuleType | Callable[..., object]:
-        """Import the category that declares `name`, as an eager import would have."""
+        """Load `name` from the category that declares it."""
         import importlib
 
         if name in _CATEGORIES:
