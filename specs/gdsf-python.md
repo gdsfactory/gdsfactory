@@ -139,7 +139,9 @@ rejects another shape. `add_polygon` **closes** the ring itself, so a caller
 hands it an open contour: passing one whose last point already repeats the
 first leaves a duplicated vertex — a zero-length edge that perturbs a boolean
 XOR against gdsfactory's geometry (the text renderer's glyphs, whose `GLYPH`
-contours are stored closed, did). Point geometry produced by Rust is an `(N, 2)` NumPy
+contours are stored closed, did). The outline is validated before it is
+stored: fewer than three distinct points raises `ValueError` naming the layer.
+Point geometry produced by Rust is an `(N, 2)` NumPy
 `float64` array (`simplify`), as are public routing spines; bundle routers
 return a list of such arrays.
 
@@ -2217,7 +2219,9 @@ placing any. A
 `get_cross_section(cross_section, width=route_width)`), and a route adds
 no ports; `route_quad` is a
 quadrilateral polygon (gdsfactory's `manhattan_target_step` changes nothing
-there, so it is removed and warned about); `route_south` auto-tapers its ports
+there, so it is removed and warned about) and skips a quad whose corners
+collapse to a line, while still recording the connection; `route_south`
+auto-tapers its ports
 to `cross_section` by default, as gdsfactory's, and the tapered ends keep the
 original ports' names; when `select_ports` is omitted it picks `optical` and
 `unspecified` ports (consistent with `auto_rename_ports`), so components with
