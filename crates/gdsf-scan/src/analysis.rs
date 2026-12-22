@@ -315,9 +315,8 @@ pub struct ModuleFacts {
 /// One module's [`ModuleFacts`] from its parsed top level.
 #[must_use]
 pub fn facts(body: &[Stmt], relative: &str) -> ModuleFacts {
-    let reads = read_names(body);
     let aliases = module_aliases(body, relative);
-    let symbol_reads = attribute_reads(body, &aliases);
+    let (reads, symbol_reads) = code_reads(body, &aliases);
     let mut facts = ModuleFacts {
         symbol_reads: symbol_reads.clone(),
         defined: defined_names(body),
@@ -326,9 +325,11 @@ pub fn facts(body: &[Stmt], relative: &str) -> ModuleFacts {
     collect_imports(body, relative, &reads, &symbol_reads, &mut facts, true);
     // A module handle's attribute reads are the symbols it uses of that
     // module, resolved like a `from module import name`.
-    for (module, name) in &symbol_reads {
-        facts.imports.push(format!("{module}.{name}"));
-    }
+    let attribute_imports: Vec<String> = symbol_reads
+        .iter()
+        .map(|(module, name)| format!("{module}.{name}"))
+        .collect();
+    facts.imports.extend(attribute_imports);
     facts
 }
 
@@ -367,6 +368,9 @@ fn defined_names(body: &[Stmt]) -> BTreeSet<String> {
 fn module_aliases(body: &[Stmt], relative: &str) -> BTreeMap<String, String> {
     struct Aliases<'a>(BTreeMap<String, String>, &'a str);
     impl<'a> Visitor<'a> for Aliases<'_> {
+        // Imports are statements; their expressions hold no bindings.
+        fn visit_expr(&mut self, _expr: &'a Expr) {}
+
         fn visit_stmt(&mut self, stmt: &'a Stmt) {
             if let Stmt::Import(import) = stmt {
                 for alias in &import.names {
@@ -407,51 +411,65 @@ fn module_aliases(body: &[Stmt], relative: &str) -> BTreeMap<String, String> {
     aliases.0
 }
 
-/// `<module>.<name>` reads on an imported module handle, as `(module, name)`: the
-/// narrowest symbol a handle is used for.
-fn attribute_reads(body: &[Stmt], aliases: &BTreeMap<String, String>) -> Vec<(String, String)> {
-    struct Reads<'a> {
+/// The names the code in `body` reads (a name loaded anywhere, nested code
+/// included), and the `<module>.<name>` reads on imported module handles, as
+/// `(module, name)`. One walk of the syntax tree collects both.
+fn code_reads<'a>(
+    body: &'a [Stmt],
+    aliases: &BTreeMap<String, String>,
+) -> (HashSet<&'a str>, Vec<(String, String)>) {
+    struct Reads<'a, 'b> {
         aliases: &'a BTreeMap<String, String>,
+        names: HashSet<&'b str>,
         out: Vec<(String, String)>,
     }
-    impl<'a, 'b> Visitor<'b> for Reads<'a> {
+    impl<'a, 'b> Visitor<'b> for Reads<'a, 'b> {
         fn visit_expr(&mut self, expr: &'b Expr) {
-            if let Expr::Attribute(_) = expr {
-                // The whole chain from the handle: `gdsfactory.cross_section.X`
-                // names symbol `X` on module `gdsfactory.cross_section`, not
-                // `cross_section` on `gdsfactory`. The resolver peels the longest
-                // module prefix off the recorded name.
-                let mut attributes: Vec<&str> = Vec::new();
-                let mut node = expr;
-                while let Expr::Attribute(attribute) = node {
-                    attributes.push(attribute.attr.as_str());
-                    node = attribute.value.as_ref();
-                }
-                attributes.reverse();
-                if let Expr::Name(name) = node {
-                    if let Some(module) = self.aliases.get(name.id.as_str()) {
-                        self.out.push((module.clone(), attributes.join(".")));
+            match expr {
+                Expr::Name(name) => {
+                    if matches!(name.ctx, ruff_python_ast::ExprContext::Load) {
+                        self.names.insert(name.id.as_str());
                     }
                 }
+                Expr::Attribute(_) => {
+                    // The whole chain from the handle: `gdsfactory.cross_section.X`
+                    // names symbol `X` on module `gdsfactory.cross_section`, not
+                    // `cross_section` on `gdsfactory`. The resolver peels the longest
+                    // module prefix off the recorded name.
+                    let mut attributes: Vec<&str> = Vec::new();
+                    let mut node = expr;
+                    while let Expr::Attribute(attribute) = node {
+                        attributes.push(attribute.attr.as_str());
+                        node = attribute.value.as_ref();
+                    }
+                    attributes.reverse();
+                    match node {
+                        Expr::Name(name) => {
+                            if let Some(module) = self.aliases.get(name.id.as_str()) {
+                                self.out.push((module.clone(), attributes.join(".")));
+                            }
+                            if matches!(name.ctx, ruff_python_ast::ExprContext::Load) {
+                                self.names.insert(name.id.as_str());
+                            }
+                        }
+                        other => self.visit_expr(other),
+                    }
+                }
+                _ => visitor::walk_expr(self, expr),
             }
-            visitor::walk_expr(self, expr);
         }
     }
     let mut reads = Reads {
         aliases,
+        names: HashSet::new(),
         out: Vec::new(),
     };
     for stmt in body {
         reads.visit_stmt(stmt);
     }
-    // `walk_expr` visits every attribute of a chain, so `gdsfactory.a.b` yields both
-    // `gdsfactory.a.b` and its prefix `gdsfactory.a`; keep only the deepest read, so the
-    // prefix does not name the package instead of the symbol.
-    //
-    // Sorted, a read's deeper reads follow it directly: `.` sorts below every
-    // identifier character, so `a.b` comes before any `a<char>`, and a sibling
-    // between `a` and `a.b` would itself start with `a.`. Comparing neighbours
-    // keeps this linear; a module with thousands of reads was quadratic here.
+    // `a.b` names the deepest read, not its prefixes: sorted, a deeper read
+    // follows its prefix directly because `.` sorts below every identifier
+    // character. Comparing neighbours keeps the filter linear.
     let mut out = reads.out;
     out.sort();
     out.dedup();
@@ -463,10 +481,11 @@ fn attribute_reads(body: &[Stmt], aliases: &BTreeMap<String, String>) -> Vec<(St
                 && other.as_bytes()[name.len()] == b'.'
         })
     };
-    (0..out.len())
+    let out = (0..out.len())
         .filter(|&index| !deeper(&out[index], out.get(index + 1)))
         .map(|index| out[index].clone())
-        .collect()
+        .collect();
+    (reads.names, out)
 }
 
 /// Whether `source` declares a top-level name for `kind` — the structural rule,
@@ -516,28 +535,6 @@ fn names_kind_call(value: &Expr, kind: &str) -> bool {
 #[must_use]
 pub fn layer_map_in(source: &str) -> bool {
     declaration_in(source, "LayerMap")
-}
-
-/// The names the code in `body` reads: a name loaded anywhere, nested code
-/// included. An import none of whose bound names is read contributes nothing
-/// to a closure.
-fn read_names(body: &[Stmt]) -> HashSet<String> {
-    struct Reads(HashSet<String>);
-    impl<'a> Visitor<'a> for Reads {
-        fn visit_expr(&mut self, expr: &'a Expr) {
-            if let Expr::Name(name) = expr {
-                if matches!(name.ctx, ruff_python_ast::ExprContext::Load) {
-                    self.0.insert(name.id.to_string());
-                }
-            }
-            visitor::walk_expr(self, expr);
-        }
-    }
-    let mut reads = Reads(HashSet::new());
-    for stmt in body {
-        reads.visit_stmt(stmt);
-    }
-    reads.0
 }
 
 /// A root-relative path, `/`-separated.
@@ -1512,7 +1509,7 @@ fn collect_import_module(value: &Expr, names: &mut Vec<String>) {
 fn collect_imports(
     body: &[Stmt],
     path: &str,
-    reads: &HashSet<String>,
+    reads: &HashSet<&str>,
     attrs: &[(String, String)],
     facts: &mut ModuleFacts,
     module_level: bool,
@@ -1537,7 +1534,7 @@ fn collect_imports(
                             // Without `as`, `import a.b.c` binds `a`, through
                             // which `a` and `a.b` are read too.
                             let top = module.split('.').next().unwrap_or(&module).to_owned();
-                            if reads.contains(&top) {
+                            if reads.contains(top.as_str()) {
                                 // When the bound name is read only through its
                                 // attributes, follow those symbols, not the
                                 // module: `gdsfactory.cross_section.X` names the
@@ -1928,5 +1925,24 @@ def bends(c, spines, radius=10.0, taper_slope=0.1):\n    return {}\n";
             analysis.imports.is_empty(),
             "a module that does not parse names none"
         );
+    }
+
+    #[test]
+    fn facts_collect_nested_attribute_reads_and_relative_imports() {
+        let facts = content_facts(
+            "pkg/mod.py",
+            b"import pkg as p\nfrom .helpers import width\n\ndef f():\n    return p.one.two + width\n",
+        );
+        assert_eq!(
+            facts.symbol_reads,
+            vec![("pkg".to_owned(), "one.two".to_owned())]
+        );
+        assert_eq!(
+            facts.imports,
+            vec!["pkg.helpers.width".to_owned(), "pkg.one.two".to_owned()]
+        );
+        assert!(facts
+            .re_exports
+            .contains(&("pkg.helpers".to_owned(), "width".to_owned())));
     }
 }

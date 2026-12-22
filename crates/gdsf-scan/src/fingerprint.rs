@@ -452,11 +452,15 @@ fn bases(importer: &str, _pyproject: bool) -> Vec<String> {
 /// The candidate files a dotted module name may resolve to under `base`: the
 /// package `a/b/__init__.py`, then `a/b.py` (a package wins, as in CPython).
 fn candidates(base: &str, name: &str) -> [String; 2] {
-    let relative = name.replace('.', "/");
-    [
-        format!("{base}{relative}/__init__.py"),
-        format!("{base}{relative}.py"),
-    ]
+    let mut package = String::with_capacity(base.len() + name.len() + 15);
+    package.push_str(base);
+    for character in name.chars() {
+        package.push(if character == '.' { '/' } else { character });
+    }
+    let mut module = package.clone();
+    package.push_str("/__init__.py");
+    module.push_str(".py");
+    [package, module]
 }
 
 /// The `(module, symbol)` splits of a recorded import or attribute-read name
@@ -464,10 +468,9 @@ fn candidates(base: &str, name: &str) -> [String; 2] {
 /// `pkg.sub.mod.sym` resolves `pkg.sub.mod` directly instead of scanning every
 /// ancestor `__init__.py` first, while `readpdk.DEFAULT.element_count` falls
 /// through `readpdk.DEFAULT` (not a module) to `readpdk` + `DEFAULT.element_count`.
-fn symbol_splits(name: &str) -> Vec<(&str, &str)> {
+fn symbol_splits(name: &str) -> impl Iterator<Item = (&str, &str)> {
     name.rmatch_indices('.')
         .map(|(index, _)| (&name[..index], &name[index + 1..]))
-        .collect()
 }
 
 /// Modules held in memory (a scan's, or the web's).
@@ -528,12 +531,9 @@ impl Source for InMemory<'_> {
             // follow the module `a` itself, or the module
             // that actually defines `c`.
             if !resolved {
-                let resolved_symbol =
-                    symbol_splits(name)
-                        .into_iter()
-                        .find_map(|(parent, symbol)| {
-                            resolve_symbol(self, parent, symbol, &bases, &mut BTreeSet::new())
-                        });
+                let resolved_symbol = symbol_splits(name).find_map(|(parent, symbol)| {
+                    resolve_symbol(self, parent, symbol, &bases, &mut BTreeSet::new())
+                });
                 if let Some(found) = resolved_symbol {
                     links.found.push(found);
                     continue;
@@ -778,6 +778,31 @@ enum Probe {
     Absent(PathBuf),
 }
 
+/// Refreshes a directory listing for `generation` when its stamp moved,
+/// reading the listing only then (and always on Windows, where NTFS updates a
+/// directory's stamp lazily).
+fn refresh_dir(cached: &mut CachedDir, directory: &Path, generation: u64) {
+    if cached.generation == generation {
+        return;
+    }
+    let mtime_ns = std::fs::metadata(directory)
+        .ok()
+        .filter(std::fs::Metadata::is_dir)
+        .map(|metadata| stamp(&metadata));
+    if cached.mtime_ns != mtime_ns || cfg!(windows) {
+        if mtime_ns.is_some() {
+            let (entries, relevant) = read_entries(directory);
+            cached.entries = entries;
+            cached.relevant = relevant;
+        } else {
+            cached.entries.clear();
+            cached.relevant = Arc::from([]);
+        }
+    }
+    cached.mtime_ns = mtime_ns;
+    cached.generation = generation;
+}
+
 impl ScanCache {
     /// The directory at `directory`, listed once per walk iteration: its
     /// stamp is read again each iteration, and the listing is re-read only
@@ -798,27 +823,7 @@ impl ScanCache {
             );
         }
         let cached = self.dirs.get_mut(key).expect("inserted above");
-        if cached.generation != generation {
-            let mtime_ns = std::fs::metadata(directory)
-                .ok()
-                .filter(std::fs::Metadata::is_dir)
-                .map(|metadata| stamp(&metadata));
-            // Re-read the listing when the stamp moved, or on Windows, where
-            // NTFS updates a directory's stamp lazily and a stale listing would
-            // make a vouch never match the directory it watches.
-            if cached.mtime_ns != mtime_ns || cfg!(windows) {
-                if mtime_ns.is_some() {
-                    let (entries, relevant) = read_entries(directory);
-                    cached.entries = entries;
-                    cached.relevant = relevant;
-                } else {
-                    cached.entries.clear();
-                    cached.relevant = Arc::from([]);
-                }
-            }
-            cached.mtime_ns = mtime_ns;
-            cached.generation = generation;
-        }
+        refresh_dir(cached, directory, generation);
         cached
     }
 
@@ -875,31 +880,48 @@ impl ScanCache {
     /// stops immediately at its nearest existing ancestor with zero `ENOENT`
     /// `stat` syscalls.
     fn probe_from(&mut self, mut cur_dir: PathBuf, relative: &str) -> Probe {
-        if self.dir(&cur_dir).mtime_ns.is_none() {
-            return Probe::Absent(self.existing_dir(&cur_dir));
-        }
         let (dir_part, file_name) = match relative.rsplit_once('/') {
             Some((dirs, file)) => (Some(dirs), file),
             None => (None, relative),
         };
+        let mut first = true;
         if let Some(dirs) = dir_part {
             for comp in dirs.split('/') {
-                let kind = self.dir(&cur_dir).entries.get(OsStr::new(comp)).copied();
+                let (exists, kind) = {
+                    let cached = self.dir(&cur_dir);
+                    (
+                        cached.mtime_ns.is_some(),
+                        cached.entries.get(OsStr::new(comp)).copied(),
+                    )
+                };
+                if !exists {
+                    if first {
+                        return Probe::Absent(self.existing_dir(&cur_dir));
+                    }
+                    cur_dir.pop();
+                    return Probe::Absent(cur_dir);
+                }
+                first = false;
                 if kind != Some(EntryKind::Dir) {
                     return Probe::Absent(cur_dir);
                 }
                 cur_dir.push(comp);
-                if self.dir(&cur_dir).mtime_ns.is_none() {
-                    cur_dir.pop();
-                    return Probe::Absent(cur_dir);
-                }
             }
         }
-        let kind = self
-            .dir(&cur_dir)
-            .entries
-            .get(OsStr::new(file_name))
-            .copied();
+        let (exists, kind) = {
+            let cached = self.dir(&cur_dir);
+            (
+                cached.mtime_ns.is_some(),
+                cached.entries.get(OsStr::new(file_name)).copied(),
+            )
+        };
+        if !exists {
+            if first {
+                return Probe::Absent(self.existing_dir(&cur_dir));
+            }
+            cur_dir.pop();
+            return Probe::Absent(cur_dir);
+        }
         if kind == Some(EntryKind::File) {
             Probe::Found(cur_dir)
         } else {
@@ -993,12 +1015,9 @@ impl ScanCache {
             // follow the module that actually defines `c`,
             // else fall back to the module `a` itself.
             if !resolved {
-                let resolved_symbol =
-                    symbol_splits(name)
-                        .into_iter()
-                        .find_map(|(parent, symbol)| {
-                            self.resolve_symbol_cached(root, parent, symbol, &bases, scope)
-                        });
+                let resolved_symbol = symbol_splits(name).find_map(|(parent, symbol)| {
+                    self.resolve_symbol_cached(root, parent, symbol, &bases, scope)
+                });
                 if let Some(found_path) = resolved_symbol {
                     if let Some(parent_dir) = full(root, &found_path).parent() {
                         found_dirs.insert(parent_dir.as_os_str().to_os_string());
@@ -2098,6 +2117,28 @@ mod tests {
         std::fs::write(root.join("pkg/__init__.py"), "width = 5\n").unwrap();
         cache.generation += 1;
         assert_eq!(resolve(&mut cache).as_deref(), Some("pkg/__init__.py"));
+    }
+
+    #[test]
+    fn a_missing_nested_import_is_watched_at_its_nearest_existing_ancestor() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("a.py"), "import ghost.sub.mod\nX = ghost\n").unwrap();
+        let closure = disk_closure(&root, "a.py", true).unwrap();
+        assert_eq!(
+            closure
+                .files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a.py"]
+        );
+        assert!(
+            closure.watched.iter().any(|vouch| vouch.dir == root),
+            "the missing nested package falls back to the existing root: {:?}",
+            closure.watched.iter().map(|v| &v.dir).collect::<Vec<_>>()
+        );
+        assert!(closure.watched.iter().all(|vouch| vouch.dir.exists()));
     }
 
     #[test]
