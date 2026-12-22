@@ -275,7 +275,10 @@ units.
   `dependency_keys()`, and keeps a summary of the child (cell name, ports,
   `bbox()`) and its `Placement`. `add_ref_array(child, origin, angle,
   reflection, mag, columns, rows, column_pitch, row_pitch)` places an array as
-  one `Aref`; the
+  one `Aref`. Its pitches run along the reference's own axes, so `from_cell`
+  exchanges the rows and columns of an array that a file steps along the other
+  axis, and turns one that steps at a slant into single references without the
+  array's instance name. The
   reference's `instance_bbox` and `instance_ports` then span every element, and `flatten`
   expands it. Reads: `instance_placement`, `instance_ports` (the
   child's ports placed), `instance_port(name)`, `instance_bbox`. On an array,
