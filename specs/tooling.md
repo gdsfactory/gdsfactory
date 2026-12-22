@@ -6,6 +6,8 @@
   `/`-containing interpreter path with `cygpath`, which is missing in shells
   that do not already expose Git's `usr/bin` (e.g. PowerShell), so such a recipe
   fails before it starts. A plain recipe line runs through the shell instead.
+  Windows-only recipes use the `[script('powershell.exe')]` attribute, which
+  passes the recipe body to PowerShell directly and does not touch `cygpath`.
 - **Rust** — the toolchain pinned by `rust-toolchain.toml`; `cargo fmt`,
   `cargo clippy --workspace --all-targets`.
 - **Python** — [uv](https://docs.astral.sh/uv/) manages
