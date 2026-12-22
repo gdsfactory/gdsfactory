@@ -199,7 +199,9 @@ sweep reports.
   gdsfactory `ValueError` when it is smaller, unless
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
-  `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
+  `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag. A
+  `width` override without `layer` keeps the resolved profile's `radius_min`,
+  auxiliary bands, domain and simplification.
   A sweep offsets its ends facing the path's heading, and `bend_s` takes the
   headings from its Bezier control points, so a negative x `size` mirrors the
   polygon and ports without self-intersection.
