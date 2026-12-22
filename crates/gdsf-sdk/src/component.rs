@@ -85,6 +85,8 @@ pub struct Component {
     /// database-unit array pitches to microns with it.
     ///
     units: Units,
+    /// Shared hull cache of stored cells, keyed by content key.
+    hull_cache: Option<Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>>,
 }
 
 /// A placed reference: which element it is, what it places, and where.
@@ -406,6 +408,7 @@ impl Component {
             imports: Vec::new(),
             origin: None,
             units: Units::default(),
+            hull_cache: None,
         };
         component.reconstruct_placed();
         component
@@ -490,23 +493,51 @@ impl Component {
     /// silently keeps one.
     ///
     pub fn resolve_display_names(&mut self, mut display: impl FnMut(&str) -> Option<String>) {
+        if self.placed.is_empty() {
+            return;
+        }
+        let mut resolved: HashMap<String, Option<String>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
             if placed.child.display_name.is_some() {
                 continue;
             }
-            if let Some(name) = display(&placed.child.cell_name) {
-                placed.child.display_name = Some(name);
+            let cell_name = &placed.child.cell_name;
+            if !resolved.contains_key(cell_name) {
+                let name = display(cell_name);
+                resolved.insert(cell_name.clone(), name);
+            }
+            if let Some(Some(name)) = resolved.get(cell_name) {
+                placed.child.display_name = Some(name.clone());
             }
         }
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
+        if self.placed.is_empty() {
+            return;
+        }
+        type Summary = (
+            Vec<Port>,
+            Bbox,
+            Vec<(String, [i32; 2], i16, i16)>,
+            Vec<[i32; 2]>,
+        );
+        let mut summaries: HashMap<String, Option<Summary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            if let Some(cell) = load(&placed.child.cell_name) {
-                placed.child.hull = cell_hull(&cell);
-                placed.child.ports = cell.ports;
-                placed.child.bbox = cell.bbox;
-                placed.child.labels = element_labels(&cell.elements);
+            let cell_name = placed.child.cell_name.clone();
+            if !summaries.contains_key(&cell_name) {
+                let summary = load(&cell_name).map(|cell| {
+                    let labels = element_labels(&cell.elements);
+                    let hull = cell_hull(&cell);
+                    (cell.ports, cell.bbox, labels, hull)
+                });
+                summaries.insert(cell_name.clone(), summary);
+            }
+            if let Some(Some((ports, bbox, labels, hull))) = summaries.get(&cell_name) {
+                placed.child.ports = ports.clone();
+                placed.child.bbox = *bbox;
+                placed.child.labels = labels.clone();
+                placed.child.hull = hull.clone();
             }
         }
     }
@@ -1120,11 +1151,36 @@ impl Component {
         bbox
     }
 
+    /// Shares the session's hull cache for immutable stored hits.
+    pub fn set_hull_cache(
+        &mut self,
+        cache: Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>,
+    ) {
+        self.hull_cache = Some(cache);
+    }
+
     /// The convex hull of the component's geometry, its references' placed
     /// (issue #29): what a parent turning it off the quarter turns bounds
     /// it by.
     #[must_use]
     pub fn hull(&self) -> Vec<[i32; 2]> {
+        if self.key != 0 && self.stored_bbox.is_some() {
+            if let Some(cache) = &self.hull_cache {
+                let mut cache = cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if let Some(hull) = cache.get(&self.key) {
+                    return hull.as_ref().clone();
+                }
+                let hull = self.compute_hull();
+                cache.insert(self.key, Arc::new(hull.clone()));
+                return hull;
+            }
+        }
+        self.compute_hull()
+    }
+
+    fn compute_hull(&self) -> Vec<[i32; 2]> {
         let mut points = Vec::new();
         for element in &self.elements {
             match element {
@@ -1623,6 +1679,14 @@ impl Component {
             .any(|placed| !placed.removed && !placed.placement.is_grid())
     }
 
+    /// Whether any boundary still carries unrounded exact points.
+    #[must_use]
+    pub fn has_exact_boundaries(&self) -> bool {
+        self.elements.iter().any(|element| {
+            matches!(element, Element::Boundary(boundary) if boundary.geometry.has_exact())
+        })
+    }
+
     /// Drops the exact points of every boundary unless this component is off
     /// grid (issue #29): any other is rounded where it is, as gdsfactory
     /// stores a cell, so its exact points would only be stored for nothing.
@@ -1923,7 +1987,7 @@ impl Component {
             column_pitch,
             row_pitch,
         };
-        self.place(child, placement, array)
+        self.place(child, placement, array, false)
     }
 
     /// Places `child` by `placement`, kept as given (issue
@@ -1942,6 +2006,7 @@ impl Component {
                 column_pitch: 0.0,
                 row_pitch: 0.0,
             },
+            false,
         )
     }
 
@@ -1949,8 +2014,17 @@ impl Component {
     /// transform, and makes the component off grid when it is off grid.
     ///
     pub fn add_ref_exact(&mut self, child: &Component, placement: Placement) -> InstanceId {
-        let id = self.add_ref_placed(child, placement);
-        self.placed[id.0].exact = true;
+        let id = self.place(
+            child,
+            placement,
+            Array {
+                columns: 1,
+                rows: 1,
+                column_pitch: 0.0,
+                row_pitch: 0.0,
+            },
+            true,
+        );
         let elem = self.placed[id.0].element;
         if let Some(Element::Sref(sref)) = self.elements.get_mut(elem) {
             sref.exact = Some(self.placed[id.0].placement.origin);
@@ -1960,7 +2034,13 @@ impl Component {
 
     /// Adds `child` placed by `placement` and repeated by `array`, appending
     /// the reference element and the `Placed` entry.
-    fn place(&mut self, child: &Component, placement: Placement, array: Array) -> InstanceId {
+    fn place(
+        &mut self,
+        child: &Component,
+        placement: Placement,
+        array: Array,
+        exact: bool,
+    ) -> InstanceId {
         self.changed();
         let element = self.elements.len();
         let origin = placement.grid_origin();
@@ -2052,7 +2132,7 @@ impl Component {
             placement,
             array,
             removed: false,
-            exact: false,
+            exact,
         });
         InstanceId(self.placed.len() - 1)
     }
@@ -4055,6 +4135,38 @@ mod tests {
         c.flatten_to_grid(false, &mut |_target| Ok(tile.to_cell()))
             .unwrap();
         assert!(c.instances().is_empty(), "the store bakes the rest");
+    }
+
+    #[test]
+    fn resolve_instances_loads_each_cell_once() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        tile.add_port("o1", [0, 0], 0.0, profile());
+        let mut parent = Component::new("parent");
+        parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent.add_ref(&tile, [2000, 0], 0.0, false, 1.0);
+        let tile_name = tile.cell_name();
+        let tile_cell = tile.to_cell();
+        let mut loaded = Component::from_cell(parent.to_cell());
+        let mut loaded_names = Vec::new();
+        loaded.resolve_instances(|name| {
+            loaded_names.push(name.to_owned());
+            (name == tile_name).then(|| tile_cell.clone())
+        });
+        assert_eq!(loaded_names, [tile_name.clone()]);
+        assert_eq!(loaded.placed[0].child.ports.len(), 1);
+        assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
+        assert!(!loaded.placed[0].child.hull.is_empty());
+        assert!(loaded.placed[0].child.labels.is_empty());
+
+        let mut exact = Component::new("exact");
+        exact.add_ref_exact(&tile, Placement::rotation(30.0));
+        assert!(!exact.placed[0].child.hull.is_empty());
+        let mut reread = Component::from_cell(exact.to_cell());
+        reread.resolve_instances(|name| (name == tile_name).then(|| tile_cell.clone()));
+        assert!(!reread.placed[0].child.hull.is_empty());
+        assert_eq!(reread.placed[0].child.hull, tile.hull());
     }
 
     #[test]

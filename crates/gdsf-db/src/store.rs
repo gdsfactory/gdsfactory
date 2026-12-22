@@ -609,6 +609,15 @@ impl Session<'_> {
         }
     }
 
+    /// Whether a cell named `name` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn cell_exists(&self, name: &str) -> Result<bool, DbError> {
+        Ok(self.view.get(Table::Cells, name.as_bytes())?.is_some())
+    }
+
     /// All stored cell names, sorted.
     ///
     /// # Errors
@@ -827,6 +836,18 @@ impl Session<'_> {
     /// Returns [`DbError`] on a decode or environment failure.
     pub fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
         read_artifact(&*self.view, id)
+    }
+
+    /// Whether an artifact `id` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
+        Ok(self
+            .view
+            .get(Table::Artifacts, &id.0.to_be_bytes())?
+            .is_some())
     }
 
     /// Every artifact, ordered by id.
@@ -1126,6 +1147,15 @@ impl WriteTxn<'_> {
         }
     }
 
+    /// Whether a cell named `name` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn cell_exists(&self, name: &str) -> Result<bool, DbError> {
+        Ok(self.view.get(Table::Cells, name.as_bytes())?.is_some())
+    }
+
     /// A factory's row, read inside the transaction.
     ///
     /// # Errors
@@ -1167,6 +1197,18 @@ impl WriteTxn<'_> {
     /// Returns [`DbError`] on a decode or environment failure.
     pub fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
         read_artifact(&*self.view, id)
+    }
+
+    /// Whether an artifact `id` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
+        Ok(self
+            .view
+            .get(Table::Artifacts, &id.0.to_be_bytes())?
+            .is_some())
     }
 
     /// The candidates for a call, read inside the transaction.
