@@ -158,3 +158,42 @@ fn validate_unrounded_contours_before_grid_projection() {
     assert_eq!(p.hole_count(), 2);
     assert!(p.has_exact());
 }
+
+fn is_simple(r: &Ring) -> bool {
+    Contours::checked(vec![r.iter().map(|p| p.map(f64::from)).collect()]).is_ok()
+}
+
+#[test]
+fn rounding_a_nearly_collinear_cut_does_not_cross_the_outline() {
+    let cases = [
+        (
+            Op::Xor,
+            vec![[6401, 5592], [5592, 6401], [5300, 6646]],
+            vec![[5633, 6364], [5499, 6481], [5361, 6595], [5222, 6706]],
+        ),
+        (
+            Op::Not,
+            vec![[2555, 4587], [2448, 4644], [2340, 4700]],
+            vec![[2498, 4618], [2388, 4675], [-2071, 4824]],
+        ),
+        (
+            Op::Not,
+            vec![[-2512, 8120], [-472, 6483], [-338, 6491], [-203, 6497]],
+            vec![
+                [-2957, 7971],
+                [-572, 6475],
+                [-457, 6484],
+                [-341, 6491],
+                [-226, 6496],
+                [2162, 6130],
+            ],
+        ),
+    ];
+    for (op, a, b) in cases {
+        let result = combine(&[a], &[b], op);
+        assert!(!result.is_empty());
+        for ring in &result {
+            assert!(is_simple(ring), "{op:?} wrote a crossing outline {ring:?}");
+        }
+    }
+}

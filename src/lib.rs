@@ -8454,25 +8454,27 @@ fn spacing_write_back(
     repaired: &[gdsf_sdk::boolean::Contours],
     minimum: f64,
 ) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
-    use gdsf_sdk::boolean::{combine_polygons, Contours, Op};
+    use gdsf_sdk::boolean::{combine_unsettled, Contours, Op};
     let local = gdsf_sdk::boolean::polygons_on(inner, layer);
-    let patch = combine_polygons(repaired, rings, Op::Not);
-    let mut written: Vec<Contours> = combine_polygons(&local, &patch, Op::Or);
+    let patch = combine_unsettled(repaired, rings, Op::Not);
+    let mut written: Vec<Contours> = combine_unsettled(&local, &patch, Op::Or);
     // Read back from a copy: a candidate that never lands must leave the
     // component, and its revision, untouched.
     let mut probe = inner.clone();
     for round in 0..WRITE_BACK_ROUNDS {
         probe.replace_region(layer, written.clone());
-        let read = flat_region(py, &probe, layer)?;
+        // A merging flatten would settle a gap below one DBU as material.
+        let flat = flatten_layers_in(py, &probe, false, None, Some(&[layer]))?;
+        let read = combine_unsettled(&gdsf_sdk::boolean::polygons_on(&flat, layer), &[], Op::Or);
         let closed = gdsf_sdk::gdsf_types::boolean::fix_spacing(&read, minimum)
             .map_err(PyValueError::new_err)?;
         // The repair hands its input back unchanged when nothing is left to
         // fill, and re-snaps what it touches otherwise, so compare the regions
         // rather than the walks that spell them.
-        if closed == read || combine_polygons(&closed, &read, Op::Xor).is_empty() {
+        if closed == read || combine_unsettled(&closed, &read, Op::Xor).is_empty() {
             return Ok(written);
         }
-        let missing = combine_polygons(&closed, &read, Op::Not);
+        let missing = combine_unsettled(&closed, &read, Op::Not);
         // A patch that meets its neighbours only along a shared boundary
         // cancels against them when the region is merged again, and the gap
         // comes back as a hole. After the first attempt, widen what is still
@@ -8485,9 +8487,9 @@ fn spacing_write_back(
         } else {
             let mut wide = grown_edges(&missing);
             wide.extend(missing);
-            combine_polygons(&wide, &closed, Op::And)
+            combine_unsettled(&wide, &closed, Op::And)
         };
-        written = combine_polygons(&written, &missing, Op::Or);
+        written = combine_unsettled(&written, &missing, Op::Or);
     }
     Err(PyValueError::new_err(
         "fix_spacing could not write the repaired region back without leaving the gap open",
