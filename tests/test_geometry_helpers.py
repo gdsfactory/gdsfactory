@@ -231,7 +231,7 @@ def test_bezier_array_matches_bezier() -> None:
         np.testing.assert_allclose(result, expected, rtol=0, atol=1e-12)
 
 
-@pytest.mark.parametrize("turns", [0.5, 1.0, 2.0])
+@pytest.mark.parametrize("turns", [0.5, 1.0, 2.0, 3.5])
 def test_offset_axes_array_matches_scalar(turns: float) -> None:
     theta = np.linspace(0.0, turns * 2.0 * math.pi, 96)
     points = np.column_stack((10.0 * np.cos(theta), 10.0 * np.sin(theta)))
@@ -264,3 +264,86 @@ def test_nelder_mead_one_dimension_long_trajectory() -> None:
     assert point.shape == (1,)
     assert point[0] == pytest.approx(3.7e-5, abs=1e-7)
     assert value == pytest.approx(error(point), rel=1e-12)
+
+
+def test_sweep_chunks_matches_chunked_sweeps() -> None:
+    points = geometry.euler(radius=10.0, angle=180.0, npoints=160)
+    cross_section = gf.CrossSection(
+        "stack",
+        [((1, 0), -0.25, 0.25), ((2, 0), -0.6, 0.6)],
+        domain="optical",
+    )
+
+    def boundary_angle(index: int) -> float:
+        if index == 0:
+            first, second = points[0], points[1]
+        else:
+            first, second = points[index - 1], points[index]
+        return math.degrees(math.atan2(second[1] - first[1], second[0] - first[0]))
+
+    chunked = gf.Component("chunked")
+    geometry.sweep_chunks(chunked, points, cross_section, 37, boundary_angle)
+
+    reference = gf.Component("reference")
+    for start in range(0, len(points) - 1, 37):
+        piece = points[start : start + 38]
+        geometry.sweep(
+            reference,
+            piece,
+            cross_section,
+            boundary_angle(start),
+            boundary_angle(start + len(piece) - 1),
+            ports=None,
+        )
+
+    _assert_same_polygons(_polygons(chunked), _polygons(reference))
+
+
+def test_sweep_chunks_falls_back_for_duplicate_points() -> None:
+    points = [(x * 0.1, 0.0) for x in range(90)]
+    points.insert(20, points[20])
+    cross_section = gf.CrossSection("single", [((1, 0), -0.25, 0.25)], domain="optical")
+
+    def boundary_angle(index: int) -> float:
+        return 0.0
+
+    chunked = gf.Component("chunked")
+    geometry.sweep_chunks(chunked, points, cross_section, 37, boundary_angle)
+    reference = gf.Component("reference")
+    for start in range(0, len(points) - 1, 37):
+        piece = points[start : start + 38]
+        geometry.sweep(reference, piece, cross_section, 0.0, 0.0, ports=None)
+    _assert_same_polygons(_polygons(chunked), _polygons(reference))
+
+
+def test_path_length_large_ndarray_matches_list() -> None:
+    points = [(i * 0.05, math.sin(i * 0.05) * 10.0) for i in range(130)]
+    array = np.asarray(points, dtype=float)
+    assert geometry.path_length(array) == pytest.approx(
+        geometry.path_length(points), abs=1e-12
+    )
+
+
+def test_nelder_mead_scalar_matches_array() -> None:
+    def func(value: float) -> float:
+        return float((value - 3.7e-5) ** 2 * 1e12 + 0.5)
+
+    scalar = _numerics.nelder_mead_scalar(func, 2.5e-7)
+    point, _ = _numerics.nelder_mead(lambda values: func(float(values[0])), 2.5e-7)
+    assert scalar == float(point[0])
+
+
+def test_find_min_curv_bezier_control_points_matches_reference() -> None:
+    from gdsfactory.component_functions.bends._helpers import (
+        find_min_curv_bezier_control_points,
+    )
+
+    control = find_min_curv_bezier_control_points(
+        (10.0, 10.0), (40.0, 20.0), 45.0, 0.0, npoints=101, alpha=0.08
+    )
+    assert control == (
+        (10.0, 10.0),
+        (25.322, 25.457),
+        (32.05, 19.942),
+        (40.0, 20.0),
+    )

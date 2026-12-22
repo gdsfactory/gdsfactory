@@ -42,28 +42,63 @@ def find_min_curv_bezier_control_points(
     sx, sy = start_point
     ex, ey = end_point
     cubic = nb_pts == 2
-    w0, w1, w2, w3 = (
-        geometry._bezier_weights_array(3, npoints).T if cubic else (None,) * 4
-    )
+    if cubic:
+        w0, w1, w2, w3 = geometry._bezier_weights_array(3, npoints).T
+        # The cubic's path and its centered finite differences are linear in the
+        # control points, so fix the endpoint parts and the weight bases once
+        # instead of rebuilding a path array every optimizer step.
+        inv_dt = 1.0 / dt
+        inv_dt2 = inv_dt * inv_dt
+        base_x = w0 * sx + w3 * ex
+        base_y = w0 * sy + w3 * ey
+        dx_base = _numerics._centered_diff(base_x) * inv_dt
+        dy_base = _numerics._centered_diff(base_y) * inv_dt
+        dx2_base = _numerics._centered_diff2(base_x) * inv_dt2
+        dy2_base = _numerics._centered_diff2(base_y) * inv_dt2
+        d_w1 = _numerics._centered_diff(w1) * inv_dt
+        d_w2 = _numerics._centered_diff(w2) * inv_dt
+        d2_w1 = _numerics._centered_diff2(w1) * inv_dt2
+        d2_w2 = _numerics._centered_diff2(w2) * inv_dt2
+        start_x, start_y, start_w1, start_w2 = base_x[1], base_y[1], w1[1], w2[1]
+        end_x, end_y, end_w1, end_w2 = base_x[-2], base_y[-2], w1[-2], w2[-2]
 
-    def objective(p: np.ndarray) -> float:
-        if cubic:
-            path = np.empty((npoints, 2))
-            path[:, 0] = w0 * sx + w1 * p[0] + w2 * p[2] + w3 * ex
-            path[:, 1] = w0 * sy + w1 * p[1] + w2 * p[3] + w3 * ey
-        else:
+        def objective(p: np.ndarray) -> float:
+            dx = dx_base + d_w1 * p[0] + d_w2 * p[2]
+            dy = dy_base + d_w1 * p[1] + d_w2 * p[3]
+            dx2 = dx2_base + d2_w1 * p[0] + d2_w2 * p[2]
+            dy2 = dy2_base + d2_w1 * p[1] + d2_w2 * p[3]
+            curv = (dx * dy2 - dx2 * dy) / (dx * dx + dy * dy) ** 1.5
+            max_curv = float(np.abs(curv).max())
+            begin = math.degrees(
+                math.atan2(
+                    start_y + start_w1 * p[1] + start_w2 * p[3] - sy,
+                    start_x + start_w1 * p[0] + start_w2 * p[2] - sx,
+                )
+            )
+            finish = math.degrees(
+                math.atan2(
+                    ey - (end_y + end_w1 * p[1] + end_w2 * p[3]),
+                    ex - (end_x + end_w1 * p[0] + end_w2 * p[2]),
+                )
+            )
+            return float(
+                (abs(begin - start_angle) + abs(finish - end_angle)) * alpha + max_curv
+            )
+    else:
+
+        def objective(p: np.ndarray) -> float:
             controls = (start_point, *zip(p[::2], p[1::2]), end_point)
             path = geometry._bezier_array(controls, npoints)
-        max_curv = float(np.abs(_numerics.curvature(path, t, dt=dt)).max())
-        begin = math.degrees(
-            math.atan2(path[1, 1] - path[0, 1], path[1, 0] - path[0, 0])
-        )
-        finish = math.degrees(
-            math.atan2(path[-1, 1] - path[-2, 1], path[-1, 0] - path[-2, 0])
-        )
-        return float(
-            (abs(begin - start_angle) + abs(finish - end_angle)) * alpha + max_curv
-        )
+            max_curv = float(np.abs(_numerics.curvature(path, t, dt=dt)).max())
+            begin = math.degrees(
+                math.atan2(path[1, 1] - path[0, 1], path[1, 0] - path[0, 0])
+            )
+            finish = math.degrees(
+                math.atan2(path[-1, 1] - path[-2, 1], path[-1, 0] - path[-2, 0])
+            )
+            return float(
+                (abs(begin - start_angle) + abs(finish - end_angle)) * alpha + max_curv
+            )
 
     x0, y0 = start_point
     xn, yn = end_point
