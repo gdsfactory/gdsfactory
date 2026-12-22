@@ -4,12 +4,71 @@
 
 pub(crate) mod validate;
 
-#[derive(Clone, PartialEq, Debug)]
+const INLINE_COORDS: usize = 10;
+
+#[derive(Clone, Debug)]
+enum Coords {
+    Inline { len: u8, xy: [i32; INLINE_COORDS] },
+    Heap(Vec<i32>),
+}
+
+impl Coords {
+    #[inline]
+    fn as_slice(&self) -> &[i32] {
+        match self {
+            Self::Inline { len, xy } => &xy[..usize::from(*len)],
+            Self::Heap(xy) => xy,
+        }
+    }
+
+    #[inline]
+    fn as_mut_slice(&mut self) -> &mut [i32] {
+        match self {
+            Self::Inline { len, xy } => &mut xy[..usize::from(*len)],
+            Self::Heap(xy) => xy,
+        }
+    }
+
+    fn from_vec(xy: Vec<i32>) -> Self {
+        if xy.len() <= INLINE_COORDS {
+            let len = xy.len() as u8;
+            let mut inline = [0i32; INLINE_COORDS];
+            inline[..xy.len()].copy_from_slice(&xy);
+            Self::Inline { len, xy: inline }
+        } else {
+            Self::Heap(xy)
+        }
+    }
+
+    fn from_slice(xy: &[i32]) -> Self {
+        if xy.len() <= INLINE_COORDS {
+            let len = xy.len() as u8;
+            let mut inline = [0i32; INLINE_COORDS];
+            inline[..xy.len()].copy_from_slice(xy);
+            Self::Inline { len, xy: inline }
+        } else {
+            Self::Heap(xy.to_vec())
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct Contours {
-    xy: Vec<i32>,
-    // Scalar offsets into xy, excluding the exterior at zero.
+    xy: Coords,
     holes: Vec<usize>,
-    exact: Option<Vec<[f64; 2]>>,
+    #[expect(
+        clippy::box_collection,
+        reason = "keeps Contours small; exact samples are rare"
+    )]
+    exact: Option<Box<Vec<[f64; 2]>>>,
+}
+
+impl PartialEq for Contours {
+    fn eq(&self, other: &Self) -> bool {
+        self.xy.as_slice() == other.xy.as_slice()
+            && self.holes == other.holes
+            && self.exact_vec() == other.exact_vec()
+    }
 }
 
 /// Borrowed view of one closed contour in database units.
@@ -52,7 +111,7 @@ impl Contour<'_> {
 impl From<Vec<i32>> for Contours {
     fn from(xy: Vec<i32>) -> Self {
         Self {
-            xy,
+            xy: Coords::from_vec(xy),
             holes: Vec::new(),
             exact: None,
         }
@@ -60,6 +119,28 @@ impl From<Vec<i32>> for Contours {
 }
 
 impl Contours {
+    fn from_parts(xy: Vec<i32>, holes: Vec<usize>, exact: Option<Vec<[f64; 2]>>) -> Self {
+        Self {
+            xy: Coords::from_vec(xy),
+            holes,
+            exact: exact.map(Box::new),
+        }
+    }
+
+    #[inline]
+    fn exact_vec(&self) -> Option<&[[f64; 2]]> {
+        self.exact.as_deref().map(Vec::as_slice)
+    }
+
+    /// Construct a fill from already closed database-unit coordinates.
+    pub(crate) fn from_xy_slice(xy: &[i32]) -> Self {
+        Self {
+            xy: Coords::from_slice(xy),
+            holes: Vec::new(),
+            exact: None,
+        }
+    }
+
     /// Construct one authored polygon in unrounded DBU. Validate all rings
     /// before exposing a geometry, so an invalid hole cannot leave a solid.
     pub fn checked(mut rings: Vec<Vec<[f64; 2]>>) -> Result<Self, String> {
@@ -92,10 +173,12 @@ impl Contours {
     }
 
     fn contour(&self, index: usize) -> Contour<'_> {
-        let start = if index == 0 { 0 } else { self.holes[index - 1] };
-        let end = self.holes.get(index).copied().unwrap_or(self.xy.len());
-        let xy = &self.xy[start..end];
-        let exact = self.exact.as_ref().map(|v| &v[start / 2..end / 2]);
+        let holes = self.holes.as_slice();
+        let all = self.xy.as_slice();
+        let start = if index == 0 { 0 } else { holes[index - 1] };
+        let end = holes.get(index).copied().unwrap_or(all.len());
+        let xy = &all[start..end];
+        let exact = self.exact_vec().map(|v| &v[start / 2..end / 2]);
         Contour { xy, exact }
     }
 
@@ -103,34 +186,34 @@ impl Contours {
     /// checked at authoring or overlay time, not on every cache read.
     pub fn from_contours<'a>(mut rings: impl Iterator<Item = Contour<'a>>) -> Option<Self> {
         let first = rings.next()?;
-        let mut result = Self::from(Vec::new());
+        let mut xy = Vec::new();
+        let mut holes = Vec::new();
+        let mut exact: Option<Vec<[f64; 2]>> = None;
         for (i, ring) in std::iter::once(first).chain(rings).enumerate() {
             if ring.xy.len() % 2 != 0 {
                 return None;
             }
             if i > 0 {
-                result.holes.push(result.xy.len());
+                holes.push(xy.len());
             }
             if let Some(points) = ring.exact {
                 if !Self::matches(ring.xy, points) {
                     return None;
                 }
-                let exact = result.exact.get_or_insert_with(|| {
-                    result
-                        .xy
-                        .as_chunks::<2>()
+                let exact = exact.get_or_insert_with(|| {
+                    xy.as_chunks::<2>()
                         .0
                         .iter()
                         .map(|p| p.map(f64::from))
                         .collect()
                 });
                 exact.extend_from_slice(points);
-            } else if let Some(exact) = &mut result.exact {
+            } else if let Some(exact) = &mut exact {
                 exact.extend(ring.points().iter().map(|p| p.map(f64::from)));
             }
-            result.xy.extend_from_slice(ring.xy);
+            xy.extend_from_slice(ring.xy);
         }
-        Some(result)
+        Some(Self::from_parts(xy, holes, exact))
     }
 
     fn matches(xy: &[i32], points: &[[f64; 2]]) -> bool {
@@ -143,7 +226,8 @@ impl Contours {
     }
 
     pub fn set_exact(&mut self, exact: Option<Vec<[f64; 2]>>) {
-        self.exact = exact.filter(|v| Self::matches(&self.xy, v));
+        let xy = self.xy.as_slice();
+        self.exact = exact.filter(|v| Self::matches(xy, v)).map(Box::new);
     }
 
     /// Build a trusted overlay result. Backends omit the closing point,
@@ -151,21 +235,22 @@ impl Contours {
     pub(crate) fn from_grid(
         rings: impl IntoIterator<Item = impl IntoIterator<Item = [i32; 2]>>,
     ) -> Self {
-        let mut result = Self::from(Vec::new());
+        let mut xy = Vec::new();
+        let mut holes = Vec::new();
         for ring in rings {
-            let start = result.xy.len();
-            result.xy.extend(ring.into_iter().flatten());
-            if result.xy.len() == start {
+            let start = xy.len();
+            xy.extend(ring.into_iter().flatten());
+            if xy.len() == start {
                 continue;
             }
             if start != 0 {
-                result.holes.push(start);
+                holes.push(start);
             }
-            if result.xy[start..start + 2] != result.xy[result.xy.len() - 2..] {
-                result.xy.extend_from_within(start..start + 2);
+            if xy[start..start + 2] != xy[xy.len() - 2..] {
+                xy.extend_from_within(start..start + 2);
             }
         }
-        result
+        Self::from_parts(xy, holes, None)
     }
 
     pub(crate) fn from_float(rings: Vec<Vec<[f64; 2]>>) -> Self {
@@ -184,38 +269,76 @@ impl Contours {
             .flatten()
             .any(|x| (x.round() - x).abs() >= 1e-6)
         {
-            result.exact = Some(precise);
+            result.exact = Some(Box::new(precise));
         }
         result
     }
 
     pub fn has_exact(&self) -> bool {
-        self.exact.is_some()
+        self.exact_vec().is_some()
     }
 
     /// An edit invalidates the unrounded coordinates. Never expose a mutable
     /// vector that could change the start of another contour.
     pub fn exterior_mut(&mut self) -> &mut [i32] {
+        let end = self
+            .holes
+            .first()
+            .copied()
+            .unwrap_or_else(|| self.xy.as_slice().len());
         self.exact = None;
-        let end = self.holes.first().copied().unwrap_or(self.xy.len());
-        &mut self.xy[..end]
+        &mut self.xy.as_mut_slice()[..end]
     }
 
     pub fn transform(&self, mut apply: impl FnMut([f64; 2]) -> [f64; 2]) -> Self {
-        let mut placed = Vec::with_capacity(self.xy.len() / 2);
-        for r in self.contours() {
-            placed.extend(r.coordinates().map(&mut apply));
+        let source = self.xy.as_slice();
+        let points = source.as_chunks::<2>().0;
+        if self.holes.is_empty() && self.exact.is_none() && source.len() == INLINE_COORDS {
+            let points: &[[i32; 2]; 5] = points.try_into().unwrap();
+            let mut inline = [0i32; INLINE_COORDS];
+            let mut placed = [[0.0f64; 2]; 5];
+            let mut off_grid = false;
+            for (index, &point) in points.iter().enumerate() {
+                let value = apply([f64::from(point[0]), f64::from(point[1])]);
+                let [rx, ry] = [value[0].round(), value[1].round()];
+                inline[index * 2] = rx as i32;
+                inline[index * 2 + 1] = ry as i32;
+                if (value[0] - rx).abs() >= 1e-6 || (value[1] - ry).abs() >= 1e-6 {
+                    off_grid = true;
+                }
+                placed[index] = value;
+            }
+            let exact = off_grid.then(|| Box::new(placed.to_vec()));
+            return Self {
+                xy: Coords::Inline {
+                    len: INLINE_COORDS as u8,
+                    xy: inline,
+                },
+                holes: Vec::new(),
+                exact,
+            };
         }
-        let xy = placed.iter().flatten().map(|x| x.round() as i32).collect();
+        let mut xy = Vec::with_capacity(source.len());
+        let source_exact = self.exact_vec();
+        let mut placed = Vec::with_capacity(points.len());
+        for (index, &point) in points.iter().enumerate() {
+            let source = match source_exact {
+                Some(values) => values[index],
+                None => [f64::from(point[0]), f64::from(point[1])],
+            };
+            placed.push(apply(source));
+        }
+        for value in &placed {
+            xy.push(value[0].round() as i32);
+            xy.push(value[1].round() as i32);
+        }
         let off_grid = placed
             .iter()
             .flatten()
             .any(|v| (v - v.round()).abs() >= 1e-6);
-        Self {
-            xy,
-            holes: self.holes.clone(),
-            exact: off_grid.then_some(placed),
-        }
+        let exact = off_grid.then_some(placed);
+        let holes = self.holes.clone();
+        Self::from_parts(xy, holes, exact)
     }
 
     pub fn twice_area(&self) -> i128 {

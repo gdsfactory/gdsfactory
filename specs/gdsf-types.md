@@ -1049,17 +1049,20 @@ counterparts of export and ingest, over the same [`Library`].
   types; only a lattice (or placement) repetition becomes an array reference,
   others expand to one element per position; `S_GDS_PROPERTY` becomes element
   properties and `KLAYOUT_CONTEXT` a cell's `info` and ports. The library name
-  is `LIB` and its version 600. A cell's metadata is attached by the shared
+  is `LIB` and its version 600. Polygon and path point lists are appended to
+  one per-cell arena and referenced by spans, so a modal point list is reused
+  without copying it. A cell's metadata is attached by the shared
   `assemble_with_references` step. Multi-cell OASIS libraries with at least
   4096 elements convert cells to model elements on Rayon's pool in file order;
   smaller libraries and wasm use the serial loop.
-- On native multi-threaded builds, `ingest` / `ingest_with_metadata` splits
-  GDS streams of at least 64 KiB across structure ranges and parses structures
-  in parallel on Rayon's pool, decoding simple boundary/path structures from
-  raw records with strict record-length validation and falling back to the
-  event parser for any other structure or malformed input. Reference-free
-  libraries skip the reference scan and compute leaf bounding boxes in
-  parallel.
+- On native multi-threaded builds, `ingest` / `ingest_with_metadata` streams
+  GDS streams of at least 64 KiB, dispatching each completed structure range
+  to Rayon's pool while scanning continues. Simple boundary/path structures
+  are decoded from raw records with strict record-length validation while
+  accumulating leaf bounding boxes in the same pass, falling back to the
+  event parser for any other structure or malformed input. Five-point
+  contours stay inline in `Contours` without heap allocation. Reference-free
+  libraries skip the reference scan and reuse accumulated leaf bounding boxes.
 
 ## Example: `inspect`
 

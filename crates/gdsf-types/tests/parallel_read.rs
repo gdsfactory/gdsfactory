@@ -212,3 +212,46 @@ fn parallel_gds_ingest_matches_serial_errors_on_corrupt_large_inputs() {
         );
     }
 }
+
+#[test]
+fn inline_five_point_contours_preserve_on_and_off_grid_transforms() {
+    use gdsf_types::Contours;
+
+    let rect = Contours::from(vec![0, 0, 100, 0, 100, 50, 0, 50, 0, 0]);
+    assert_eq!(rect.exterior().points().len(), 5);
+    let shifted = rect.transform(|[x, y]| [x + 10.0, y - 5.0]);
+    assert!(!shifted.has_exact());
+    assert_eq!(
+        shifted.exterior().points(),
+        &[[10, -5], [110, -5], [110, 45], [10, 45], [10, -5]]
+    );
+
+    let fractional = rect.transform(|[x, y]| [x + 0.25, y + 0.5]);
+    assert!(fractional.has_exact());
+    assert_eq!(fractional.exterior().points().len(), 5);
+    assert_eq!(
+        fractional.exterior().coordinates().next(),
+        Some([0.25, 0.5])
+    );
+}
+
+#[test]
+fn streaming_gds_leaf_bboxes_match_serial_cell_by_cell() {
+    let serial_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let parallel_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .unwrap();
+
+    let bytes = to_gds(&large_library(false)).unwrap();
+    let serial = serial_pool.install(|| ingest(&bytes).unwrap());
+    let parallel = parallel_pool.install(|| ingest(&bytes).unwrap());
+    assert_eq!(serial.cells().len(), parallel.cells().len());
+    for (sc, pc) in serial.cells().iter().zip(parallel.cells()) {
+        assert_eq!(sc.name, pc.name);
+        assert_eq!(sc.bbox, pc.bbox, "bbox mismatch for cell {}", sc.name);
+    }
+}
