@@ -23,11 +23,15 @@
 //! Other named properties, `LAYERNAME` records and the extension records
 //! (`XNAME`, `XELEMENT`, `XGEOMETRY`) have no place in the model and are
 //! skipped. The library name is `LIB` and its version 600.
+use std::borrow::Cow;
 use std::collections::HashMap;
 
+use crate::bbox::Bbox;
 use crate::error::IngestError;
 use crate::info::Info;
-use crate::ingest::{assemble, foreign_profiles, metadata_from_lines, LibraryHeader};
+use crate::ingest::{
+    assemble_with_references, foreign_profiles, metadata_from_lines, LibraryHeader,
+};
 use crate::model::{
     Aref, Boundary, Element, Library, Path, Port, Property, Sref, Strans, Text, Units,
 };
@@ -45,10 +49,36 @@ pub enum OasisReadError {
     Ingest(#[from] IngestError),
 }
 
-type Result<T> = std::result::Result<T, OasisReadError>;
+// Keep the hot reader Result small: OasisReadError is large, and boxing only on
+// the error path lets Ok values return in registers.
+type Result<T> = std::result::Result<T, Box<OasisReadError>>;
+
+#[cold]
+#[inline(never)]
+fn invalid_error(message: impl Into<String>) -> Box<OasisReadError> {
+    Box::new(OasisReadError::Invalid(message.into()))
+}
+
+#[cold]
+#[inline(never)]
+fn delta_overflow() -> Box<OasisReadError> {
+    invalid_error("delta overflow")
+}
+
+#[cold]
+#[inline(never)]
+fn uint_error(message: &'static str) -> Box<OasisReadError> {
+    invalid_error(message)
+}
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(OasisReadError::Invalid(message.into()))
+    Err(invalid_error(message))
+}
+
+impl From<IngestError> for Box<OasisReadError> {
+    fn from(error: IngestError) -> Self {
+        Box::new(OasisReadError::Ingest(error))
+    }
 }
 
 /// Parses an OASIS stream into a [`Library`].
@@ -59,12 +89,19 @@ fn invalid<T>(message: impl Into<String>) -> Result<T> {
 /// name reference is undefined, if a coordinate does not fit the model's
 /// 32-bit coordinates, or if the cells do not form a valid library
 /// (duplicate names, undefined or cyclic references).
-pub fn from_oasis(bytes: &[u8]) -> Result<Library> {
+pub fn from_oasis(bytes: &[u8]) -> std::result::Result<Library, OasisReadError> {
     from_oasis_with_metadata(bytes, true)
 }
 
 /// Geometry-only reads explicitly discard all context entries.
-pub fn from_oasis_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library> {
+pub fn from_oasis_with_metadata(
+    bytes: &[u8],
+    metadata: bool,
+) -> std::result::Result<Library, OasisReadError> {
+    from_oasis_inner(bytes, metadata).map_err(|error| *error)
+}
+
+fn from_oasis_inner(bytes: &[u8], metadata: bool) -> Result<Library> {
     let Some(rest) = bytes.strip_prefix(MAGIC.as_slice()) else {
         return invalid("missing %SEMI-OASIS magic");
     };
@@ -87,6 +124,7 @@ impl Cursor<'_> {
         self.pos >= self.data.len()
     }
 
+    #[inline(always)]
     fn byte(&mut self) -> Result<u8> {
         let Some(&b) = self.data.get(self.pos) else {
             return invalid("unexpected end of data");
@@ -105,32 +143,50 @@ impl Cursor<'_> {
         Ok(slice)
     }
 
+    #[inline(always)]
     fn uint(&mut self) -> Result<u64> {
-        let mut value: u64 = 0;
-        let mut shift = 0u32;
+        let Some(&first) = self.data.get(self.pos) else {
+            return Err(uint_error("unexpected end of data"));
+        };
+        if first < 0x80 {
+            self.pos += 1;
+            return Ok(u64::from(first));
+        }
+        let mut value = u64::from(first & 0x7f);
+        let mut shift = 7u32;
+        let mut pos = self.pos + 1;
         loop {
-            let b = self.byte()?;
+            let Some(&b) = self.data.get(pos) else {
+                self.pos = pos;
+                return Err(uint_error("unexpected end of data"));
+            };
+            pos += 1;
             let bits = u64::from(b & 0x7f);
             if shift < 64 {
                 let shifted = bits << shift;
                 if shifted >> shift != bits {
-                    return invalid("unsigned integer overflows 64 bits");
+                    self.pos = pos;
+                    return Err(uint_error("unsigned integer overflows 64 bits"));
                 }
                 value |= shifted;
             } else if bits != 0 {
-                return invalid("unsigned integer overflows 64 bits");
+                self.pos = pos;
+                return Err(uint_error("unsigned integer overflows 64 bits"));
             }
             if b & 0x80 == 0 {
+                self.pos = pos;
                 return Ok(value);
             }
             shift += 7;
         }
     }
 
+    #[inline(always)]
     fn sint(&mut self) -> Result<i64> {
         let raw = self.uint()?;
-        let magnitude = i64::try_from(raw >> 1)
-            .map_err(|_| OasisReadError::Invalid("signed integer overflow".into()))?;
+        // Shifting the sign bit off leaves a value that always fits i64.
+        #[allow(clippy::cast_possible_wrap)]
+        let magnitude = (raw >> 1) as i64;
         Ok(if raw & 1 == 1 { -magnitude } else { magnitude })
     }
 
@@ -160,8 +216,7 @@ impl Cursor<'_> {
     }
 
     fn bytes(&mut self) -> Result<Vec<u8>> {
-        let n = usize::try_from(self.uint()?)
-            .map_err(|_| OasisReadError::Invalid("string length".into()))?;
+        let n = usize::try_from(self.uint()?).map_err(|_| invalid_error("string length"))?;
         Ok(self.take(n)?.to_vec())
     }
 
@@ -171,6 +226,7 @@ impl Cursor<'_> {
     }
 
     /// A 2-delta, 3-delta or first-form g-delta direction and magnitude.
+    #[inline(always)]
     fn octangular(direction: u64, magnitude: i64) -> [i64; 2] {
         match direction {
             0 => [magnitude, 0],
@@ -184,10 +240,12 @@ impl Cursor<'_> {
         }
     }
 
+    #[inline(always)]
     fn magnitude(value: u64) -> Result<i64> {
-        i64::try_from(value).map_err(|_| OasisReadError::Invalid("delta overflow".into()))
+        i64::try_from(value).map_err(|_| delta_overflow())
     }
 
+    #[inline(always)]
     fn g_delta(&mut self) -> Result<[i64; 2]> {
         let first = self.uint()?;
         if first & 1 == 0 {
@@ -207,8 +265,7 @@ impl Cursor<'_> {
     /// vertex.
     fn point_list(&mut self, polygon: bool) -> Result<Vec<[i64; 2]>> {
         let kind = self.uint()?;
-        let count = usize::try_from(self.uint()?)
-            .map_err(|_| OasisReadError::Invalid("point count".into()))?;
+        let count = usize::try_from(self.uint()?).map_err(|_| invalid_error("point count"))?;
         let mut points = Vec::with_capacity(count.min(1 << 20) + 2);
         let mut p = [0i64; 2];
         points.push(p);
@@ -270,7 +327,7 @@ impl Cursor<'_> {
             c.uint()?
                 .checked_add(2)
                 .and_then(|v| i64::try_from(v).ok())
-                .ok_or_else(|| OasisReadError::Invalid("repetition count".into()))
+                .ok_or_else(|| invalid_error("repetition count"))
         };
         let space = |c: &mut Self| -> Result<i64> { Self::magnitude(c.uint()?) };
         Ok(match kind {
@@ -303,7 +360,7 @@ impl Cursor<'_> {
                 for _ in 1..n {
                     at = at
                         .checked_add(space(self)?.saturating_mul(grid))
-                        .ok_or_else(|| OasisReadError::Invalid("repetition overflow".into()))?;
+                        .ok_or_else(|| invalid_error("repetition overflow"))?;
                     positions.push(if kind <= 5 { [at, 0] } else { [0, at] });
                 }
                 Repetition::Positions(positions)
@@ -336,6 +393,11 @@ impl Cursor<'_> {
         })
     }
 }
+
+const ORIGIN: [[i64; 2]; 1] = [[0, 0]];
+
+// Below this many elements, thread-pool setup and per-cell buffers cost more than serial conversion.
+const READ_PARALLEL_MIN_ELEMENTS: usize = 4096;
 
 /// Element positions relative to the first.
 #[derive(Clone, Debug)]
@@ -401,6 +463,12 @@ enum Shape {
         angle: f64,
         flip: bool,
     },
+    Rectangle {
+        layer: u64,
+        datatype: u64,
+        width: i64,
+        height: i64,
+    },
     Polygon {
         layer: u64,
         datatype: u64,
@@ -440,6 +508,8 @@ struct RawCell {
     elements: Vec<RawElement>,
     properties: Vec<RawProperty>,
 }
+
+type ConvertedCell = (String, Option<(Info, Vec<Port>)>, Vec<Element>, usize, Bbox);
 
 /// Where a `PROPERTY` record attaches.
 #[derive(Clone, Copy, Debug, Default)]
@@ -485,6 +555,7 @@ struct Modal {
 #[derive(Default)]
 struct State {
     unit: f64,
+    has_references: bool,
     table_offsets_in_end: bool,
     started: bool,
     ended: bool,
@@ -505,7 +576,7 @@ struct State {
 fn need<T: Clone>(value: &Option<T>, what: &str) -> Result<T> {
     value
         .clone()
-        .ok_or_else(|| OasisReadError::Invalid(format!("undefined modal {what}")))
+        .ok_or_else(|| invalid_error(format!("undefined modal {what}")))
 }
 
 impl State {
@@ -625,13 +696,13 @@ impl State {
                     if method != 0 {
                         return invalid(format!("unknown CBLOCK compression {method}"));
                     }
-                    let size = usize::try_from(c.uint()?)
-                        .map_err(|_| OasisReadError::Invalid("CBLOCK size".into()))?;
-                    let compressed = usize::try_from(c.uint()?)
-                        .map_err(|_| OasisReadError::Invalid("CBLOCK size".into()))?;
+                    let size =
+                        usize::try_from(c.uint()?).map_err(|_| invalid_error("CBLOCK size"))?;
+                    let compressed =
+                        usize::try_from(c.uint()?).map_err(|_| invalid_error("CBLOCK size"))?;
                     let raw = c.take(compressed)?;
                     let data = miniz_oxide::inflate::decompress_to_vec_with_limit(raw, size)
-                        .map_err(|e| OasisReadError::Invalid(format!("CBLOCK: {e:?}")))?;
+                        .map_err(|e| invalid_error(format!("CBLOCK: {e:?}")))?;
                     if data.len() != size {
                         return invalid("CBLOCK size mismatch");
                     }
@@ -707,6 +778,7 @@ impl State {
         Ok(())
     }
 
+    #[inline(always)]
     fn cell(&mut self) -> Result<&mut RawCell> {
         match self.cells.last_mut() {
             Some(cell) => Ok(cell),
@@ -714,6 +786,7 @@ impl State {
         }
     }
 
+    #[inline(always)]
     fn coordinate(&mut self, c: &mut Cursor<'_>, present: bool, modal: Axis) -> Result<i64> {
         let relative = self.modal.relative;
         let slot = match modal {
@@ -728,7 +801,7 @@ impl State {
             let v = c.sint()?;
             *slot = if relative {
                 slot.checked_add(v)
-                    .ok_or_else(|| OasisReadError::Invalid("coordinate overflow".into()))?
+                    .ok_or_else(|| invalid_error("coordinate overflow"))?
             } else {
                 v
             };
@@ -736,6 +809,7 @@ impl State {
         Ok(*slot)
     }
 
+    #[inline(always)]
     fn repetition(&mut self, c: &mut Cursor<'_>, present: bool) -> Result<Option<Repetition>> {
         if !present {
             return Ok(None);
@@ -745,7 +819,11 @@ impl State {
         Ok(Some(repetition))
     }
 
+    #[inline]
     fn push(&mut self, shape: Shape, at: [i64; 2], repetition: Option<Repetition>) -> Result<()> {
+        if let Shape::Placement { .. } = &shape {
+            self.has_references = true;
+        }
         self.cell()?.elements.push(RawElement {
             shape,
             at,
@@ -756,17 +834,27 @@ impl State {
         Ok(())
     }
 
+    #[inline(always)]
     fn layer_pair(&mut self, c: &mut Cursor<'_>, info: u8) -> Result<(u64, u64)> {
-        if info & 1 != 0 {
-            self.modal.layer = Some(c.uint()?);
-        }
-        if info & 2 != 0 {
-            self.modal.datatype = Some(c.uint()?);
-        }
-        Ok((
-            need(&self.modal.layer, "layer")?,
-            need(&self.modal.datatype, "datatype")?,
-        ))
+        let layer = if info & 1 != 0 {
+            let value = c.uint()?;
+            self.modal.layer = Some(value);
+            value
+        } else {
+            self.modal
+                .layer
+                .ok_or_else(|| invalid_error("undefined modal layer"))?
+        };
+        let datatype = if info & 2 != 0 {
+            let value = c.uint()?;
+            self.modal.datatype = Some(value);
+            value
+        } else {
+            self.modal
+                .datatype
+                .ok_or_else(|| invalid_error("undefined modal datatype"))?
+        };
+        Ok((layer, datatype))
     }
 
     fn placement(&mut self, c: &mut Cursor<'_>, general: bool) -> Result<()> {
@@ -833,6 +921,7 @@ impl State {
         )
     }
 
+    #[inline(always)]
     fn geometry_position(&mut self, c: &mut Cursor<'_>, info: u8) -> Result<[i64; 2]> {
         let x = self.coordinate(c, info & 0x10 != 0, Axis::GeometryX)?;
         let y = self.coordinate(c, info & 0x08 != 0, Axis::GeometryY)?;
@@ -879,10 +968,13 @@ impl State {
         self.modal.geometry_h = Some(h);
         let at = self.geometry_position(c, info)?;
         let repetition = self.repetition(c, info & 0x04 != 0)?;
-        self.polygon_at(
-            layer,
-            datatype,
-            vec![[0, 0], [0, h], [w, h], [w, 0]],
+        self.push(
+            Shape::Rectangle {
+                layer,
+                datatype,
+                width: w,
+                height: h,
+            },
             at,
             repetition,
         )
@@ -1148,7 +1240,7 @@ impl State {
             Name::Ref(n) => table
                 .get(n)
                 .map(String::as_str)
-                .ok_or_else(|| OasisReadError::Invalid(format!("undefined {what} reference {n}"))),
+                .ok_or_else(|| invalid_error(format!("undefined {what} reference {n}"))),
         }
     }
 
@@ -1159,9 +1251,7 @@ impl State {
                 self.property_strings
                     .get(n)
                     .map(|b| String::from_utf8_lossy(b).into_owned())
-                    .ok_or_else(|| {
-                        OasisReadError::Invalid(format!("undefined property string {n}"))
-                    })?,
+                    .ok_or_else(|| invalid_error(format!("undefined property string {n}")))?,
             ),
             _ => None,
         })
@@ -1204,7 +1294,7 @@ impl State {
                 Value::Real(v) if v.fract() == 0.0 => i16::try_from(*v as i64).ok(),
                 _ => None,
             }
-            .ok_or_else(|| OasisReadError::Invalid("S_GDS_PROPERTY attribute".into()))?;
+            .ok_or_else(|| invalid_error("S_GDS_PROPERTY attribute"))?;
             let Some(value) = self.value_string(value)? else {
                 return invalid("S_GDS_PROPERTY value is not a string");
             };
@@ -1228,33 +1318,68 @@ impl State {
             Vec::new()
         };
         let profiles = foreign_profiles(file_lines.iter().map(String::as_str));
-        let mut discarded = 0;
-        let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
-        let mut cells = Vec::with_capacity(self.cells.len());
-        for cell in &self.cells {
+        let convert_cell = |cell: &RawCell| -> Result<ConvertedCell> {
             let name = Self::name(&self.cell_names, &cell.name, "cell name")?.to_owned();
             let lines = if read_metadata {
                 self.context(&cell.properties)?
             } else {
                 Vec::new()
             };
-            if !lines.is_empty() {
-                metadata.insert(
-                    name.clone(),
-                    metadata_from_lines(
-                        lines.iter().map(String::as_str),
-                        &profiles,
-                        units,
-                        &name,
-                        &mut discarded,
-                    )?,
-                );
-            }
-            let mut elements = Vec::new();
+            let mut cell_discarded = 0;
+            let cell_metadata = if lines.is_empty() {
+                None
+            } else {
+                Some(metadata_from_lines(
+                    lines.iter().map(String::as_str),
+                    &profiles,
+                    units,
+                    &name,
+                    &mut cell_discarded,
+                )?)
+            };
+            let mut elements = Vec::with_capacity(cell.elements.len());
+            let mut bbox = Bbox::EMPTY;
             for element in &cell.elements {
-                self.convert(element, &mut elements)?;
+                self.convert(element, &mut elements, &mut bbox)?;
             }
+            Ok((name, cell_metadata, elements, cell_discarded, bbox))
+        };
+        #[cfg(not(target_family = "wasm"))]
+        let converted = {
+            let total_elements: usize = self.cells.iter().map(|cell| cell.elements.len()).sum();
+            if self.cells.len() > 1
+                && total_elements >= READ_PARALLEL_MIN_ELEMENTS
+                && rayon::current_num_threads() > 1
+            {
+                use rayon::prelude::*;
+                self.cells
+                    .par_iter()
+                    .map(&convert_cell)
+                    .collect::<Result<Vec<_>>>()?
+            } else {
+                self.cells
+                    .iter()
+                    .map(&convert_cell)
+                    .collect::<Result<Vec<_>>>()?
+            }
+        };
+        #[cfg(target_family = "wasm")]
+        let converted = self
+            .cells
+            .iter()
+            .map(&convert_cell)
+            .collect::<Result<Vec<_>>>()?;
+        let mut discarded = 0;
+        let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
+        let mut cells = Vec::with_capacity(converted.len());
+        let mut leaf_bboxes = Vec::with_capacity(converted.len());
+        for (name, cell_metadata, elements, cell_discarded, bbox) in converted {
+            if let Some(cell_metadata) = cell_metadata {
+                metadata.insert(name.clone(), cell_metadata);
+            }
+            discarded += cell_discarded;
             cells.push((name, [0i16; 12], elements));
+            leaf_bboxes.push(bbox);
         }
         let header = LibraryHeader {
             version: 600,
@@ -1266,12 +1391,18 @@ impl State {
             attrtable: None,
             generations: None,
         };
-        let mut library = assemble(header, metadata, cells)?;
+        let mut library = assemble_with_references(
+            header,
+            metadata,
+            cells,
+            self.has_references,
+            Some(leaf_bboxes),
+        )?;
         library.discarded_origins = discarded;
         Ok(library)
     }
 
-    fn convert(&self, element: &RawElement, out: &mut Vec<Element>) -> Result<()> {
+    fn convert(&self, element: &RawElement, out: &mut Vec<Element>, bbox: &mut Bbox) -> Result<()> {
         let props = self.element_properties(&element.properties)?;
         let [x, y] = element.at;
         if let Shape::Placement {
@@ -1313,7 +1444,7 @@ impl State {
                 }));
                 return Ok(());
             }
-            for [dx, dy] in self.positions(element) {
+            for &[dx, dy] in self.positions(element).as_ref() {
                 out.push(Element::Sref(Sref {
                     elflags: None,
                     plex: None,
@@ -1327,81 +1458,153 @@ impl State {
             }
             return Ok(());
         }
-        for [dx, dy] in self.positions(element) {
-            let (ox, oy) = (x + dx, y + dy);
-            let shift = |points: &[[i64; 2]]| -> Result<Vec<i32>> {
-                let mut xy = Vec::with_capacity(points.len() * 2);
+        for &[dx, dy] in self.positions(element).as_ref() {
+            let (converted, element_bbox) =
+                self.convert_one(element, x + dx, y + dy, props.clone())?;
+            *bbox = bbox.union(element_bbox);
+            out.push(converted);
+        }
+        Ok(())
+    }
+
+    fn convert_one(
+        &self,
+        element: &RawElement,
+        ox: i64,
+        oy: i64,
+        props: Vec<Property>,
+    ) -> Result<(Element, Bbox)> {
+        let shift = |points: &[[i64; 2]]| -> Result<Vec<i32>> {
+            let mut xy = Vec::with_capacity(points.len() * 2);
+            for p in points {
+                xy.push(coordinate(p[0] + ox)?);
+                xy.push(coordinate(p[1] + oy)?);
+            }
+            Ok(xy)
+        };
+        Ok(match &element.shape {
+            Shape::Placement { .. } => unreachable!("placements handled above"),
+            Shape::Rectangle {
+                layer,
+                datatype,
+                width,
+                height,
+            } => {
+                let (w, h) = (*width, *height);
+                let top = coordinate(oy + h)?;
+                let right = coordinate(ox + w)?;
+                let left = coordinate(ox)?;
+                let bottom = coordinate(oy)?;
+                let geometry = if w == 0 {
+                    vec![left, bottom, left, top, right, top, left, bottom]
+                } else {
+                    vec![
+                        left, bottom, left, top, right, top, right, bottom, left, bottom,
+                    ]
+                };
+                let bbox = Bbox {
+                    min: [left.min(right), bottom.min(top)],
+                    max: [left.max(right), bottom.max(top)],
+                };
+                let converted = Element::Boundary(Boundary {
+                    elflags: None,
+                    plex: None,
+                    layer: number(*layer)?,
+                    datatype: number(*datatype)?,
+                    geometry: geometry.into(),
+                    props,
+                });
+                (converted, bbox)
+            }
+            Shape::Polygon {
+                layer,
+                datatype,
+                points,
+            } => {
+                let closed = points.len() > 1 && points.first() == points.last();
+                let count = points.len() + usize::from(!closed && !points.is_empty());
+                let mut xy = Vec::with_capacity(count * 2);
+                let (mut min_x, mut min_y) = (i32::MAX, i32::MAX);
+                let (mut max_x, mut max_y) = (i32::MIN, i32::MIN);
                 for p in points {
-                    xy.push(coordinate(p[0] + ox)?);
-                    xy.push(coordinate(p[1] + oy)?);
+                    let x = coordinate(p[0] + ox)?;
+                    let y = coordinate(p[1] + oy)?;
+                    xy.push(x);
+                    xy.push(y);
+                    min_x = min_x.min(x);
+                    min_y = min_y.min(y);
+                    max_x = max_x.max(x);
+                    max_y = max_y.max(y);
                 }
-                Ok(xy)
-            };
-            out.push(match &element.shape {
-                Shape::Placement { .. } => unreachable!("placements handled above"),
-                Shape::Polygon {
-                    layer,
-                    datatype,
-                    points,
-                } => {
-                    let mut ring = points.clone();
-                    if ring.len() > 1 && ring.first() == ring.last() {
-                        ring.pop();
+                if !closed {
+                    if let Some(&first) = points.first() {
+                        xy.push(coordinate(first[0] + ox)?);
+                        xy.push(coordinate(first[1] + oy)?);
                     }
-                    if let Some(&first) = ring.first() {
-                        ring.push(first);
-                    }
-                    Element::Boundary(Boundary {
-                        elflags: None,
-                        plex: None,
-                        layer: number(*layer)?,
-                        datatype: number(*datatype)?,
-                        geometry: shift(&ring)?.into(),
-                        props: props.clone(),
-                    })
                 }
-                Shape::Path {
-                    layer,
-                    datatype,
-                    half_width,
-                    start,
-                    end,
-                    points,
-                } => {
-                    let (pathtype, bgn_extn, end_extn) = match (start, end) {
-                        (Extension::Flush, Extension::Flush) => (0, None, None),
-                        (Extension::Half, Extension::Half) => (2, None, None),
-                        _ => {
-                            let value = |e: &Extension| match e {
-                                Extension::Flush => 0,
-                                Extension::Half => *half_width,
-                                Extension::Explicit(v) => *v,
-                            };
-                            match (value(start), value(end)) {
-                                (0, 0) => (0, None, None),
-                                (s, e) if s == *half_width && e == *half_width => (2, None, None),
-                                (s, e) => (4, Some(coordinate(s)?), Some(coordinate(e)?)),
-                            }
+                let bbox = if xy.is_empty() {
+                    Bbox::EMPTY
+                } else {
+                    Bbox {
+                        min: [min_x, min_y],
+                        max: [max_x, max_y],
+                    }
+                };
+                let converted = Element::Boundary(Boundary {
+                    elflags: None,
+                    plex: None,
+                    layer: number(*layer)?,
+                    datatype: number(*datatype)?,
+                    geometry: xy.into(),
+                    props,
+                });
+                (converted, bbox)
+            }
+            Shape::Path {
+                layer,
+                datatype,
+                half_width,
+                start,
+                end,
+                points,
+            } => {
+                let (pathtype, bgn_extn, end_extn) = match (start, end) {
+                    (Extension::Flush, Extension::Flush) => (0, None, None),
+                    (Extension::Half, Extension::Half) => (2, None, None),
+                    _ => {
+                        let value = |e: &Extension| match e {
+                            Extension::Flush => 0,
+                            Extension::Half => *half_width,
+                            Extension::Explicit(v) => *v,
+                        };
+                        match (value(start), value(end)) {
+                            (0, 0) => (0, None, None),
+                            (s, e) if s == *half_width && e == *half_width => (2, None, None),
+                            (s, e) => (4, Some(coordinate(s)?), Some(coordinate(e)?)),
                         }
-                    };
-                    Element::Path(Path {
-                        elflags: None,
-                        plex: None,
-                        layer: number(*layer)?,
-                        datatype: number(*datatype)?,
-                        pathtype: Some(pathtype),
-                        width: Some(coordinate(2 * half_width)?),
-                        bgn_extn,
-                        end_extn,
-                        xy: shift(points)?,
-                        props: props.clone(),
-                    })
-                }
-                Shape::Circle {
-                    layer,
-                    datatype,
-                    radius,
-                } => Element::Path(Path {
+                    }
+                };
+                let path = Path {
+                    elflags: None,
+                    plex: None,
+                    layer: number(*layer)?,
+                    datatype: number(*datatype)?,
+                    pathtype: Some(pathtype),
+                    width: Some(coordinate(2 * half_width)?),
+                    bgn_extn,
+                    end_extn,
+                    xy: shift(points)?,
+                    props,
+                };
+                let bbox = path.stroked_bbox();
+                (Element::Path(path), bbox)
+            }
+            Shape::Circle {
+                layer,
+                datatype,
+                radius,
+            } => {
+                let path = Path {
                     elflags: None,
                     plex: None,
                     layer: number(*layer)?,
@@ -1411,13 +1614,18 @@ impl State {
                     bgn_extn: None,
                     end_extn: None,
                     xy: shift(&[[0, 0]])?,
-                    props: props.clone(),
-                }),
-                Shape::Text {
-                    layer,
-                    texttype,
-                    string,
-                } => Element::Text(Text {
+                    props,
+                };
+                let bbox = path.stroked_bbox();
+                (Element::Path(path), bbox)
+            }
+            Shape::Text {
+                layer,
+                texttype,
+                string,
+            } => {
+                let origin = [coordinate(ox)?, coordinate(oy)?];
+                let converted = Element::Text(Text {
                     elflags: None,
                     plex: None,
                     layer: number(*layer)?,
@@ -1426,20 +1634,25 @@ impl State {
                     pathtype: None,
                     width: None,
                     strans: None,
-                    origin: [coordinate(ox)?, coordinate(oy)?],
+                    origin,
                     string: Self::name(&self.text_strings, string, "text string")?.to_owned(),
-                    props: props.clone(),
-                }),
-            });
-        }
-        Ok(())
+                    props,
+                });
+                let bbox = Bbox {
+                    min: origin,
+                    max: origin,
+                };
+                (converted, bbox)
+            }
+        })
     }
 
-    fn positions(&self, element: &RawElement) -> Vec<[i64; 2]> {
-        element
-            .repetition
-            .as_ref()
-            .map_or_else(|| vec![[0, 0]], Repetition::positions)
+    fn positions<'a>(&self, element: &'a RawElement) -> Cow<'a, [[i64; 2]]> {
+        match &element.repetition {
+            None => Cow::Borrowed(&ORIGIN),
+            Some(Repetition::Positions(positions)) => Cow::Borrowed(positions),
+            Some(repetition) => Cow::Owned(repetition.positions()),
+        }
     }
 }
 
@@ -1453,8 +1666,15 @@ enum Axis {
     GeometryY,
 }
 
+#[inline(always)]
 fn magnitude(value: u64) -> Result<i64> {
-    i64::try_from(value).map_err(|_| OasisReadError::Invalid("dimension overflow".into()))
+    i64::try_from(value).map_err(|_| dimension_overflow())
+}
+
+#[cold]
+#[inline(never)]
+fn dimension_overflow() -> Box<OasisReadError> {
+    invalid_error("dimension overflow")
 }
 
 /// The intended decimal of a database unit: the ratio round-trips through
@@ -1479,13 +1699,24 @@ fn extension(c: &mut Cursor<'_>, scheme: u64) -> Result<Option<Extension>> {
     })
 }
 
+#[inline(always)]
 fn coordinate(value: i64) -> Result<i32> {
-    i32::try_from(value)
-        .map_err(|_| OasisReadError::Invalid(format!("coordinate {value} exceeds 32 bits")))
+    i32::try_from(value).map_err(|_| coordinate_overflow(value))
 }
 
+#[cold]
+#[inline(never)]
+fn coordinate_overflow(value: i64) -> Box<OasisReadError> {
+    invalid_error(format!("coordinate {value} exceeds 32 bits"))
+}
+
+#[inline(always)]
 fn number(value: u64) -> Result<i16> {
-    i16::try_from(value).map_err(|_| {
-        OasisReadError::Invalid(format!("layer or type number {value} exceeds 16 bits"))
-    })
+    i16::try_from(value).map_err(|_| number_overflow(value))
+}
+
+#[cold]
+#[inline(never)]
+fn number_overflow(value: u64) -> Box<OasisReadError> {
+    invalid_error(format!("layer or type number {value} exceeds 16 bits"))
 }

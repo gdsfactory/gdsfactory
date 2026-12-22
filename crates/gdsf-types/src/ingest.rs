@@ -34,6 +34,10 @@ pub fn ingest(bytes: &[u8]) -> Result<Library, IngestError> {
 /// With metadata disabled, ignore the context structure, including unsupported
 /// or incomplete port declarations. Never synthesize substitute ports.
 pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, IngestError> {
+    #[cfg(not(target_family = "wasm"))]
+    if let Some(builder) = ingest_parallel(bytes) {
+        return builder.finish(metadata);
+    }
     let mut builder = Builder::default();
     for event in parser::GdsParser::new(bytes) {
         builder.push(event?);
@@ -41,11 +45,337 @@ pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, Ing
     builder.finish(metadata)
 }
 
+// Below this size, slicing and thread-pool setup cost more than one streaming pass.
+#[cfg(not(target_family = "wasm"))]
+const GDS_PARALLEL_MIN_BYTES: usize = 64 * 1024;
+
+#[cfg(not(target_family = "wasm"))]
+struct StructureRanges {
+    first_structure: usize,
+    ranges: Vec<(usize, usize)>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn scan_gds_structures(bytes: &[u8]) -> Option<StructureRanges> {
+    let mut rest = bytes;
+    let mut offset = 0usize;
+    let mut first = None;
+    let mut current: Option<usize> = None;
+    let mut ranges = Vec::new();
+    let mut ended = false;
+    while let Some(header) = rest.first_chunk::<4>() {
+        let length = usize::from(u16::from_be_bytes([header[0], header[1]]));
+        if length < 4 || length > rest.len() {
+            return None;
+        }
+        let kind = header[2];
+        if let Some(start) = current {
+            if kind == 0x07 {
+                if header[3] != 0x00 || length != 4 {
+                    return None;
+                }
+                ranges.push((start, offset + length));
+                current = None;
+            } else if kind == 0x05 || kind == 0x04 {
+                return None;
+            }
+        } else {
+            match kind {
+                0x05 => {
+                    if first.is_none() {
+                        first = Some(offset);
+                    }
+                    current = Some(offset);
+                }
+                0x04 => {
+                    if header[3] != 0x00 || length != 4 {
+                        return None;
+                    }
+                    ended = true;
+                    break;
+                }
+                _ if first.is_some() => return None,
+                _ => {}
+            }
+        }
+        rest = &rest[length..];
+        offset += length;
+    }
+    if !ended || current.is_some() || ranges.len() < 2 {
+        return None;
+    }
+    Some(StructureRanges {
+        first_structure: first?,
+        ranges,
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct RawRecords<'a> {
+    rest: &'a [u8],
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl<'a> RawRecords<'a> {
+    fn peek_kind(&self) -> Option<u8> {
+        self.rest.first_chunk::<4>().map(|header| header[2])
+    }
+
+    fn peek_is(&self, kind: u8) -> bool {
+        self.peek_kind() == Some(kind)
+    }
+
+    fn take(&mut self, kind: u8, data_type: u8) -> Option<&'a [u8]> {
+        let header = self.rest.first_chunk::<4>()?;
+        let length = usize::from(u16::from_be_bytes([header[0], header[1]]));
+        if length < 4 || length > self.rest.len() || header[2] != kind || header[3] != data_type {
+            return None;
+        }
+        let body = &self.rest[4..length];
+        self.rest = &self.rest[length..];
+        Some(body)
+    }
+
+    fn take_empty(&mut self, kind: u8) -> Option<()> {
+        let body = self.take(kind, 0x00)?;
+        body.is_empty().then_some(())
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_i16(body: &[u8]) -> Option<i16> {
+    if body.len() != 2 {
+        return None;
+    }
+    Some(i16::from_be_bytes([body[0], body[1]]))
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_i32(body: &[u8]) -> Option<i32> {
+    if body.len() != 4 {
+        return None;
+    }
+    Some(i32::from_be_bytes([body[0], body[1], body[2], body[3]]))
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_optional_i16(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i16>> {
+    if records.peek_is(kind) {
+        raw_i16(records.take(kind, 0x02)?).map(Some)
+    } else {
+        Some(None)
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_optional_i32(records: &mut RawRecords<'_>, kind: u8) -> Option<Option<i32>> {
+    if records.peek_is(kind) {
+        raw_i32(records.take(kind, 0x03)?).map(Some)
+    } else {
+        Some(None)
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_elflags_plex(records: &mut RawRecords<'_>) -> Option<(Option<u16>, Option<i32>)> {
+    let elflags = if records.peek_is(0x26) {
+        let body = records.take(0x26, 0x01)?;
+        if body.len() != 2 {
+            return None;
+        }
+        Some(u16::from_be_bytes([body[0], body[1]]))
+    } else {
+        None
+    };
+    let plex = if records.peek_is(0x2F) {
+        Some(raw_i32(records.take(0x2F, 0x03)?)?)
+    } else {
+        None
+    };
+    Some((elflags, plex))
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_append_xy(body: &[u8], xy: &mut Vec<i32>) -> Option<()> {
+    if body.is_empty() || !body.len().is_multiple_of(8) {
+        return None;
+    }
+    let (chunks, _) = body.as_chunks::<4>();
+    xy.extend(
+        chunks
+            .iter()
+            .map(|&[a, b, c, d]| i32::from_be_bytes([a, b, c, d])),
+    );
+    Some(())
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_read_xy(records: &mut RawRecords<'_>) -> Option<Vec<i32>> {
+    let mut xy = Vec::new();
+    raw_append_xy(records.take(0x10, 0x03)?, &mut xy)?;
+    while records.peek_is(0x10) {
+        raw_append_xy(records.take(0x10, 0x03)?, &mut xy)?;
+    }
+    Some(xy)
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
+    if records.peek_is(0x11) {
+        records.take_empty(0x11)?;
+        Some(())
+    } else {
+        None
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
+    let mut records = RawRecords { rest: structure };
+    let bgn = records.take(0x05, 0x02)?;
+    if bgn.len() != 24 {
+        return None;
+    }
+    let mut timestamps = [0i16; 12];
+    for (slot, &chunk) in timestamps.iter_mut().zip(bgn.as_chunks::<2>().0) {
+        *slot = i16::from_be_bytes(chunk);
+    }
+    let name_body = records.take(0x06, 0x06)?;
+    let name = std::str::from_utf8(name_body)
+        .ok()?
+        .trim_end_matches('\0')
+        .to_owned();
+    let mut elements = Vec::with_capacity(structure.len() / 64);
+    loop {
+        match records.peek_kind()? {
+            0x07 => {
+                records.take_empty(0x07)?;
+                break;
+            }
+            0x08 => {
+                records.take_empty(0x08)?;
+                let (elflags, plex) = if records.peek_is(0x0D) {
+                    (None, None)
+                } else {
+                    raw_elflags_plex(&mut records)?
+                };
+                let layer = raw_i16(records.take(0x0D, 0x02)?)?;
+                let datatype = raw_i16(records.take(0x0E, 0x02)?)?;
+                let xy = raw_read_xy(&mut records)?;
+                raw_finish_element(&mut records)?;
+                elements.push(Element::Boundary(Boundary {
+                    elflags,
+                    plex,
+                    layer,
+                    datatype,
+                    geometry: xy.into(),
+                    props: Vec::new(),
+                }));
+            }
+            0x09 => {
+                records.take_empty(0x09)?;
+                let (elflags, plex) = raw_elflags_plex(&mut records)?;
+                let layer = raw_i16(records.take(0x0D, 0x02)?)?;
+                let datatype = raw_i16(records.take(0x0E, 0x02)?)?;
+                let pathtype = raw_optional_i16(&mut records, 0x21)?;
+                let width = raw_optional_i32(&mut records, 0x0F)?;
+                let bgn_extn = raw_optional_i32(&mut records, 0x30)?;
+                let end_extn = raw_optional_i32(&mut records, 0x31)?;
+                let xy = raw_read_xy(&mut records)?;
+                raw_finish_element(&mut records)?;
+                elements.push(Element::Path(Path {
+                    elflags,
+                    plex,
+                    layer,
+                    datatype,
+                    pathtype,
+                    width,
+                    bgn_extn,
+                    end_extn,
+                    xy,
+                    props: Vec::new(),
+                }));
+            }
+            _ => return None,
+        }
+    }
+    if !records.rest.is_empty() {
+        return None;
+    }
+    Some(CellBuilder {
+        name,
+        timestamps,
+        elements,
+        has_references: false,
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn parse_structure(prefix: &[u8], structure: &[u8]) -> Result<CellBuilder, IngestError> {
+    if let Some(cell) = parse_simple_structure(structure) {
+        return Ok(cell);
+    }
+    let mut data = Vec::with_capacity(prefix.len() + structure.len());
+    data.extend_from_slice(prefix);
+    data.extend_from_slice(structure);
+    let mut builder = Builder::default();
+    for event in parser::GdsParser::new(&data) {
+        match event? {
+            GdsEvent::LibraryBegin(_) => {}
+            GdsEvent::StructureEnd => {
+                builder.push(GdsEvent::StructureEnd);
+                break;
+            }
+            GdsEvent::LibraryEnd => break,
+            other => builder.push(other),
+        }
+    }
+    builder
+        .cells
+        .pop()
+        .ok_or(IngestError::Parse(parser::ParseError::UnexpectedEof {
+            context: "structure",
+        }))
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn ingest_parallel(bytes: &[u8]) -> Option<Builder> {
+    if bytes.len() < GDS_PARALLEL_MIN_BYTES || rayon::current_num_threads() <= 1 {
+        return None;
+    }
+    let scan = scan_gds_structures(bytes)?;
+    let prefix = &bytes[..scan.first_structure];
+    let mut header = parser::GdsParser::new(prefix);
+    let mut builder = Builder::default();
+    match header.next() {
+        Some(Ok(GdsEvent::LibraryBegin(library))) => {
+            builder.push(GdsEvent::LibraryBegin(library));
+        }
+        _ => return None,
+    }
+    if !matches!(
+        header.next(),
+        Some(Err(parser::ParseError::UnexpectedEof { .. }))
+    ) {
+        return None;
+    }
+    use rayon::prelude::*;
+    let cells = scan
+        .ranges
+        .par_iter()
+        .map(|&(start, end)| parse_structure(prefix, &bytes[start..end]))
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    builder.cells = cells;
+    Some(builder)
+}
+
 #[derive(Default)]
 struct CellBuilder {
     name: String,
     timestamps: [i16; 12],
     elements: Vec<Element>,
+    has_references: bool,
 }
 
 #[derive(Default)]
@@ -83,12 +413,16 @@ impl Builder {
                     name: structure.name.to_owned(),
                     timestamps: timestamps(structure.timestamps),
                     elements: Vec::new(),
+                    has_references: false,
                 });
                 self.current = Some(self.cells.len() - 1);
             }
             GdsEvent::Element(element) => {
                 let converted = convert_element(element);
                 if let Some(current) = self.current {
+                    if matches!(converted, Element::Sref(_) | Element::Aref(_)) {
+                        self.cells[current].has_references = true;
+                    }
                     self.cells[current].elements.push(converted);
                 }
             }
@@ -112,12 +446,14 @@ impl Builder {
         // leave it out of the library.
         let mut context: Vec<Element> = Vec::new();
         let mut cells: Vec<(String, [i16; 12], Vec<Element>)> = Vec::new();
+        let mut has_references = false;
         for cell in self.cells {
             if cell.name == CONTEXT_CELL {
                 if metadata {
                     context = cell.elements;
                 }
             } else {
+                has_references |= cell.has_references;
                 cells.push((cell.name, cell.timestamps, cell.elements));
             }
         }
@@ -150,7 +486,7 @@ impl Builder {
             );
         }
 
-        let mut library = assemble(
+        let mut library = assemble_with_references(
             LibraryHeader {
                 version: self.version,
                 name: self.name,
@@ -163,6 +499,8 @@ impl Builder {
             },
             metadata,
             cells,
+            has_references,
+            None,
         )?;
         library.discarded_origins = discarded;
         Ok(library)
@@ -240,12 +578,24 @@ pub(crate) fn metadata_from_lines<'a>(
 /// metadata, resolves references by name (forward references included), finds
 /// the top cells and computes bounding boxes. Shared by the GDS and OASIS
 /// readers.
-pub(crate) fn assemble(
+pub(crate) fn assemble_with_references(
     header: LibraryHeader,
     metadata: HashMap<String, (Info, Vec<Port>)>,
     cells: Vec<(String, [i16; 12], Vec<Element>)>,
+    has_references: bool,
+    leaf_bboxes: Option<Vec<Bbox>>,
 ) -> Result<Library, IngestError> {
-    let cells = cells
+    assemble_cells(
+        header,
+        metadata,
+        into_cells(cells),
+        Some(has_references),
+        leaf_bboxes,
+    )
+}
+
+fn into_cells(cells: Vec<(String, [i16; 12], Vec<Element>)>) -> Vec<Cell> {
+    cells
         .into_iter()
         .map(|(name, timestamps, elements)| Cell {
             id: CellId::new(0),
@@ -256,9 +606,7 @@ pub(crate) fn assemble(
             info: Info::new(),
             bbox: Bbox::EMPTY,
         })
-        .collect();
-
-    assemble_cells(header, metadata, cells)
+        .collect()
 }
 
 /// Assemble a component hierarchy addressed by name, without a file round trip.
@@ -277,13 +625,15 @@ pub fn component_library(cells: Vec<Cell>, units: Units) -> Result<Library, Inge
         attrtable: None,
         generations: None,
     };
-    assemble_cells(header, HashMap::new(), cells)
+    assemble_cells(header, HashMap::new(), cells, None, None)
 }
 
 fn assemble_cells(
     header: LibraryHeader,
     metadata: HashMap<String, (Info, Vec<Port>)>,
     mut cells: Vec<Cell>,
+    reference_hint: Option<bool>,
+    leaf_bboxes: Option<Vec<Bbox>>,
 ) -> Result<Library, IngestError> {
     let mut by_name: HashMap<String, CellId> = HashMap::with_capacity(cells.len());
     for (index, cell) in cells.iter_mut().enumerate() {
@@ -301,35 +651,50 @@ fn assemble_cells(
         cells[id.index()].ports = ports;
     }
 
-    for cell in &mut cells {
-        for element in &mut cell.elements {
-            match element {
-                Element::Sref(sref) => {
-                    sref.target = Some(resolve(&sref.sname, &by_name)?);
+    let has_references = reference_hint.unwrap_or_else(|| {
+        cells.iter().any(|cell| {
+            cell.elements
+                .iter()
+                .any(|element| matches!(element, Element::Sref(_) | Element::Aref(_)))
+        })
+    });
+    let tops: Vec<CellId> = if has_references {
+        let mut referenced = vec![false; cells.len()];
+        for cell in &mut cells {
+            for element in &mut cell.elements {
+                match element {
+                    Element::Sref(sref) => {
+                        let target = resolve(&sref.sname, &by_name)?;
+                        sref.target = Some(target);
+                        referenced[target.index()] = true;
+                    }
+                    Element::Aref(aref) => {
+                        let target = resolve(&aref.sname, &by_name)?;
+                        aref.target = Some(target);
+                        referenced[target.index()] = true;
+                    }
+                    _ => {}
                 }
-                Element::Aref(aref) => {
-                    aref.target = Some(resolve(&aref.sname, &by_name)?);
-                }
-                _ => {}
             }
         }
-    }
+        cells
+            .iter()
+            .filter(|cell| !referenced[cell.id.index()])
+            .map(|cell| cell.id)
+            .collect()
+    } else {
+        cells.iter().map(|cell| cell.id).collect()
+    };
 
-    let mut referenced = vec![false; cells.len()];
-    for cell in &cells {
-        for element in &cell.elements {
-            if let Some(target) = element.target() {
-                referenced[target.index()] = true;
-            }
+    if has_references {
+        compute_bboxes(&mut cells)?;
+    } else if let Some(bboxes) = leaf_bboxes.filter(|bboxes| bboxes.len() == cells.len()) {
+        for (cell, bbox) in cells.iter_mut().zip(bboxes) {
+            cell.bbox = bbox;
         }
+    } else {
+        compute_leaf_bboxes(&mut cells);
     }
-    let tops: Vec<CellId> = cells
-        .iter()
-        .filter(|cell| !referenced[cell.id.index()])
-        .map(|cell| cell.id)
-        .collect();
-
-    compute_bboxes(&mut cells)?;
 
     Ok(Library::from_parts(LibraryParts {
         version: header.version,
@@ -462,6 +827,38 @@ fn convert_element(element: parser::Element<'_>) -> Element {
     }
 }
 
+fn local_bbox(cell: &Cell) -> Bbox {
+    let mut bbox = Bbox::EMPTY;
+    for element in &cell.elements {
+        match element {
+            Element::Boundary(boundary) => include_xy(&mut bbox, boundary.geometry.exterior().xy),
+            Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
+            Element::Node(node) => include_xy(&mut bbox, &node.xy),
+            Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),
+            Element::Text(text) => bbox.include(text.origin),
+            Element::Sref(_) | Element::Aref(_) => unreachable!("reference-free cells"),
+        }
+    }
+    bbox
+}
+
+fn compute_leaf_bboxes(cells: &mut [Cell]) {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+        if cells.len() > 1 && total_elements >= 4096 && rayon::current_num_threads() > 1 {
+            use rayon::prelude::*;
+            cells
+                .par_iter_mut()
+                .for_each(|cell| cell.bbox = local_bbox(cell));
+            return;
+        }
+    }
+    for cell in cells {
+        cell.bbox = local_bbox(cell);
+    }
+}
+
 /// Computes each cell's bounding box, including referenced cells, rounding any
 /// transformed (fractional) extremes outward.
 ///
@@ -543,7 +940,14 @@ fn cell_bbox(
 }
 
 fn include_xy(bbox: &mut Bbox, xy: &[i32]) {
-    for chunk in xy.as_chunks::<2>().0 {
-        bbox.include([chunk[0], chunk[1]]);
+    let [mut min_x, mut min_y] = bbox.min;
+    let [mut max_x, mut max_y] = bbox.max;
+    for &[x, y] in xy.as_chunks::<2>().0 {
+        min_x = min_x.min(x);
+        max_x = max_x.max(x);
+        min_y = min_y.min(y);
+        max_y = max_y.max(y);
     }
+    bbox.min = [min_x, min_y];
+    bbox.max = [max_x, max_y];
 }
