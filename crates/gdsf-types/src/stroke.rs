@@ -42,7 +42,8 @@ impl Path {
     #[must_use]
     pub fn stroked_boundaries(&self) -> Vec<Boundary> {
         let xy = self.stroke_ring();
-        if xy.len() < 6 {
+        // A closed boundary needs at least three vertices plus the closing copy.
+        if xy.len() < 8 {
             return Vec::new();
         }
         vec![Boundary {
