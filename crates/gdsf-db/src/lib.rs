@@ -16,5 +16,5 @@ pub use encode::{decode_cell, encode_cell, encode_cell_with, EncodeError};
 pub use spatial::SpatialIndex;
 pub use store::{
     clear_table_host, set_table_host, DbError, HostFactory, InsertPolicy, Session, Store,
-    StoredCell, WriteTxn,
+    StoreInit, StoredCell, WriteTxn,
 };

@@ -94,18 +94,7 @@ def spiral_inductor(
         return segment_angle(points[index - 1], points[index])
 
     c = gf.Component("spiral_inductor")
-    for start in range(0, len(points) - 1, CHUNK):
-        piece = points[start : start + CHUNK + 1]
-        if len(piece) < 2:
-            continue
-        geometry.sweep(
-            c,
-            piece,
-            cross_section,
-            boundary_angle(start),
-            boundary_angle(start + len(piece) - 1),
-            ports=None,
-        )
+    geometry.sweep_chunks(c, points, cross_section, CHUNK, boundary_angle, ports=None)
 
     def port_angle(degrees: float) -> float:
         """The closing tangent is exactly +x but the accumulated heading leaves

@@ -466,6 +466,49 @@ mod lmdb {
         dbs: Dbs,
     }
 
+    /// Rows to write when an environment is created: the store stamps its
+    /// format and initial content inside the table-creation transaction.
+    pub(crate) type SeedRows = Vec<(Table, Vec<u8>, Vec<u8>)>;
+
+    /// A read view over an open write transaction, for seeding a freshly
+    /// created environment before its first commit.
+    struct LmdbSnapshot<'a, 'env> {
+        txn: &'a RwTxn<'env>,
+        dbs: &'a Dbs,
+    }
+
+    impl ReadView for LmdbSnapshot<'_, '_> {
+        fn get(&self, table: Table, key: &[u8]) -> Result<Option<Cow<'_, [u8]>>, DbError> {
+            Ok(self.dbs.table(table).get(self.txn, key)?.map(Cow::Borrowed))
+        }
+
+        fn iter(&self, table: Table) -> Result<Vec<(Vec<u8>, Vec<u8>)>, DbError> {
+            let mut out = Vec::new();
+            for entry in self.dbs.table(table).iter(self.txn)? {
+                let (key, value) = entry?;
+                out.push((key.to_vec(), value.to_vec()));
+            }
+            Ok(out)
+        }
+
+        fn prefix_iter(
+            &self,
+            table: Table,
+            prefix: &[u8],
+        ) -> Result<Vec<(Vec<u8>, Vec<u8>)>, DbError> {
+            let mut out = Vec::new();
+            for entry in self.dbs.table(table).prefix_iter(self.txn, prefix)? {
+                let (key, value) = entry?;
+                out.push((key.to_vec(), value.to_vec()));
+            }
+            Ok(out)
+        }
+
+        fn len(&self, table: Table) -> Result<usize, DbError> {
+            Ok(usize::try_from(self.dbs.table(table).len(self.txn)?).expect("len fits usize"))
+        }
+    }
+
     impl LmdbBackend {
         /// Opens (creating if needed) the environment at `path`, reserving
         /// `map_size` of address space and creating the eleven tables.
@@ -473,9 +516,22 @@ mod lmdb {
         /// # Safety note: this opens an environment; the caller must ensure a
         /// given path is open at most once in the process. [`super::super::Store::open`]
         /// enforces that with its open-path registry.
+        #[cfg(test)]
         pub(crate) unsafe fn open(
             path: &std::path::Path,
             map_size: usize,
+        ) -> Result<Self, DbError> {
+            Self::open_with_seed(path, map_size, &mut |_| Ok(Vec::new()))
+        }
+
+        /// [`Self::open`], running `prepare` inside the table-creation write
+        /// transaction when the environment has no complete set of tables yet.
+        /// An existing complete environment opens its tables on a read
+        /// transaction and writes nothing.
+        pub(crate) unsafe fn open_with_seed(
+            path: &std::path::Path,
+            map_size: usize,
+            prepare: &mut dyn FnMut(&dyn ReadView) -> Result<SeedRows, DbError>,
         ) -> Result<Self, DbError> {
             let mut options = EnvOpenOptions::new();
             options.map_size(map_size);
@@ -499,6 +555,16 @@ mod lmdb {
                 contexts: env.create_database(&mut wtxn, Some("contexts"))?,
                 checks: env.create_database(&mut wtxn, Some("checks"))?,
             };
+            let rows = {
+                let snapshot = LmdbSnapshot {
+                    txn: &wtxn,
+                    dbs: &dbs,
+                };
+                prepare(&snapshot)?
+            };
+            for (table, key, value) in rows {
+                dbs.table(table).put(&mut wtxn, &key, &value)?;
+            }
             wtxn.commit()?;
             Ok(Self { env, dbs })
         }

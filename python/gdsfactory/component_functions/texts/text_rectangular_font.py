@@ -1,5 +1,7 @@
 """texts.text_rectangular_font: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import functools
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._stub import stub_value
@@ -275,16 +277,38 @@ def _font() -> dict[str, list[str]]:
 CHARACTERS = _font()
 
 
+@functools.lru_cache(maxsize=256)
+def _glyph_layout(
+    rows: tuple[str, ...],
+) -> tuple[int, int, tuple[tuple[int, int], ...]]:
+    """A glyph's lit pixel offsets, bottom row first, and its column span."""
+    cells = []
+    min_i = max_i = 0
+    for j, row in enumerate(reversed([row for row in rows if row])):
+        for i, pixel in enumerate(row):
+            if pixel in ("X", "1"):
+                cells.append((i, j))
+                if len(cells) == 1:
+                    min_i = max_i = i
+                else:
+                    if i < min_i:
+                        min_i = i
+                    elif i > max_i:
+                        max_i = i
+    return min_i, max_i, tuple(cells)
+
+
 def _pixels(
     rows: list[str], pixel_size: float, x0: float, y0: float
 ) -> list[tuple[float, float]]:
     """The squares a glyph's rows draw, bottom row at `y0`."""
-    squares = []
-    for j, row in enumerate(reversed([row for row in rows if row])):
-        for i, pixel in enumerate(row):
-            if pixel in ("X", "1"):
-                squares.append((x0 + i * pixel_size, y0 + j * pixel_size))
-    return squares
+    _, _, cells = _glyph_layout(tuple(rows))
+    return [(x0 + i * pixel_size, y0 + j * pixel_size) for i, j in cells]
+
+
+_DEFAULT_GLYPHS = {
+    character: _glyph_layout(tuple(rows)) for character, rows in CHARACTERS.items()
+}
 
 
 def pixel_array(

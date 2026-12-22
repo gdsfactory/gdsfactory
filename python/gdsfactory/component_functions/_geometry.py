@@ -107,8 +107,14 @@ def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
     hypot = math.hypot
     if isinstance(points, np.ndarray):
+        if len(points) < 2:
+            return 0.0
         steps = np.diff(points, axis=0)
-        return sum(map(hypot, steps[:, 0].tolist(), steps[:, 1].tolist()))
+        if len(steps) < _VECTORIZE_MIN_POINTS:
+            return sum(map(hypot, steps[:, 0].tolist(), steps[:, 1].tolist()))
+        # `sum` over the list keeps the left-to-right addition order of the
+        # scalar path while numpy evaluates the hypot calls.
+        return float(sum(np.hypot(steps[:, 0], steps[:, 1]).tolist()))
     return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
 
@@ -462,24 +468,6 @@ def band_aperture(layer: tuple[int, int], low: float, high: float) -> gf.CrossSe
     return gf.CrossSection("rect", [(layer, -half * dbu, (span - half) * dbu)])
 
 
-def _unwrap_headings(headings: list[float]) -> list[float]:
-    """Unwrap consecutive headings so a turn through ±180 degrees stays continuous."""
-    pi = math.pi
-    two_pi = 2 * pi
-    out = []
-    append = out.append
-    previous = None
-    for heading in headings:
-        if previous is not None:
-            while heading - previous > pi:
-                heading -= two_pi
-            while heading - previous < -pi:
-                heading += two_pi
-        append(heading)
-        previous = heading
-    return out
-
-
 def _offset_axes(
     points: Sequence[tuple[float, float]] | np.ndarray,
 ) -> tuple[list[float], list[float], list[float]]:
@@ -536,11 +524,8 @@ def _offset_axes_array(
     if steps.size and (steps.max() > pi or steps.min() < -pi):
         wraps = (steps > pi).astype(np.int64) - (steps < -pi).astype(np.int64)
         counts = np.cumsum(wraps)
-        if counts.size and np.abs(counts).max() <= 1:
-            headings = raw.copy()
-            headings[1:] = raw[1:] - counts * two_pi
-        else:
-            headings = np.asarray(_unwrap_headings(raw.tolist()))
+        headings = raw.copy()
+        headings[1:] = raw[1:] - counts * two_pi
     else:
         headings = raw
     if not headings.size:
@@ -700,6 +685,70 @@ def sweep(
         profile = band_aperture(layer, low, high)
         component.add_port(first, *start, port_orientation(start_angle + 180), profile)
         component.add_port(last, *finish, port_orientation(end_angle), profile)
+
+
+def sweep_chunks(
+    component: gf.Component,
+    points: Sequence[tuple[float, float]] | np.ndarray,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    chunk: int,
+    boundary_angle: Callable[[int], float],
+    ports: tuple[str | None, str | None] | None = None,
+) -> None:
+    """`sweep` `points` in consecutive chunks of `chunk` points, each chunk
+    capped square to `boundary_angle(index)` at its ends. The offset axes are
+    computed once for the whole path; a path long enough to be split into
+    several GDSII records otherwise repeats the trigonometry for every chunk."""
+    cross_section = _as_cross_section(cross_section)
+    tolerances = dict(cross_section.simplify)
+    bands = cross_section.bands()
+
+    def sweep_each_chunk() -> None:
+        for start in range(0, len(points) - 1, chunk):
+            piece = points[start : start + chunk + 1]
+            if len(piece) < 2:
+                continue
+            sweep(
+                component,
+                piece,
+                cross_section,
+                boundary_angle(start),
+                boundary_angle(start + len(piece) - 1),
+                ports=None,
+            )
+
+    if any(tolerances.get(index) for index in range(len(bands))):
+        sweep_each_chunk()
+        return
+    curve_xy = np.asarray(points, dtype=float)
+    if len(curve_xy) < 2:
+        return
+    if _distinct_or_points(curve_xy) is None:
+        sweep_each_chunk()
+        return
+    cos_mid, sin_mid, sin_half = _offset_axes_array(curve_xy)
+    count = len(curve_xy)
+    for start in range(0, count - 1, chunk):
+        stop = min(start + chunk, count - 1)
+        piece = curve_xy[start : stop + 1]
+        c_mid = cos_mid[start : stop + 1]
+        s_mid = sin_mid[start : stop + 1]
+        s_half = sin_half[start : stop + 1]
+        start_angle = boundary_angle(start)
+        end_angle = boundary_angle(stop)
+        for layer, low, high in bands:
+            if high <= low:
+                continue
+            right = _offset_array(
+                piece, c_mid, s_mid, s_half, high, start_angle, end_angle
+            )
+            left = _offset_array(
+                piece, c_mid, s_mid, s_half, low, start_angle, end_angle
+            )
+            polygon = np.concatenate([right, left[::-1]])
+            if abs(_shoelace(polygon)) <= 1e-9:
+                continue
+            component.add_polygon(polygon, layer)
 
 
 def sweep_varying(

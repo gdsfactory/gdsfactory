@@ -280,6 +280,9 @@ so new code can be written in the module's own terms:
     by root, package scope and candidate, remembering the directories whose
     listings they read, so a module appearing or disappearing invalidates
     the probe.
+  - transitive closures of fingerprinted modules by root and starting module,
+    reused by later walks that reach an unchanged dependency and revalidated
+    against every module's stamp and every vouch directory.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a

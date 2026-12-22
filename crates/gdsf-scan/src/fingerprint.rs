@@ -323,6 +323,10 @@ trait Source {
     fn module_facts(&mut self, relative: &str) -> Option<ModuleFacts>;
     /// What `relative`'s imports resolve to.
     fn links(&mut self, relative: &str, pyproject: bool) -> Arc<Links>;
+    /// The cached closure of `relative` when it still describes the disk.
+    fn cached_closure(&mut self, _relative: &str, _pyproject: bool) -> Option<Walked> {
+        None
+    }
 }
 
 /// The file a dotted module name resolves to, under any of `bases`.
@@ -395,6 +399,9 @@ struct Walked {
 
 /// The modules `start` imports by name, transitively, with itself.
 fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked> {
+    if let Some(cached) = source.cached_closure(start, pyproject) {
+        return Some(cached);
+    }
     if !source.exists(start) {
         return None;
     }
@@ -404,17 +411,46 @@ fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked
         vouching: BTreeMap::new(),
     };
     let mut queue = vec![start.to_owned()];
+    // Modules already expanded by a reused cached closure: they may still sit
+    // in the queue from an earlier edge.
+    let mut covered: HashSet<String> = HashSet::new();
     while let Some(current) = queue.pop() {
-        // A module the walk reached and could not read leaves no closure.
-        if !source.exists(&current) {
-            return None;
+        if covered.contains(&current) {
+            continue;
         }
         // A package `__init__` is a junction when it is reached as a
         // dependency: a symbol read resolves *through* it, but its
         // imports are not followed, so its re-export surface never enters the
         // closure. The module being fingerprinted is always expanded.
         if current != start && current.ends_with("__init__.py") {
+            // A module the walk reached and could not read leaves no closure.
+            if !source.exists(&current) {
+                return None;
+            }
             continue;
+        }
+        if let Some(cached) = source.cached_closure(&current, pyproject) {
+            for module in &cached.modules {
+                walked.modules.insert(module.clone());
+                covered.insert(module.clone());
+            }
+            for vouch in cached.absent_dirs.values() {
+                if !walked.absent_dirs.contains_key(vouch.dir.as_os_str()) {
+                    let key = vouch.key();
+                    walked.absent_dirs.insert(key.clone(), vouch.clone());
+                    walked.vouching.insert(key, vouch.clone());
+                }
+            }
+            for vouch in cached.vouching.values() {
+                if !walked.vouching.contains_key(vouch.dir.as_os_str()) {
+                    walked.vouching.insert(vouch.key(), vouch.clone());
+                }
+            }
+            continue;
+        }
+        // A module the walk reached and could not read leaves no closure.
+        if !source.exists(&current) {
+            return None;
         }
         let links = source.links(&current, pyproject);
         for vouch in &links.absent_dirs {
@@ -649,6 +685,25 @@ fn full(root: &Path, relative: &str) -> PathBuf {
     }
 }
 
+/// A module's transitive import closure as last computed for a root: its
+/// modules with their stamps, and the directories that vouch for it. Reused
+/// while every module keeps its stamp and every directory its relevant names,
+/// so modules sharing a large import subgraph do not walk it again.
+#[derive(Debug)]
+struct CachedClosure {
+    /// Root-relative module path, modification time (ns) and size.
+    modules: Vec<(String, i128, u64)>,
+    absent_dirs: BTreeMap<OsString, Vouch>,
+    vouching: BTreeMap<OsString, Vouch>,
+}
+
+#[derive(Debug)]
+struct ClosureScope {
+    root: PathBuf,
+    pyproject: bool,
+    modules: HashMap<String, CachedClosure>,
+}
+
 /// Python files read from disk, by absolute path (`OsString` key so lookups
 /// hash raw bytes rather than walking `Path` components), each kept while its
 /// modification time and size stay the same: its bytes' [`digest`], its
@@ -673,6 +728,10 @@ pub struct ScanCache {
     /// remembering the directories whose listings it read so a module
     /// appearing or going invalidates it.
     probes: HashMap<ProbeKey, CachedProbe>,
+    /// Transitive closures by root and starting module, reused by walks that
+    /// reach an unchanged dependency. Kept per scope (root, pyproject flag) so
+    /// lookup needs no key allocation.
+    closures: Vec<ClosureScope>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -799,6 +858,89 @@ enum Probe {
 }
 
 impl ScanCache {
+    /// The cached closure of `relative` under `root` when every module in it
+    /// keeps its stamp and every vouch directory its relevant names; `None`
+    /// otherwise (the entry is dropped so an edited subgraph is walked again).
+    fn cached_closure(&mut self, root: &Path, pyproject: bool, relative: &str) -> Option<Walked> {
+        let index = self
+            .closures
+            .iter()
+            .position(|scope| scope.pyproject == pyproject && scope.root == root)?;
+        let mut entry = self.closures[index].modules.remove(relative)?;
+        if !self.cached_closure_current(root, &mut entry) {
+            return None;
+        }
+        let walked = Walked {
+            modules: entry
+                .modules
+                .iter()
+                .map(|(module, _, _)| module.clone())
+                .collect(),
+            absent_dirs: entry.absent_dirs.clone(),
+            vouching: entry.vouching.clone(),
+        };
+        self.closures[index]
+            .modules
+            .insert(relative.to_owned(), entry);
+        Some(walked)
+    }
+
+    fn cached_closure_current(&mut self, root: &Path, entry: &mut CachedClosure) -> bool {
+        for (relative, mtime_ns, size) in &entry.modules {
+            if !is_relevant_relative(relative) {
+                return false;
+            }
+            let path = full(root, relative);
+            let Ok(file) = self.file_for_fingerprint(root, &path) else {
+                return false;
+            };
+            if file.mtime_ns != *mtime_ns || file.size != *size {
+                return false;
+            }
+        }
+        for vouch in entry.vouching.values_mut() {
+            let (current, updated) = self.check_vouch_in_gen(vouch);
+            if !current {
+                return false;
+            }
+            if let Some(mtime_ns) = updated {
+                vouch.mtime_ns = mtime_ns;
+            }
+        }
+        for vouch in entry.absent_dirs.values_mut() {
+            let key = vouch.key();
+            if let Some(fresh) = entry.vouching.get(&key) {
+                vouch.mtime_ns = fresh.mtime_ns;
+            }
+        }
+        true
+    }
+
+    fn remember_closure(
+        &mut self,
+        root: &Path,
+        pyproject: bool,
+        relative: &str,
+        closure: CachedClosure,
+    ) {
+        let scope = match self
+            .closures
+            .iter()
+            .position(|scope| scope.pyproject == pyproject && scope.root == root)
+        {
+            Some(index) => &mut self.closures[index],
+            None => {
+                self.closures.push(ClosureScope {
+                    root: root.to_owned(),
+                    pyproject,
+                    modules: HashMap::new(),
+                });
+                self.closures.last_mut().expect("just pushed")
+            }
+        };
+        scope.modules.insert(relative.to_owned(), closure);
+    }
+
     /// The directory at `directory`, listed once per walk iteration: its
     /// stamp is read again each iteration, and the listing is re-read only
     /// when the stamp moved. Probing a candidate is then a lookup, where it
@@ -1581,6 +1723,10 @@ impl Source for OnDisk<'_> {
     fn links(&mut self, relative: &str, pyproject: bool) -> Arc<Links> {
         self.cache.links(&full(self.root, relative), pyproject)
     }
+
+    fn cached_closure(&mut self, relative: &str, pyproject: bool) -> Option<Walked> {
+        self.cache.cached_closure(self.root, pyproject, relative)
+    }
 }
 
 /// [`fingerprint_with`] for the module at `start` (root-relative,
@@ -1626,10 +1772,10 @@ pub fn disk_closure_cached(
                 .zip(&files)
                 .map(|(relative, file)| (relative.as_str(), file.digest)),
         );
-        let files = walked
+        let closure_files: Vec<ClosureFile> = walked
             .modules
             .iter()
-            .zip(files)
+            .zip(&files)
             .map(|(relative, file)| ClosureFile {
                 path: relative.clone(),
                 digest: file.digest,
@@ -1637,9 +1783,26 @@ pub fn disk_closure_cached(
                 size: file.size,
             })
             .collect();
+        let module_stamps = walked
+            .modules
+            .iter()
+            .zip(&files)
+            .map(|(relative, file)| (relative.clone(), file.mtime_ns, file.size))
+            .collect();
+        drop(files);
+        cache.remember_closure(
+            root,
+            pyproject,
+            start,
+            CachedClosure {
+                modules: module_stamps,
+                absent_dirs: walked.absent_dirs.clone(),
+                vouching: walked.vouching.clone(),
+            },
+        );
         return Some(DiskClosure {
             fingerprint,
-            files,
+            files: closure_files,
             watched: walked.absent_dirs.into_values().collect(),
         });
     }
@@ -2279,5 +2442,30 @@ mod tests {
             resolve(&mut cache).as_deref(),
             Some("pkg/width/__init__.py")
         );
+    }
+    #[test]
+    fn a_cached_closure_follows_edits_in_a_reused_subgraph() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("shared.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cell.py"), "from shared import W\nX = W\n").unwrap();
+        let mut cache = ScanCache::default();
+        let shared = disk_closure_cached(&mut cache, &root, "shared.py", true).unwrap();
+        let cell = disk_closure_cached(&mut cache, &root, "cell.py", true).unwrap();
+        assert_eq!(
+            cell.files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["cell.py", "shared.py"]
+        );
+        assert_ne!(shared.fingerprint, cell.fingerprint);
+
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::fs::write(root.join("shared.py"), "W = 22\n").unwrap();
+        let changed = disk_closure_cached(&mut cache, &root, "cell.py", true).unwrap();
+        assert_ne!(cell.fingerprint, changed.fingerprint);
+        assert!(changed.files.iter().any(|file| file.path == "shared.py"));
     }
 }

@@ -206,20 +206,17 @@ def minimize_scalar_bounded(
     return xf, fx
 
 
-def _nelder_mead_1d(
-    func: Callable[[np.ndarray], float],
+def _nelder_mead_scalar(
+    evaluate: Callable[[float], float],
     first: float,
     xatol: float,
     fatol: float,
     maxiter: int,
-) -> tuple[np.ndarray, float]:
-    """`nelder_mead` for one dimension, keeping the two simplex vertices in
-    scalars instead of one-element lists."""
+) -> tuple[float, float]:
+    """The one-dimensional Nelder–Mead simplex on a scalar evaluator, keeping
+    the two vertices in scalars instead of one-element lists."""
     rho, chi, psi, sigma = 1.0, 2.0, 0.5, 0.5
     nonzdelt, zdelt = 0.05, 0.00025
-
-    def evaluate(value: float) -> float:
-        return float(func(np.asarray([value])))
 
     second = (1.0 + nonzdelt) * first if first != 0.0 else zdelt
     f0 = evaluate(first)
@@ -263,7 +260,41 @@ def _nelder_mead_1d(
         if not f0 <= f1:
             first, second = second, first
             f0, f1 = f1, f0
-    return np.asarray([first]), float(f0)
+    return first, float(f0)
+
+
+def _nelder_mead_1d(
+    func: Callable[[np.ndarray], float],
+    first: float,
+    xatol: float,
+    fatol: float,
+    maxiter: int,
+) -> tuple[np.ndarray, float]:
+    """`nelder_mead` for one dimension, keeping the two simplex vertices in
+    scalars instead of one-element lists."""
+    position, value = _nelder_mead_scalar(
+        lambda value: float(func(np.asarray([value]))),
+        first,
+        xatol,
+        fatol,
+        maxiter,
+    )
+    return np.asarray([position]), value
+
+
+def nelder_mead_scalar(
+    func: Callable[[float], float],
+    first: float,
+    xatol: float = 1e-4,
+    fatol: float = 1e-4,
+    maxiter: int | None = None,
+) -> float:
+    """The minimizing point of `nelder_mead(func, [first])` for a scalar
+    `func`, without the array wrapper on each evaluation."""
+    if maxiter is None:
+        maxiter = 200
+    position, _ = _nelder_mead_scalar(func, float(first), xatol, fatol, maxiter)
+    return position
 
 
 def nelder_mead(
@@ -297,6 +328,15 @@ def nelder_mead(
     def sorted_order(values: list[float]) -> list[int]:
         if len(values) == 2:
             return [0, 1] if values[0] <= values[1] else [1, 0]
+        if len(values) == 3:
+            a, b, c = values
+            if a <= b:
+                if b <= c:
+                    return [0, 1, 2]
+                return [0, 2, 1] if a <= c else [2, 0, 1]
+            if a <= c:
+                return [1, 0, 2]
+            return [1, 2, 0] if b <= c else [2, 1, 0]
         return np.argsort(values).tolist()
 
     fsim = [evaluate(vertex) for vertex in sim]

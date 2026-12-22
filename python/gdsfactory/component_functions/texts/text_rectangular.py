@@ -6,8 +6,9 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.texts.text_rectangular_font import (
+    _DEFAULT_GLYPHS,
     CHARACTERS,
-    _pixels,
+    _glyph_layout,
 )
 
 __all__ = ["text_rectangular", "text_rectangular_multi_layer"]
@@ -41,24 +42,42 @@ def text_rectangular(
         it on extra layers too.
     """
     advance = size * 6
-    characters = CHARACTERS if font is None else font()
+    default_glyphs = font is None
+    characters = CHARACTERS if default_glyphs else font()
     squares = []
+    xmin = xmax = None
     x = y = 0.0
     for line in text.split("\n"):
         for character in line:
             # A space advances; a character the font lacks is skipped.
             if character == " ":
                 x += advance
-            elif character.upper() in characters:
-                squares += _pixels(characters[character.upper()], size, x, y)
-                x += advance
+                continue
+            upper = character.upper()
+            if default_glyphs:
+                layout = _DEFAULT_GLYPHS.get(upper)
+                if layout is None:
+                    continue
+                min_i, max_i, cells = layout
+            else:
+                rows = characters.get(upper)
+                if rows is None:
+                    continue
+                min_i, max_i, cells = _glyph_layout(tuple(rows))
+            if cells:
+                low = x + min_i * size
+                high = x + (max_i + 1) * size
+                if xmin is None or low < xmin:
+                    xmin = low
+                if xmax is None or high > xmax:
+                    xmax = high
+                squares.extend([(x + i * size, y + j * size) for i, j in cells])
+            x += advance
         y -= advance
         x = 0.0
     c = gf.Component("text_rectangular")
     if not squares:
         return c
-    xmin = min(sx for sx, _ in squares)
-    xmax = max(sx for sx, _ in squares) + size
     justify = justify.lower()
     if justify == "left":
         shift = -xmin
@@ -69,13 +88,15 @@ def text_rectangular(
     else:
         raise ValueError(f"justify={justify!r} not valid (left, center, right)")
     position_x, position_y = position
-    rects = [
-        (sx + shift + position_x, sy + position_y) for sx, sy in squares
-    ]
+    dx = shift + position_x
+    dy = position_y
+    add_rectangle = c.add_rectangle
     for lay_spec in (layer, *(layers or ())):
         lay = get_layer(lay_spec)
-        for x0, y0 in rects:
-            c.add_rectangle(lay, x0, y0, x0 + size, y0 + size)
+        for sx, sy in squares:
+            x0 = sx + dx
+            y0 = sy + dy
+            add_rectangle(lay, x0, y0, x0 + size, y0 + size)
     return c
 
 

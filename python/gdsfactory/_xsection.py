@@ -8,6 +8,7 @@ from types import FunctionType
 from typing import TYPE_CHECKING, Annotated, Protocol, cast, overload
 
 from gdsfactory import _gdsf
+from gdsfactory._context import _BUILD, context_id, enter, leave
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
@@ -18,9 +19,12 @@ from gdsfactory._fingerprints import (
 from gdsfactory._gdsf import CrossSection
 from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory._params import (
+    _argument_plan,
+    _bind_fast,
     _call_params,
     _canonical_arguments,
     _factory_signature,
+    _fast_default_call,
     _param,
     _param_specs,
     _refuse_stale_arguments,
@@ -40,6 +44,13 @@ from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
     from typing import Callable
+
+
+class _BoundArguments:
+    __slots__ = ("arguments",)
+
+    def __init__(self, arguments: dict[str, object]) -> None:
+        self.arguments = arguments
 
 
 class _ProfileFactory[**P](Protocol):
@@ -159,6 +170,30 @@ def xsection(
     code_hash, code_state = _declare_code(func, source_file)
     concrete, check = _compile_checks(signature, qualified, factory=True)
     param_specs = _param_specs(concrete)
+    argument_plan = _argument_plan(signature, param_specs)
+    param_types = {spec[0]: spec[1] for spec in param_specs}
+    param_defaults = {spec[0]: spec[3] for spec in param_specs}
+    fast_params, fast_arguments = _fast_default_call(argument_plan, check)
+    if fast_arguments is not None:
+        fast_params, fast_sources = _call_params(_BoundArguments(fast_arguments))
+        if fast_sources is not None or argument_plan.posonly_count:
+            fast_params = fast_arguments = None
+    fast_reference = None
+    fast_display_name = None
+    if fast_arguments is not None:
+        fast_reference_params = {
+            name: _param(value) for name, value in fast_arguments.items()
+        }
+        fast_reference = {
+            "kind": "cross_section",
+            "definition": qualified,
+            "params": fast_reference_params,
+        }
+        if preset:
+            explicit = fast_arguments.get("name")
+            fast_display_name = (
+                explicit if isinstance(explicit, str) and explicit else func.__name__
+            )
     try:
         source_line = _source_line(func)
     except (AttributeError, TypeError):
@@ -177,14 +212,30 @@ def xsection(
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.CrossSection:
         _refuse_if_stale(wrapper, func, qualified)
-        bound = signature.bind(*args, **kwargs)
-        bound.apply_defaults()
-        if check is not None:
-            check(bound.arguments)
-        _canonical_arguments(bound, param_specs)
-        _refuse_stale_arguments(bound, qualified)
-        params, sources = _call_params(bound)
-        from gdsfactory._context import _BUILD, context_id, enter, leave
+        positional_call: tuple[tuple[object, ...], dict[str, object]] | None = None
+        if not args and not kwargs and fast_params is not None:
+            params = fast_params
+            sources = None
+            call_arguments = fast_arguments
+            bound = None
+        else:
+            arguments = (
+                _bind_fast(argument_plan, args, kwargs)
+                if not argument_plan.posonly_count
+                else None
+            )
+            if arguments is None:
+                bound = signature.bind(*args, **kwargs)
+                bound.apply_defaults()
+                positional_call = (bound.args, bound.kwargs)
+            else:
+                bound = _BoundArguments(arguments)
+            if check is not None:
+                check(bound.arguments)
+            _canonical_arguments(bound, param_specs, param_types, param_defaults)
+            _refuse_stale_arguments(bound, qualified)
+            params, sources = _call_params(bound)
+            call_arguments = bound.arguments
 
         # The build's context is entered once, by the outermost wrapper of a
         # build; a nested profile inherits it, so its calls
@@ -214,7 +265,10 @@ def xsection(
                 return found
 
             def run(consumed: _Consumed) -> tuple[_gdsf.CrossSection, int]:
-                profile = func(*bound.args, **bound.kwargs)
+                if positional_call is None:
+                    profile = func(**call_arguments)
+                else:
+                    profile = func(*positional_call[0], **positional_call[1])
                 if not isinstance(profile, CrossSection):
                     raise TypeError(
                         f"cross_section {qualified!r} must return a CrossSection, "
@@ -230,19 +284,27 @@ def xsection(
         finally:
             if token is not None:
                 leave(token)
-        display_name = qualified
-        if preset:
-            # The qualified name stays the store key and the reference's
-            # definition; the profile is `strip`, or the call's own `name=`.
-            explicit = bound.arguments.get("name")
-            display_name = (
-                explicit if isinstance(explicit, str) and explicit else func.__name__
-            )
-        reference = {
-            "kind": "cross_section",
-            "definition": qualified,
-            "params": {name: _param(value) for name, value in bound.arguments.items()},
-        }
+        if bound is None:
+            display_name = fast_display_name if preset else qualified
+            reference = fast_reference
+        else:
+            display_name = qualified
+            if preset:
+                # The qualified name stays the store key and the reference's
+                # definition; the profile is `strip`, or the call's own `name=`.
+                explicit = call_arguments.get("name")
+                display_name = (
+                    explicit
+                    if isinstance(explicit, str) and explicit
+                    else func.__name__
+                )
+            reference = {
+                "kind": "cross_section",
+                "definition": qualified,
+                "params": {
+                    name: _param(value) for name, value in call_arguments.items()
+                },
+            }
         result = profile._published(display_name, reference, code_hash, key)
         _consume(key)
         return result

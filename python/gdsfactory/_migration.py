@@ -41,6 +41,7 @@ import inspect
 import typing
 import warnings
 from dataclasses import dataclass
+from types import FunctionType
 from typing import Callable, Iterable, Mapping
 
 __all__ = [
@@ -145,19 +146,44 @@ def mirrors(
     additions = set(adds)
 
     def decorate(function: Callable[..., _Result]) -> Callable[..., _Result]:
-        parameters = list(inspect.signature(function).parameters.values())
-        if any(p.kind is p.VAR_KEYWORD for p in parameters):
-            raise TypeError(
-                f"{function.__qualname__} mirrors {gdsfactory_path} and takes **kwargs; "
-                "name the keywords it accepts"
+        code = getattr(function, "__code__", None)
+        if (
+            isinstance(function, FunctionType)
+            and code is not None
+            and "__signature__" not in function.__dict__
+            and "__wrapped__" not in function.__dict__
+        ):
+            flags = code.co_flags
+            if flags & inspect.CO_VARKEYWORDS:
+                raise TypeError(
+                    f"{function.__qualname__} mirrors {gdsfactory_path} and takes **kwargs; "
+                    "name the keywords it accepts"
+                )
+            names = code.co_varnames
+            positional = names[: code.co_argcount]
+            accepted = set(positional)
+            accepted.update(
+                names[code.co_argcount : code.co_argcount + code.co_kwonlyargcount]
             )
-        accepted = {p.name for p in parameters}
-        positional_refused = [
-            (idx, p.name)
-            for idx, p in enumerate(parameters)
-            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
-            and p.name in refused
-        ]
+            if flags & inspect.CO_VARARGS:
+                accepted.add(names[code.co_argcount + code.co_kwonlyargcount])
+            positional_refused = [
+                (idx, name) for idx, name in enumerate(positional) if name in refused
+            ]
+        else:
+            parameters = list(inspect.signature(function).parameters.values())
+            if any(p.kind is p.VAR_KEYWORD for p in parameters):
+                raise TypeError(
+                    f"{function.__qualname__} mirrors {gdsfactory_path} and takes **kwargs; "
+                    "name the keywords it accepts"
+                )
+            accepted = {p.name for p in parameters}
+            positional_refused = [
+                (idx, p.name)
+                for idx, p in enumerate(parameters)
+                if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+                and p.name in refused
+            ]
 
         safe_keys = accepted - set(refused)
         first_refused_position = (

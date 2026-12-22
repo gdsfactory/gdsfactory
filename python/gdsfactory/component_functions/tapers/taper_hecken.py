@@ -71,14 +71,13 @@ def _find_microstrip_wire_width(
     """The wire width whose microstrip impedance is `Z_target`: gdsfactory9
     minimizes the squared error with scipy's Nelder–Mead."""
 
-    def error(wire_width: np.ndarray) -> float:
-        w = float(wire_width[0])
+    def error(wire_width: float) -> float:
         return (
-            _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target
+            _microstrip_Z_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq)
+            - Z_target
         ) ** 2
 
-    width, _ = _numerics.nelder_mead(error, dielectric_thickness)
-    return float(width[0])
+    return _numerics.nelder_mead_scalar(error, dielectric_thickness)
 
 
 @lru_cache(maxsize=256)
