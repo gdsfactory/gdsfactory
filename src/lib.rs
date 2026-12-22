@@ -7927,6 +7927,27 @@ fn write_gds(
             ))
         }
     };
+    let stores: std::collections::BTreeSet<&str> = components
+        .iter()
+        .filter_map(|component| component.store_path.as_deref())
+        .collect();
+    if stores.len() > 1 {
+        return Err(PyValueError::new_err(
+            "write_gds needs components from one store",
+        ));
+    }
+    let owner = owner_session(&components)?;
+    if owner.is_none()
+        && components
+            .iter()
+            .any(|component| component.store_path.is_some())
+    {
+        return Err(PyValueError::new_err(
+            "the store these components were built in cannot be read",
+        ));
+    }
+    let bound = owner.as_ref().map(|s| s.borrow(components[0].py()));
+    let session = bound.as_deref().unwrap_or(session);
     let project = if parameterized_names && project_prefix {
         gdsf_project::project_name(&session.root)
     } else {
@@ -7966,7 +7987,7 @@ fn write_gds(
         let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
             continue;
         };
-        if let Ok(Some(meta)) = session.definition(factory) {
+        if let Some(meta) = session.definition(factory).map_err(to_py)? {
             param_order.insert(
                 cell.name.clone(),
                 meta.1.iter().map(|(name, _)| name.clone()).collect(),
@@ -8005,6 +8026,16 @@ fn write_gds(
     Ok(())
 }
 
+/// The store the first component was built in, where its children, their
+/// settings and their factories are.
+fn owner_session(components: &[PyRef<Component>]) -> PyResult<Option<Py<Session>>> {
+    components
+        .first()
+        .map(|c| c.origin_session(c.py()))
+        .transpose()
+        .map(Option::flatten)
+}
+
 /// Resolve one hierarchy for both rendering and interchange. Only the
 /// writers should have to project its polygons into single walks.
 fn component_library(
@@ -8015,13 +8046,6 @@ fn component_library(
     for component in components {
         same_grid(units, component.inner.units())?;
     }
-    let owner = components
-        .first()
-        .map(|c| c.origin_session(c.py()))
-        .transpose()?
-        .flatten();
-    let bound = owner.as_ref().map(|s| s.borrow(components[0].py()));
-    let session = bound.as_deref().unwrap_or(session);
     // A component that places a reference off grid is written as it is
     // stored: flattened to the grid first, so its off-grid
     // references are rounded once, in its frame, from their exact points
@@ -8166,6 +8190,9 @@ fn render_component<'py>(
     component: PyRef<Component>,
     options: &str,
 ) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
+    let owner = owner_session(std::slice::from_ref(&component))?;
+    let bound = owner.as_ref().map(|s| s.borrow(py));
+    let session = bound.as_deref().unwrap_or(session);
     let (library, _) = component_library(session, &[component])?;
     let scene = gdsf_scene::flatten(&library, "layout".to_owned());
     draw_scene(py, scene, options)

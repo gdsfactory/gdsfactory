@@ -2999,7 +2999,11 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   publish into one store so references remain self-contained.
 - **Component origin store:** `Component.store_path` records the store that
   created the component so `flatten`, `boolean`, `select` and `gdsfactory.show` resolve child
-  references in the originating store. After an explicit store switch, a
+  references in the originating store. A layout writer also reads the project
+  name, settings and factory parameters that name an exported cell there, so
+  the names in a file do not depend on which library is current. A write takes
+  components from one store only, and fails when their store cannot be read.
+  After an explicit store switch, a
   hierarchy read reopens the recorded store for that operation only, checks
   its grid and leaves the active destination and factory registrations alone.
   `gdsfactory.show` sends `{library, realization}`

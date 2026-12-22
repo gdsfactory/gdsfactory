@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -115,8 +116,6 @@ def test_subpackage_libraries_route_to_separate_stores(tmp_path: Path) -> None:
         }))
         """,
     )
-    import json
-
     data = json.loads(out)
     assert data["l1"] == [[10, 0]]
     assert data["l2"] == [[20, 0]]
@@ -213,8 +212,6 @@ def test_sibling_packages_and_build_library_override(tmp_path: Path) -> None:
         }))
         """,
     )
-    import json
-
     data = json.loads(out)
     assert data["a"] == [[11, 0]]
     assert data["b"] == [[22, 0]]
@@ -329,8 +326,6 @@ def test_tech_inheriting_consumer_shares_venv_pdk_store(tmp_path: Path) -> None:
         check=False,
     )
     assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-    import json
-
     data = json.loads(proc.stdout.strip())
     assert data["top_layers"] == [[33, 0]]
     assert data["wg_layers"] == [[33, 0]]
@@ -407,3 +402,66 @@ def test_open_store_releases_previous_session(tmp_path: Path) -> None:
         """,
     )
     assert out == "ok"
+
+
+def _write_two_pdks(root: Path) -> None:
+    """Two libraries with their own layers, each with a cell that places another."""
+    _write(root, "pyproject.toml", '[project]\nname = "chips"\n')
+    for name, layer in (("pdk_a", 10), ("pdk_b", 20)):
+        _write(root, f"{name}/__init__.py", "")
+        _write(
+            root,
+            f"{name}/tech.py",
+            f"""
+            from gdsfactory import Technology
+            from gdsfactory.technology.layer_map import LayerMap
+
+            class LAYER(LayerMap):
+                WG = ({layer}, 0)
+
+            TECH = Technology(layers=LAYER)
+            """,
+        )
+        _write(
+            root,
+            f"{name}/cells.py",
+            """
+            import gdsfactory as gf
+
+            @gf.cell
+            def leaf(width: float = 1.0) -> gf.Component:
+                c = gf.Component()
+                c.add_polygon([(0, 0), (width, 0), (width, 1), (0, 1)], layer="WG")
+                return c
+
+            @gf.cell
+            def pair(width: float = 1.0) -> gf.Component:
+                c = gf.Component()
+                c << leaf(width=width)
+                return c
+            """,
+        )
+
+
+def test_export_names_do_not_depend_on_the_current_library(tmp_path: Path) -> None:
+    """Every written cell is named after its settings, whichever library built it."""
+    _write_two_pdks(tmp_path)
+    out = _run_python(
+        tmp_path,
+        """
+        import json
+        import gdsfactory as gf
+        from pdk_a import cells as a
+        from pdk_b import cells as b
+
+        names = []
+        for suffix in ("gds", "oas"):
+            for library in (a, b):
+                path = f"pair.{suffix}"
+                library.pair(width=2).write(path, with_metadata=False)
+                top = gf.import_gds(path)
+                names.append([top.name, *(ref.cell.name for ref in top.insts)])
+        print(json.dumps(names))
+        """,
+    )
+    assert json.loads(out) == [["pair_W2", "leaf_W2"]] * 4
