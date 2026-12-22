@@ -8,6 +8,8 @@ use std::collections::HashMap;
 
 use gdsii::parser::{self, GdsEvent, XyCoords};
 use gdsii::I16;
+#[cfg(not(target_family = "wasm"))]
+use gdsii::{DataType, RecordType};
 
 use crate::bbox::Bbox;
 use crate::error::IngestError;
@@ -374,6 +376,69 @@ fn raw_finish_element(records: &mut RawRecords<'_>) -> Option<()> {
 }
 
 #[cfg(not(target_family = "wasm"))]
+fn decode_fixed_boundary(record: &[u8; 64]) -> Option<Boundary> {
+    const BOUNDARY_HEADER: [u8; 4] = [0, 4, RecordType::Boundary as u8, DataType::NoData as u8];
+    const LAYER_HEADER: [u8; 4] = [
+        0,
+        6,
+        RecordType::Layer as u8,
+        DataType::TwoByteSignedInt as u8,
+    ];
+    const DATATYPE_HEADER: [u8; 4] = [
+        0,
+        6,
+        RecordType::Datatype as u8,
+        DataType::TwoByteSignedInt as u8,
+    ];
+    const XY_HEADER: [u8; 4] = [
+        0,
+        44,
+        RecordType::Xy as u8,
+        DataType::FourByteSignedInt as u8,
+    ];
+    const ENDEL_HEADER: [u8; 4] = [0, 4, RecordType::Endel as u8, DataType::NoData as u8];
+
+    if record[..4] != BOUNDARY_HEADER
+        || record[4..8] != LAYER_HEADER
+        || record[10..14] != DATATYPE_HEADER
+        || record[16..20] != XY_HEADER
+        || record[60..64] != ENDEL_HEADER
+    {
+        return None;
+    }
+    let layer = i16::from_be_bytes([record[8], record[9]]);
+    let datatype = i16::from_be_bytes([record[14], record[15]]);
+    let mut xy = [0i32; 10];
+    decode_be_i32(record[20..60].as_chunks::<4>().0, &mut xy);
+    Some(Boundary {
+        elflags: None,
+        plex: None,
+        layer,
+        datatype,
+        geometry: Contours::from_inline_xy(xy, 10),
+        props: Vec::new(),
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn parse_uniform_boundaries(rest: &[u8]) -> Option<(Vec<Element>, Bbox)> {
+    const ENDSTR_HEADER: [u8; 4] = [0, 4, RecordType::EndStr as u8, DataType::NoData as u8];
+
+    let body_len = rest.len().checked_sub(ENDSTR_HEADER.len())?;
+    if !body_len.is_multiple_of(64) || &rest[body_len..] != &ENDSTR_HEADER {
+        return None;
+    }
+    let mut elements = Vec::with_capacity(body_len / 64);
+    let mut bbox = Bbox::EMPTY;
+    for record in rest[..body_len].as_chunks::<64>().0 {
+        let boundary = decode_fixed_boundary(record)?;
+        include_xy(&mut bbox, boundary.geometry.exterior().xy);
+        elements.push(Element::Boundary(boundary));
+    }
+    Some((elements, bbox))
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
     let mut records = RawRecords { rest: structure };
     let bgn = records.take(0x05, 0x02)?;
@@ -389,6 +454,15 @@ fn parse_simple_structure(structure: &[u8]) -> Option<CellBuilder> {
         .ok()?
         .trim_end_matches('\0')
         .to_owned();
+    if let Some((elements, bbox)) = parse_uniform_boundaries(records.rest) {
+        return Some(CellBuilder {
+            name,
+            timestamps,
+            elements,
+            has_references: false,
+            bbox: Some(bbox),
+        });
+    }
     let mut elements = Vec::with_capacity(structure.len() / 64);
     let mut bbox = Bbox::EMPTY;
     loop {
