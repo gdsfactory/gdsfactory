@@ -255,3 +255,57 @@ fn streaming_gds_leaf_bboxes_match_serial_cell_by_cell() {
         assert_eq!(sc.bbox, pc.bbox, "bbox mismatch for cell {}", sc.name);
     }
 }
+
+#[test]
+fn oasis_pipeline_handoff_and_stop_on_properties_match_serial() {
+    let serial_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let parallel_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .unwrap();
+
+    // Case 1: Pure geometry cells (no properties, no name-table refs) -> every
+    // completed cell before the last is handed off to the pipeline worker.
+    let mut pure_cells = Vec::new();
+    for cell_idx in 0..10usize {
+        let mut elements = Vec::with_capacity(900);
+        for i in 0..900i32 {
+            let x = i * 200;
+            elements.push(Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: 1,
+                datatype: 0,
+                geometry: vec![x, 0, x + 100, 0, x + 100, 100, x, 100, x, 0].into(),
+                props: Vec::new(),
+            }));
+        }
+        pure_cells.push(Cell {
+            id: CellId::new(cell_idx as u32),
+            name: format!("pure_{cell_idx}"),
+            timestamps: [0; 12],
+            elements,
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: Bbox::EMPTY,
+        });
+    }
+    let pure_lib =
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), pure_cells).unwrap();
+    let pure_bytes = to_oasis(&pure_lib).unwrap();
+    assert!(pure_bytes.len() > 64 * 1024);
+    let serial_pure = serial_pool.install(|| from_oasis(&pure_bytes).unwrap());
+    let parallel_pure = parallel_pool.install(|| from_oasis(&pure_bytes).unwrap());
+    assert_eq!(serial_pure, parallel_pure);
+
+    // Case 2: Cells 0..3 are pure (handed off), cell 3 carries a Property
+    // (stops the pipeline), cells 4..10 convert after parsing in file order.
+    let mixed_bytes = to_oasis(&large_library(true)).unwrap();
+    assert!(mixed_bytes.len() > 64 * 1024);
+    let serial_mixed = serial_pool.install(|| from_oasis(&mixed_bytes).unwrap());
+    let parallel_mixed = parallel_pool.install(|| from_oasis(&mixed_bytes).unwrap());
+    assert_eq!(serial_mixed, parallel_mixed);
+}
