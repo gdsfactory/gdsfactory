@@ -968,13 +968,21 @@ them with `gdsii::writer::GdsWriter`:
   `[A-Za-z0-9_]`; `project_prefix=False` or `max_name_length` (which maps the
   dot to `_`) gives one that is. An imported cell
   (`gdsf.builtin.import_cell`) keeps its original name.
+- Without `max_name_length`, every structure name is also reduced to the OASIS
+  n-string set: printable ASCII without spaces. Whitespace, control characters
+  and non-ASCII characters become `_` (an empty name becomes `_`), in kept
+  names and in any project prefix alike, so standard GDSII/OASIS software reads
+  the resulting GDS and OASIS names when it converts between the formats. Other
+  printable punctuation such as `.`, `$`, `@`, `-` and parentheses is kept.
 - An optional `max_name_length` (at least 10) limits **every layout structure**
-  name, plain cells and raw identities included. A minus becomes `m`,
-  other non-ASCII-alphanumeric characters become underscores. Overlong
-  names keep a prefix plus an underscore and eight hex digits of the
-  cleaned name's FNV-1a hash. Collisions are resolved after this pass,
-  using `_i` within the limit in internal-name order. The KLayout metadata
-  structure has a fixed protocol name; `metadata=false` omits it.
+  name, plain cells and raw identities included. It replaces the n-string pass
+  with the stricter set: a minus becomes `m`, other non-ASCII-alphanumeric
+  characters become underscores. Overlong names keep a prefix plus an
+  underscore and eight hex digits of the cleaned name's FNV-1a hash.
+  Collisions are resolved after either pass, using `$<i>` for a kept name
+  without a limit and `_<i>` inside the cap for a generated name or when a
+  limit is set, in internal-name order. The KLayout metadata structure has a
+  fixed protocol name; `metadata=false` omits it.
 - The `@<16 hex>` code fingerprint a fingerprinted callback's definition
   carries stays out of the structure name, and needs no metadata entry of its
   own: it is part of the **parameter** the name spells, so the frozen

@@ -79,4 +79,6 @@ the budget allows, and keeps them unique through the hash suffix.
   `max_name_length=` to the write instead, when a budget other than the default
   is needed.
 - A cell named by hand (`gf.Component("name")`) is not renamed in memory; an
-  export bounds it only when the caller asks with `max_name_length=`.
+  export replaces whitespace, control and non-ASCII characters in its name
+  with `_` so the structure name is an OASIS n-string, and bounds it only
+  when the caller asks with `max_name_length=`.

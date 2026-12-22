@@ -82,11 +82,13 @@ def _component_write(
     as gdsfactory/kfactory's autoformatting write does). Returns the path.
 
     A generated name is already a structure name: encoded and capped at 32
-    characters, the GDSII structure-name limit. With a project prefix
-    (`project_prefix`, default true) it also carries KLayout's `library.cell`
-    dot, which a strict dataprep rule rejects: pass `project_prefix=False`, or
-    `max_name_length=64` for another budget, which restricts every structure
-    name to alphanumeric/underscore characters.
+    characters, the GDSII structure-name limit. Every structure name is
+    printable ASCII without spaces, the OASIS n-string set; whitespace,
+    control characters and non-ASCII characters in a kept name become `_`.
+    With a project prefix (`project_prefix`, default true) a generated name
+    carries KLayout's `library.cell` dot, which a strict dataprep rule rejects:
+    pass `project_prefix=False`, or `max_name_length=64` for another budget,
+    which restricts every structure name to alphanumeric/underscore characters.
     `on_name_collision="error"` rejects collisions instead of adding suffixes.
     For geometry-only delivery set `with_metadata=False` to omit ports, settings
     and info, including the special GDS context structure. These options affect

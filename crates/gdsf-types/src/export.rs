@@ -70,8 +70,10 @@ pub struct GdsWriteOptions {
     ///
     pub parameterized_names: bool,
     /// The cap on a structure name, in characters; at least 10 when specified.
-    /// `None` (the default) leaves a cell that keeps its own name alone and
-    /// bounds a **generated** name, the `<project>.<leaf>_<P><value>…` one, at
+    /// `None` (the default) keeps printable ASCII without spaces in a cell's
+    /// own name, replacing whitespace, control characters and non-ASCII
+    /// characters with `_` so it is an OASIS n-string, and bounds a
+    /// **generated** name, the `<project>.<leaf>_<P><value>…` one, at
     /// [`DEFAULT_NAME_LENGTH`]. When set, it also restricts every structure
     /// name to ASCII letters, digits and underscores, shortening with a hash
     /// when necessary.
@@ -309,11 +311,11 @@ pub(crate) struct Renamed<'a> {
     pub(crate) options: Cow<'a, GdsWriteOptions>,
 }
 
-/// Renames the cells a parameterized export renames: `<factory>$<key>` cells
-/// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
-/// zero-indexed `_<i>` inside the cap (every clashing parameterized cell is
-/// indexed; none keeps the bare name). References and settings keys follow the
-/// cells.
+/// Renames exported cells: kept names are reduced to the OASIS n-string set,
+/// `<factory>$<key>` cells with settings become
+/// `<project>.<leaf>_<P><value>…`, and clashes get a zero-indexed suffix
+/// (`_<i>` inside the cap for generated names or when a limit is set, `$<i>`
+/// otherwise). References and settings keys follow the cells.
 pub(crate) fn rename_for_export<'a>(
     library: &'a Library,
     options: &'a GdsWriteOptions,
@@ -321,8 +323,13 @@ pub(crate) fn rename_for_export<'a>(
     if options.max_name_length.is_some_and(|limit| limit < 10) {
         return Err("max_name_length must be at least 10".into());
     }
+    let only_kept_names = !options.parameterized_names || options.settings.is_empty();
     if options.max_name_length.is_none()
-        && (!options.parameterized_names || options.settings.is_empty())
+        && only_kept_names
+        && library
+            .cells()
+            .iter()
+            .all(|cell| is_nstring_name(&cell.name))
     {
         return Ok(Renamed {
             library: Cow::Borrowed(library),
@@ -358,10 +365,11 @@ pub(crate) fn rename_for_export<'a>(
                 options.max_name_length,
             ))
         });
-        let mut requested = base.as_deref().unwrap_or(&cell.name).to_owned();
-        if let Some(limit) = options.max_name_length {
-            requested = bounded_name(&requested, limit);
-        }
+        let source = base.as_deref().unwrap_or(&cell.name);
+        let requested = match options.max_name_length {
+            Some(limit) => bounded_name(source, limit),
+            None => nstring_name(source),
+        };
         if base.is_some() || requested != cell.name {
             bases.insert(cell.name.clone(), (requested.clone(), generated));
         }
@@ -459,6 +467,28 @@ pub(crate) fn rename_for_export<'a>(
     })
 }
 
+/// The OASIS n-string set, printable ASCII without space: what OASIS cell names
+/// require and what standard GDSII/OASIS software accepts when it converts a
+/// GDS structure name. Whitespace, control characters and non-ASCII characters
+/// become `_`.
+fn nstring_name(name: &str) -> String {
+    let mut cleaned: String = name
+        .chars()
+        .map(|ch| if ch.is_ascii_graphic() { ch } else { '_' })
+        .collect();
+    if cleaned.is_empty() {
+        cleaned.push('_');
+    }
+    cleaned
+}
+
+/// True when `name` is already an OASIS n-string and needs no sanitizing.
+fn is_nstring_name(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+/// The strict printable form an explicit `max_name_length` asks for: letters,
+/// digits and underscores, with `-` spelled `m` as in generated names.
 fn bounded_name(name: &str, limit: usize) -> String {
     let mut cleaned: String = name
         .chars()
@@ -1229,6 +1259,49 @@ mod naming_tests {
             assert!(name.chars().count() <= DEFAULT_NAME_LENGTH, "{name}");
         }
         assert_ne!(names[0], names[1], "{names:?}");
+    }
+
+    #[test]
+    fn safe_names_leave_the_library_borrowed() {
+        let source = library(vec![cell(0, "safe.name")]);
+        let options = GdsWriteOptions::default();
+        let renamed = rename_for_export(&source, &options).unwrap();
+        assert!(matches!(renamed.library, Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn kept_names_are_oasis_n_strings() {
+        let cells = vec![
+            cell(0, "A B"),
+            cell(1, "tab\tname"),
+            cell(2, "caf\u{e9}"),
+            cell(3, "tile$0"),
+        ];
+        let names = written_names(&library(cells), &GdsWriteOptions::default());
+        assert_eq!(names, vec!["A_B", "caf_", "tab_name", "tile$0"]);
+        assert!(names
+            .iter()
+            .all(|name| name.chars().all(|ch| ch.is_ascii_graphic())));
+    }
+
+    #[test]
+    fn a_sanitized_name_never_shadows_a_kept_one() {
+        let cells = vec![cell(0, "A B"), cell(1, "A_B")];
+        let names = written_names(&library(cells), &GdsWriteOptions::default());
+        assert_eq!(names, vec!["A_B", "A_B$0"]);
+        let options = GdsWriteOptions {
+            on_name_collision: NameCollision::Error,
+            ..GdsWriteOptions::default()
+        };
+        assert!(
+            to_gds_with_options(&library(vec![cell(0, "A B"), cell(1, "A_B")]), &options).is_err()
+        );
+    }
+
+    #[test]
+    fn an_empty_structure_name_becomes_an_underscore() {
+        let names = written_names(&library(vec![cell(0, "")]), &GdsWriteOptions::default());
+        assert_eq!(names, vec!["_"]);
     }
 
     #[test]
