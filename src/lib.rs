@@ -3518,7 +3518,7 @@ impl PortView {
     ///
     /// An omitted center or orientation inherits the source port's value,
     /// defaulting to the origin and zero degrees without a source.
-    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
+    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None, mirror = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
@@ -3531,6 +3531,7 @@ impl PortView {
         port: Option<PyRef<PortView>>,
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
+        mirror: Option<bool>,
     ) -> PyResult<Self> {
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
@@ -3589,7 +3590,7 @@ impl PortView {
             cross_section: reference,
             domain,
             info,
-            mirror: copied.is_some_and(|p| p.mirror),
+            mirror: mirror.unwrap_or_else(|| copied.is_some_and(|p| p.mirror)),
         };
         Ok(PortView {
             units: units,

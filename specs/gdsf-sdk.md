@@ -177,7 +177,11 @@ params)`, `unknown_inputs(factory, params)` (the stored
   frames (pose including exact point and reflection, and effective domain),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
-  a transition.
+  a transition. Stored and directly composed polygon sweeps orient an
+  asymmetric profile per edge: the starting terminal's mirror bit, or the
+  opposite of the ending terminal's bit when only that terminal is known,
+  selects reversed samples. Equal bits on two terminals are incompatible.
+  Symmetric profiles and edges without terminals keep the given point order.
   `route_materialization(request)` reads its current internal cell artifact;
   missing referenced cells or consumed artifacts make it a miss.
   `Project::store_route_materialization(request, elements)` stores polygon

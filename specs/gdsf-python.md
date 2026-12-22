@@ -2022,12 +2022,17 @@ its leftover work-list, and `place` and `chain` both read a `None` return as
 no leftovers. A pass declines geometry it cannot place — a span that is not
 straight, a corner whose legs are too short for the bend — by returning it as
 a leftover instead of raising; only the checked `place_all` reports what no
-pass could place. A placement pass **never mirrors** the cells it places:
-handedness is carried by the cell the pass asks for, not by a transform — the
-bend pass takes the signed turn (a right turn gets the bend built for it,
-`bend_euler(angle=-90)`), the S-bend pass the signed offset, and the crossing
-pass a centred, mirror-symmetric cell — so an asymmetric profile's off-core
-bands stay on one side. A **spine** is `gf.Spine(points, start, end)`: an
+pass could place. Each uniform asymmetric spine takes its handedness from
+the starting port, independently of other spines in the work-list. A mirrored
+start reflects straights and asks for the opposite signed bend or S-bend
+offset before reflection. A missing bend hand leaves that corner unplaced.
+Polygon passes reverse only the sweep samples, keeping named ports at their
+requested ends. Two placed terminals requiring opposite sides are incompatible.
+Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the
+hand of a free port; a host can supply `frames` (two `{angle, mirror}` objects
+or nulls for junctions) alongside `from` and `to` in `materialize_routes`.
+
+A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
 a placed cell's port, an interface port, or a free `gf.Port` (`port.is_free`, a
 port no cell owns: a junction, a cut a pass makes without placing a cell, or an

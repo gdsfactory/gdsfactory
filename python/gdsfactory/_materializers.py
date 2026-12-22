@@ -129,7 +129,11 @@ def _heading(vector: np.ndarray) -> float:
 
 
 def _end_port(
-    end: gf.Port | gt.CrossSectionSpec | None, points: np.ndarray, at_start: bool
+    end: gf.Port | gt.CrossSectionSpec | None,
+    points: np.ndarray,
+    at_start: bool,
+    *,
+    mirror: bool = False,
 ) -> gf.Port:
     """A spine end as a port: a port as given, or a cross-section as a free
     `gf.Port` at the endpoint, facing out of the spine along its end leg."""
@@ -149,6 +153,7 @@ def _end_port(
         center=(float(point[0]), float(point[1])),
         orientation=_heading(-leg) % 360.0,
         cross_section=_as_cross_section(end),
+        mirror=mirror,
     )
 
 
@@ -218,7 +223,17 @@ class Spine:
         if self._has_start_profile is None:
             self._has_start_profile = self.start is not None
         self.points = points
-        self.start = _end_port(self.start, points, at_start=True)
+        # A profile-only start has no frame. The terminal at the far end
+        # faces against travel, so use the opposite hand when it is known.
+        infer = not _is_port(self.start) and _is_port(self.end)
+        self.start = _end_port(
+            self.start,
+            points,
+            at_start=True,
+            mirror=infer
+            and not self.end.mirror
+            and self.end.cross_section.is_asymmetric(),
+        )
         self.end = _end_port(self.end, points, at_start=False)
         for name, port, point in (
             ("start", self.start, points[0]),
@@ -244,6 +259,23 @@ class Spine:
     def uniform(self) -> bool:
         """Whether both ends carry the same cross-section (not a transition)."""
         return self.start.cross_section == self.end.cross_section
+
+    @property
+    def _reflection(self) -> bool | None:
+        """Required placement reflection, or None for an unconstrained turn.
+
+        A placed bend's output port carries the same hand into the next run.
+        Profile-only ends and free cuts do not constrain the opposite end.
+        """
+        if not self.start.cross_section.is_asymmetric() or not self.uniform:
+            return None
+        if (
+            not _is_free_port(self.start)
+            and not _is_free_port(self.end)
+            and self.start.mirror == self.end.mirror
+        ):
+            raise ValueError("incompatible handedness at asymmetric route terminals")
+        return self.start.mirror
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -619,6 +651,7 @@ def _plan_corners(
     off_grid: bool,
     profile: gf.CrossSection | None,
     strict_radius: bool = False,
+    reflection: bool | None = None,
 ) -> _Plan:
     """Plan the bend pass without touching a component.
 
@@ -654,12 +687,9 @@ def _plan_corners(
                 "(only 90-degree corners are handled)"
             )
 
-        # The turn magnitude from the dot product and its sign. The sign is
-        # the handedness: a handed adapter -- one that builds the bend for the
-        # *signed* turn, e.g. `bend_euler(angle=turn)` -- returns a cell whose
-        # own turn already matches the corner, so `_bend_transform` never
-        # reflects it and an asymmetric band stays on one side. An adapter that
-        # ignores the sign gets the old reflected placement.
+        # The adapter selects a cell for the signed physical turn. For a
+        # reflected run this is the opposite local turn; _bend_transform
+        # maps it back onto the original legs.
         angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
         cross = float(u[0] * v[1] - u[1] * v[0])
         bend, in_port, out_port = bend_for(angle if cross > 0 else -angle)
@@ -679,6 +709,10 @@ def _plan_corners(
                 declined.add(i)
                 continue
         transform = _bend_transform(bend, in_port, out_port, corner, u, v)
+        if reflection is not None and transform[3] != reflection:
+            # A single fixed bend may not realize this turn on the right side.
+            declined.add(i)
+            continue
         pin, pout = bend.ports[in_port], bend.ports[out_port]
         legs[i - 1].bend = bend, transform
         legs[i - 1].end = _transformed_center(pin.center, *transform, off_grid)
@@ -749,12 +783,14 @@ def _split_at_corners(
     leftover is the stretch around that corner and not the whole spine.
     """
     points = spine.points
+    reflection = spine._reflection
     plan = _plan_corners(
         points,
-        lambda turn: (bend_for(turn), in_port, out_port),
+        lambda turn: (bend_for(-turn if reflection else turn), in_port, out_port),
         only_90=only_90,
         off_grid=off_grid,
         profile=spine._radius_profile,
+        reflection=reflection,
     )
     legs = plan.legs
 
@@ -817,10 +853,10 @@ def _handed(
     or two realized cells.
 
     With a ``bend_reflected`` -- the same bend built for the opposite
-    handedness, e.g. ``bend_euler(angle=-90)`` -- a right turn gets its own
-    cell and the pass never reflects. Without it, ``bend`` is placed on either
-    turn and ``_bend_transform`` reflects it: invisible for a symmetric
-    profile, but it moves the bands of an asymmetric one.
+    handedness, e.g. ``bend_euler(angle=-90)`` -- each local turn gets its
+    own cell. A mirrored asymmetric run requests the opposite local turn
+    before reflection. A single cell can serve both turns only for a
+    symmetric profile.
     """
     if bend_reflected is None:
         return lambda turn: bend
@@ -843,9 +879,9 @@ def place_bends_at_corners(
     ``demo.bends.bend_euler(radius=10.0)`` -- and a corner that is not 90
     degrees is refused. ``bend_reflected`` is that bend built for the opposite
     handedness (``bend_euler(angle=-90)``): giving it makes the pass place a
-    handed cell on each turn instead of reflecting one, which is what keeps an
-    asymmetric profile's bands on one side. Without it the pass reflects
-    ``bend``, which is invisible for a symmetric profile. ``off_grid`` keeps
+    handed cell on each turn, reflecting the whole run for a mirrored
+    asymmetric start. Without it a turn requiring the missing hand is
+    declined for an asymmetric profile. ``off_grid`` keeps
     the references unrounded (for a route in an off-grid build). See
     :func:`place_bends` for the all-angle version.
 
@@ -892,8 +928,8 @@ def place_bends(
         bend(turn_deg) -> Component
 
     e.g. ``lambda turn: demo.bends.bend_euler(angle=turn, radius=10.0)``, so a
-    right turn (-90) gets the cell built for a right turn and the pass never
-    reflects: the handedness lives in the cell. The placement maths is the
+    right turn (-90) normally gets the right-turn cell. On a mirrored
+    asymmetric run it gets the reflected left-turn cell. The placement maths is the
     same as for 90 degrees (it only ever needed the two port tangents and the
     corner): the cell is found by extending the two ports' tangent lines and
     rotated to the spine's turn, and the spine is split at its ports.
@@ -1002,7 +1038,13 @@ def place_straights(
         )
         angle = math.degrees(math.atan2(float(b[1] - a[1]), float(b[0] - a[0])))
         ref = _add_ref(
-            component, cell, float(a[0]), float(a[1]), angle=angle, off_grid=off_grid
+            component,
+            cell,
+            float(a[0]),
+            float(a[1]),
+            angle=angle,
+            reflection=bool(one._reflection),
+            off_grid=off_grid,
         )
         link(component, one.start, ref.ports[in_port])
         link(component, ref.ports[out_port], one.end)
@@ -1305,10 +1347,10 @@ def _place_sbends_on_spine(
         if abs(offset) < _EPS:
             continue
 
-        # The adapter owns the cell's length and handedness: it is parametric
-        # on the *signed* offset, so the cell it builds already offsets to the
-        # right side and the pass never reflects.
-        cell = sbend(gf._snap(offset))  # on the grid, as a cell key
+        # Reflecting the cell also flips its lateral displacement. Compensate
+        # in the adapter so the output still lands on the planned leg.
+        reflected = bool(spine._reflection)
+        cell = sbend(gf._snap(-offset if reflected else offset))
         pin, pout = cell.ports[in_port], cell.ports[out_port]
         if not (
             any(_compatible(pin.cross_section, xs) for xs in profiles)
@@ -1348,6 +1390,7 @@ def _place_sbends_on_spine(
             float(start[0]),
             float(start[1]),
             angle=angle,
+            reflection=reflected,
             off_grid=off_grid,
         )
 
@@ -1395,7 +1438,8 @@ def place_sbends(
     measures the length back off the returned ports. The cell must offset by
     ``offset`` (negative to the right), with ``o1`` at the origin facing 180 and
     ``o2`` at ``(length, offset)`` facing 0 -- i.e.
-    ``demo.bends.bend_s(size=(length, offset))``, so the pass never reflects.
+    ``demo.bends.bend_s(size=(length, offset))``. For a mirrored asymmetric
+    start the adapter receives the opposite offset before reflection.
     Its ports must carry exactly the route's cross-sections.
 
     A ``step`` is two consecutive corners whose turns cancel (``+theta`` then
@@ -1675,6 +1719,19 @@ def place_crossings(
 # ---------------------------------------------------------------------------
 
 
+def _sweep(
+    component: gf.Component, spine: Spine, ports: tuple[str, str] | None = None
+) -> None:
+    """Reverse only the sweep samples, never the caller's spine or links."""
+    points = spine.points
+    if spine._reflection:
+        points = points[::-1]
+        if ports is not None:
+            ports = (ports[1], ports[0])
+    gf.extrude(component, spine.start.cross_section, points, ports=ports)
+    link(component, spine.start, spine.end)
+
+
 def place_extrude(
     component: gf.Component,
     spine: Spine | list[Spine],
@@ -1697,13 +1754,7 @@ def place_extrude(
         if not one.uniform:
             leftover.append(one)
             continue
-        gf.extrude(
-            component,
-            one.start.cross_section,
-            np.asarray(one.points, float),
-            ports=ports,
-        )
-        link(component, one.start, one.end)
+        _sweep(component, one, ports)
     return leftover
 
 
@@ -2191,7 +2242,9 @@ def _plan_runs(
             from_=spine.start.cross_section,
             to=spine.end.cross_section,
             bend_right=bend_right_factory,
-            start_mirror=bool(getattr(spine.start, "mirror", False)),
+            start_mirror=spine.start.mirror
+            if route_profile is not None or not spine.uniform
+            else bool(spine._reflection),
         )
 
     return [plan(spine) for spine in spines]

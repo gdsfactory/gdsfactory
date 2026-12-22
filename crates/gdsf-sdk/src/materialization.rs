@@ -9,7 +9,7 @@ fn meta() -> DefinitionMeta {
         FACTORY,
         DefinitionKind::Composite,
         vec![ParamSpec::required("request", ParamType::Str)],
-        CodeHash(2),
+        CodeHash(3),
     )
 }
 
@@ -69,6 +69,30 @@ impl RouteMaterializationRequest {
     pub fn polygons(&self) -> bool {
         self.is_builtin
     }
+}
+
+/// Sweep the same physical side regardless of edge order. An end terminal
+/// faces against travel; a junction supplies no frame. Never change the graph.
+pub(super) fn sweep_route(
+    spine: &[[i32; 2]],
+    profile: &CrossSection,
+    start: Option<bool>,
+    end: Option<bool>,
+) -> Result<Vec<Element>, SdkError> {
+    let reversed;
+    let mut samples = spine;
+    if profile.is_asymmetric() {
+        if start.is_some() && start == end {
+            return Err(SdkError::Routing(
+                "incompatible handedness at asymmetric route terminals".into(),
+            ));
+        }
+        if start.unwrap_or_else(|| end == Some(false)) {
+            reversed = spine.iter().rev().copied().collect::<Vec<_>>();
+            samples = &reversed;
+        }
+    }
+    Ok(extrude(samples, profile, None, &[], &[], &[], None, None, &[], None).elements)
 }
 
 // A wildcard terminal does not bridge two different known domains.
@@ -340,25 +364,20 @@ impl Project {
             }
         }
         let mut elements = if request.polygons() {
-            request
-                .spines
-                .iter()
-                .flat_map(|spine| {
-                    extrude(
-                        spine,
-                        &request.profile,
-                        None,
-                        &[],
-                        &[],
-                        &[],
-                        None,
-                        None,
-                        &[],
-                        None,
-                    )
-                    .elements
-                })
-                .collect()
+            let mut polygons = Vec::new();
+            for (index, spine) in request.spines.iter().enumerate() {
+                let mirrors = request.frames.get(index).map_or([None, None], |pair| {
+                    pair.each_ref()
+                        .map(|frame| frame.as_ref().map(|f| f.mirror))
+                });
+                polygons.extend(sweep_route(
+                    spine,
+                    &request.profile,
+                    mirrors[0],
+                    mirrors[1],
+                )?);
+            }
+            polygons
         } else {
             component_elements
         };

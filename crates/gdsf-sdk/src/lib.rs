@@ -3388,9 +3388,14 @@ impl Session<'_> {
                         "net {name:?} edge {edge} has an unresolved endpoint"
                     ))
                 })?;
-                polygons.extend(
-                    extrude(&spine, &profile, None, &[], &[], &[], None, None, &[], None).elements,
-                );
+                let endpoints = &graph.edges[edge];
+                let mirror = |terminal: &Terminal| ports.get(terminal).map(|p| p.mirror);
+                polygons.extend(materialization::sweep_route(
+                    &spine,
+                    &profile,
+                    endpoints.from.port().and_then(mirror),
+                    endpoints.to.port().and_then(mirror),
+                )?);
             }
             // Overlapping bands at a junction are one physical region per
             // layer; a second tap also materializes the junction-to-junction edge.
