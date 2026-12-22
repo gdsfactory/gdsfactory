@@ -6,10 +6,9 @@ import pathlib
 import re
 import warnings
 
+import gdsfactory as gf
 import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
-
-import gdsfactory as gf
 
 
 def _component() -> gf.Component:
