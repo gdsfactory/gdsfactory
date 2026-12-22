@@ -696,13 +696,14 @@ fn write_cell(
 }
 
 /// Writes the `$$$CONTEXT_INFO$$$` structure: one `SREF` per cell that has
-/// `info` or ports, each with a `META(...)=…` property.
+/// `info` or ports, each with a `META(...)=…` property, and a small square
+/// `BOUNDARY` carrying layout-level entries when there are any.
 /// Nothing is written when no cell carries metadata.
 ///
-/// It is written **first**, before the cells it references: KLayout only
-/// recognises the magic structure as layout metadata there. Written last it is
-/// read as an ordinary cell that references everything — so it becomes the top
-/// cell and its (empty) geometry is what a reader flattens.
+/// It is written **first**, before the cells it references: only a reader that
+/// recognises the magic structure treats it as metadata there. Written last it
+/// is read as an ordinary cell that references everything, so it becomes the
+/// top cell and its geometry is what a reader flattens.
 ///
 fn write_context(
     writer: &mut GdsWriter<Vec<u8>>,
@@ -726,8 +727,9 @@ fn write_context(
         timestamps: &stamps,
         name: CONTEXT_CELL,
     }))?;
-    // KLayout stores layout-wide metadata on a degenerate boundary in
-    // the context structure, not on the SREFs that identify individual cells.
+    // KLayout reads layout-wide metadata only from a boundary in the context
+    // structure. Give it one square DBU: standard GDSII/OASIS software rejects
+    // a boundary without area.
     let profiles = crate::ports::profile_lines(library);
     for chunk in profiles.chunks(i16::MAX as usize + 1) {
         writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
@@ -735,7 +737,7 @@ fn write_context(
             plex: None,
             layer: 0,
             datatype: 0,
-            xy: coords(&[0; 10]),
+            xy: coords(&[0, 0, 1, 0, 1, 1, 0, 1, 0, 0]),
         })))?;
         for (attr, value) in (0..=i16::MAX).zip(chunk) {
             writer.write_event(&GdsEvent::Property(PProperty { attr, value }))?;

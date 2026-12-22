@@ -311,7 +311,11 @@ with the profiles) are the encoding.
 GDSII has no property on a *structure*, so KLayout carries layout and
 per-structure metadata in a magic structure named `$$$CONTEXT_INFO$$$`: one
 `SREF` per structure, each with `META('<key>')=<value>` properties, and a
-`BOUNDARY` for layout-level entries. `ingest` reads it and drops the magic
+`BOUNDARY` for layout-level entries when there are any. KLayout accepts no
+other element as that carrier, so it is one square DBU on layer 0/0, wound
+counter-clockwise: standard GDSII/OASIS software rejects a boundary without
+area. A reader that does not recognise the context structure sees the square
+as ordinary geometry on layer 0/0. `ingest` reads it and drops the magic
 cell: a `kfactory:info` entry becomes the named cell's `info`, and
 `kfactory:ports:<n>` entries become its ports (see *Ports and connectivity*).
 Of the layout-level entries only `kfactory:cross_section:<name>` and

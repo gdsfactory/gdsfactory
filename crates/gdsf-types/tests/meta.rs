@@ -270,6 +270,53 @@ fn context_properties_have_distinct_attributes_on_one_reference() {
 }
 
 #[test]
+fn every_context_boundary_has_an_area() {
+    use gdsii::parser::{Element as Raw, GdsEvent, GdsParser};
+
+    // The ports of this file declare layout-level profiles.
+    let fixture = include_bytes!("fixtures/gdsfactory9_two_ports.gds");
+    let bytes = to_gds(&ingest(fixture).unwrap()).unwrap();
+    let mut carriers = 0;
+    let mut in_context = false;
+    for event in GdsParser::new(&bytes) {
+        match event.unwrap() {
+            GdsEvent::StructureBegin(cell) => in_context = cell.name == "$$$CONTEXT_INFO$$$",
+            GdsEvent::Element(Raw::Boundary(b)) if in_context => {
+                let xy: Vec<i64> = b.xy.iter().map(|v| i64::from(v.get())).collect();
+                assert_eq!(xy.len(), 10, "{xy:?}");
+                let points: Vec<[i64; 2]> = xy.chunks(2).map(|p| [p[0], p[1]]).collect();
+                assert_eq!(points.first(), points.last(), "{xy:?}");
+                let mut corners = points[..4].to_vec();
+                corners.sort_unstable();
+                corners.dedup();
+                assert_eq!(corners.len(), 4, "{xy:?}");
+                let twice_area: i64 = points
+                    .windows(2)
+                    .map(|pair| pair[0][0] * pair[1][1] - pair[0][1] * pair[1][0])
+                    .sum();
+                assert_eq!(twice_area, 2, "{xy:?}");
+                carriers += 1;
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(carriers, 1);
+    // The carrier is metadata, never geometry of the layout read back.
+    let read = ingest(&bytes).unwrap();
+    assert!(read
+        .cells()
+        .iter()
+        .all(|cell| !cell.elements.iter().any(|e| {
+            matches!(
+                e,
+                gdsf_types::Element::Boundary(b) if (b.layer, b.datatype) == (0, 0)
+            )
+        })));
+    assert_eq!(read, ingest(&to_gds(&read).unwrap()).unwrap());
+    assert!(read.cells().iter().any(|cell| !cell.ports.is_empty()));
+}
+
+#[test]
 fn to_gds_writes_cell_settings() {
     let mut params = Params::new();
     params.set("width", ParamValue::Float(2.0));
