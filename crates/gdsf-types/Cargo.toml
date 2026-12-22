@@ -29,5 +29,7 @@ serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 roxmltree = "0.20"
 include_dir = "0.7"
 
-usvg = "0.46"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+usvg = "0.46"

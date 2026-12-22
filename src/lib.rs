@@ -9341,6 +9341,7 @@ fn project_resolve_context(project_root: &str, target: &str) -> PyResult<String>
 /// would be), the spots left for judgement, and the gate (import, own tech,
 /// realize) run in the project's interpreter.
 ///
+#[cfg(not(target_family = "wasm"))]
 #[pyfunction]
 #[pyo3(signature = (root, check = false, store = None, realize = None))]
 fn migrate(
@@ -9964,6 +9965,7 @@ mod _gdsf {
     use super::library_store_dir;
     #[pymodule_export]
     use super::merge;
+    #[cfg(not(target_family = "wasm"))]
     #[pymodule_export]
     use super::migrate;
     #[pymodule_export]
