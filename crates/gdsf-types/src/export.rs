@@ -21,6 +21,7 @@ use gdsii::{
     DataType, GdsEightByteReal, RecordType, I16, I32, MAX_XY_POINTS_PER_RECORD,
     PORTABLE_XY_POINTS_PER_RECORD,
 };
+#[cfg(not(target_family = "wasm"))]
 use rayon::prelude::*;
 
 use std::borrow::Cow;
@@ -556,8 +557,8 @@ pub fn to_gds_with_options(
         write_context(&mut writer, library, options)?;
     }
     let cells = library.cells();
-    let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
-    if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
+    #[cfg(target_family = "wasm")]
+    {
         let mut bytes = writer.into_inner();
         for cell in cells {
             let chunk = ElementChunk {
@@ -573,108 +574,131 @@ pub fn to_gds_with_options(
         bytes.extend_from_slice(&trailer.into_inner());
         return Ok(bytes);
     }
-    let chunks = element_chunks(cells);
-    let header = writer.into_inner();
-    let mut trailer_writer = GdsWriter::new(Vec::new());
-    trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
-    let trailer = trailer_writer.into_inner();
     #[cfg(not(target_family = "wasm"))]
     {
-        use rayon::prelude::*;
-        let sizes: Option<Vec<usize>> = chunks
-            .par_iter()
-            .map(|chunk| fast_chunk_size(chunk, options.max_points))
-            .collect();
-        if let Some(sizes) = sizes {
-            let body_len = sizes
-                .iter()
-                .try_fold(0usize, |total, &size| total.checked_add(size));
-            if let Some(body_len) = body_len {
-                let total = header
-                    .len()
-                    .checked_add(body_len)
-                    .and_then(|size| size.checked_add(trailer.len()));
-                if let Some(total) = total {
-                    let mut bytes = Vec::<u8>::with_capacity(total);
-                    bytes.extend_from_slice(&header);
-                    let spare = bytes.spare_capacity_mut();
-                    let (body_slots, trailer_slots) = spare.split_at_mut(body_len);
-                    let mut slices = Vec::with_capacity(chunks.len());
-                    let mut rest = body_slots;
-                    for &size in &sizes {
-                        let (head, tail) = rest.split_at_mut(size);
-                        slices.push(head);
-                        rest = tail;
-                    }
-                    chunks.par_iter().zip(slices.into_par_iter()).try_for_each(
-                        |(chunk, dst)| {
-                            let expected = dst.len();
-                            let mut sink = SliceSink::new(dst);
-                            write_fast_chunk(chunk, options.max_points, &mut sink)?;
-                            debug_assert_eq!(sink.pos(), expected);
-                            Ok::<(), GdsWriteError>(())
-                        },
-                    )?;
-                    copy_into_uninit(trailer_slots, &trailer);
-                    // SAFETY: every byte of the spare capacity was initialized
-                    // by the parallel chunk writers and trailer copy.
-                    unsafe {
-                        bytes.set_len(total);
-                    }
-                    return Ok(bytes);
+        let (chunks, header, trailer) = {
+            let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+            if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
+                let mut bytes = writer.into_inner();
+                for cell in cells {
+                    let chunk = ElementChunk {
+                        cell,
+                        elements: &cell.elements,
+                        first: true,
+                        last: true,
+                    };
+                    bytes.extend_from_slice(&chunk.write(options.max_points)?);
                 }
+                let mut trailer = GdsWriter::new(Vec::new());
+                trailer.write_event(&GdsEvent::LibraryEnd)?;
+                bytes.extend_from_slice(&trailer.into_inner());
+                return Ok(bytes);
             }
-        }
-    }
-    let encoded: Vec<Vec<u8>> = chunks
-        .par_iter()
-        .map(|chunk| chunk.write(options.max_points))
-        .collect::<Result<_, _>>()?;
-    let body_len: usize = encoded.iter().map(Vec::len).sum();
-    let total = header
-        .len()
-        .checked_add(body_len)
-        .and_then(|size| size.checked_add(trailer.len()))
-        .ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "GDS output size overflow")
-        })?;
-    if encoded.len() > 1 && body_len > 0 {
+            let chunks = element_chunks(cells);
+            let header = writer.into_inner();
+            let mut trailer_writer = GdsWriter::new(Vec::new());
+            trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
+            let trailer = trailer_writer.into_inner();
+            (chunks, header, trailer)
+        };
         #[cfg(not(target_family = "wasm"))]
         {
             use rayon::prelude::*;
-            let mut bytes = Vec::<u8>::with_capacity(total);
-            let spare = bytes.spare_capacity_mut();
-            let (header_slots, rest) = spare.split_at_mut(header.len());
-            let (body_slots, trailer_slots) = rest.split_at_mut(body_len);
-            copy_into_uninit(header_slots, &header);
-            let mut slices = Vec::with_capacity(encoded.len());
-            let mut rest = body_slots;
-            for chunk in &encoded {
-                let (head, tail) = rest.split_at_mut(chunk.len());
-                slices.push(head);
-                rest = tail;
+            let sizes: Option<Vec<usize>> = chunks
+                .par_iter()
+                .map(|chunk| fast_chunk_size(chunk, options.max_points))
+                .collect();
+            if let Some(sizes) = sizes {
+                let body_len = sizes
+                    .iter()
+                    .try_fold(0usize, |total, &size| total.checked_add(size));
+                if let Some(body_len) = body_len {
+                    let total = header
+                        .len()
+                        .checked_add(body_len)
+                        .and_then(|size| size.checked_add(trailer.len()));
+                    if let Some(total) = total {
+                        let mut bytes = Vec::<u8>::with_capacity(total);
+                        bytes.extend_from_slice(&header);
+                        let spare = bytes.spare_capacity_mut();
+                        let (body_slots, trailer_slots) = spare.split_at_mut(body_len);
+                        let mut slices = Vec::with_capacity(chunks.len());
+                        let mut rest = body_slots;
+                        for &size in &sizes {
+                            let (head, tail) = rest.split_at_mut(size);
+                            slices.push(head);
+                            rest = tail;
+                        }
+                        chunks.par_iter().zip(slices.into_par_iter()).try_for_each(
+                            |(chunk, dst)| {
+                                let expected = dst.len();
+                                let mut sink = SliceSink::new(dst);
+                                write_fast_chunk(chunk, options.max_points, &mut sink)?;
+                                debug_assert_eq!(sink.pos(), expected);
+                                Ok::<(), GdsWriteError>(())
+                            },
+                        )?;
+                        copy_into_uninit(trailer_slots, &trailer);
+                        // SAFETY: every byte of the spare capacity was initialized
+                        // by the parallel chunk writers and trailer copy.
+                        unsafe {
+                            bytes.set_len(total);
+                        }
+                        return Ok(bytes);
+                    }
+                }
             }
-            slices
-                .into_par_iter()
-                .zip(encoded.par_iter())
-                .for_each(|(dst, src)| copy_into_uninit(dst, src));
-            copy_into_uninit(trailer_slots, &trailer);
-            // SAFETY: every byte of the spare capacity was initialized from
-            // header, encoded chunks and trailer before reporting `total`.
-            unsafe {
-                bytes.set_len(total);
-            }
-            return Ok(bytes);
         }
+        let encoded: Vec<Vec<u8>> = chunks
+            .par_iter()
+            .map(|chunk| chunk.write(options.max_points))
+            .collect::<Result<_, _>>()?;
+        let body_len: usize = encoded.iter().map(Vec::len).sum();
+        let total = header
+            .len()
+            .checked_add(body_len)
+            .and_then(|size| size.checked_add(trailer.len()))
+            .ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, "GDS output size overflow")
+            })?;
+        if encoded.len() > 1 && body_len > 0 {
+            #[cfg(not(target_family = "wasm"))]
+            {
+                use rayon::prelude::*;
+                let mut bytes = Vec::<u8>::with_capacity(total);
+                let spare = bytes.spare_capacity_mut();
+                let (header_slots, rest) = spare.split_at_mut(header.len());
+                let (body_slots, trailer_slots) = rest.split_at_mut(body_len);
+                copy_into_uninit(header_slots, &header);
+                let mut slices = Vec::with_capacity(encoded.len());
+                let mut rest = body_slots;
+                for chunk in &encoded {
+                    let (head, tail) = rest.split_at_mut(chunk.len());
+                    slices.push(head);
+                    rest = tail;
+                }
+                slices
+                    .into_par_iter()
+                    .zip(encoded.par_iter())
+                    .for_each(|(dst, src)| copy_into_uninit(dst, src));
+                copy_into_uninit(trailer_slots, &trailer);
+                // SAFETY: every byte of the spare capacity was initialized from
+                // header, encoded chunks and trailer before reporting `total`.
+                unsafe {
+                    bytes.set_len(total);
+                }
+                return Ok(bytes);
+            }
+        }
+        let mut bytes = Vec::with_capacity(total);
+        bytes.extend_from_slice(&header);
+        for chunk in encoded {
+            bytes.extend_from_slice(&chunk);
+        }
+        let mut trailer = GdsWriter::new(bytes);
+        trailer.write_event(&GdsEvent::LibraryEnd)?;
+        Ok(trailer.into_inner())
     }
-    let mut bytes = Vec::with_capacity(total);
-    bytes.extend_from_slice(&header);
-    for chunk in encoded {
-        bytes.extend_from_slice(&chunk);
-    }
-    let mut trailer = GdsWriter::new(bytes);
-    trailer.write_event(&GdsEvent::LibraryEnd)?;
-    Ok(trailer.into_inner())
 }
 
 fn copy_into_uninit(dst: &mut [std::mem::MaybeUninit<u8>], src: &[u8]) {

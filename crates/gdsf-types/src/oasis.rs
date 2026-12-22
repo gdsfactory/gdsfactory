@@ -109,6 +109,7 @@ pub fn to_oasis_with_options(
 }
 // Below this many elements, thread-pool setup and per-cell buffers cost more
 // than serial encoding.
+#[cfg(not(target_family = "wasm"))]
 const OASIS_PARALLEL_MIN_ELEMENTS: usize = 4096;
 
 fn write_cells(

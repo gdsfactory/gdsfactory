@@ -15,7 +15,6 @@ earcutr = "0.4"
 robust = "1.2"
 i_overlay = { version = "9.3", default-features = false }
 rstar = "0.14"
-rayon = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 postcard = { version = "1", features = ["alloc"] }
@@ -31,3 +30,6 @@ include_dir = "0.7"
 
 usvg = "0.46"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rayon = "1"

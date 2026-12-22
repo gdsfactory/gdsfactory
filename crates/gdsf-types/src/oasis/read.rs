@@ -447,6 +447,7 @@ impl Cursor<'_> {
 const ORIGIN: [[i64; 2]; 1] = [[0, 0]];
 
 // Below this many elements, thread-pool setup and per-cell buffers cost more than serial conversion.
+#[cfg(not(target_family = "wasm"))]
 const READ_PARALLEL_MIN_ELEMENTS: usize = 4096;
 
 /// Element positions relative to the first.
