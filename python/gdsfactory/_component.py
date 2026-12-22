@@ -401,6 +401,25 @@ def _component_add_port(
         from gdsfactory.pdk import get_cross_section
 
         cross_section = get_cross_section(cross_section)
+    plain = (
+        center is None
+        and width is None
+        and orientation is None
+        and layer is None
+        and keep_mirror is None
+        and mirror is None
+        and domain is None
+        and info is None
+    )
+    if plain:
+        if port is None:
+            if port_type is None:
+                return _rust_add_port(self, name, x, y, angle, cross_section)
+            return _rust_add_port(
+                self, name, x, y, angle, cross_section, port_type=port_type
+            )
+        if port_type is None:
+            return _rust_add_port(self, name, x, y, angle, cross_section, port=port)
     return _rust_add_port(
         self,
         name,

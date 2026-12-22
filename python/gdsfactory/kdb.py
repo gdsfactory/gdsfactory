@@ -125,10 +125,13 @@ def _point_um(point: tuple[float, float]) -> tuple[float, float]:
 
 
 def _dbu_points(points: Sequence[object]) -> TypeGuard[Sequence[Point]]:
-    if not isinstance(points, Polygon) and not any(
-        isinstance(p, Point) for p in points
-    ):
-        return False
+    if not isinstance(points, Polygon):
+        for p in points:
+            kind = type(p)
+            if kind is Point or (kind not in (tuple, list) and isinstance(p, Point)):
+                break
+        else:
+            return False
     if isinstance(points, DPolygon) or not all(isinstance(p, Point) for p in points):
         raise ValueError("cannot mix DBU and micron points in one contour")
     return True
