@@ -12,6 +12,8 @@ the routines in `_numerics`.
 import math
 from collections import Counter
 from collections.abc import Callable, Sequence
+from functools import lru_cache
+from itertools import pairwise, repeat
 
 import numpy as np
 
@@ -25,6 +27,9 @@ from gdsfactory.component_functions import _numerics
 # than 5 degrees between two points.
 BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0
+# Below this many points, numpy's call overhead outweighs the loop.
+_VECTORIZE_MIN_POINTS = 64
+_DISTINCT_TOLERANCE = 1e-9
 
 
 def linspace(start: float, stop: float, num: int) -> list[float]:
@@ -81,11 +86,15 @@ def arc(
     """A circular arc from the origin heading +x, turning `angle` degrees
     (counter-clockwise when positive): `gf.path.arc` with its default start."""
     npoints = max(int(npoints), 2) if npoints else bend_npoints(angle, radius)
-    sign = 1 if angle >= 0 else -1
-    return [
-        (sign * radius * math.cos(t), sign * radius * (math.sin(t) + 1))
-        for t in linspace(math.radians(-90), math.radians(angle - 90), npoints)
-    ]
+    r = radius if angle >= 0 else -radius
+    if npoints < _VECTORIZE_MIN_POINTS:
+        cos, sin = math.cos, math.sin
+        return [
+            (r * cos(t), r * (sin(t) + 1))
+            for t in linspace(math.radians(-90), math.radians(angle - 90), npoints)
+        ]
+    t = np.linspace(math.radians(-90), math.radians(angle - 90), npoints)
+    return list(zip((r * np.cos(t)).tolist(), (r * (np.sin(t) + 1)).tolist()))
 
 
 def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]]:
@@ -95,9 +104,8 @@ def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]
 
 def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
-    return sum(
-        math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:])
-    )
+    hypot = math.hypot
+    return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
 
 def join(
@@ -209,19 +217,38 @@ def euler(
     return points
 
 
+@lru_cache(maxsize=16)
+def _bezier_weights(n: int, npoints: int) -> tuple[tuple[float, ...], ...]:
+    """Bernstein weights for each parameter of an `n`-degree curve; the bend
+    optimizer evaluates the same `(n, npoints)` many times."""
+    return tuple(
+        tuple(math.comb(n, k) * (1 - t) ** (n - k) * t**k for k in range(n + 1))
+        for t in linspace(0, 1, npoints)
+    )
+
+
 def bezier(
     control_points: Sequence[tuple[float, float]], npoints: int
 ) -> list[tuple[float, float]]:
     """`npoints` points along the Bezier curve of `control_points`."""
-    n = len(control_points) - 1
+    weights = _bezier_weights(len(control_points) - 1, npoints)
+    if len(control_points) == 4:
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = control_points
+        return [
+            (
+                w0 * x0 + w1 * x1 + w2 * x2 + w3 * x3,
+                w0 * y0 + w1 * y1 + w2 * y2 + w3 * y3,
+            )
+            for w0, w1, w2, w3 in weights
+        ]
     points = []
-    for t in linspace(0, 1, npoints):
+    append = points.append
+    for row in weights:
         x = y = 0.0
-        for k, (px, py) in enumerate(control_points):
-            weight = math.comb(n, k) * (1 - t) ** (n - k) * t**k
+        for weight, (px, py) in zip(row, control_points):
             x += weight * px
             y += weight * py
-        points.append((x, y))
+        append((x, y))
     return points
 
 
@@ -237,22 +264,52 @@ def _offset(
     """`points` offset by `offset` (one value, or one per point) to the right
     of the path, mitered at each vertex, with the two ends offset square to
     `start_angle` / `end_angle` (gdsfactory9's `centerpoint_offset_curve`)."""
-    offsets = offset if isinstance(offset, list) else [offset] * len(points)
     curve = []
+    append = curve.append
+    if isinstance(offset, list):
+        offsets = offset
+        first, last = offset[0], offset[-1]
+    else:
+        offsets = repeat(offset)
+        first = last = offset
+    # A 180-degree turn has no finite miter (`sin_half` is zero): leave the
+    # vertex unoffset rather than dividing by zero, as numpy would give an
+    # infinity upstream.
     for (x, y), c, s, h, o in zip(points, cos_mid, sin_mid, sin_half, offsets):
-        # A 180-degree turn has no finite miter (`sin_half` is zero): leave the
-        # vertex unoffset rather than dividing by zero, as numpy would give an
-        # infinity upstream.
         distance = o / h if h else 0.0
-        curve.append((x - distance * c, y - distance * s))
-    for index, angle in ((0, start_angle), (-1, end_angle)):
+        append((x - distance * c, y - distance * s))
+    for index, angle, value in ((0, start_angle, first), (-1, end_angle, last)):
         radians = math.radians(angle)
         x, y = points[index]
         curve[index] = (
-            x + math.sin(radians) * offsets[index],
-            y - math.cos(radians) * offsets[index],
+            x + math.sin(radians) * value,
+            y - math.cos(radians) * value,
         )
     return curve
+
+
+def _offset_array(
+    points: np.ndarray,
+    cos_mid: np.ndarray,
+    sin_mid: np.ndarray,
+    sin_half: np.ndarray,
+    offset: float,
+    start_angle: float,
+    end_angle: float,
+) -> np.ndarray:
+    """`_offset` for a scalar `offset`, on an `(n, 2)` point array."""
+    distance = np.zeros_like(sin_half)
+    # A 180-degree turn has no finite miter (`sin_half` is zero): leave the
+    # vertex unoffset rather than dividing by zero, as numpy would give an
+    # infinity upstream.
+    np.divide(offset, sin_half, out=distance, where=sin_half != 0)
+    x = points[:, 0] - distance * cos_mid
+    y = points[:, 1] - distance * sin_mid
+    for index, angle in ((0, start_angle), (-1, end_angle)):
+        radians = math.radians(angle)
+        x[index] = points[index, 0] + math.sin(radians) * offset
+        y[index] = points[index, 1] - math.cos(radians) * offset
+    return np.column_stack((x, y))
 
 
 def _shoelace(polygon: np.ndarray) -> float:
@@ -264,7 +321,8 @@ def _shoelace(polygon: np.ndarray) -> float:
 
 
 def _distinct(
-    points: Sequence[tuple[float, float]] | np.ndarray, tolerance: float = 1e-9
+    points: Sequence[tuple[float, float]] | np.ndarray,
+    tolerance: float = _DISTINCT_TOLERANCE,
 ) -> list[tuple[float, float]]:
     """`points` without a repeated consecutive point.
 
@@ -278,13 +336,26 @@ def _distinct(
     database grid, so no real step is dropped.
     """
     out = list(points[:1])
+    if not out:
+        return out
+    last_x, last_y = out[0]
+    append = out.append
     for point in points[1:]:
-        if (
-            abs(point[0] - out[-1][0]) > tolerance
-            or abs(point[1] - out[-1][1]) > tolerance
-        ):
-            out.append(point)
+        x, y = point
+        if abs(x - last_x) > tolerance or abs(y - last_y) > tolerance:
+            append(point)
+            last_x, last_y = x, y
     return out
+
+
+def _distinct_or_points(
+    points: np.ndarray, tolerance: float = _DISTINCT_TOLERANCE
+) -> np.ndarray | None:
+    """`points` when every consecutive step is outside the `_distinct` tolerance."""
+    steps = np.abs(np.diff(points, axis=0))
+    if ((steps[:, 0] > tolerance) | (steps[:, 1] > tolerance)).all():
+        return points
+    return None
 
 
 def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
@@ -301,6 +372,95 @@ def band_aperture(layer: tuple[int, int], low: float, high: float) -> gf.CrossSe
     span = round((high - low) / dbu)
     half = span // 2
     return gf.CrossSection("rect", [(layer, -half * dbu, (span - half) * dbu)])
+
+
+def _unwrap_headings(headings: list[float]) -> list[float]:
+    """Unwrap consecutive headings so a turn through ±180 degrees stays continuous."""
+    pi = math.pi
+    two_pi = 2 * pi
+    out = []
+    append = out.append
+    previous = None
+    for heading in headings:
+        if previous is not None:
+            while heading - previous > pi:
+                heading -= two_pi
+            while heading - previous < -pi:
+                heading += two_pi
+        append(heading)
+        previous = heading
+    return out
+
+
+def _offset_axes(
+    points: Sequence[tuple[float, float]] | np.ndarray,
+) -> tuple[list[float], list[float], list[float]]:
+    """The miter cos/sin and half-angle sin terms `_offset` uses along `points`."""
+    pi = math.pi
+    two_pi = 2 * pi
+    atan2 = math.atan2
+    headings = []
+    append = headings.append
+    previous = None
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        heading = atan2(y1 - y0, x1 - x0)
+        if previous is not None:
+            while heading - previous > pi:
+                heading -= two_pi
+            while heading - previous < -pi:
+                heading += two_pi
+        append(heading)
+        previous = heading
+    if not headings:
+        return [], [], []
+    padded = [headings[0], *headings, headings[-1]]
+    if len(padded) < _VECTORIZE_MIN_POINTS:
+        cos, sin = math.cos, math.sin
+        cos_mid, sin_mid, sin_half = [], [], []
+        append_cos, append_sin, append_half = (
+            cos_mid.append,
+            sin_mid.append,
+            sin_half.append,
+        )
+        for before, after in zip(padded, padded[1:]):
+            middle = (pi + before + after) / 2
+            append_cos(cos(middle))
+            append_sin(sin(middle))
+            append_half(sin((pi + before - after) / 2))
+        return cos_mid, sin_mid, sin_half
+    angles = np.asarray(padded)
+    middle = (pi + angles[:-1] + angles[1:]) / 2
+    return (
+        np.cos(middle).tolist(),
+        np.sin(middle).tolist(),
+        np.sin((pi + angles[:-1] - angles[1:]) / 2).tolist(),
+    )
+
+
+def _offset_axes_array(
+    points: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """`_offset_axes` for an `(n, 2)` point array, returning arrays."""
+    pi = math.pi
+    raw = np.arctan2(points[1:, 1] - points[:-1, 1], points[1:, 0] - points[:-1, 0])
+    steps = np.diff(raw)
+    if steps.size and (steps.max() > pi or steps.min() < -pi):
+        headings = np.asarray(_unwrap_headings(raw.tolist()))
+    else:
+        headings = raw
+    if not headings.size:
+        empty = np.empty(0)
+        return empty, empty, empty
+    padded = np.empty(headings.size + 2)
+    padded[0] = headings[0]
+    padded[1:-1] = headings
+    padded[-1] = headings[-1]
+    middle = (pi + padded[:-1] + padded[1:]) / 2
+    return (
+        np.cos(middle),
+        np.sin(middle),
+        np.sin((pi + padded[:-1] - padded[1:]) / 2),
+    )
 
 
 def sweep(
@@ -329,35 +489,65 @@ def sweep(
     # geometry — gdsfactory's extrude gives an empty component with its ports —
     # so the offsets work on the distinct points and the bands are skipped
     # outright when there are fewer than two of them.
-    curve = _distinct(points)
-    headings = []
-    for (x0, y0), (x1, y1) in zip(curve, curve[1:]):
-        heading = math.atan2(y1 - y0, x1 - x0)
-        if headings:
-            # Unwrap, so that a turn through ±180 degrees stays continuous.
-            while heading - headings[-1] > math.pi:
-                heading -= 2 * math.pi
-            while heading - headings[-1] < -math.pi:
-                heading += 2 * math.pi
-        headings.append(heading)
-    padded = ([headings[0]] + headings + [headings[-1]]) if headings else []
-    cos_mid, sin_mid, sin_half = [], [], []
-    for before, after in zip(padded, padded[1:]):
-        middle = (math.pi + before + after) / 2
-        cos_mid.append(math.cos(middle))
-        sin_mid.append(math.sin(middle))
-        sin_half.append(math.sin((math.pi + before - after) / 2))
     # The caller's tolerance for a band wins over the profile's own
     # (gdsfactory's `cladding_simplify`).
     tolerances = {**dict(cross_section.simplify), **(simplify or {})}
-    for index, (layer, low, high) in (
-        enumerate(cross_section.bands()) if len(curve) >= 2 else []
-    ):
+    bands = cross_section.bands()
+    use_array = len(points) >= _VECTORIZE_MIN_POINTS and not any(
+        tolerances.get(index) for index in range(len(bands))
+    )
+    if use_array:
+        curve_xy = _distinct_or_points(np.asarray(points, dtype=float))
+        if curve_xy is None:
+            curve = _distinct(points)
+            curve_xy = (
+                np.asarray(curve, dtype=float)
+                if len(curve) >= _VECTORIZE_MIN_POINTS
+                else None
+            )
+        else:
+            curve = None
+    else:
+        curve = _distinct(points)
+        curve_xy = None
+    curve_len = len(curve_xy) if curve_xy is not None else len(curve)
+    if curve_len < 2:
+        bands = []
+    if curve_xy is not None:
+        axes = _offset_axes_array(curve_xy)
+    else:
+        axes = _offset_axes(curve)
+    cos_mid, sin_mid, sin_half = axes
+    for index, (layer, low, high) in enumerate(bands):
         if high <= low:
             continue
-        right = _offset(curve, cos_mid, sin_mid, sin_half, high, start_angle, end_angle)
-        left = _offset(curve, cos_mid, sin_mid, sin_half, low, start_angle, end_angle)
         tolerance = tolerances.get(index)
+        if curve_xy is not None:
+            right = _offset_array(
+                curve_xy,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                high,
+                start_angle,
+                end_angle,
+            )
+            left = _offset_array(
+                curve_xy,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                low,
+                start_angle,
+                end_angle,
+            )
+        else:
+            right = _offset(
+                curve, cos_mid, sin_mid, sin_half, high, start_angle, end_angle
+            )
+            left = _offset(
+                curve, cos_mid, sin_mid, sin_half, low, start_angle, end_angle
+            )
         if tolerance:
             right = gf.simplify(right, tolerance)
             left = gf.simplify(left, tolerance)
@@ -389,18 +579,32 @@ def sweep(
             cross_section,
             port_type=port_type,
         )
-    for index, (first, last) in (
-        (extra_ports or {}) if len(curve) >= 2 else {}
-    ).items():
-        layer, low, high = cross_section.bands()[index]
-        band = _offset(
-            curve, cos_mid, sin_mid, sin_half, (low + high) / 2, start_angle, end_angle
-        )
+    for index, (first, last) in ((extra_ports or {}) if curve_len >= 2 else {}).items():
+        layer, low, high = bands[index]
+        if curve_xy is not None:
+            band = _offset_array(
+                curve_xy,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                (low + high) / 2,
+                start_angle,
+                end_angle,
+            )
+        else:
+            band = _offset(
+                curve,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                (low + high) / 2,
+                start_angle,
+                end_angle,
+            )
+        start, finish = band[0], band[-1]
         profile = band_aperture(layer, low, high)
-        component.add_port(
-            first, *band[0], port_orientation(start_angle + 180), profile
-        )
-        component.add_port(last, *band[-1], port_orientation(end_angle), profile)
+        component.add_port(first, *start, port_orientation(start_angle + 180), profile)
+        component.add_port(last, *finish, port_orientation(end_angle), profile)
 
 
 def sweep_varying(
@@ -417,22 +621,7 @@ def sweep_varying(
     its centre by half the width at each point, and each other band at its
     fixed `(layer, low, high)` offset."""
     cross_section = _as_cross_section(cross_section)
-    headings = []
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        heading = math.atan2(y1 - y0, x1 - x0)
-        if headings:
-            while heading - headings[-1] > math.pi:
-                heading -= 2 * math.pi
-            while heading - headings[-1] < -math.pi:
-                heading += 2 * math.pi
-        headings.append(heading)
-    padded = [headings[0]] + headings + [headings[-1]]
-    cos_mid, sin_mid, sin_half = [], [], []
-    for before, after in zip(padded, padded[1:]):
-        middle = (math.pi + before + after) / 2
-        cos_mid.append(math.cos(middle))
-        sin_mid.append(math.sin(middle))
-        sin_half.append(math.sin((math.pi + before - after) / 2))
+    cos_mid, sin_mid, sin_half = _offset_axes(points)
     layer, low, high = cross_section.core
     centre = (low + high) / 2
     widths = [_snap_width(width) for width in widths]
@@ -523,22 +712,7 @@ def transition_sweep(
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         lengths.append(lengths[-1] + math.hypot(x1 - x0, y1 - y0))
     t = [length / lengths[-1] for length in lengths]
-    headings = []
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        heading = math.atan2(y1 - y0, x1 - x0)
-        if headings:
-            while heading - headings[-1] > math.pi:
-                heading -= 2 * math.pi
-            while heading - headings[-1] < -math.pi:
-                heading += 2 * math.pi
-        headings.append(heading)
-    padded = [headings[0]] + headings + [headings[-1]]
-    cos_mid, sin_mid, sin_half = [], [], []
-    for before, after in zip(padded, padded[1:]):
-        middle = (math.pi + before + after) / 2
-        cos_mid.append(math.cos(middle))
-        sin_mid.append(math.sin(middle))
-        sin_half.append(math.sin((math.pi + before - after) / 2))
+    cos_mid, sin_mid, sin_half = _offset_axes(points)
     for i, j in pairs:
         (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
         offsets = _transition(offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t)

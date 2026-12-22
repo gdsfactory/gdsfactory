@@ -1,5 +1,8 @@
 """tapers.taper_hecken: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import math
+from functools import lru_cache
+
 import numpy as np
 
 import gdsfactory as gf
@@ -9,6 +12,9 @@ from gdsfactory.component_functions.layers import get_layer
 
 __all__ = ["taper_hecken"]
 
+_EPS0 = 8.854e-12
+_MU0 = 4 * math.pi * 1e-7
+
 
 def _microstrip_Z(
     wire_width: float, dielectric_thickness: float, eps_r: float
@@ -16,16 +22,23 @@ def _microstrip_Z(
     """The impedance and effective dielectric constant of a microstrip:
     gdsfactory9's Hammerstad–Jensen model."""
     u = wire_width / dielectric_thickness
+    u4 = u**4
+    two_pi = 2 * math.pi
     eta = 376.73
     a = (
         1
-        + np.log((u**4 + (u / 52) ** 2) / (u**4 + 0.432)) / 49
-        + np.log(1 + (u / 18.1) ** 3) / 18.7
+        + math.log((u4 + (u / 52) ** 2) / (u4 + 0.432)) / 49
+        + math.log(1 + (u / 18.1) ** 3) / 18.7
     )
     b = 0.564 * ((eps_r - 0.9) / (eps_r + 3)) ** 0.053
-    F = 6 + (2 * np.pi - 6) * np.exp(-((30.666 / u) ** 0.7528))
+    F = 6 + (two_pi - 6) * math.exp(-((30.666 / u) ** 0.7528))
     eps_eff = 0.5 * (eps_r + 1) + 0.5 * (eps_r - 1) * (1 + 10 / u) ** (-a * b)
-    Z = eta / (2 * np.pi) * np.log(F / u + np.sqrt(1 + (2 / u) ** 2)) / np.sqrt(eps_eff)
+    Z = (
+        eta
+        / two_pi
+        * math.log(F / u + math.sqrt(1 + (2 / u) ** 2))
+        / math.sqrt(eps_eff)
+    )
     return Z, eps_eff
 
 
@@ -34,10 +47,10 @@ def _microstrip_Z_with_Lk(
 ) -> float:
     """The microstrip impedance with kinetic inductance added."""
     Z, eps_eff = _microstrip_Z(wire_width, dielectric_thickness, eps_r)
-    eps0, mu0 = 8.854e-12, 4 * np.pi * 1e-7
-    L_m = np.sqrt(eps_eff * eps0 * mu0) * Z
-    C_m = np.sqrt(eps_eff * eps0 * mu0) / Z
-    return float(np.sqrt((L_m + Lk_per_sq / wire_width) / C_m))
+    root = math.sqrt(eps_eff * _EPS0 * _MU0)
+    L_m = root * Z
+    C_m = root / Z
+    return math.sqrt((L_m + Lk_per_sq / wire_width) / C_m)
 
 
 def _microstrip_v_with_Lk(
@@ -45,10 +58,10 @@ def _microstrip_v_with_Lk(
 ) -> float:
     """The propagation velocity in a microstrip with kinetic inductance."""
     Z, eps_eff = _microstrip_Z(wire_width, dielectric_thickness, eps_r)
-    eps0, mu0 = 8.854e-12, 4 * np.pi * 1e-7
-    L_m = np.sqrt(eps_eff * eps0 * mu0) * Z
-    C_m = np.sqrt(eps_eff * eps0 * mu0) / Z
-    return float(1 / np.sqrt((L_m + Lk_per_sq / wire_width) * C_m))
+    root = math.sqrt(eps_eff * _EPS0 * _MU0)
+    L_m = root * Z
+    C_m = root / Z
+    return 1 / math.sqrt((L_m + Lk_per_sq / wire_width) * C_m)
 
 
 def _find_microstrip_wire_width(
@@ -58,7 +71,7 @@ def _find_microstrip_wire_width(
     minimizes the squared error with scipy's Nelder–Mead."""
 
     def error(wire_width: np.ndarray) -> float:
-        w = float(np.asarray(wire_width).flat[0])
+        w = float(wire_width[0])
         return (
             _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target
         ) ** 2
@@ -67,11 +80,15 @@ def _find_microstrip_wire_width(
     return float(width[0])
 
 
+@lru_cache(maxsize=256)
 def _G(xi: float, B: float) -> float:
     """The Hecken taper's `G` function: `B/sinh(B) · ∫_0^xi I0(B√(1-t²)) dt`,
     integrating with Gauss–Legendre instead of scipy's `quad`."""
+    if xi < 0:
+        # G is odd, and the taper's xi grid is symmetric.
+        return -_G(-xi, B)
     integrand = lambda t: _numerics.bessel_i0(B * np.sqrt(1 - np.asarray(t) ** 2))
-    return float(B / np.sinh(B) * _numerics.quad(integrand, 0, xi))
+    return float(B / math.sinh(B) * _numerics.quad(integrand, 0, xi))
 
 
 def taper_hecken(
@@ -123,7 +140,7 @@ def taper_hecken(
         raise ValueError("Z1 and Z2 must be specified")
     xi_list = np.linspace(-1, 1, num_pts)
     Z = [
-        np.exp(0.5 * np.log(Z1 * Z2) + 0.5 * np.log(Z2 / Z1) * _G(xi, B))
+        math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * _G(xi, B))
         for xi in xi_list
     ]
     widths = np.array(
