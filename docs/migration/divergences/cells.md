@@ -67,4 +67,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-49 cells: 11 rounding, 1 labels, 24 model, 9 netlist, 4 uncomparable.
+50 cells: 11 rounding, 1 labels, 25 model, 9 netlist, 4 uncomparable.

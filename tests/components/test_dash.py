@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
+import gdsfactory as gf
 import pytest
 from shapely.geometry import Polygon
-
-import gdsfactory as gf
 
 
 @pytest.mark.parametrize(

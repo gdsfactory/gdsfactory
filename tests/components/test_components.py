@@ -5,14 +5,13 @@ import re
 from collections.abc import Callable
 from functools import partial
 
+import gdsfactory as gf
 import pytest
 import yaml
 from gdsfactory.difftest import GeometryDifference, difftest
 from gdsfactory.get_factories import get_cells
 from gdsfactory.serialization import clean_value_json
 from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 
 cells = get_cells([gf.components])
 
