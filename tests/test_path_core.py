@@ -310,7 +310,7 @@ def test_mirror() -> None:
 
 @pytest.mark.parametrize(
     "line",
-    [(), ((0, 0), (0, 1)), ((0, 0), (1, 1)), ((0, 3), (1, 3))],
+    [(), ((0, 0), (1, 0)), ((0, 0), (0, 1)), ((0, 0), (1, 1)), ((0, 3), (1, 3))],
 )
 def test_mirror_updates_endpoint_angles(
     line: tuple[tuple[float, float], ...],
@@ -324,13 +324,22 @@ def test_mirror_updates_endpoint_angles(
         assert (angle - heading + 180) % 360 - 180 == pytest.approx(0)
 
 
-def test_mirror_default_line_extrudes_the_same_ports_as_mirror_y() -> None:
-    mirrored = gf.path.arc(radius=10, angle=90).mirror().extrude("strip")
-    expected = gf.path.arc(radius=10, angle=90).mirror_y().extrude("strip")
-    for name in ("o1", "o2"):
-        port, reference = mirrored.ports[name], expected.ports[name]
-        assert port.center == pytest.approx(reference.center)
-        assert port.orientation == pytest.approx(reference.orientation)
+def test_mirror_extrudes_the_same_ports_as_axis_mirrors() -> None:
+    cases = [
+        (
+            gf.path.arc(radius=10, angle=90).mirror().extrude("strip"),
+            gf.path.arc(radius=10, angle=90).mirror_x().extrude("strip"),
+        ),
+        (
+            gf.path.arc(radius=10, angle=90).mirror((0, 0), (1, 0)).extrude("strip"),
+            gf.path.arc(radius=10, angle=90).mirror_y().extrude("strip"),
+        ),
+    ]
+    for mirrored, expected in cases:
+        for name in ("o1", "o2"):
+            port, reference = mirrored.ports[name], expected.ports[name]
+            assert port.center == pytest.approx(reference.center)
+            assert port.orientation == pytest.approx(reference.orientation)
 
 
 def test_invert() -> None:
