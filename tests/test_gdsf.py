@@ -5851,25 +5851,29 @@ def _fill_cells(component: gf.Component) -> list:
 
 
 def test_fill_places_the_same_cells_whatever_other_layers_hold() -> None:
-    """`fill` bakes only the layers it reads, and places exactly what a full flatten would."""
-    kwargs = {
-        "fill_layers": [((1, 0), 0.5)],
-        "exclude_layers": [((2, 0), 1.0)],
-        "x_space": 1,
-        "y_space": 1,
-    }
+    """With a fixed grid origin, unrelated layers do not change the fill placements."""
+
+    def fill(component: gf.Component, tile: Callable[[], gf.Component]) -> None:
+        component.fill(
+            fill_cell=tile,
+            fill_layers=[((1, 0), 0.5)],
+            exclude_layers=[((2, 0), 1.0)],
+            x_space=1,
+            y_space=1,
+        )
+
     plain, tile = _fill_scene(noise=False)
-    plain.fill(fill_cell=tile, **kwargs)
+    fill(plain, tile)
     noisy, tile = _fill_scene(noise=True)
-    noisy.fill(fill_cell=tile, **kwargs)
+    fill(noisy, tile)
     expected = _fill_cells(plain)
     assert len(expected) > 20, "the scene must take real fill"
     assert _fill_cells(noisy) == expected, "unrelated layers must not move the fill"
 
-    # The same region from a hand-flattened copy, which never takes the filtered path.
+    # Bake the hierarchy without filtering before fill reads the same region.
     flat, tile = _fill_scene(noise=False)
     flat.flatten()
-    flat.fill(fill_cell=tile, **kwargs)
+    fill(flat, tile)
     assert _fill_cells(flat) == expected
 
 

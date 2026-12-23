@@ -344,6 +344,16 @@ pub enum ComponentError {
         /// The option that allows it.
         flag: &'static str,
     },
+    /// The two facing ports put identical asymmetric bands on opposite sides.
+    #[error("cannot connect {port:?} to {other:?}: incompatible handedness for the same asymmetric profile; use {suggestion} to align the bands")]
+    HandednessMismatch {
+        /// The moving port.
+        port: String,
+        /// The fixed port.
+        other: String,
+        /// The opposite of the requested mirror toggle.
+        suggestion: &'static str,
+    },
     /// A port is already a member of another pin.
     #[error("port {port:?} is already on pin {pin:?}; a port belongs to at most one pin")]
     PinPortReused {
@@ -1338,10 +1348,11 @@ impl Component {
     ///
     /// A child is a shared, immutable realization, so it is **copied**, never
     /// edited: only this component's references move, and a cell another
-    /// component also places is untouched. One copy is made per distinct child,
-    /// so a diamond cannot leave two references to one child disagreeing. Each
-    /// copy is addressed by its own content, so it is a new cell — the old one
-    /// stays in the store — and the copy is remembered, so a later flatten
+    /// component also places is untouched. One copy is made per distinct child
+    /// in this component, so a diamond cannot leave two references here
+    /// disagreeing; a child the operation leaves unchanged keeps its reference.
+    /// Each copy is addressed by its own content, so it is a new cell — the old
+    /// one stays in the store — and the copy is remembered, so a later flatten
     /// resolves it.
     ///
     ///
@@ -1355,6 +1366,15 @@ impl Component {
     ) -> Result<(), SdkError> {
         let mut placed = std::mem::take(&mut self.placed);
         let mut memo: HashMap<String, String> = HashMap::new();
+        let mut summaries: HashMap<
+            String,
+            (
+                Vec<Port>,
+                Bbox,
+                Vec<[i32; 2]>,
+                Vec<(String, [i32; 2], i16, i16)>,
+            ),
+        > = HashMap::new();
         for reference in placed.iter_mut().filter(|reference| !reference.removed) {
             let element = reference.element;
             let sname = match self.elements.get(element) {
@@ -1365,23 +1385,52 @@ impl Component {
             let new_name = match memo.get(&sname) {
                 Some(name) => name.clone(),
                 None => {
-                    let mut child = Component::from_cell(resolve(&sname)?);
+                    let original = resolve(&sname)?;
+                    let mut child = Component::from_cell(original.clone());
                     child.layer_op_recursive(resolve, apply)?;
                     apply(&mut child);
+                    summaries.insert(
+                        sname.clone(),
+                        (
+                            child.ports.clone(),
+                            child.bbox(),
+                            child.hull(),
+                            element_labels(&child.elements),
+                        ),
+                    );
                     let cell = child.to_cell();
-                    let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
-                        cell.name.clone()
+                    let name = if crate::same_content(&cell, &original) {
+                        sname.clone()
                     } else {
-                        crate::content_addressed_name(&cell)
+                        let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
+                            cell.name.clone()
+                        } else {
+                            crate::content_addressed_name(&cell)
+                        };
+                        // The child's own copies would go with it.
+                        let copies = Arc::make_mut(&mut self.in_memory);
+                        copies.extend(
+                            child
+                                .in_memory()
+                                .iter()
+                                .map(|(name, cell)| (name.clone(), cell.clone())),
+                        );
+                        copies.insert(name.clone(), cell);
+                        name
                     };
-                    Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
-                    memo.insert(sname, name.clone());
+                    memo.insert(sname.clone(), name.clone());
                     name
                 }
             };
             // The reference is both the element's `sname` and the recorded
             // child — what `instance_cell_name`, `Instance.cell` and
             // `instance_ports` read — so the two move together.
+            if let Some((ports, bbox, hull, labels)) = summaries.get(&sname) {
+                reference.child.ports.clone_from(ports);
+                reference.child.bbox = *bbox;
+                reference.child.hull.clone_from(hull);
+                reference.child.labels.clone_from(labels);
+            }
             reference.child.cell_name = new_name.clone();
             match self.elements.get_mut(element) {
                 Some(Element::Sref(sref)) => sref.sname = new_name,
@@ -1604,9 +1653,11 @@ impl Component {
     ///
     #[must_use]
     pub fn has_settled_off_grid_placements(&self) -> bool {
-        self.placed
-            .iter()
-            .any(|placed| !placed.removed && !placed.exact && !placed.placement.is_grid())
+        self.placed.iter().any(|placed| {
+            !placed.removed
+                && !placed.exact
+                && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+        })
     }
 
     /// Whether a live reference is placed by a transform that is not a grid
@@ -1618,9 +1669,9 @@ impl Component {
     ///
     #[must_use]
     pub fn has_off_grid_placements(&self) -> bool {
-        self.placed
-            .iter()
-            .any(|placed| !placed.removed && !placed.placement.is_grid())
+        self.placed.iter().any(|placed| {
+            !placed.removed && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+        })
     }
 
     /// Drops the exact points of every boundary unless this component is off
@@ -2438,14 +2489,15 @@ impl Component {
     /// on `other`, facing it. Like kfactory's default (`use_mirror=False`,
     /// `use_angle=True`), it replaces the reference's transform (rotation,
     /// translation, magnification) and keeps its reflection, XORed with
-    /// `options.mirror`. The
+    /// `options.mirror`. Identical asymmetric apertures must face each other
+    /// with opposite mirror flags after placement. The
     /// ports' profiles are compared (core width, core layer, domain) unless
     /// the matching `allow_*` is set.
     ///
     /// # Errors
     ///
     /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`],
-    /// or [`ComponentError::Mismatch`].
+    /// [`ComponentError::Mismatch`] or [`ComponentError::HandednessMismatch`].
     pub fn connect_instance(
         &mut self,
         id: InstanceId,
@@ -2467,12 +2519,25 @@ impl Component {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        // The destination's asymmetric aperture sets the handedness;
-        // the moving port's mirror does not constrain the join.
-        let destination = Placement::connection_target(other);
+        // Port mirrors describe the aperture, not permission to reflect a
+        // device. Use only the positions and headings to align the ports.
+        let mut destination = Placement::of_port(other);
+        destination.mirror = false;
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
+        let (a, b) = (own.cross_section.value(), other.cross_section.value());
+        if (own.mirror ^ placement.mirror) == other.mirror && a.requires_opposite_mirrors(b) {
+            return Err(ComponentError::HandednessMismatch {
+                port: own.name,
+                other: other.name.clone(),
+                suggestion: if options.mirror {
+                    "mirror=False"
+                } else {
+                    "mirror=True"
+                },
+            });
+        }
         self.changed();
         // Joined to an exact port, the reference is kept exact so the join
         // does not crack; otherwise it is settled by the kind of transform
@@ -2992,8 +3057,9 @@ impl Component {
     /// bakes the reference's whole subtree into this component's elements;
     /// `levels > 0` promotes its sub-instances up `levels` levels (composed
     /// transforms) and keeps them as this component's own references, so
-    /// `levels == 1` replaces the reference with its child's contents. Every
-    /// other reference keeps its handle. The reference's element and slot are
+    /// `levels == 1` replaces the reference with its child's contents. An
+    /// array sub-reference is baked whole regardless of `levels`. Every other
+    /// reference keeps its handle. The reference's element and slot are
     /// tombstoned.
     ///
     ///
@@ -3079,23 +3145,14 @@ impl Component {
                 }
                 Element::Aref(aref) => {
                     let child = resolve(&aref.sname)?;
-                    let base = placement
-                        .compose(&Placement::from_strans(aref.strans.as_ref(), aref.origin()));
-                    let (column, row) = aref.step_vectors();
-                    for i in 0..aref.colrow.0.max(1) {
-                        for j in 0..aref.colrow.1.max(1) {
-                            let offset = [
-                                column[0] * f64::from(i) + row[0] * f64::from(j),
-                                column[1] * f64::from(i) + row[1] * f64::from(j),
-                            ];
-                            bake_cell(
-                                &child,
-                                &base.compose(&Placement::translation(offset)),
-                                resolve,
-                                &mut filter,
-                                baked,
-                            )?;
-                        }
+                    for copy in array_placements(aref) {
+                        bake_cell(
+                            &child,
+                            &placement.compose(&copy),
+                            resolve,
+                            &mut filter,
+                            baked,
+                        )?;
                     }
                 }
                 other => baked.push(transform_element(other, placement)),
@@ -3191,7 +3248,9 @@ impl Component {
             .iter()
             .enumerate()
             .filter(|(_, placed)| {
-                !placed.removed && !placed.placement.is_grid() && !(keep_exact && placed.exact)
+                !placed.removed
+                    && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+                    && !(keep_exact && placed.exact)
             })
             .map(|(index, _)| InstanceId(index))
             .collect();
@@ -3202,12 +3261,38 @@ impl Component {
     }
 }
 
-/// Whether `cell` carries any `Sref` whose placement is not on the database
-/// grid (an exact off-grid reference persisted in the store).
+/// Whether an array's local pitches place every copy on the grid.
+fn array_is_grid(array: &Array) -> bool {
+    (array.columns <= 1 || is_on_grid(array.column_pitch))
+        && (array.rows <= 1 || is_on_grid(array.row_pitch))
+}
+
+/// Whether an array reference's transform, origin and steps are on the grid.
+fn aref_is_grid(aref: &Aref) -> bool {
+    if !Placement::from_strans(aref.strans.as_ref(), aref.origin()).is_grid() {
+        return false;
+    }
+    let xy = aref.xy.as_chunks::<2>().0;
+    if xy.len() != 3 {
+        return true;
+    }
+    let columns = i64::from(aref.colrow.0.max(1));
+    let rows = i64::from(aref.colrow.1.max(1));
+    let origin = [i64::from(xy[0][0]), i64::from(xy[0][1])];
+    let whole = |corner: [i32; 2], count: i64| {
+        (i64::from(corner[0]) - origin[0]) % count == 0
+            && (i64::from(corner[1]) - origin[1]) % count == 0
+    };
+    whole(xy[1], columns) && whole(xy[2], rows)
+}
+
+/// Whether `cell` carries any reference or array whose placement or array
+/// steps are not on the database grid.
 #[must_use]
-pub fn cell_has_off_grid_srefs(cell: &Cell) -> bool {
+pub fn cell_has_off_grid_placements(cell: &Cell) -> bool {
     cell.elements.iter().any(|element| match element {
         Element::Sref(sref) => !Placement::from_sref(sref).is_grid(),
+        Element::Aref(aref) => !aref_is_grid(aref),
         _ => false,
     })
 }
@@ -3241,6 +3326,22 @@ fn bake_cell(
     bake_cell_raw(cell, placement, resolve, filter, elements)
 }
 
+/// The placement of every copy in an array reference, column by column.
+///
+/// The step vectors are measured after the array's own transform, so they move
+/// a copy that is already rotated and mirrored.
+fn array_placements(aref: &Aref) -> impl Iterator<Item = Placement> {
+    let base = Placement::from_strans(aref.strans.as_ref(), aref.origin());
+    let (column, row) = aref.step_vectors();
+    let (columns, rows) = aref.colrow;
+    (0..columns.max(1)).flat_map(move |i| {
+        (0..rows.max(1)).map(move |j| {
+            let offset = [0, 1].map(|axis| column[axis] * f64::from(i) + row[axis] * f64::from(j));
+            Placement::translation(offset).compose(&base)
+        })
+    })
+}
+
 fn bake_cell_raw(
     cell: &Cell,
     placement: &Placement,
@@ -3269,23 +3370,8 @@ fn bake_cell_raw(
                     continue;
                 }
                 let child = filter.load(&aref.sname, resolve)?;
-                let base =
-                    placement.compose(&Placement::from_strans(aref.strans.as_ref(), aref.origin()));
-                let (column, row) = aref.step_vectors();
-                for i in 0..aref.colrow.0.max(1) {
-                    for j in 0..aref.colrow.1.max(1) {
-                        let offset = [
-                            column[0] * f64::from(i) + row[0] * f64::from(j),
-                            column[1] * f64::from(i) + row[1] * f64::from(j),
-                        ];
-                        bake_cell(
-                            &child,
-                            &base.compose(&Placement::translation(offset)),
-                            resolve,
-                            filter,
-                            elements,
-                        )?;
-                    }
+                for copy in array_placements(aref) {
+                    bake_cell(&child, &placement.compose(&copy), resolve, filter, elements)?;
                 }
             }
             other => {
@@ -4208,7 +4294,7 @@ mod tests {
         mid.set_key(8);
         mid.add_ref_exact(&tile, Placement::translation([0.3, 0.0]));
         let mid_cell = mid.to_cell();
-        assert!(cell_has_off_grid_srefs(&mid_cell));
+        assert!(cell_has_off_grid_placements(&mid_cell));
 
         // Reconstructing from the stored cell preserves `exact` and the exact origin.
         let reread = Component::from_cell(mid_cell.clone());
@@ -4230,6 +4316,32 @@ mod tests {
         })
         .unwrap();
         assert_eq!(boundary_xs(&top), vec![0, 1001]);
+    }
+
+    #[test]
+    fn an_array_with_fractional_steps_is_off_grid() {
+        let mut cell = Component::new("holder").to_cell();
+        cell.elements.push(Element::Aref(Aref {
+            elflags: None,
+            plex: None,
+            sname: "unit".into(),
+            target: None,
+            strans: None,
+            colrow: (3, 2),
+            xy: vec![0, 0, 100, 0, 0, 100],
+            props: Vec::new(),
+        }));
+        assert!(cell_has_off_grid_placements(&cell));
+        let mut unit = Component::new("unit");
+        unit.add_rectangle((1, 0), [0, 0], [10, 10]);
+        let unit_cell = unit.to_cell();
+        let mut comp = Component::from_cell(cell);
+        comp.flatten_to_grid(false, &mut |_| Ok(unit_cell.clone()))
+            .unwrap();
+        assert!(comp
+            .elements()
+            .iter()
+            .all(|element| !matches!(element, Element::Aref(_))));
     }
 
     #[test]
@@ -4495,6 +4607,48 @@ mod tests {
             .filter(|element| matches!(element, Element::Boundary(_)))
             .count();
         assert_eq!(boundaries, 6);
+    }
+
+    #[test]
+    fn a_turned_array_bakes_in_the_parent_frame() {
+        let mut unit = Component::new("unit");
+        unit.add_rectangle((1, 0), [0, 0], [3000, 1000]);
+        unit.add_rectangle((1, 1), [0, 0], [100, 100]);
+        let unit_cell = unit.to_cell();
+        for (angle, mirror) in [(90.0, false), (180.0, true), (270.0, true)] {
+            let mut holder = Component::new("holder");
+            holder.add_ref_array(&unit, [100, 200], angle, mirror, 1.0, 2, 2, 5000.0, 9000.0);
+            let holder_cell = holder.to_cell();
+            let mut expected = holder.clone();
+            expected
+                .flatten_with(&mut |_| Ok(unit_cell.clone()), true)
+                .unwrap();
+            for layers in [None, Some(&[(1, 0)][..])] {
+                let mut top = Component::new("top");
+                top.add_ref(&holder, [0, 0], 0.0, false, 1.0);
+                top.flatten_layers_with(
+                    &mut |name| {
+                        if name.starts_with("holder") {
+                            Ok(holder_cell.clone())
+                        } else {
+                            Ok(unit_cell.clone())
+                        }
+                    },
+                    true,
+                    layers,
+                )
+                .unwrap();
+                assert_eq!(
+                    crate::boolean::polygons_on(&top, (1, 0)),
+                    crate::boolean::polygons_on(&expected, (1, 0)),
+                    "at {angle} degrees, mirror {mirror}, layers {layers:?}"
+                );
+                assert_eq!(
+                    crate::boolean::polygons_on(&top, (1, 1)).is_empty(),
+                    layers.is_some()
+                );
+            }
+        }
     }
 
     #[test]

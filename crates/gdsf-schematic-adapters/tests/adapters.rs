@@ -1063,15 +1063,10 @@ fn python_export_keeps_junction_to_junction_edges_and_unions_each_net() {
         gdsf_schematic_adapters::to_python(&file, "test.circuits.graph", "graph", Units::default());
     assert!(report.is_empty(), "{report:?}");
     assert_eq!(source.matches("    gf.route(\n").count(), 3, "{source}");
-    // A junction end is a virtual port with the net's profile, not the
-    // profile port itself: the junction-to-junction edge has
-    // two of them.
-    assert!(
-        source.contains(
-            "            a[\"o1\"].cross_section,\n            a[\"o1\"].cross_section,\n"
-        ),
-        "{source}"
-    );
+    // The middle edge receives both remote hands, not two copies of the
+    // first terminal's profile with the direction-dependent default hand.
+    assert!(source.contains("gf.Port(center=(1, 0), orientation=0, cross_section=a[\"o1\"].cross_section, mirror=a[\"o1\"].mirror)"), "{source}");
+    assert!(source.contains("gf.Port(center=(2, 0), orientation=180, cross_section=a[\"o1\"].cross_section, mirror=b[\"o1\"].mirror)"), "{source}");
     assert!(source.contains("gf.route_spine((1, 0, 0), (2, 0, 180), [], free=False, from_direction=\"east\", to_direction=\"west\")"), "{source}");
     assert!(
         source.contains("component.absorb(component.add_ref(gf.merge(_graph_n)))"),
@@ -1402,7 +1397,10 @@ fn to_python_emits_placed_interface_port_and_inward_route_spine() {
         source.contains("cross_section=s1[\"o1\"].cross_section"),
         "{source}"
     );
-    assert!(source.contains("component.ports[\"in\"]"), "{source}");
+    assert!(
+        source.contains("component.ports[\"in\"].inward()"),
+        "{source}"
+    );
     assert!(
         source.contains("gf.route_spine((0, 0, 0), s1[\"o1\"]"),
         "{source}"

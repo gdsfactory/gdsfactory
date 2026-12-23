@@ -1897,8 +1897,8 @@ Place one metal route between two ports, as `gf.routing.route_single_electrical`
 A mitered polygon swept along the backbone, matching
 kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.
 The first designated core of `cross_section` supplies `layer` and `width` when they are
-not given; `layer` is a resolved `(layer, datatype)` pair. Returns the routed
-`Spine`.
+not given, and `cross_section` then defaults to "metal_routing"; `layer` is a
+resolved `(layer, datatype)` pair. Returns the routed `Spine`.
 
 Args:
     component: The cell to place the route in.

@@ -167,12 +167,13 @@ class Path:
         return self
 
     def mirror(
-        self, p1: tuple[float, float] = (0, 0), p2: tuple[float, float] = (1, 0)
+        self, p1: tuple[float, float] = (0, 1), p2: tuple[float, float] = (0, 0)
     ) -> Path:
-        """Reflect the path across the `p1`-`p2` line, as gdsfactory9's."""
+        """Reflect the path across `p1`-`p2`, by default the y axis, as gdsfactory9's."""
         self.points = reflect_points(self.points, p1, p2)
-        self.start_angle = 180 - self.start_angle
-        self.end_angle = 180 - self.end_angle
+        line_angle = float(np.degrees(np.arctan2(p2[1] - p1[1], p2[0] - p1[0])))
+        self.start_angle = (2 * line_angle - self.start_angle) % 360
+        self.end_angle = (2 * line_angle - self.end_angle) % 360
         return self
 
     def rotate(self, angle: float = 45) -> Path:

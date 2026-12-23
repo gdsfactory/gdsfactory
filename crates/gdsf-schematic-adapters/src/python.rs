@@ -341,6 +341,7 @@ pub fn to_python(
                 py_str(name)
             ));
         }
+        let through = graph.through_terminals();
         for (index, edge) in graph.edges.iter().enumerate() {
             let (Some(from_spine), Some(to_spine)) = (
                 spine_expr(&edge.from, edge.from_direction),
@@ -380,17 +381,33 @@ pub fn to_python(
             let materializer_arg = config
                 .map(|config| format!("        {config},\n"))
                 .unwrap_or_default();
-            // A spine's ends are the ports it joins. A junction
-            // end is a virtual port with the net's profile: the net's real port
-            // supplies the profile, but it sits elsewhere, so it is not the end.
-            let end_expr = |endpoint: &Endpoint| {
-                port_expr(endpoint).or_else(|| {
-                    profile_port
-                        .as_ref()
-                        .map(|port| format!("{port}.cross_section"))
-                })
+            // A through-junction borrows only the distant terminal's hand.
+            // Its position, access direction and the net profile stay local.
+            let end_expr = |endpoint: &Endpoint,
+                            direction: Option<gdsf_types::Cardinal>,
+                            side: usize| {
+                let Endpoint::Junction(id) = endpoint else {
+                    return port_expr(endpoint);
+                };
+                let profile = format!("{}.cross_section", profile_port.as_ref()?);
+                let Some(terminal) = through[index][side] else {
+                    return Some(profile);
+                };
+                let source = terminal_expr(
+                    terminal,
+                    &vars,
+                    &interface_partner,
+                    &placed_interfaces,
+                    &placed,
+                )?;
+                let [x, y] = *graph.junctions.get(id)?;
+                Some(format!("gf.Port(center=({}, {}), orientation={}, cross_section={profile}, mirror={source}.mirror)",
+                    fmt_f64(microns(x, dbu_per_um)), fmt_f64(microns(y, dbu_per_um)), fmt_f64(direction?.angle())))
             };
-            if let (Some(from_end), Some(to_end)) = (end_expr(&edge.from), end_expr(&edge.to)) {
+            if let (Some(from_end), Some(to_end)) = (
+                end_expr(&edge.from, edge.from_direction, 0),
+                end_expr(&edge.to, edge.to_direction, 1),
+            ) {
                 body.push_str(&format!(
                     "\n    gf.route(\n        {target},\n        gf.Spine(\n            gf.route_spine({from_spine}, {to_spine}, [{}], free={}{access}),\n            {from_end},\n            {to_end},\n        ),\n{materializer_arg}    )\n",
                     waypoints.join(", "), if edge.free { "True" } else { "False" }
@@ -489,7 +506,7 @@ fn terminal_expr(
         }
         Terminal::Interface(name) => {
             if placed_interfaces.contains_key(name) {
-                return Some(format!("component.ports[{}]", py_str(name)));
+                return Some(format!("component.ports[{}].inward()", py_str(name)));
             }
             let (instance, port) = interface_partner.get(name)?;
             let var = vars.get(instance)?;

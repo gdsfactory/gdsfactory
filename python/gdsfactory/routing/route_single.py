@@ -696,8 +696,8 @@ def route_single_electrical(
     A mitered polygon swept along the backbone, matching
     kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.
     The first designated core of `cross_section` supplies `layer` and `width` when they are
-    not given; `layer` is a resolved `(layer, datatype)` pair. Returns the routed
-    `Spine`.
+    not given, and `cross_section` then defaults to "metal_routing"; `layer` is a
+    resolved `(layer, datatype)` pair. Returns the routed `Spine`.
 
     Args:
         component: The cell to place the route in.
@@ -725,6 +725,8 @@ def route_single_electrical(
         c.plot()
         ```
     """
+    if cross_section is None and (layer is None or width is None):
+        cross_section = "metal_routing"
     if cross_section is not None:
         xs = gf.get_cross_section(cross_section)
         if layer is None:
@@ -732,7 +734,7 @@ def route_single_electrical(
         if width is None:
             width = xs.width
     spine = _electrical_spine(
-        port1, port2, width, start_straight_length, end_straight_length
+        port1, port2, width, start_straight_length or 0.0, end_straight_length or 0.0
     )
     gf.extrude(component, gf.rect(layer, width), spine, ports=None)
     component.record_route_connect(port1, port2)
