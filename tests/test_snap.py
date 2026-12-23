@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import warnings
+
 import gdsfactory as gf
 import numpy as np
 from hypothesis import given
@@ -93,6 +95,21 @@ def test_is_on_2x_grid() -> None:
     assert not gf.snap.is_on_grid(1.1e-3, nm=2)
     assert not gf.snap.is_on_grid(1e-3, nm=2)
     assert gf.snap.is_on_grid(2e-3, nm=2)
+
+
+def test_is_on_grid_accepts_every_grid_value() -> None:
+    assert all(gf.snap.is_on_grid(n / 1000) for n in range(1, 20001))
+    for n in range(1, 10001):
+        assert gf.snap.is_on_grid(2 * n / 1000, nm=2)
+        assert gf.snap.is_on_grid(2 * n / 1000, grid_factor=2)
+    for offset in (0.0001, 0.0005):
+        assert not any(gf.snap.is_on_grid(n / 1000 + offset) for n in range(1, 1001))
+
+
+def test_warn_if_not_on_grid_is_silent_on_grid_values() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        gf.snap.warn_if_not_on_grid(0.57)
 
 
 def test_snap_to_grid_rounding() -> None:
