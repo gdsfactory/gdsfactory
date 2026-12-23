@@ -3,7 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.tapers._helpers import add_bands, at_width, profile
+from gdsfactory.component_functions.tapers._helpers import add_bands, at_width
 
 __all__ = ["PERIOD", "dbr", "dbr_cell"]
 
@@ -52,8 +52,8 @@ def dbr_cell(
     c = gf.Component("dbr_cell")
     add_bands(c, xs1, 0, l1)
     add_bands(c, xs2, l1, l1 + l2)
-    c.add_port("o1", 0, 0, 180, profile(cross_section, w1, side_bands=True))
-    c.add_port("o2", l1 + l2, 0, 0, profile(cross_section, w2, side_bands=True))
+    c.add_port("o1", 0, 0, 180, xs1, mirror=xs1.is_asymmetric())
+    c.add_port("o2", l1 + l2, 0, 0, xs2)
     return c
 
 

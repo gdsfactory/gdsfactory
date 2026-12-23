@@ -33,18 +33,13 @@ def profile(
     cross_section: gf.cross_section.CrossSectionSpec,
     width: float,
     layer: "gt.LayerSpec | None" = None,
-    *,
-    side_bands: bool = False,
 ) -> gf.CrossSection:
     """The profile a port of `width` sits on: `cross_section` when that is its
     core width (and layer), else the built-in profile of `width`.
 
     Preserve a matching physical profile. Otherwise the new width follows
-    the same rule as a scalar port or rectangle. With `side_bands`, a profile
-    with more than one band is rebuilt at `width` as `at_width` does, where
-    otherwise only a rectangle of `width` is left.
+    the same rule as a scalar port or rectangle.
     """
-    spec = cross_section
     cross_section = _resolve(cross_section)
     core_layer, core_width = core(cross_section)
     layer = layer or core_layer
@@ -58,8 +53,6 @@ def profile(
             radius_min=cross_section.radius_min,
             domain=cross_section.domain,
         )
-    if side_bands and layer == core_layer:
-        return at_width(spec, width)
     return gf.CrossSection(
         "rect", [(layer, -width / 2, width / 2)], domain=cross_section.domain
     )

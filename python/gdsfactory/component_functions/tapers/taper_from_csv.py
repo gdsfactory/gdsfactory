@@ -3,7 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._taper_data import TAPERS
-from gdsfactory.component_functions.tapers._helpers import at_width, profile
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = [
     "taper_0p5_to_3_l36",
@@ -18,13 +18,20 @@ __all__ = [
 
 def _band_edges(
     cross_section: gf.cross_section.CrossSectionSpec, widths: list[float]
-) -> list[tuple[tuple[int, int], list[float], list[float]]]:
+) -> tuple[
+    list[tuple[tuple[int, int], list[float], list[float]]],
+    gf.CrossSection,
+    gf.CrossSection,
+]:
     """Per band, the lower and upper edge at each of `widths`, evaluated at
     that width so a slab or cladding derived from the core follows it."""
     from gdsfactory.pdk import cross_section_factory
 
-    narrow = min(widths)
-    initial = at_width(cross_section, narrow).bands()
+    # Keep the actual sampled faces for the ports. Rebuilding them from a
+    # scalar width loses an offset core and can change the factory settings.
+    start = at_width(cross_section, widths[0])
+    end = start if widths[-1] == widths[0] else at_width(cross_section, widths[-1])
+    initial = start.bands()
     # The library strip has just one centered band. Snap each sample exactly
     # as its factory does without building hundreds of intermediate profiles.
     # A PDK can redefine even the name "strip", so check the factory too.
@@ -34,14 +41,16 @@ def _band_edges(
         and cross_section_factory(cross_section) is gf.cross_section.strip
     ):
         half = [gf._gdsf._snap_width(width) / 2 for width in widths]
-        return [(initial[0][0], [-h for h in half], half)]
+        return [(initial[0][0], [-h for h in half], half)], start, end
     layers = [layer for layer, _, _ in initial]
     edges = [(layer, [], []) for layer in layers]
-    cache: dict[float, list[tuple[tuple[int, int], float, float]]] = {narrow: initial}
+    cache = {widths[0]: initial}
     for width in widths:
         bands = cache.get(width)
         if bands is None:
-            bands = list(at_width(cross_section, width).bands())
+            bands = (
+                end if width == widths[-1] else at_width(cross_section, width)
+            ).bands()
             if [layer for layer, _, _ in bands] != layers:
                 raise ValueError(
                     "taper_from_csv needs a cross-section whose bands do not change with width"
@@ -50,7 +59,7 @@ def _band_edges(
         for (layer, lows, highs), (_, low, high) in zip(edges, bands, strict=True):
             lows.append(low)
             highs.append(high)
-    return edges
+    return edges, start, end
 
 
 def taper_from_csv(
@@ -83,12 +92,13 @@ def taper_from_csv(
         xs, ys = TAPERS[name]
     c = gf.Component("taper_from_csv")
     xs = [float(x) for x in xs]
-    for layer, lows, highs in _band_edges(cross_section, [2 * float(y) for y in ys]):
+    edges, start, end = _band_edges(cross_section, [2 * float(y) for y in ys])
+    for layer, lows, highs in edges:
         points = [(x, -low) for x, low in zip(xs, lows)]
         points += [(x, -high) for x, high in zip(xs, highs)][::-1]
         c.add_polygon(points, layer)
-    for name, x, angle, y in (("o1", xs[0], 180, ys[0]), ("o2", xs[-1], 0, ys[-1])):
-        c.add_port(name, x, 0, angle, profile(cross_section, 2 * y, side_bands=True))
+    c.add_port("o1", xs[0], 0, 180, start, mirror=start.is_asymmetric())
+    c.add_port("o2", xs[-1], 0, 0, end)
     return c
 
 
