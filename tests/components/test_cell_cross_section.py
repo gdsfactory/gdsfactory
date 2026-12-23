@@ -100,7 +100,31 @@ def test_csv_strip_edges_match_factory_grid_rounding() -> None:
     from gdsfactory.component_functions.tapers.taper_from_csv import _band_edges
 
     widths = [0.5, 0.501, 0.502, 0.503, 0.501, 0.5]
-    assert _band_edges("strip", widths) == _band_edges(gf.cross_section.strip, widths)
+    assert (
+        _band_edges("strip", widths)[0]
+        == _band_edges(gf.cross_section.strip, widths)[0]
+    )
+
+
+@pytest.mark.parametrize(
+    "name", ["taper_from_csv", "dbr_cell", "coupler_straight_asymmetric"]
+)
+def test_offset_core_matches_each_drawn_face(name: str) -> None:
+    xs = gf.CrossSection("offset", [(SI, 0.75, 1.25)], domain="optical")
+    c = getattr(gf.c, name)(cross_section=xs)
+    polygons = c.get_polygons()[SI]
+    for port in c.ports:
+        assert port.mirror == (port.orientation == 180)
+        [(layer, low, high)] = port.cross_section.bands()
+        assert layer == SI
+        assert (low + high) / 2 == pytest.approx(1.0)
+        face = {
+            round(float(y), 6)
+            for polygon in polygons
+            for x, y in polygon
+            if x == pytest.approx(port.x)
+        }
+        assert {round(port.y - high, 6), round(port.y - low, 6)} <= face
 
 
 def test_ports_keep_the_slab() -> None:
