@@ -103,6 +103,15 @@ tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
 `HolesIntersect`, or `HoleInsideHole`, and implements `Display` and
 `std::error::Error`. `Polygon::is_valid(&self) -> bool` is the predicate form.
 
+Validation does not compare every pair of edges or holes. Candidate pairs of
+edges (within a ring, and between a hole and the outer contour or another
+hole) and of holes come from a packed bounding-box tree (`geometry::index`),
+so a polygon with E edges and H holes costs O((E + H) log (E + H) + K), where
+K counts pairs of overlapping boxes, plus one point location in the outer
+contour per hole. Pairs whose boxes are disjoint cannot touch or nest, so the
+set of errors and the first one reported are the same as in a pairwise check.
+Rings shorter than 32 edges are still compared pairwise.
+
 ## Point location
 
 `Polygon::point_in_polygon(&self, Vec2) -> PointLocation` returns `Inside`,

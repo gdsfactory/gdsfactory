@@ -207,6 +207,7 @@ mod bbox;
 pub mod boolean;
 mod contour;
 mod edge;
+pub(crate) mod index;
 mod normalize;
 mod polygon;
 mod predicates;
