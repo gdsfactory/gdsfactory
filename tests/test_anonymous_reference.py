@@ -49,14 +49,13 @@ def _structure_names(path: str | pathlib.Path) -> list[str]:
 
 @pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
 def test_a_written_anonymous_child_is_defined(tmp_path: pathlib.Path) -> None:
-    """The child's structure is written under the content-addressed name its
-    reference uses, so the file reads back (issue #139)."""
+    """The child's structure and the references to it are written under the name
+    its author gave it, so the file reads back (issue #139)."""
     parent = gf.Component("anonymous_written")
     parent << _bare_child()
     path = parent.write_gds(tmp_path / "parent.gds")
     names = _structure_names(path)
-    assert any(n.startswith("anonymous_child@") for n in names), names
-    assert "anonymous_child" not in names
+    assert sorted(names) == ["anonymous_child", "anonymous_written"]
     read = gf.Component.read(path)
     assert read.area(layer=(1, 0)) == pytest.approx(100.0)
 
@@ -68,9 +67,32 @@ def test_a_written_from_yaml_child_is_defined(tmp_path: pathlib.Path) -> None:
     top.add_ref(child)
     path = top.write_gds(tmp_path / "top.gds")
     names = _structure_names(path)
-    assert any(n.startswith("t2@") for n in names), names
-    assert "t2" not in names
+    assert "t2" in names
+    assert not any("@" in n for n in names), names
     gf.Component.read(path)
+
+
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("max_name_length", [None, 32])
+def test_a_named_child_of_a_built_cell_keeps_its_name(
+    tmp_path: pathlib.Path, suffix: str, max_name_length: int | None
+) -> None:
+    @gf.cell
+    def marks() -> gf.Component:
+        c = gf.Component()
+        for i, name in enumerate(("MARKAA", "MARKBB")):
+            mark = gf.Component(name)
+            mark.add_polygon([(0, 0), (i + 1, 0), (i + 1, 1), (0, 1)], layer=(1, 0))
+            c.add_ref(mark, 10 * i, 0)
+        return c
+
+    top = gf.Component("named_top")
+    top << marks()
+    path = top.write_gds(tmp_path / f"top.{suffix}", max_name_length=max_name_length)
+    names = _structure_names(path)
+    assert {"MARKAA", "MARKBB"} <= set(names), names
+    assert gf.Component.read(path).area(layer=(1, 0)) == pytest.approx(3.0)
 
 
 @pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")

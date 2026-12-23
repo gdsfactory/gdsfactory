@@ -156,6 +156,9 @@ fn clean_name(name: &str) -> String {
     out
 }
 
+/// The name of a component nobody named.
+const UNNAMED_CELL: &str = "cell";
+
 /// A definition name without the `@<16 hex>` code fingerprints a fingerprinted
 /// callback carries. The fingerprint is the store's identity for the callback
 /// — kept by the store key, and by the parameter the name spells — not
@@ -324,12 +327,21 @@ pub(crate) fn rename_for_export<'a>(
         return Err("max_name_length must be at least 10".into());
     }
     let only_kept_names = !options.parameterized_names || options.settings.is_empty();
+    let referenced: BTreeSet<&str> = library
+        .cells()
+        .iter()
+        .flat_map(|cell| cell.elements.iter())
+        .filter_map(|element| match element {
+            Element::Sref(sref) => Some(sref.sname.as_str()),
+            Element::Aref(aref) => Some(aref.sname.as_str()),
+            _ => None,
+        })
+        .collect();
     if options.max_name_length.is_none()
         && only_kept_names
-        && library
-            .cells()
-            .iter()
-            .all(|cell| is_nstring_name(&cell.name))
+        && library.cells().iter().all(|cell| {
+            is_nstring_name(&cell.name) && given_name(&cell.name, options, &referenced).is_none()
+        })
     {
         return Ok(Renamed {
             library: Cow::Borrowed(library),
@@ -374,6 +386,10 @@ pub(crate) fn rename_for_export<'a>(
             bases.insert(cell.name.clone(), (requested.clone(), generated));
         }
         all.insert(cell.name.clone(), requested);
+    }
+    for (old, given) in free_given_names(&all, options, &referenced) {
+        bases.insert(old.clone(), (given.clone(), false));
+        all.insert(old, given);
     }
     if bases.is_empty() {
         return Ok(Renamed {
@@ -465,6 +481,62 @@ pub(crate) fn rename_for_export<'a>(
         library: Cow::Owned(library),
         options: Cow::Owned(options),
     })
+}
+
+/// `name` without one trailing `@<16 hex>` content address.
+fn address_stem(name: &str) -> Option<&str> {
+    let (head, tail) = name.rsplit_once('@')?;
+    (tail.len() == 16 && tail.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(head)
+}
+
+/// The name its author gave a hand-built child stored as
+/// `<name>@<content address>`. `None` for any cell no other cell references,
+/// and for any other cell or a component that was never named.
+fn given_name<'a>(
+    name: &'a str,
+    options: &GdsWriteOptions,
+    referenced: &BTreeSet<&str>,
+) -> Option<&'a str> {
+    let given = address_stem(name)?;
+    (options.parameterized_names
+        && referenced.contains(name)
+        && !given.is_empty()
+        && given != UNNAMED_CELL
+        && given != crate::meta::CONTEXT_CELL
+        && parse_cell_name(name).is_none())
+    .then_some(given)
+}
+
+/// Given names nothing else in the file asks for, by stored name. A name that
+/// several cells want stays an address for all of them.
+fn free_given_names(
+    all: &BTreeMap<String, String>,
+    options: &GdsWriteOptions,
+    referenced: &BTreeSet<&str>,
+) -> Vec<(String, String)> {
+    let mut wanted: Vec<(String, String)> = Vec::new();
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for old in all.keys() {
+        if let Some(given) = given_name(old, options, referenced) {
+            let given = match options.max_name_length {
+                Some(limit) => bounded_name(given, limit),
+                None => nstring_name(given),
+            };
+            wanted.push((old.clone(), given));
+        }
+    }
+    for name in all.values().chain(wanted.iter().map(|(_, given)| given)) {
+        *counts.entry(name.as_str()).or_default() += 1;
+    }
+    let free: Vec<bool> = wanted
+        .iter()
+        .map(|(_, given)| counts.get(given.as_str()) == Some(&1))
+        .collect();
+    wanted
+        .into_iter()
+        .zip(free)
+        .filter_map(|(pair, free)| free.then_some(pair))
+        .collect()
 }
 
 /// The OASIS n-string set, printable ASCII without space: what OASIS cell names
@@ -1293,6 +1365,75 @@ mod naming_tests {
         assert!(names
             .iter()
             .all(|name| name.chars().all(|ch| ch.is_ascii_graphic())));
+    }
+
+    fn referencing(mut parent: Cell, children: &[&str]) -> Cell {
+        for child in children {
+            parent.elements.push(Element::Sref(crate::model::Sref {
+                elflags: None,
+                plex: None,
+                sname: (*child).to_owned(),
+                target: None,
+                strans: None,
+                origin: [0, 0],
+                props: Vec::new(),
+                exact: None,
+            }));
+        }
+        parent
+    }
+
+    #[test]
+    fn a_named_child_is_written_under_its_own_name() {
+        let context = "$$$CONTEXT_INFO$$$@00000000000000ff";
+        let nested = "x@00000000000000aa@00000000000000bb";
+        let cells = vec![
+            referencing(
+                cell(0, "top"),
+                &[
+                    "mark@00000000000000aa",
+                    "pair@00000000000000bb",
+                    "pair@00000000000000cc",
+                    "top@00000000000000dd",
+                    "cell@00000000000000ee",
+                    context,
+                    nested,
+                ],
+            ),
+            cell(1, "mark@00000000000000aa"),
+            cell(2, "pair@00000000000000bb"),
+            cell(3, "pair@00000000000000cc"),
+            cell(4, "top@00000000000000dd"),
+            cell(5, "cell@00000000000000ee"),
+            cell(6, context),
+            cell(7, "mine@0000000000000011"),
+            cell(8, nested),
+        ];
+        let source = library(cells);
+        assert_eq!(
+            written_names(&source, &GdsWriteOptions::default()),
+            vec![
+                context,
+                "cell@00000000000000ee",
+                "mark",
+                "mine@0000000000000011",
+                "pair@00000000000000bb",
+                "pair@00000000000000cc",
+                "top",
+                "top@00000000000000dd",
+                "x@00000000000000aa",
+            ]
+        );
+        let raw = GdsWriteOptions {
+            parameterized_names: false,
+            ..GdsWriteOptions::default()
+        };
+        assert!(written_names(&source, &raw).contains(&"mark@00000000000000aa".to_owned()));
+        let short = GdsWriteOptions {
+            max_name_length: Some(32),
+            ..GdsWriteOptions::default()
+        };
+        assert!(written_names(&source, &short).contains(&"mark".to_owned()));
     }
 
     #[test]

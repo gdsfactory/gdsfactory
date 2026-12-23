@@ -975,6 +975,14 @@ them with `gdsii::writer::GdsWriter`:
   `[A-Za-z0-9_]`; `project_prefix=False` or `max_name_length` (which maps the
   dot to `_`) gives one that is. An imported cell
   (`gdsf.builtin.import_cell`) keeps its original name.
+- With `parameterized_names`, a referenced child stored as
+  `<name>@<content address>` is written as `<name>` (n-string or bounded like
+  any name), the name its author gave it, so rules that look a cell up by name
+  find it. It keeps the address when another cell in the file wants the same
+  name, when it was never named (`cell`), when its given name is the reserved
+  `$$$CONTEXT_INFO$$$`, and when no cell references it. A given name that
+  itself ends in `@<16 hex>` loses only the trailing address.
+  `parameterized_names=False` keeps the address.
 - Without `max_name_length`, every structure name is also reduced to the OASIS
   n-string set: printable ASCII without spaces. Whitespace, control characters
   and non-ASCII characters become `_` (an empty name becomes `_`), in kept

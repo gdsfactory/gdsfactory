@@ -9,18 +9,13 @@ import pytest
 
 def _source(path: Path, root: str, width: int) -> None:
     # Independent tools routinely write the same leaf name into two files.
-    # Remove the SDK's anonymous address from both STRNAME and SNAME by
-    # substituting a fixed name of the same encoded length.
     tile = gf.Component("tile")
     tile.add_rectangle((3, 0), 0, 0, width, 1)
     top = gf.Component(root)
     with pytest.warns(gf.GdsfDivergenceWarning, match="anonymous"):
         top.add_ref(tile, columns=2, column_pitch=20)
-    (address,) = top.called_cells()
     top.write_gds(path)
-    data = path.read_bytes()
-    assert data.count(address.encode()) == 2
-    path.write_bytes(data.replace(address.encode(), b"tile".ljust(len(address), b"x")))
+    assert path.read_bytes().count(b"tile") == 2
 
 
 @pytest.mark.parametrize("ext", ["gds", "oas"])
