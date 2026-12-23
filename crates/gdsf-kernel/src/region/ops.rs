@@ -204,18 +204,6 @@ fn compare_contours(a: &Contour, b: &Contour) -> Ordering {
         .then_with(|| a.len().cmp(&b.len()))
 }
 
-#[allow(dead_code)]
-fn compare_polygons(a: &Polygon, b: &Polygon) -> Ordering {
-    compare_contours(&a.outer, &b.outer).then_with(|| {
-        a.holes
-            .iter()
-            .zip(&b.holes)
-            .map(|(left, right)| compare_contours(left, right))
-            .find(|ordering| *ordering != Ordering::Equal)
-            .unwrap_or_else(|| a.holes.len().cmp(&b.holes.len()))
-    })
-}
-
 fn polygon_membership(a: &Polygon, others: &[Polygon]) -> bool {
     let Some(canonical_a) = canonical(a) else {
         return others.iter().any(|b| b == a);
