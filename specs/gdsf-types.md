@@ -872,9 +872,9 @@ carries over.
 4. Computes each cell's bounding box bottom-up, memoizing each cell's subtree
    box and mapping it through a reference's placement transform. The result
    contains every transformed point: a GDSII placement rotates by a multiple of
-   90 degrees, so a child's box maps to a box and the result is exact (only a
-   malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. For an `Aref`, the four child box corners are
+   90 degrees, so a child's box maps to a box and the result is exact (any other
+   angle makes it conservative); fractional extremes are rounded outward. For an
+   `Aref`, the four child box corners are
    transformed once and translated by the per-axis extremes of the row and
    column offsets before rounding, independent of array size. `compute_bboxes`
    is public, so a caller that builds a cell outside this path — the SDK's
