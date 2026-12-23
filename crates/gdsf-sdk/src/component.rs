@@ -117,34 +117,63 @@ struct Placed {
 const PROP_NAME: i16 = 0;
 
 /// How a placed reference repeats its child: one `Sref` when
-/// 1x1, else an `Aref` of `columns` by `rows` at the pitches (database units,
-/// in the reference's local frame).
-///
+/// 1x1, else an `Aref` with two step vectors in the reference's local frame
+/// (database units). Imported arrays need not be rectangular.
 #[derive(Clone, Copy, Debug)]
 struct Array {
     columns: i16,
     rows: i16,
-    column_pitch: f64,
-    row_pitch: f64,
+    column: [f64; 2],
+    row: [f64; 2],
 }
 
 impl Array {
-    fn is_single(self) -> bool {
-        i32::from(self.columns.max(1)) * i32::from(self.rows.max(1)) <= 1
+    fn rectangular(columns: i16, rows: i16, column_pitch: f64, row_pitch: f64) -> Self {
+        Self {
+            columns: columns.max(1),
+            rows: rows.max(1),
+            column: [column_pitch, 0.0],
+            row: [0.0, row_pitch],
+        }
     }
 
-    /// The `(i, j)` offset of each element, in the reference's local frame,
-    /// columns first.
+    fn from_aref(aref: &mut Aref, placement: &Placement) -> Self {
+        let inverse = placement.inverse();
+        let (column, row) = aref.step_vectors();
+        let mut array = Self {
+            columns: aref.colrow.0.max(1),
+            rows: aref.colrow.1.max(1),
+            column: inverse.linear(column),
+            row: inverse.linear(row),
+        };
+        // Some writers call the rows of a quarter-turned array its columns.
+        // Exchange only exactly reversed axes: even one DBU of skew matters.
+        let aligned = |column_axis, row_axis| {
+            (array.columns <= 1 || array.column[row_axis] == 0.0)
+                && (array.rows <= 1 || array.row[column_axis] == 0.0)
+        };
+        if aref.xy.len() == 6 && !aligned(0, 1) && aligned(1, 0) {
+            std::mem::swap(&mut array.columns, &mut array.rows);
+            std::mem::swap(&mut array.column, &mut array.row);
+            aref.colrow = (array.columns, array.rows);
+            aref.xy.swap(2, 4);
+            aref.xy.swap(3, 5);
+        }
+        array
+    }
+
+    fn is_single(self) -> bool {
+        self.columns <= 1 && self.rows <= 1
+    }
+
+    fn offset(self, column: i16, row: i16) -> [f64; 2] {
+        [0, 1].map(|i| f64::from(column) * self.column[i] + f64::from(row) * self.row[i])
+    }
+
+    /// The offset of each element in the reference's local frame, columns first.
     fn offsets(self) -> impl Iterator<Item = (f64, f64)> {
-        let (columns, rows) = (self.columns.max(1), self.rows.max(1));
-        (0..columns).flat_map(move |column| {
-            (0..rows).map(move |row| {
-                (
-                    f64::from(column) * self.column_pitch,
-                    f64::from(row) * self.row_pitch,
-                )
-            })
-        })
+        (0..self.columns)
+            .flat_map(move |column| (0..self.rows).map(move |row| self.offset(column, row).into()))
     }
 }
 
@@ -430,32 +459,20 @@ impl Component {
     fn reconstruct_placed(&mut self) {
         self.placed.clear();
         self.dependencies.clear();
-        for (element_index, element) in self.elements.iter().enumerate() {
-            let (cell_name, placement, array, name, exact) = match element {
+        for (element_index, element) in self.elements.iter_mut().enumerate() {
+            let (cell_name, placement, array, exact) = match element {
                 Element::Sref(sref) => (
                     sref.sname.clone(),
                     Placement::from_sref(sref),
-                    Array {
-                        columns: 1,
-                        rows: 1,
-                        column_pitch: 0.0,
-                        row_pitch: 0.0,
-                    },
-                    element_name(element),
+                    Array::rectangular(1, 1, 0.0, 0.0),
                     sref.exact_origin().is_some(),
                 ),
                 Element::Aref(aref) => {
-                    let (columns, rows) = aref.colrow;
-                    let origin = [
-                        aref.xy.first().copied().unwrap_or(0),
-                        aref.xy.get(1).copied().unwrap_or(0),
-                    ];
-                    let placement = Placement::from_strans(aref.strans.as_ref(), origin);
+                    let placement = Placement::from_strans(aref.strans.as_ref(), aref.origin());
                     (
                         aref.sname.clone(),
                         placement,
-                        array_from_xy(&placement, aref.xy.as_slice(), columns, rows),
-                        element_name(element),
+                        Array::from_aref(aref, &placement),
                         false,
                     )
                 }
@@ -466,7 +483,7 @@ impl Component {
             }
             self.placed.push(Placed {
                 element: element_index,
-                name,
+                name: element_name(element),
                 child: Child {
                     cell_name,
                     // A re-read placement names the child by its cell name only;
@@ -827,8 +844,8 @@ impl Component {
                 array: gdsf_types::Array {
                     columns: placed.array.columns,
                     rows: placed.array.rows,
-                    column_pitch: placed.array.column_pitch / self.units.dbu_per_um(),
-                    row_pitch: placed.array.row_pitch / self.units.dbu_per_um(),
+                    column_pitch: placed.array.column[0] / self.units.dbu_per_um(),
+                    row_pitch: placed.array.row[1] / self.units.dbu_per_um(),
                 },
                 name: instance,
                 definition: definition_id(&definition),
@@ -1968,12 +1985,7 @@ impl Component {
             mag,
             origin: [f64::from(origin[0]), f64::from(origin[1])],
         };
-        let array = Array {
-            columns: columns.max(1),
-            rows: rows.max(1),
-            column_pitch,
-            row_pitch,
-        };
+        let array = Array::rectangular(columns, rows, column_pitch, row_pitch);
         self.place(child, placement, array)
     }
 
@@ -1984,16 +1996,7 @@ impl Component {
     /// ([`Placement::settled`]) first.
     ///
     pub fn add_ref_placed(&mut self, child: &Component, placement: Placement) -> InstanceId {
-        self.place(
-            child,
-            placement,
-            Array {
-                columns: 1,
-                rows: 1,
-                column_pitch: 0.0,
-                row_pitch: 0.0,
-            },
-        )
+        self.place(child, placement, Array::rectangular(1, 1, 0.0, 0.0))
     }
 
     /// Places `child` **exactly on purpose** by `placement` (issue #29): `add_ref_off_grid`. The reference stays live at its exact
@@ -2144,15 +2147,16 @@ impl Component {
     /// [`ComponentError::NoInstance`] for a handle of another component.
     /// An instance's array: `(columns, rows, column_pitch,
     /// row_pitch)`, `1x1` when it is a plain reference. Pitches are in the
-    /// reference's local frame, in grid units.
+    /// reference's local frame, in grid units. For slanted arrays these are
+    /// the column's x and row's y projections, not the full step vectors.
     ///
     pub fn instance_array(&self, id: InstanceId) -> Result<(i16, i16, f64, f64), ComponentError> {
         let placed = self.placed(id)?;
         Ok((
             placed.array.columns,
             placed.array.rows,
-            placed.array.column_pitch,
-            placed.array.row_pitch,
+            placed.array.column[0],
+            placed.array.row[1],
         ))
     }
 
@@ -2728,32 +2732,6 @@ fn element_name(element: &Element) -> Option<String> {
         .map(|property| property.value.clone())
 }
 
-/// The array an `Aref` stores: its `xy` is the origin, the end of the first
-/// column and the end of the first row, in world coordinates, so the pitches
-/// are read back by undoing the placement.
-fn array_from_xy(placement: &Placement, xy: &[i32], columns: i16, rows: i16) -> Array {
-    let columns = columns.max(1);
-    let rows = rows.max(1);
-    let origin = placement.grid_origin();
-    let inverse = placement.inverse();
-    let local = |end: Option<[i32; 2]>, count: i16| {
-        end.map_or([0.0, 0.0], |end| {
-            inverse.linear([
-                f64::from(end[0] - origin[0]) / f64::from(count),
-                f64::from(end[1] - origin[1]) / f64::from(count),
-            ])
-        })
-    };
-    let column = local(xy.get(2..4).map(|end| [end[0], end[1]]), columns);
-    let row = local(xy.get(4..6).map(|end| [end[0], end[1]]), rows);
-    Array {
-        columns,
-        rows,
-        column_pitch: column[0],
-        row_pitch: row[1],
-    }
-}
-
 /// The child's port named `name`.
 /// The `(layer, datatype)` of a layer-bearing element, if it has one.
 fn element_layer(element: &Element) -> Option<(i16, i16)> {
@@ -2810,10 +2788,7 @@ fn placed_child_port(placed: &Placed, name: &str) -> Result<Port, ComponentError
         return child_port(&placed.child, name).cloned();
     };
     let port = child_port(&placed.child, base)?;
-    let offset = [
-        f64::from(column - 1) * array.column_pitch,
-        f64::from(row - 1) * array.row_pitch,
-    ];
+    let offset = array.offset(column - 1, row - 1);
     let mut own = Placement::translation(offset).port(port);
     own.name = name.to_owned();
     Ok(own)
@@ -3170,12 +3145,7 @@ impl Component {
                 reference: None,
             },
             placement,
-            array: Array {
-                columns: 1,
-                rows: 1,
-                column_pitch: 0.0,
-                row_pitch: 0.0,
-            },
+            array: Array::rectangular(1, 1, 0.0, 0.0),
             removed: false,
             exact,
         });
@@ -3232,8 +3202,8 @@ impl Component {
 
 /// Whether an array's local pitches place every copy on the grid.
 fn array_is_grid(array: &Array) -> bool {
-    (array.columns <= 1 || is_on_grid(array.column_pitch))
-        && (array.rows <= 1 || is_on_grid(array.row_pitch))
+    (array.columns <= 1 || array.column.into_iter().all(is_on_grid))
+        && (array.rows <= 1 || array.row.into_iter().all(is_on_grid))
 }
 
 /// Whether an array reference's transform, origin and steps are on the grid.
@@ -3417,19 +3387,14 @@ pub(crate) fn array_xy_of(
 ) -> Vec<i32> {
     array_xy(
         placement,
-        &Array {
-            columns,
-            rows,
-            column_pitch,
-            row_pitch,
-        },
+        &Array::rectangular(columns, rows, column_pitch, row_pitch),
     )
 }
 
 fn array_xy(placement: &Placement, array: &Array) -> Vec<i32> {
     let origin = placement.grid_origin();
-    let column = placement.linear([array.column_pitch, 0.0]);
-    let row = placement.linear([0.0, array.row_pitch]);
+    let column = placement.linear(array.column);
+    let row = placement.linear(array.row);
     let columns = f64::from(array.columns.max(1));
     let rows = f64::from(array.rows.max(1));
     vec![
@@ -3449,6 +3414,83 @@ mod tests {
 
     fn profile() -> gdsf_types::Profile {
         gdsf_types::Profile::rectangle(1, 0, 500)
+    }
+
+    #[test]
+    fn an_array_keeps_its_copies_whichever_way_it_steps() {
+        let unit = child();
+        for quarter in 0..4 {
+            for reflection in [false, true] {
+                let angle = 90.0 * f64::from(quarter);
+                let mut top = Component::new("top");
+                let id =
+                    top.add_ref_array(&unit, [0, 0], angle, reflection, 1.0, 3, 4, 100.0, 200.0);
+                for corners in [
+                    [300, 0, 0, 800],
+                    [0, 300, 800, 0],
+                    [-300, 0, 0, 800],
+                    [300, 30, -40, 800],
+                ] {
+                    let mut cell = top.to_cell();
+                    let Element::Aref(aref) = &mut cell.elements[0] else {
+                        unreachable!()
+                    };
+                    aref.xy[2..].copy_from_slice(&corners);
+                    // Raw cell baking reads the world steps directly, without
+                    // reconstructing the local array used by instance ports.
+                    let mut expected: Vec<_> =
+                        array_placements(aref).map(|p| p.grid_origin()).collect();
+                    let mut imported = Component::from_cell(cell);
+                    imported.resolve_instances(|_| Some(unit.to_cell()));
+                    let mut placed: Vec<_> = imported
+                        .instance_ports(id)
+                        .unwrap()
+                        .iter()
+                        .filter(|port| port.name == "o1")
+                        .map(|port| port.exact_position().map(on_grid))
+                        .collect();
+                    assert_eq!(imported.to_cell().elements, imported.elements());
+                    placed.sort_unstable();
+                    expected.sort_unstable();
+                    assert_eq!(placed, expected, "R{angle} {reflection} {corners:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_slanted_array_keeps_one_dbu_of_skew() {
+        let unit = child();
+        let mut top = Component::new("top");
+        let id = top.add_ref_array(&unit, [0, 0], 0.0, false, 1.0, 4, 2, 100.0, 200.0);
+        top.set_instance_name(id, Some("bank")).unwrap();
+        let mut cell = top.to_cell();
+        let Element::Aref(aref) = &mut cell.elements[0] else {
+            unreachable!()
+        };
+        aref.xy[3] = 1;
+        aref.xy[4] = -1;
+        let mut imported = Component::from_cell(cell.clone());
+        assert_eq!(imported.instances(), vec![("bank".into(), id)]);
+        assert_eq!(imported.to_cell().elements, cell.elements);
+        assert!(imported.has_off_grid_placements());
+        imported.resolve_instances(|_| Some(unit.to_cell()));
+        let port = imported.instance_port(id, "o1_2_4").unwrap();
+        assert_eq!(port.exact_position(), [299.5, 200.75]);
+    }
+
+    #[test]
+    fn a_turned_array_with_exchanged_axes_recovers_its_pitches() {
+        let mut top = Component::new("top");
+        let id = top.add_ref_array(&child(), [0, 0], 90.0, false, 1.0, 3, 4, 100.0, 200.0);
+        let mut cell = top.to_cell();
+        let Element::Aref(aref) = &mut cell.elements[0] else {
+            unreachable!()
+        };
+        aref.xy = vec![0, 0, 300, 0, 0, 800];
+        let imported = Component::from_cell(cell);
+        assert_eq!(imported.instance_array(id).unwrap(), (4, 3, 200.0, -100.0));
+        assert_eq!(imported.to_cell().elements, imported.elements());
     }
 
     /// An array reference's port is named by its **element**

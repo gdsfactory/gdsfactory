@@ -284,13 +284,18 @@ units.
   `dependency_keys()`, and keeps a summary of the child (cell name, ports,
   `bbox()`) and its `Placement`. `add_ref_array(child, origin, angle,
   reflection, mag, columns, rows, column_pitch, row_pitch)` places an array as
-  one `Aref`; the
-  reference's `instance_bbox` and `instance_ports` then span every element, and `flatten`
-  expands it. Reads: `instance_placement`, `instance_ports` (the
+  one `Aref` with pitches along the reference's own axes. `from_cell` keeps
+  an imported array as one instance with its name and both step vectors. It
+  exchanges rows and columns when the file steps exactly along the opposite
+  axes. A slant, even one DBU at a corner, survives in placements, ports and
+  `to_cell`. The scalar pitches in `instance_array` and the recorded circuit
+  are only the local column x and row y components; they cannot encode skew.
+  `instance_bbox` and `instance_ports` span every element, and `flatten`
+  expands the array. Reads: `instance_placement`, `instance_ports` (the
   child's ports placed), `instance_port(name)`, `instance_bbox`. On an array,
   `instance_port` also resolves an element port `<port>_<row>_<col>`
   (1-based) to the child's port shifted by that element's
-  pitches, named by the element; `connect_instance` with such a name moves
+  offset, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
   `remembered_child(name)` shares the parent's in-memory hierarchy and
