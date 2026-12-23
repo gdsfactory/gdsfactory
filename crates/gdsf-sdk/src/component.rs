@@ -2993,8 +2993,9 @@ impl Component {
     /// bakes the reference's whole subtree into this component's elements;
     /// `levels > 0` promotes its sub-instances up `levels` levels (composed
     /// transforms) and keeps them as this component's own references, so
-    /// `levels == 1` replaces the reference with its child's contents. Every
-    /// other reference keeps its handle. The reference's element and slot are
+    /// `levels == 1` replaces the reference with its child's contents. An
+    /// array sub-reference is baked whole regardless of `levels`. Every other
+    /// reference keeps its handle. The reference's element and slot are
     /// tombstoned.
     ///
     ///
@@ -3078,22 +3079,8 @@ impl Component {
                 }
                 Element::Aref(aref) => {
                     let child = resolve(&aref.sname)?;
-                    let base = placement
-                        .compose(&Placement::from_strans(aref.strans.as_ref(), aref.origin()));
-                    let (column, row) = aref.step_vectors();
-                    for i in 0..aref.colrow.0.max(1) {
-                        for j in 0..aref.colrow.1.max(1) {
-                            let offset = [
-                                column[0] * f64::from(i) + row[0] * f64::from(j),
-                                column[1] * f64::from(i) + row[1] * f64::from(j),
-                            ];
-                            bake_cell(
-                                &child,
-                                &base.compose(&Placement::translation(offset)),
-                                resolve,
-                                baked,
-                            )?;
-                        }
+                    for copy in array_placements(aref) {
+                        bake_cell(&child, &placement.compose(&copy), resolve, baked)?;
                     }
                 }
                 other => baked.push(transform_element(other, placement)),
@@ -3238,6 +3225,22 @@ fn bake_cell(
     bake_cell_raw(cell, placement, resolve, elements)
 }
 
+/// The placement of every copy in an array reference, column by column.
+///
+/// The step vectors are measured after the array's own transform, so they move
+/// a copy that is already rotated and mirrored.
+fn array_placements(aref: &Aref) -> impl Iterator<Item = Placement> {
+    let base = Placement::from_strans(aref.strans.as_ref(), aref.origin());
+    let (column, row) = aref.step_vectors();
+    let (columns, rows) = aref.colrow;
+    (0..columns.max(1)).flat_map(move |i| {
+        (0..rows.max(1)).map(move |j| {
+            let offset = [0, 1].map(|axis| column[axis] * f64::from(i) + row[axis] * f64::from(j));
+            Placement::translation(offset).compose(&base)
+        })
+    })
+}
+
 fn bake_cell_raw(
     cell: &Cell,
     placement: &Placement,
@@ -3253,22 +3256,8 @@ fn bake_cell_raw(
             }
             Element::Aref(aref) => {
                 let child = resolve(&aref.sname)?;
-                let base =
-                    placement.compose(&Placement::from_strans(aref.strans.as_ref(), aref.origin()));
-                let (column, row) = aref.step_vectors();
-                for i in 0..aref.colrow.0.max(1) {
-                    for j in 0..aref.colrow.1.max(1) {
-                        let offset = [
-                            column[0] * f64::from(i) + row[0] * f64::from(j),
-                            column[1] * f64::from(i) + row[1] * f64::from(j),
-                        ];
-                        bake_cell(
-                            &child,
-                            &base.compose(&Placement::translation(offset)),
-                            resolve,
-                            elements,
-                        )?;
-                    }
+                for copy in array_placements(aref) {
+                    bake_cell(&child, &placement.compose(&copy), resolve, elements)?;
                 }
             }
             other => elements.push(transform_element(other, placement)),
@@ -4382,6 +4371,40 @@ mod tests {
             .filter(|element| matches!(element, Element::Boundary(_)))
             .count();
         assert_eq!(boundaries, 6);
+    }
+
+    #[test]
+    fn a_turned_array_bakes_in_the_parent_frame() {
+        let mut unit = Component::new("unit");
+        unit.add_rectangle((1, 0), [0, 0], [3000, 1000]);
+        let unit_cell = unit.to_cell();
+        for (angle, mirror) in [(90.0, false), (180.0, true), (270.0, true)] {
+            let mut holder = Component::new("holder");
+            holder.add_ref_array(&unit, [100, 200], angle, mirror, 1.0, 2, 2, 5000.0, 9000.0);
+            let holder_cell = holder.to_cell();
+            let mut expected = holder.clone();
+            expected
+                .flatten_with(&mut |_| Ok(unit_cell.clone()), true)
+                .unwrap();
+            let mut top = Component::new("top");
+            top.add_ref(&holder, [0, 0], 0.0, false, 1.0);
+            top.flatten_with(
+                &mut |name| {
+                    if name.starts_with("holder") {
+                        Ok(holder_cell.clone())
+                    } else {
+                        Ok(unit_cell.clone())
+                    }
+                },
+                true,
+            )
+            .unwrap();
+            assert_eq!(
+                crate::boolean::polygons_on(&top, (1, 0)),
+                crate::boolean::polygons_on(&expected, (1, 0)),
+                "at {angle} degrees, mirror {mirror}"
+            );
+        }
     }
 
     #[test]

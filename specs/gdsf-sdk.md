@@ -611,6 +611,8 @@ because gdsfactory justifies the already-quantized glyph components.
 reference and drops the references, keeping the component's `dependencies`.
 It skips tombstones before looking up elements because another reference
 can now occupy a removed reference's element index.
+An array reference bakes one copy per step. Its step vectors are measured after
+its own rotation and mirror, so they move the copy that is already turned.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
 baked boundaries per layer, so a flattened cell is the region
 a GDS reader sees; the default is `merge = false`, which keeps the separate
