@@ -248,9 +248,11 @@ sweep reports.
   in (0, 180] degrees. The gap check compares corresponding vertices and
   the clipped end against the inner edge on the database grid. A closed
   gap or a deviation over two grid units raises an error.
-  The circular construction keeps its concentric arcs. The component
-  function defaults the new bus factory to its name so existing direct
-  calls to `coupler_bend` still work.
+  The circular construction keeps its concentric arcs. Any other bend
+  attaches `bend_output` at the exit of the bend that was built, keeping
+  the analytic arc endpoint when that exit lies within two database units of
+  it. The component function defaults the new bus factory to its name so
+  existing direct calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
