@@ -92,7 +92,7 @@ def test_placed_taper_and_connected_straights(reflected: bool) -> None:
     for name in ("o1", "o2"):
         p = ref[name]
         lead = top << gf.c.straight(length=3, cross_section=p.cross_section)
-        lead.connect("o1", p)
+        lead.connect("o1", p, mirror=p.mirror)
     polygons = top.get_polygons_points(by="tuple")
     for layer in ((70, 2), (42, 0)):
         assert len(polygons[layer]) == 3

@@ -9,7 +9,7 @@ fn meta() -> DefinitionMeta {
         FACTORY,
         DefinitionKind::Composite,
         vec![ParamSpec::required("request", ParamType::Str)],
-        CodeHash(2),
+        CodeHash(4),
     )
 }
 
@@ -24,7 +24,8 @@ pub struct RouteMaterializationRequest {
     /// between cross-sections.
     ///
     pub ends: Vec<[gdsf_types::Profile; 2]>,
-    /// Physical terminal frames in edge order; junctions have no terminal.
+    /// Routing frames in edge order. A through-junction can inherit the
+    /// hand of a distant terminal, but uses its own position and heading.
     pub frames: Vec<[Option<EndpointFrame>; 2]>,
     pub config: Materializer,
     pub units: Units,
@@ -69,6 +70,109 @@ impl RouteMaterializationRequest {
     pub fn polygons(&self) -> bool {
         self.is_builtin
     }
+}
+
+/// Resolve the same routing frames for stored footprints, declared
+/// materializers and direct layout composition. Follow graph reservations,
+/// not edge order or coincident points on different runs.
+pub(super) fn routing_frames(
+    graph: &gdsf_types::NetGraph,
+    ports: &std::collections::HashMap<Terminal, Port>,
+    profile: &CrossSection,
+    builtin: bool,
+) -> Result<Vec<[Option<EndpointFrame>; 2]>, SdkError> {
+    use gdsf_types::Endpoint;
+    let through =
+        (!graph.junctions.is_empty() && profile.is_asymmetric()).then(|| graph.through_terminals());
+    let mut frames = Vec::with_capacity(graph.edges.len());
+    for (index, edge) in graph.edges.iter().enumerate() {
+        let ends = [
+            (&edge.from, edge.from_direction),
+            (&edge.to, edge.to_direction),
+        ];
+        let pair = [0, 1].map(|side| {
+            let (endpoint, direction) = ends[side];
+            match endpoint {
+                Endpoint::Port(t) => ports.get(t).map(|p| EndpointFrame {
+                    position: p.position,
+                    exact: p.exact,
+                    angle: p.angle,
+                    mirror: p.mirror,
+                    domain: p.domain,
+                }),
+                Endpoint::Junction(id) => {
+                    let terminal = through.as_ref()?[index][side]?;
+                    Some(EndpointFrame {
+                        position: graph.junctions[id],
+                        exact: None,
+                        angle: direction?.angle(),
+                        mirror: ports.get(terminal)?.mirror,
+                        domain: profile.domain,
+                    })
+                }
+            }
+        });
+        if through.is_some() && pair.iter().all(Option::is_none) {
+            return Err(SdkError::Routing(format!(
+                "no terminal determines asymmetric handedness through junctions on edge {index}"
+            )));
+        }
+        if through.is_some() && builtin {
+            for (side, (endpoint, direction)) in ends.into_iter().enumerate() {
+                let (Endpoint::Junction(id), Some(dir), Some(frame)) =
+                    (endpoint, direction, &pair[side])
+                else {
+                    continue;
+                };
+                // A T has one vacant arm. The tap ends at the centreline:
+                // it cannot reach a band entirely on the vacant side of
+                // the trunk. Only a custom junction could bridge that gap.
+                if let [vacant] = graph.available(id).as_slice() {
+                    let [x, y] = dir.vector();
+                    let positive = if frame.mirror { [-y, x] } else { [y, -x] };
+                    let opposite = [-positive[0], -positive[1]];
+                    for band in &profile.bands {
+                        if (positive == vacant.vector() && band.min > 0)
+                            || (opposite == vacant.vector() && band.max < 0)
+                        {
+                            return Err(SdkError::Routing(format!(
+                                "junction {id}: tap cannot reach offset band on {}/{}",
+                                band.layer, band.datatype
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        frames.push(pair);
+    }
+    Ok(frames)
+}
+
+/// Sweep the same physical side regardless of edge order. An end terminal
+/// faces against travel. Never change the graph.
+pub(super) fn sweep_route(
+    spine: &[[i32; 2]],
+    profile: &CrossSection,
+    frames: &[Option<EndpointFrame>; 2],
+) -> Result<Vec<Element>, SdkError> {
+    let reversed;
+    let mut samples = spine;
+    if profile.is_asymmetric() {
+        let [start, end] = frames
+            .each_ref()
+            .map(|frame| frame.as_ref().map(|f| f.mirror));
+        if start.is_some() && start == end {
+            return Err(SdkError::Routing(
+                "incompatible handedness at asymmetric route terminals".into(),
+            ));
+        }
+        if start.unwrap_or(end == Some(false)) {
+            reversed = spine.iter().rev().copied().collect::<Vec<_>>();
+            samples = &reversed;
+        }
+    }
+    Ok(extrude(samples, profile, None, &[], &[], &[], None, None, &[], None).elements)
 }
 
 // A wildcard terminal does not bridge two different known domains.
@@ -199,20 +303,7 @@ impl Session<'_> {
             .iter()
             .map(|edge| [end(&edge.from), end(&edge.to)])
             .collect();
-        let frame = |e: &gdsf_types::routing_graph::Endpoint| {
-            e.port().and_then(|t| ports.get(t)).map(|p| EndpointFrame {
-                position: p.position,
-                exact: p.exact,
-                angle: p.angle,
-                mirror: p.mirror,
-                domain: p.domain,
-            })
-        };
-        let frames = graph
-            .edges
-            .iter()
-            .map(|edge| [frame(&edge.from), frame(&edge.to)])
-            .collect();
+        let frames = routing_frames(graph, &ports, &profile, builtin)?;
         // Endpoint revisions invalidate the result even if their ports happen to stay put.
         for terminal in ports.keys() {
             if let Terminal::Port { instance, .. } = terminal {
@@ -340,25 +431,14 @@ impl Project {
             }
         }
         let mut elements = if request.polygons() {
-            request
-                .spines
-                .iter()
-                .flat_map(|spine| {
-                    extrude(
-                        spine,
-                        &request.profile,
-                        None,
-                        &[],
-                        &[],
-                        &[],
-                        None,
-                        None,
-                        &[],
-                        None,
-                    )
-                    .elements
-                })
-                .collect()
+            let mut polygons = Vec::new();
+            for (index, spine) in request.spines.iter().enumerate() {
+                let frames = request.frames.get(index).ok_or_else(|| {
+                    SdkError::Routing(format!("missing routing frames for edge {index}"))
+                })?;
+                polygons.extend(sweep_route(spine, &request.profile, frames)?);
+            }
+            polygons
         } else {
             component_elements
         };

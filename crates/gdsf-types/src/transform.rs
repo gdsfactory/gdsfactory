@@ -3,6 +3,28 @@
 use crate::bbox::Bbox;
 use crate::model::Strans;
 
+/// `(cos, sin)` of `angle` degrees, exact at multiples of 90 degrees.
+///
+/// GDSII placements rotate by quarter turns, where `sin_cos` leaves a tiny
+/// cosine residue that widens a rounded box by one database unit.
+#[must_use]
+pub fn cos_sin(angle: f64) -> (f64, f64) {
+    let angle = angle.rem_euclid(360.0);
+    let angle = if angle >= 360.0 { 0.0 } else { angle };
+    let quarter = angle / 90.0;
+    if (quarter - quarter.round()).abs() < 1e-12 {
+        match quarter.round() as i64 % 4 {
+            0 => (1.0, 0.0),
+            1 => (0.0, 1.0),
+            2 => (-1.0, 0.0),
+            _ => (0.0, -1.0),
+        }
+    } else {
+        let radians = angle.to_radians();
+        (radians.cos(), radians.sin())
+    }
+}
+
 /// An affine transform `p' = m * p + t`, in database units.
 ///
 /// Produced from a structure's [`Strans`] and placement point, and composed
@@ -44,8 +66,7 @@ impl Transform {
     /// database units.
     #[must_use]
     pub fn from_strans_exact(strans: &Strans, origin: [f64; 2]) -> Self {
-        let angle = strans.angle.to_radians();
-        let (sin, cos) = angle.sin_cos();
+        let (cos, sin) = cos_sin(strans.angle);
         let reflect = if strans.reflection { -1.0 } else { 1.0 };
         let mag = strans.mag;
         Transform {
@@ -142,6 +163,64 @@ impl Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turned_box_stays_on_the_grid() {
+        let child = Bbox::from_points([[0, 0], [150_000, 540]]);
+        let turned = [
+            (90.0, [[-540, 0], [0, 150_000]]),
+            (180.0, [[-150_000, -540], [0, 0]]),
+            (270.0, [[0, -150_000], [540, 0]]),
+        ];
+        for (angle, corners) in turned {
+            let strans = Strans {
+                angle,
+                ..Default::default()
+            };
+            let placed = Transform::from_strans(&strans, [0, 0]).apply_bbox(child);
+            assert_eq!(placed, Bbox::from_points(corners), "at {angle} degrees");
+        }
+        let reflected = Transform::from_strans(
+            &Strans {
+                angle: 180.0,
+                reflection: true,
+                ..Default::default()
+            },
+            [100, 0],
+        );
+        assert_eq!(
+            reflected.apply_bbox(child),
+            Bbox::from_points([[-149_900, 0], [100, 540]])
+        );
+        let turn = |angle| {
+            Transform::from_strans(
+                &Strans {
+                    angle,
+                    ..Default::default()
+                },
+                [0, 0],
+            )
+        };
+        let composed = turn(270.0)
+            .compose(&turn(270.0))
+            .compose(&turn(270.0))
+            .compose(&turn(270.0));
+        assert_eq!(composed.m, Transform::IDENTITY.m);
+        let shifted = turn(270.0).compose(&Transform::from_strans(
+            &Strans {
+                angle: 90.0,
+                ..Default::default()
+            },
+            [10, 20],
+        ));
+        assert_eq!(shifted.m, Transform::IDENTITY.m);
+        assert_eq!(shifted.t, [20.0, -10.0]);
+        let half = Transform::from_strans_exact(&Strans::default(), [0.5, 0.0]);
+        assert_eq!(
+            half.apply_bbox(child),
+            Bbox::from_points([[0, 0], [150_001, 540]])
+        );
+    }
 
     #[test]
     fn array_bounds_match_every_placement() {

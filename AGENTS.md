@@ -41,7 +41,7 @@ itself, rather than pointing somewhere else for it.
   ledger, or divergences change, run `just docs-gen` (and `just docs-build` if
   needed) on the branch before merging — never regenerate on `main` after the
   merge.
-- **Run pre-commit.** `pre-commit run --all-files` must pass before a PR.
+- **Run prek.** `prek run --all-files` must pass before a PR.
 - **Don't over-verify.** Run the crate's own tests for a local change; the full
   suite when a change crosses crates. Check the web/wasm build only after
   working on wasm or web features, or when asked.

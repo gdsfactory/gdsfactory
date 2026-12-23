@@ -10,6 +10,7 @@ use std::cmp::Ordering;
 use crate::geometry::boolean::{self, BooleanRule, FillRule};
 use crate::geometry::{Bbox, Contour, Edge, PointLocation, Polygon, Scalar, SegmentRelation, Vec2};
 
+use super::shape::InteractionIndex;
 use super::Region;
 
 fn bbox_overlap(a: Bbox, b: Bbox) -> bool {
@@ -79,6 +80,7 @@ fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
     false
 }
 
+#[cfg(test)]
 fn edges_touch(a: &Polygon, b: &Polygon) -> bool {
     for ca in a.contours() {
         for ea in ca.edges() {
@@ -98,6 +100,7 @@ fn edges_touch(a: &Polygon, b: &Polygon) -> bool {
     false
 }
 
+#[cfg(test)]
 fn polygons_interact(a: &Polygon, b: &Polygon) -> bool {
     if !bbox_overlap(polygon_bbox(a), polygon_bbox(b)) {
         return false;
@@ -171,12 +174,23 @@ fn polygon_overlapping_count(a: &Polygon, others: &[Polygon]) -> usize {
         .count()
 }
 
+#[cfg(test)]
 fn polygon_interacting_count(a: &Polygon, others: &[Polygon]) -> usize {
     let abox = polygon_bbox(a);
     others
         .iter()
         .filter(|other| bbox_overlap(abox, polygon_bbox(other)) && polygons_interact(a, other))
         .count()
+}
+
+/// How far `InteractionIndex::count` has to count to decide membership of the
+/// range `min..=max`.
+fn count_cap(min_count: usize, max_count: usize) -> usize {
+    if max_count == usize::MAX {
+        min_count
+    } else {
+        max_count + 1
+    }
 }
 
 fn region_from_selected(polygons: Vec<Polygon>) -> Region {
@@ -202,18 +216,6 @@ fn compare_contours(a: &Contour, b: &Contour) -> Ordering {
         .map(|point| (point.x, point.y))
         .cmp(b.iter().map(|point| (point.x, point.y)))
         .then_with(|| a.len().cmp(&b.len()))
-}
-
-#[allow(dead_code)]
-fn compare_polygons(a: &Polygon, b: &Polygon) -> Ordering {
-    compare_contours(&a.outer, &b.outer).then_with(|| {
-        a.holes
-            .iter()
-            .zip(&b.holes)
-            .map(|(left, right)| compare_contours(left, right))
-            .find(|ordering| *ordering != Ordering::Equal)
-            .unwrap_or_else(|| a.holes.len().cmp(&b.holes.len()))
-    })
 }
 
 fn polygon_membership(a: &Polygon, others: &[Polygon]) -> bool {
@@ -1011,11 +1013,13 @@ impl Region {
     /// Polygons interacting in the given count range with `other`.
     pub fn interacting_range(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
         let others = other.selected_effective();
+        let index = InteractionIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_interacting_count(polygon, &others);
+                    let n = index.count(polygon, cap);
                     n >= min_count && n <= max_count
                 })
                 .collect(),
@@ -1035,11 +1039,13 @@ impl Region {
         max_count: usize,
     ) -> Region {
         let others = other.selected_effective();
+        let index = InteractionIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_interacting_count(polygon, &others);
+                    let n = index.count(polygon, cap);
                     !(n >= min_count && n <= max_count)
                 })
                 .collect(),
@@ -1054,10 +1060,12 @@ impl Region {
         max_count: usize,
     ) -> (Region, Region) {
         let others = other.selected_effective();
+        let index = InteractionIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let n = polygon_interacting_count(&polygon, &others);
+            let n = index.count(&polygon, cap);
             if n >= min_count && n <= max_count {
                 yes.push(polygon);
             } else {
@@ -1713,6 +1721,10 @@ mod extra_tests {
     use super::*;
     use crate::geometry::{Contour, Scalar};
 
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
     fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
         Polygon::new(
             Contour(vec![
@@ -1772,5 +1784,136 @@ mod extra_tests {
         assert_eq!(region.with_area(4).count(), 0);
         assert_eq!(region.with_area_range(Some(3), Some(4)).count(), 1);
         assert_eq!(region.with_area_range(Some(4), Some(5)).count(), 0);
+    }
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn below(&mut self, modulus: u64) -> Scalar {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % modulus) as Scalar
+        }
+    }
+
+    fn mesh(side: Scalar, pitch: Scalar, hole: Scalar) -> Polygon {
+        let outer = Contour(vec![
+            v(0, 0),
+            v(side * pitch, 0),
+            v(side * pitch, side * pitch),
+            v(0, side * pitch),
+        ]);
+        let holes = (0..side * side)
+            .map(|i| {
+                let (x, y) = (i % side * pitch + 1, i / side * pitch + 1);
+                Contour(vec![
+                    v(x, y),
+                    v(x + hole, y),
+                    v(x + hole, y + hole),
+                    v(x, y + hole),
+                ])
+            })
+            .collect();
+        Polygon::new(outer, holes)
+    }
+
+    fn random_rect(rng: &mut Rng, extent: u64, size: u64) -> Polygon {
+        let (x, y) = (rng.below(extent), rng.below(extent));
+        rect(x, y, x + 1 + rng.below(size), y + 1 + rng.below(size))
+    }
+
+    fn assert_counts_match(queries: &[Polygon], others: &[Polygon]) {
+        let index = InteractionIndex::new(others);
+        for query in queries {
+            let expected = polygon_interacting_count(query, others);
+            assert_eq!(index.count(query, usize::MAX), expected, "{query:?}");
+            for cap in [0, 1, 2, 5] {
+                assert_eq!(
+                    index.count(query, cap),
+                    expected.min(cap),
+                    "{query:?} cap {cap}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn indexed_interaction_counts_match_the_pairwise_test_on_random_boxes() {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        for round in 0..200 {
+            let extent = 10 + 20 * (round % 5) as u64;
+            let others: Vec<Polygon> = (0..1 + rng.below(40))
+                .map(|_| random_rect(&mut rng, extent, 8))
+                .collect();
+            let queries: Vec<Polygon> = (0..30).map(|_| random_rect(&mut rng, extent, 8)).collect();
+            let others = Region::from_raw(others).selected_effective();
+            assert_counts_match(&queries, &others);
+        }
+    }
+
+    #[test]
+    fn indexed_interaction_counts_match_the_pairwise_test_around_many_holes() {
+        let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+        let side = 8;
+        let pitch = 10;
+        let plane = mesh(side, pitch, 6);
+        let hole_fills: Vec<Polygon> = plane
+            .holes
+            .iter()
+            .map(|hole| Polygon::new(hole.clone(), Vec::new()))
+            .collect();
+        let extent = (side * pitch) as u64 + 8;
+        let mut queries: Vec<Polygon> = hole_fills.clone();
+        queries.extend((0..150).map(|_| random_rect(&mut rng, extent, 14)));
+        queries.push(rect(-5, -5, -1, -1));
+        queries.push(rect(side * pitch, 0, side * pitch + 4, 5));
+        queries.push(rect(1, 1, 3, 3));
+
+        assert_counts_match(&queries, std::slice::from_ref(&plane));
+        assert_counts_match(std::slice::from_ref(&plane), &hole_fills);
+        let mut random: Vec<Polygon> = (0..60).map(|_| random_rect(&mut rng, extent, 14)).collect();
+        random.push(plane.clone());
+        let random = Region::from_raw(random).selected_effective();
+        assert_counts_match(&queries, &random);
+        assert_counts_match(&random, &hole_fills);
+    }
+
+    #[test]
+    fn interacting_selections_keep_the_input_order_and_count_ranges() {
+        let others = Region::from_raw(vec![rect(0, 0, 10, 10), rect(30, 0, 40, 10)]);
+        let touching = rect(10, 0, 20, 5);
+        let spanning = rect(8, 8, 32, 9);
+        let far = rect(100, 100, 101, 101);
+        let small = rect(35, 0, 36, 1);
+        let region = Region::from_raw(vec![
+            small.clone(),
+            far.clone(),
+            touching.clone(),
+            spanning.clone(),
+        ]);
+        let order = region.each_merged().to_vec();
+        let pick = |wanted: &[&Polygon]| -> Vec<Polygon> {
+            order
+                .iter()
+                .filter(|p| wanted.contains(p))
+                .cloned()
+                .collect()
+        };
+
+        let hits = region.interacting(&others);
+        assert_eq!(hits.each(), pick(&[&small, &touching, &spanning]));
+        assert_eq!(region.not_interacting(&others).each(), pick(&[&far]));
+        assert_eq!(
+            region.interacting_range(&others, 2, 2).each(),
+            pick(&[&spanning])
+        );
+        assert_eq!(
+            region.not_interacting_range(&others, 2, usize::MAX).count(),
+            3
+        );
+        let (yes, no) = region.split_interacting(&others, 1, 1);
+        assert_eq!(yes.each(), pick(&[&small, &touching]));
+        assert_eq!(no.each(), pick(&[&far, &spanning]));
     }
 }
