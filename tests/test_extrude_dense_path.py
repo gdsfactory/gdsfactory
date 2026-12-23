@@ -38,14 +38,13 @@ def test_mismatched_or_empty_exact_is_ignored_with_insets() -> None:
 
     def area(exact: np.ndarray | None) -> float:
         component = gf.Component()
-        extra = {} if exact is None else {"exact": exact}
         gf.extrude(
             component,
             cross_section,
             path.points,
             angles=angles,
             insets={0: (1.0, 0.0)},
-            **extra,
+            exact=exact,
         )
         return component.area((1, 0))
 
@@ -58,6 +57,8 @@ def test_mismatched_or_empty_exact_is_ignored_with_insets() -> None:
 def test_extrude_rejects_non_finite_exact_and_angles() -> None:
     path = gf.path.arc(radius=10, angle=90, npoints=10)
     cross_section = gf.cross_section.strip(width=2)
+    with pytest.raises(ValueError, match="shape"):
+        gf.extrude(gf.Component(), cross_section, path.points, exact=np.ones((10, 1)))
     with pytest.raises(ValueError):
         gf.extrude(
             gf.Component(),

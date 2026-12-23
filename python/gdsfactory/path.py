@@ -167,13 +167,13 @@ class Path:
         return self
 
     def mirror(
-        self, p1: tuple[float, float] = (0, 0), p2: tuple[float, float] = (1, 0)
+        self, p1: tuple[float, float] = (0, 1), p2: tuple[float, float] = (0, 0)
     ) -> Path:
-        """Reflect the path across the `p1`-`p2` line, as gdsfactory9's."""
+        """Reflect the path across `p1`-`p2`, by default the y axis, as gdsfactory9's."""
         self.points = reflect_points(self.points, p1, p2)
-        line = math.degrees(math.atan2(p2[1] - p1[1], p2[0] - p1[0]))
-        self.start_angle = (2 * line - self.start_angle) % 360
-        self.end_angle = (2 * line - self.end_angle) % 360
+        line_angle = float(np.degrees(np.arctan2(p2[1] - p1[1], p2[0] - p1[0])))
+        self.start_angle = (2 * line_angle - self.start_angle) % 360
+        self.end_angle = (2 * line_angle - self.end_angle) % 360
         return self
 
     def rotate(self, angle: float = 45) -> Path:
@@ -641,7 +641,7 @@ def extrude(
             # Keep constant bands eligible for their own inset spine.
             if index in sampled
         }
-        if np.array_equal(p.points[0], p.points[-1]):
+        if np.linalg.norm(p.points[0] - p.points[-1]) <= 1e-6 * _gdsf.dbu():
             for near, far in band_offsets.values():
                 if not np.isclose(
                     near[0], near[-1], rtol=0, atol=1e-9

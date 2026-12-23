@@ -221,7 +221,14 @@ def extend_ports(
                     f"no matching width transition from {name!r} to {ext_port_name!r}"
                 )
         ext = c << ext_component
-        ext.connect(ext_port_name, target, allow_width_mismatch=True)
+        # We own the extension's placement. Its entrance can be either end
+        # of the cell, so compare both flags rather than assuming it is o1.
+        reflect = (
+            entrance.mirror == target.mirror
+            and target.cross_section.is_asymmetric()
+            and entrance.cross_section.bands() == target.cross_section.bands()
+        )
+        ext.connect(ext_port_name, target, mirror=reflect, allow_width_mismatch=True)
         far = ext[ext_far_name]
         if shared_extension is None:
             # The straight supplies the new position and circuit link, but its

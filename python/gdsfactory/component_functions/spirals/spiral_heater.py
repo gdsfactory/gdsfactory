@@ -59,6 +59,7 @@ def spiral_racetrack(
     )
     bend_s_ref = c << _bend_s
     c.info["length"] = _bend_s.info["length"]
+    # Both ports place the same bends and straights; resolve each cell once.
     bends = [
         gf.get_component(
             bend,
