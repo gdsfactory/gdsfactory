@@ -3518,7 +3518,7 @@ impl PortView {
     ///
     /// An omitted center or orientation inherits the source port's value,
     /// defaulting to the origin and zero degrees without a source.
-    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
+    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None, mirror = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
@@ -3531,6 +3531,7 @@ impl PortView {
         port: Option<PyRef<PortView>>,
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
+        mirror: Option<bool>,
     ) -> PyResult<Self> {
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
@@ -3589,7 +3590,7 @@ impl PortView {
             cross_section: reference,
             domain,
             info,
-            mirror: copied.is_some_and(|p| p.mirror),
+            mirror: mirror.unwrap_or_else(|| copied.is_some_and(|p| p.mirror)),
         };
         Ok(PortView {
             units: units,
@@ -3727,6 +3728,14 @@ impl PortView {
     fn mirror(&self) -> bool {
         self.inner.mirror
     }
+    /// The inward routing view of a placed interface. Unlike a free
+    /// flipped copy this still identifies the same terminal for linking.
+    fn inward(&self) -> PortView {
+        let mut port = self.clone();
+        port.inner = port.inner.into_inward();
+        port
+    }
+
     fn flipped(&self) -> PortView {
         let mut port = self.clone();
         port.origin = None;
@@ -4800,7 +4809,9 @@ impl Instance {
     /// or one of its ports) on `other` (a port, or a reference with
     /// `other_port_name`), facing it. It replaces the reference's transform
     /// and keeps its reflection (XORed with `mirror`); ports whose core width,
-    /// core layer or type differ are refused unless allowed.
+    /// core layer or type differ are refused unless allowed. Identical
+    /// asymmetric apertures must have opposite mirror flags after placement;
+    /// a mismatch raises `ValueError` without moving the reference.
     #[pyo3(signature = (port, other, other_port_name = None, *, mirror = false, allow_width_mismatch = None, allow_layer_mismatch = None, allow_type_mismatch = None))]
     #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
     fn connect<'py>(

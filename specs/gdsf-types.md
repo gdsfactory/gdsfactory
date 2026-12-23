@@ -716,7 +716,13 @@ their waypoint heuristic for callers without a stored graph.
 `graph_segments` reports rendered indices, coordinates, axes and draggability;
 `slid_edge` applies the same checked edit for preview and commit. Splitting an
 edge on cardinal approaches preserves its rendered path and reserves both
-local directions at the new junction. Tapping an existing junction reuses it;
+local directions at the new junction. `NetGraph::through_terminals` follows
+opposite reserved arms to find the terminal behind each edge end regardless
+of the order or direction of the intervening edges. An unmatched arm or a
+cycle with no terminal has no source. `Port::into_inward` turns an outward
+interface port by 180° and complements its mirror bit for an asymmetric
+profile so the aperture stays on the same physical side.
+Tapping an existing junction reuses it;
 a diagonal tap is refused until cardinal approaches are authored. Invalid tap
 coordinates or indices are rejected without mutation. `validate_geometry`
 checks actual post-repair spines for reserved signed directions, self-intersection,
@@ -765,7 +771,11 @@ two ports' profiles must agree on to be **realized** as one route — and
 `core_layers()` is that same core group projected onto identity, its
 `(layer, datatype)` pairs as an order-independent, deduplicated set. The two
 are one source: identity (same medium, width-free) gates a schematic **link**,
-realization (layer and width) keeps a route strict. The free
+realization (layer and width) keeps a route strict. Independently,
+`a.requires_opposite_mirrors(b)` tells a caller whether facing ports must
+have opposite effective mirror bits: only identical asymmetric apertures
+(bands and core indices, independent of labels and bend rules) require it.
+This permits checking known handedness before a placement exists. The free
 `unify_route_profile(profiles, lenient)` is the one place a route's endpoints
 collapse to a single sweep: it returns the shared profile when they are
 identical and, when `lenient` is set (the built-in `gdsf.builtin.polygons`
