@@ -22,6 +22,7 @@ mod sizing;
 use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
+use crate::geometry::index::BoxTree;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
 /// A planar region: a collection of polygons with KLayout-style raw and merged
@@ -741,32 +742,103 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
             result.push(polygons[members[0]].clone());
             continue;
         }
-        let mut combined = polygons[members[0]].outer.0.clone();
-        let mut combined_holes = polygons[members[0]].holes.clone();
-        let mut remaining: Vec<usize> = members[1..].to_vec();
-        while !remaining.is_empty() {
-            let mut progressed = false;
-            let mut pos = 0;
-            while pos < remaining.len() {
-                let index = remaining[pos];
-                if try_splice_contour(&mut combined, &polygons[index].outer.0) {
-                    combined_holes.extend(polygons[index].holes.iter().cloned());
-                    remaining.remove(pos);
-                    progressed = true;
-                } else {
-                    pos += 1;
-                }
-            }
-            if !progressed {
-                break;
-            }
-        }
+        let (combined, combined_holes, remaining) = splice_group(&polygons, &members);
         result.push(Polygon::new(Contour(combined), combined_holes));
         for index in remaining {
             result.push(polygons[index].clone());
         }
     }
     result
+}
+
+/// Splices the outer contours of `members` (indices into `polygons`) into one
+/// contour starting from the first member. Passes over the remaining members
+/// in order, splicing each one that touches the contour built so far, until a
+/// pass splices nothing. Returns the contour, its holes and the members left
+/// over.
+///
+/// A member can only touch the contour through a member with an overlapping
+/// box, so after a member is spliced its box-overlapping neighbours are marked
+/// dirty; the others wait until one of their neighbours is spliced.
+fn splice_group(polygons: &[Polygon], members: &[usize]) -> (Vec<Vec2>, Vec<Contour>, Vec<usize>) {
+    let mut combined = polygons[members[0]].outer.0.clone();
+    let mut combined_holes = polygons[members[0]].holes.clone();
+    let boxes: Vec<Bbox> = members
+        .iter()
+        .map(|&index| Bbox::from_points(polygons[index].outer.iter().copied()))
+        .collect();
+    let tree = BoxTree::new(boxes.iter().copied());
+    let mut dirty = vec![false; members.len()];
+    mark_neighbors(&tree, &boxes, 0, &mut dirty);
+    let mut remaining: Vec<usize> = (1..members.len()).collect();
+    while !remaining.is_empty() {
+        let mut progressed = false;
+        let mut pos = 0;
+        while pos < remaining.len() {
+            let k = remaining[pos];
+            if dirty[k] {
+                dirty[k] = false;
+                if try_splice_contour(&mut combined, &polygons[members[k]].outer.0) {
+                    combined_holes.extend(polygons[members[k]].holes.iter().cloned());
+                    remaining.remove(pos);
+                    progressed = true;
+                    mark_neighbors(&tree, &boxes, k, &mut dirty);
+                    continue;
+                }
+            }
+            pos += 1;
+        }
+        if !progressed {
+            break;
+        }
+    }
+    (
+        combined,
+        combined_holes,
+        remaining.into_iter().map(|k| members[k]).collect(),
+    )
+}
+
+fn mark_neighbors(tree: &BoxTree, boxes: &[Bbox], k: usize, dirty: &mut [bool]) {
+    tree.query(boxes[k], |id| {
+        let id = id as usize;
+        if id != k {
+            dirty[id] = true;
+        }
+    });
+}
+
+/// The retry-all order `splice_group` is tested against.
+#[cfg(test)]
+fn splice_group_retry_all(
+    polygons: &[Polygon],
+    members: &[usize],
+) -> (Vec<Vec2>, Vec<Contour>, Vec<usize>) {
+    let mut combined = polygons[members[0]].outer.0.clone();
+    let mut combined_holes = polygons[members[0]].holes.clone();
+    let mut remaining: Vec<usize> = (1..members.len()).collect();
+    while !remaining.is_empty() {
+        let mut progressed = false;
+        let mut pos = 0;
+        while pos < remaining.len() {
+            let k = remaining[pos];
+            if try_splice_contour(&mut combined, &polygons[members[k]].outer.0) {
+                combined_holes.extend(polygons[members[k]].holes.iter().cloned());
+                remaining.remove(pos);
+                progressed = true;
+                continue;
+            }
+            pos += 1;
+        }
+        if !progressed {
+            break;
+        }
+    }
+    (
+        combined,
+        combined_holes,
+        remaining.into_iter().map(|k| members[k]).collect(),
+    )
 }
 
 fn try_splice_contour(combined: &mut Vec<Vec2>, other: &[Vec2]) -> bool {
@@ -1537,5 +1609,51 @@ mod tests {
             Region::from_walks(&[square(0, 0, 10, 10), first, second], FillRule::NonZero).unwrap();
         assert_region_invariants(&touching_region);
         assert_region_invariants(&holes_region);
+    }
+
+    #[test]
+    fn pruned_splicing_matches_trying_every_member_every_pass() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move |modulus: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % modulus) as Scalar
+        };
+        let mut spliced = 0;
+        for _ in 0..400 {
+            let rects: Vec<Polygon> = (0..2 + next(40))
+                .map(|_| {
+                    let (x, y) = (next(14), next(14));
+                    square_polygon(x, y, x + 1 + next(3), y + 1 + next(3))
+                })
+                .collect();
+            let components = union_all(rects);
+            let members: Vec<usize> = (0..components.len()).collect();
+            let pruned = splice_group(&components, &members);
+            let every = splice_group_retry_all(&components, &members);
+            assert_eq!(pruned, every, "{components:?}");
+            spliced += members.len() - pruned.2.len();
+        }
+        assert!(spliced > 100, "only {spliced} members were spliced");
+    }
+
+    #[test]
+    fn merging_many_corner_touching_tiles_joins_them_into_one_polygon() {
+        let side = 30;
+        let tiles: Vec<Polygon> = (0..side * side)
+            .filter(|i| (i % side + i / side) % 2 == 0)
+            .map(|i| {
+                square_polygon(
+                    i % side * 10,
+                    i / side * 10,
+                    i % side * 10 + 10,
+                    i / side * 10 + 10,
+                )
+            })
+            .collect();
+        let merged = merge_polygons(&tiles, false);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].signed_area2(), tiles.len() as i128 * 200);
     }
 }

@@ -124,6 +124,13 @@ fn polygon_inside_single(a: &Polygon, b: &Polygon) -> bool {
             }
         }
     }
+    for contour in b.contours() {
+        for point in contour.iter() {
+            if a.point_in_polygon(*point) == PointLocation::Inside {
+                return false;
+            }
+        }
+    }
     for ca in a.contours() {
         for ea in ca.edges() {
             let ab = ea.bounding_box();
@@ -2028,5 +2035,28 @@ mod extra_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn inside_and_covering_respect_holes() {
+        let donut = Polygon::new(rect(0, 0, 10, 10).outer, vec![rect(4, 4, 6, 6).outer]);
+        let cover = rect(3, 3, 7, 7);
+        let cover_region = Region::from_raw(vec![cover.clone()]);
+        let donut_region = Region::from_raw(vec![donut.clone()]);
+        assert!(cover_region.inside(&donut_region).each().is_empty());
+        assert_eq!(cover_region.not_inside(&donut_region).each(), &[cover]);
+        assert!(cover_region
+            .covering(&donut_region, 1, usize::MAX)
+            .each()
+            .is_empty());
+        assert!(donut_region
+            .covering(&cover_region, 1, usize::MAX)
+            .each()
+            .is_empty());
+        let big = Region::from_raw(vec![rect(0, 0, 10, 10)]);
+        assert_eq!(
+            donut_region.inside(&big).each(),
+            &[donut.normalized().unwrap()]
+        );
     }
 }

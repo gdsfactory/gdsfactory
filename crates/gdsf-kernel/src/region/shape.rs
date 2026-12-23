@@ -216,6 +216,13 @@ fn inside_pair(a: &Shape<'_>, b: &Shape<'_>) -> bool {
     }) {
         return false;
     }
+    if b.polygon.contours().any(|contour| {
+        contour
+            .iter()
+            .any(|&p| a.locate(p) == PointLocation::Inside)
+    }) {
+        return false;
+    }
     !a.polygon.contours().any(|contour| {
         contour.edges().any(|ea| {
             b.any_edge_near(ea.bounding_box(), |eb| {
@@ -288,13 +295,14 @@ impl<'a> PolygonIndex<'a> {
         let shape = Shape::new(polygon);
         let mut count = 0;
         let mut partial = false;
-        self.tree.query(shape.bbox, |id| {
+        self.tree.query_while(shape.bbox, |id| {
             let other = &self.shapes[id as usize];
             if inside_pair(other, &shape) {
                 count += 1;
             } else if overlap_pair(&shape, other) {
                 partial = true;
             }
+            partial
         });
         (!partial).then_some(count)
     }

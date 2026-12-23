@@ -197,18 +197,20 @@ and exact segment predicates for boundary contact.
 
 `interacting`, `not_interacting`, `overlapping`, `not_overlapping`, `covering`,
 `not_covering`, `inside`, `not_inside`, `outside`, `not_outside`, their
-count-range forms and their `split_` forms decide each pair of polygons only
-near the other polygon (`region::shape`). The shared box of the two polygons is
-the window: only vertices, edges and holes whose boxes meet it are probed,
-edges of large polygons through a box tree, and holes outside it are dropped
-before the overlay area test. Geometry outside the window cannot change the
-answer, so the result is the same as testing the whole polygons. Candidate
+count-range forms and their `split_` forms decide each pair of polygons through
+`region::shape`. For overlap and interaction, the shared box of the two
+polygons is the window: only vertices, edges and holes whose boxes meet it are
+probed, edges of large polygons through a box tree, and holes outside it are
+dropped before the overlay area test. Geometry outside the window cannot change
+the answer, so the result is the same as testing the whole polygons. Candidate
 edges and holes are probed only near the window; point location still scans
-the outer ring. The polygons of the other region are indexed by their boxes
-once per call, so each polygon is tested only against those whose boxes meet
-its own (for `inside` and `covering`, those whose boxes contain or are
-contained by it). The result keeps the order of the polygons of the receiving
-region, whether or not merged semantics are on.
+the outer ring. Containment classifies the vertices of the candidate against
+the query polygon and rejects crossing edges and candidate boundary vertices
+strictly inside the query polygon; it does not use the shared-box window. The
+polygons of the other region are indexed by their boxes once per call, so each
+polygon is tested only against indexed boxes that meet its own. The result
+keeps the order of the polygons of the receiving region, whether or not merged
+semantics are on.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
@@ -275,6 +277,15 @@ self-touching contour (the touch point repeated), matching KLayout's public
 behaviour, and preserves holes when hole-bearing components are joined. With
 `min_coherence` enabled (property or per-call `merge(True, min_wc)` argument),
 kissing corners remain separate polygons instead.
+
+Joining splices the members of a touching group into the first one, repeating
+passes in member order until a pass splices nothing. A member is retried only
+after a member with an overlapping box was spliced, since it cannot touch the
+joined contour otherwise. The members' boxes are indexed once per group; each
+spliced member queries the tree for its box-overlapping neighbours and marks
+them dirty. The joined contours are the same as with the retry-all loop.
+Dense groups where many boxes overlap, or groups that splice one member per
+pass, can still take quadratic time.
 
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
