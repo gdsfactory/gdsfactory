@@ -1336,9 +1336,11 @@ impl Component {
 
     /// gdsfactory's `Component.fill`: tile `fill_cell` over the region the
     /// `(layer, keepout)` pairs in `fill_layers` define, minus the region
-    /// `exclude_layers` defines, as **references** to the shared fill cell. The region is read through a flattened **copy**, so
-    /// the placed children count and no referenced cell is touched; the op only
-    /// adds references to this component.
+    /// `exclude_layers` defines, as **references** to the shared fill cell.
+    /// The region is read through a flattened **copy** of just those layers, so
+    /// the placed children count, no referenced cell is touched, and a cell
+    /// with none of those layers below it is resolved once and skipped; the op
+    /// only adds references to this component.
     ///
     /// `fill_regions`/`exclude_regions` are not carried — gdsfactory10 has no KLayout
     /// `Region` — and are refused when non-empty; `n_threads`, `tile_size`,
@@ -1387,8 +1389,20 @@ impl Component {
         let exclude_sources = resolve_keepouts(py, exclude_layers, "exclude_layers")?;
 
         // The region source is a flattened copy: the placed children's layers
-        // count, and no referenced cell is touched.
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
+        // count, and no referenced cell is touched. Only the layers the region
+        // reads are baked.
+        let used: Vec<(i16, i16)> = fill_sources
+            .iter()
+            .chain(&exclude_sources)
+            .map(|source| source.layer)
+            .collect();
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            true,
+            self.store_path.as_deref(),
+            Some(&used),
+        )?;
         let region = fill_region(&flat, &fill_sources, &exclude_sources);
 
         // A component, or a factory called with no arguments; a name or a dict
@@ -8268,7 +8282,7 @@ fn flat_region(
     inner: &gdsf_sdk::Component,
     layer: (i16, i16),
 ) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
-    let flat = flatten_copy(py, inner, true)?;
+    let flat = flatten_layers_in(py, inner, true, None, Some(&[layer]))?;
     Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
 }
 
@@ -8521,12 +8535,28 @@ fn flatten_copy_in(
     merge: bool,
     store_path: Option<&str>,
 ) -> PyResult<gdsf_sdk::Component> {
+    flatten_layers_in(py, inner, merge, store_path, None)
+}
+
+/// [`flatten_copy_in`] that, given `layers`, bakes only those layers and skips
+/// a cell with none of them below it.
+fn flatten_layers_in(
+    py: Python<'_>,
+    inner: &gdsf_sdk::Component,
+    merge: bool,
+    store_path: Option<&str>,
+    layers: Option<&[(i16, i16)]>,
+) -> PyResult<gdsf_sdk::Component> {
     let session = current::session_for_path(py, store_path, inner.units())?;
     if let Some(session) = session {
         let session = session.bind(py).borrow();
         let building = session.building();
         let store = session.project.session().map_err(to_py)?;
-        if let Ok(flat) = store.flatten(&building.build, inner, merge) {
+        let flat = match layers {
+            Some(layers) => store.flatten_layers(&building.build, inner, merge, layers),
+            None => store.flatten(&building.build, inner, merge),
+        };
+        if let Ok(flat) = flat {
             drop(building);
             return Ok(flat);
         }
@@ -8535,7 +8565,7 @@ fn flatten_copy_in(
     // A bare (in-memory) child lives on the component, not the store.
     let mut copy = inner.clone();
     let memory = copy.in_memory().clone();
-    copy.flatten_with(
+    copy.flatten_layers_with(
         &mut |name: &str| {
             memory
                 .get(name)
@@ -8543,6 +8573,7 @@ fn flatten_copy_in(
                 .ok_or_else(|| gdsf_sdk::SdkError::NotFound(name.to_owned()))
         },
         merge,
+        layers,
     )
     .map_err(to_py)?;
     Ok(copy)

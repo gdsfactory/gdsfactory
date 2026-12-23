@@ -579,7 +579,9 @@ box's width — so a fill is `O(rows × boundary edges)` however many cells it
 places, not a boolean per candidate. It sweeps exterior and interior edges
 without synthetic bridge segments. It only **adds** references to `target`: it
 never removes a layer and never edits a child, so the region may be read
-recursively through a flattened copy.
+recursively through a flattened copy. That copy holds only the layers the
+region reads (`flatten_layers_with`, below), so unrelated layers are neither
+baked nor merged.
 
 ### Text
 
@@ -610,6 +612,16 @@ and the reference's leaf otherwise. The settings matter: two children of one
 factory with different parameters at the same place would otherwise derive the
 same name, and a netlist's instance map silently keeps only one
 (the internal deferred-decisions log entry 19).
+
+`Component::flatten_layers_with(resolve, merge, layers)` is the same bake
+restricted to a set of `(layer, datatype)` pairs: only boundaries and paths on
+them are kept, and a referenced cell with none of them anywhere below it is
+resolved once and skipped, so it is never baked however large its arrays. Each
+kept cell is resolved once and reused for every reference and array copy. What
+it keeps is placed exactly as the full flatten places it and merges per layer,
+so a reader of those layers sees the same region. `Session::flatten_layers` is
+its store-aware form. `Component.fill` and the single-layer region reads of the
+Python extension use it.
 
 `Session::flatten(build, component, merge)` is the store-aware form, resolving
 from the running build first, then the store. `Component::flatten_reference_with(id, levels,

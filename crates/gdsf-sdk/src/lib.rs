@@ -1879,6 +1879,25 @@ impl Session<'_> {
         self.resolver().flatten(build, component, merge)
     }
 
+    /// [`Session::flatten`] reading only the boundaries and paths on `layers`.
+    /// A referenced cell with none of them below it is resolved once and
+    /// skipped.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_layers(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: &[(i16, i16)],
+    ) -> Result<Component, SdkError> {
+        self.resolver()
+            .flatten_layers(build, component, merge, layers)
+    }
+
     /// Fractionally flattens one reference of `component`:
     /// bakes its subtree (`levels == 0`) or promotes its sub-instances up
     /// `levels` levels, leaving every other reference live.
@@ -4253,9 +4272,37 @@ impl<R: Reads> Resolver<'_, R> {
         component: &Component,
         merge: bool,
     ) -> Result<Component, SdkError> {
+        self.flatten_filtered(build, component, merge, None)
+    }
+
+    /// [`Resolver::flatten`] reading only the boundaries and paths on `layers`.
+    /// A referenced cell with none of them below it is resolved once and
+    /// skipped.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_layers(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: &[(i16, i16)],
+    ) -> Result<Component, SdkError> {
+        self.flatten_filtered(build, component, merge, Some(layers))
+    }
+
+    fn flatten_filtered(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: Option<&[(i16, i16)]>,
+    ) -> Result<Component, SdkError> {
         let mut result = component.clone();
         let in_memory = component.in_memory();
-        result.flatten_with(
+        result.flatten_layers_with(
             &mut |target: &str| {
                 if let Some(cell) = in_memory.get(target) {
                     return Ok(cell.clone());
@@ -4278,6 +4325,7 @@ impl<R: Reads> Resolver<'_, R> {
                     .ok_or_else(|| SdkError::ForeignReference(target.to_owned()))
             },
             merge,
+            layers,
         )?;
         Ok(result)
     }

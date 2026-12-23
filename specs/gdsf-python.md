@@ -360,8 +360,10 @@ converts microns to database units and back, and holds no geometry logic:
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
   excludes: the
-  region is read through a flattened **copy** (the placed children count and no
-  referenced cell is touched), the grid is anchored at the component's
+  region is read through a flattened **copy** of the boundaries and paths on
+  just the fill and exclude layers (the placed children count, no referenced
+  cell is touched, and a cell with none of those layers below it is resolved
+  once and skipped), the grid is anchored at the component's
   lower-left corner with a step of the cell's bbox plus `x_space`/`y_space` (a
   cell is placed only where its bbox fits wholly inside the region), and a run
   of positions becomes one array reference. `fill_regions`/`exclude_regions`
