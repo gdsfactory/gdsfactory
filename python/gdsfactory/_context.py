@@ -11,6 +11,7 @@ import typing
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, TypedDict
 
+import gdsfactory._session as _session_module
 from gdsfactory import _gdsf
 from gdsfactory._session import _store
 
@@ -61,6 +62,10 @@ def _factory_origin() -> str:
     technology the generic store may serve several distinct project modules;
     use the outermost module, not the SDK helper currently executing.
     """
+    active = _BUILD.get()
+    if active is not None:
+        selected = active[2]
+        return selected.owner if selected.owner != "gdsfactory" else active[1] or ""
     library = current_library()
     return library if library != "gdsfactory" else current_module() or ""
 
@@ -214,10 +219,8 @@ def current_module() -> str | None:
 
 def _active_workspace_project_root() -> str | None:
     """The open project root whose `.gdsf/stores/` hosts library stores."""
-    from gdsfactory import _gdsf, _session
-
-    if _session._PROJECT_ROOT:
-        return _session._PROJECT_ROOT
+    if _session_module._PROJECT_ROOT:
+        return _session_module._PROJECT_ROOT
     return _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
 
 
@@ -254,14 +257,45 @@ def _import_root(top: str) -> str | None:
     return None
 
 
+_GENERIC_SELECTION: _Selection | None = None
+_TECHNOLOGY_TYPE = None
+
+
 def _generic() -> _Selection:
+    global _GENERIC_SELECTION
+    selection = _GENERIC_SELECTION
+    if selection is not None:
+        gpdk = sys.modules.get("gdsfactory.gpdk")
+        if gpdk is not None:
+            if "TECH" in gpdk.__dict__:
+                tech = gpdk.__dict__["TECH"]
+            else:
+                tech_module = sys.modules.get("gdsfactory.gpdk.tech")
+                tech = (
+                    tech_module.__dict__.get("TECH")
+                    if tech_module is not None
+                    else None
+                )
+            if tech is selection.tech:
+                return selection
     from gdsfactory.gpdk import TECH
 
-    return _Selection("gdsfactory", "gdsfactory.gpdk.tech", TECH)
+    selection = _Selection("gdsfactory", "gdsfactory.gpdk.tech", TECH)
+    _GENERIC_SELECTION = selection
+    return selection
+
+
+def _technology_type() -> type:
+    global _TECHNOLOGY_TYPE
+    if _TECHNOLOGY_TYPE is None:
+        from gdsfactory.pdk import Technology
+
+        _TECHNOLOGY_TYPE = Technology
+    return _TECHNOLOGY_TYPE
 
 
 def _resolve(module: str | None, *, required: bool = False) -> _Selection:
-    from gdsfactory.pdk import Technology
+    Technology = _technology_type()
 
     if module == "gdsfactory" or (module and module.startswith("gdsfactory.")):
         return _generic()
@@ -302,7 +336,7 @@ def _resolve(module: str | None, *, required: bool = False) -> _Selection:
 
 
 def _explicit(tech: Technology) -> _Selection:
-    from gdsfactory.pdk import Technology
+    Technology = _technology_type()
 
     if not isinstance(tech, Technology):
         raise TypeError("tech must be a gf.Technology")
@@ -351,8 +385,6 @@ def enter(
     switch_store: bool = True,
 ) -> _ContextToken | None:
     """Choose once, before evaluating defaults or looking for a cached artifact."""
-    from gdsfactory import _session
-
     if _BUILD.get() is not None:
         return None
     if tech is not None and library is not None:
@@ -369,7 +401,7 @@ def enter(
     try:
         _gdsf.set_grid(selected.tech.dbu)
         if switch_store:
-            _session._bind_build_store(
+            _session_module._bind_build_store(
                 selected.owner,
                 _active_workspace_project_root(),
                 force=tech is not None or library is not None,
@@ -495,17 +527,22 @@ def _declared_contexts() -> dict:
 
 def _declare(selected: _Selection) -> int:
     session = _store()
-    key = (selected.owner, selected.tech)
     cache = _declared_contexts()
     active = cache.get(session.path)
-    if active is None or active[0] is not session or active[1] != key:
+    if (
+        active is None
+        or active[0] is not session
+        or active[1] != selected.owner
+        or active[2] is not selected.tech
+    ):
         active = (
             session,
-            key,
+            selected.owner,
+            selected.tech,
             session.declare_context(selected.owner, _process_entries(selected.tech)),
         )
         cache[session.path] = active
-    return active[2]
+    return active[3]
 
 
 @functools.cache
@@ -520,8 +557,6 @@ def _package_of(root: str) -> str:
     the build to the generic PDK.
 
     """
-    from gdsfactory import _gdsf
-
     return _gdsf.project_package(root) or ""
 
 
@@ -538,10 +573,9 @@ def layers() -> _gdsf.LayerMap:
 
 
 def _component_technology(tech: Technology | None) -> Technology:
-    from gdsfactory.pdk import Technology
-
     if tech is None:
         return current_technology()
+    Technology = _technology_type()
     if not isinstance(tech, Technology):
         raise TypeError("tech must be a gf.Technology")
     if _BUILD.get() and tech is not current_technology():
@@ -553,7 +587,7 @@ def _restore_technology(entries: dict[str, str]) -> Technology:
     """Rebuild from native process entries, without importing the author's kit."""
     import json
 
-    from gdsfactory.pdk import Technology
+    Technology = _technology_type()
     from gdsfactory.technology import MaterialLibrary
 
     def pair(value: object) -> tuple[int, int]:
@@ -607,8 +641,6 @@ def _register_provider() -> None:
     from the entered build or the calling frame.
 
     """
-    from gdsfactory import _gdsf
-
     _gdsf.set_context_provider(
         _factory_origin, _component_technology, _restore_technology
     )

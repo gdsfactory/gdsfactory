@@ -68,16 +68,14 @@ def text_rectangular(
         shift = -(xmin + xmax) / 2
     else:
         raise ValueError(f"justify={justify!r} not valid (left, center, right)")
+    position_x, position_y = position
+    rects = [
+        (sx + shift + position_x, sy + position_y) for sx, sy in squares
+    ]
     for lay_spec in (layer, *(layers or ())):
         lay = get_layer(lay_spec)
-        for sx, sy in squares:
-            c.add_rectangle(
-                lay,
-                sx + shift + position[0],
-                sy + position[1],
-                sx + shift + position[0] + size,
-                sy + position[1] + size,
-            )
+        for x0, y0 in rects:
+            c.add_rectangle(lay, x0, y0, x0 + size, y0 + size)
     return c
 
 

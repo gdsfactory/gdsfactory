@@ -158,9 +158,17 @@ def mirrors(
             if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
             and p.name in refused
         ]
+        safe_keys = accepted - set(refused)
+        first_refused_position = (
+            positional_refused[0][0] if positional_refused else None
+        )
 
         @functools.wraps(function)
         def wrapper(*args: object, **kwargs: object) -> _Result:
+            if (
+                first_refused_position is None or len(args) <= first_refused_position
+            ) and kwargs.keys() <= safe_keys:
+                return function(*args, **kwargs)
             for idx, name in positional_refused:
                 if idx < len(args):
                     warnings.warn(

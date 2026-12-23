@@ -14,6 +14,7 @@ import importlib.machinery
 import importlib.util
 import sys
 from collections.abc import Sequence
+from types import ModuleType
 from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
 
 import numpy.typing as npt
@@ -27,6 +28,18 @@ if TYPE_CHECKING:
     import gdsfactory.typings as gt
 
 
+_PDK_MODULE = None
+
+
+def _pdk() -> ModuleType:
+    global _PDK_MODULE
+    if _PDK_MODULE is None:
+        from gdsfactory import pdk
+
+        _PDK_MODULE = pdk
+    return _PDK_MODULE
+
+
 def _resolve_cell_name(name: str) -> str:
     """Resolve against the same declarations before and after publication.
 
@@ -35,8 +48,9 @@ def _resolve_cell_name(name: str) -> str:
     the SDK candidate may win in a build rooted in the SDK.
     """
     if "." not in name:
-        from gdsfactory import components
-
+        components = sys.modules.get("gdsfactory.components")
+        if components is None:
+            from gdsfactory import components
         if name in components._EXPORTS:
             getattr(components, name)
     qualified = _gdsf.resolve_cell_name(name, process=True, record_missing=False)
@@ -124,14 +138,13 @@ def get_component(
     never a PDK.
 
     """
-    from gdsfactory.pdk import _check_spec_keys, _resolve_factory, component_settings
-
     if isinstance(component, Component):
         return component
     if isinstance(component, dict):
         if "definition" in component:
             return _resolve_component_reference(component, args, kwargs, settings)
-        _check_spec_keys(component, component_settings)
+        pdk = _pdk()
+        pdk._check_spec_keys(component, pdk.component_settings)
         name = _spec_name(component)
         merged = _spec_settings(component)
         merged.update(kwargs)
@@ -145,7 +158,7 @@ def get_component(
         )
     merged = dict(kwargs)
     merged.update(settings or {})
-    return _resolve_factory(component)(*args, **merged)
+    return _pdk()._resolve_factory(component)(*args, **merged)
 
 
 _rehydrate = _gdsf.rehydrate
@@ -185,9 +198,7 @@ def _resolve_component_reference(
     if wrapper is None and "@" not in definition:
         # A named factory not imported yet: resolve and import it, as
         # `get_component` does for a name.
-        from gdsfactory.pdk import _resolve_factory
-
-        wrapper = _resolve_factory(definition)
+        wrapper = _pdk()._resolve_factory(definition)
     if wrapper is not None:
         bound = dict(recorded)
         bound.update(overrides)
@@ -210,19 +221,13 @@ def _resolve_component_reference(
 
 def _cross_section_reference(cross_section: gt.CrossSectionSpec) -> dict:
     """The reference a bound profile carries, or the built-in from its core band."""
-    if isinstance(cross_section, dict):
+    if isinstance(cross_section, (dict, str)):
         # gdsfactory's **dict spec**: a name plus settings, or a bare
         # `{definition, params}` reference. Every other spec goes through
         # `get_cross_section`; a dict reaching
         # `port_reference()` below was an `AttributeError` — and, in the Rust
         # resolver, an infinite recursion that segfaulted (entry 14).
-        from gdsfactory.pdk import get_cross_section
-
-        cross_section = get_cross_section(cross_section)
-    elif isinstance(cross_section, str):
-        from gdsfactory.pdk import get_cross_section
-
-        cross_section = get_cross_section(cross_section)
+        cross_section = _pdk().get_cross_section(cross_section)
     elif callable(cross_section):
         # A profile factory (or a partially applied one): call it.
         cross_section = cross_section()
@@ -241,8 +246,7 @@ def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
     A route endpoint arrives as a boundary reference; a caller building a
     `Spine` directly may pass a `CrossSection`, a name (e.g. `"strip"`), a
     factory, or a spec dict. `None` is the built-in strip."""
-    from gdsfactory.pdk import get_cross_section
-
+    get_cross_section = _pdk().get_cross_section
     if value is None:
         return get_cross_section("strip")
     if isinstance(value, dict) and "definition" in value:
@@ -269,9 +273,7 @@ def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
     definition = _definition(reference)
     wrapper = _gdsf.factory(definition, "cell")
     if wrapper is None and "@" not in definition:
-        from gdsfactory.pdk import _resolve_factory
-
-        wrapper = _resolve_factory(definition)
+        wrapper = _pdk()._resolve_factory(definition)
     if wrapper is None:
         loaded = _store().load_component(definition)
         if loaded is not None:
@@ -325,8 +327,9 @@ def extrude(
     A name, a factory, a profile, gdsfactory9's dict spec (`{'cross_section':
     'strip', 'settings': {...}}`) or gdsfactory10's own boundary-form reference dict.
     """
-    from gdsfactory.pdk import get_cross_section
-
     return _rust_extrude(
-        component, get_cross_section(_rehydrate(cross_section)), points, **kwargs
+        component,
+        _pdk().get_cross_section(_rehydrate(cross_section)),
+        points,
+        **kwargs,
     )

@@ -85,17 +85,33 @@ def edge_coupler_array(
     c = gf.Component("edge_coupler_array")
     coupler = gf.get_component(edge_coupler)
     ports = []
+    label_component = label_factory = None
+    label_spec = None
+    if text:
+        if isinstance(text, gf.Component):
+            label_component = text
+        elif isinstance(text, dict):
+            label_spec = text
+        else:
+            label_factory = gf.get_cell(text)
+    offset_x, offset_y = text_offset
     for i in range(n):
         ref = c << coupler
         ref.y = i * pitch
         if x_reflection:
             ref.mirror()
         ports.append(ref["o1"])
-        if text:
-            label = c << gf.get_component(text, text=str(i + 1))
-            label.rotate(text_rotation)
-            label.movex(text_offset[0])
-            label.movey(i * pitch + text_offset[1])
+        if label_factory is not None:
+            label = c << label_factory(text=str(i + 1))
+        elif label_component is not None:
+            label = c << label_component
+        elif label_spec is not None:
+            label = c << gf.get_component(label_spec, text=str(i + 1))
+        else:
+            continue
+        label.rotate(text_rotation)
+        label.movex(offset_x)
+        label.movey(i * pitch + offset_y)
     add_clockwise(c, ports)
     return c
 
