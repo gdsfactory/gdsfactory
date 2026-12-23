@@ -11,6 +11,7 @@ import pytest
 
 Length = Annotated[float, "um"]
 type Width = Annotated[Length, "0.2 <= . <= 0.8"]
+Positive = Annotated[int, "> 0"]
 
 
 def test_aliases_defaults_and_call_shape() -> None:
@@ -170,3 +171,18 @@ def test_declaration_errors() -> None:
         gf.validate(unsupported)
     with pytest.raises(TypeError, match="variadic.values"):
         gf.validate(variadic)
+
+
+def test_validator_cache_keeps_each_factory_label() -> None:
+    @gf.validate
+    def first(x: Positive) -> int:
+        return x
+
+    @gf.validate
+    def second(x: Positive) -> int:
+        return x
+
+    with pytest.raises(ValueError, match="first.x"):
+        first(0)
+    with pytest.raises(ValueError, match="second.x"):
+        second(0)

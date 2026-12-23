@@ -241,3 +241,61 @@ def test_off_grid_port_stays_exact_in_native_gds_metadata(
     assert component.ports["o1"].center == (0.0004, 0.5)
     gdspath = component.write_gds(tmp_path / "off_grid_port.gds")
     assert gf.import_gds(gdspath).ports["o1"].center == (0.0004, 0.5)
+
+
+def test_fast_binding_matches_signature() -> None:
+    @gf.cell
+    def shape(
+        width: float = 1.0, height: float = 2.0, *, count: int = 3
+    ) -> gf.Component:
+        c = gf.Component()
+        c.add_rectangle((1, 0), 0, 0, width, height)
+        return c
+
+    first = shape(1.5, height=3, count=4)
+    assert first.settings.model_dump() == {
+        "width": 1.5,
+        "height": 3.0,
+        "count": 4,
+    }
+    assert shape(1.5, 3.0, count=4).key == first.key
+    with pytest.raises(TypeError, match="unexpected keyword argument"):
+        shape(extra=1)
+    with pytest.raises(TypeError, match="multiple values"):
+        shape(1.5, 2.0, height=3.0)
+
+    @gf.cell
+    def required(count: int) -> gf.Component:
+        return gf.Component()
+
+    with pytest.raises(TypeError, match="missing a required argument"):
+        required()
+
+
+def test_zero_argument_fast_path_canonicalizes_and_hits() -> None:
+    @gf.cell
+    def canonical(
+        length: float = 10,
+        size: tuple[float, float] = (1.5, 2.5),
+        layer: tuple[int, int] = (1, 0),
+    ) -> gf.Component:
+        c = gf.Component()
+        c.info["length_type"] = type(length).__name__
+        c.info["length"] = length
+        c.info["size"] = repr(size)
+        c.info["layer"] = repr(layer)
+        c.add_rectangle(layer, 0, 0, size[0], size[1])
+        return c
+
+    first = canonical()
+    assert first.info["length_type"] == "float"
+    assert first.info["length"] == 10.0
+    assert first.info["size"] == repr((1.5, 2.5))
+    assert first.info["layer"] == repr((1, 0))
+    assert first.settings.model_dump() == {
+        "length": 10.0,
+        "size": (1.5, 2.5),
+        "layer": (1, 0),
+    }
+    assert canonical().key == first.key
+    assert canonical(length=10.0, size=(1.5, 2.5), layer=(1, 0)).key == first.key

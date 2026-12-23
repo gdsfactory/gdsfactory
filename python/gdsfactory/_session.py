@@ -485,6 +485,11 @@ def factories_by_tag(tag: str) -> list[str]:
     return _store().factories_by_tag(tag)
 
 
+_PROJECT_ROOTS: dict[str, str | None] = {}
+_RELATIVE_SOURCES: dict[tuple[str, str, str], str] = {}
+_ROOT_UNSET = object()
+
+
 def _relative_source(file: str) -> str:
     """`file` relative to the project root, `/`-separated.
 
@@ -494,6 +499,10 @@ def _relative_source(file: str) -> str:
     """
     absolute = os.path.abspath(file)
     root = _project_root(absolute)
+    key = (absolute, root, os.sep)
+    relative = _RELATIVE_SOURCES.get(key)
+    if relative is not None:
+        return relative
     try:
         relative = os.path.relpath(absolute, root)
     except ValueError:
@@ -502,21 +511,34 @@ def _relative_source(file: str) -> str:
         from gdsfactory._fingerprints import _import_root
 
         relative = os.path.relpath(absolute, _import_root(absolute))
-    return relative.replace(os.sep, "/")
+    relative = relative.replace(os.sep, "/")
+    _RELATIVE_SOURCES[key] = relative
+    return relative
 
 
 def _project_root(absolute: str) -> str:
     """The project root of an absolute file path (see `_relative_source`)."""
-    root = None
     directory = os.path.dirname(absolute)
-    while True:
-        if os.path.exists(os.path.join(directory, "pyproject.toml")):
-            root = directory
-            break
-        parent = os.path.dirname(directory)
-        if parent == directory:
-            break
-        directory = parent
+    root = _PROJECT_ROOTS.get(directory, _ROOT_UNSET)
+    if root is _ROOT_UNSET:
+        path = directory
+        visited = []
+        while True:
+            cached = _PROJECT_ROOTS.get(path, _ROOT_UNSET)
+            if cached is not _ROOT_UNSET:
+                root = cached
+                break
+            visited.append(path)
+            if os.path.exists(os.path.join(path, "pyproject.toml")):
+                root = path
+                break
+            parent = os.path.dirname(path)
+            if parent == path:
+                root = None
+                break
+            path = parent
+        for entry in visited:
+            _PROJECT_ROOTS[entry] = root
     if root is None:
         root = _PROJECT_ROOT or os.path.dirname(absolute)
     return root

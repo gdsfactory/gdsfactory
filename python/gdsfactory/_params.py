@@ -11,7 +11,9 @@ from __future__ import annotations
 import functools
 import inspect
 import sys
+import typing as _typing
 from collections.abc import Callable
+from types import FunctionType
 from typing import TYPE_CHECKING, overload
 
 from gdsfactory import _gdsf, kdb
@@ -23,6 +25,291 @@ from gdsfactory.typings import LayerSpec as _LayerSpec
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+_PRIMITIVES = (int, float, str, bool)
+_SERIALIZED_KINDS = ("map", "sequence", "any")
+_NO_DEFAULT = object()
+_INT64_MIN = -(2**63)
+_INT64_MAX = 2**63 - 1
+_KIND_OTHER = 0
+_KIND_SEQUENCE = 1
+_KIND_MAP = 2
+_KIND_FLOAT = 3
+_KIND_INT = 4
+_KIND_BY_NAME = {
+    "sequence": _KIND_SEQUENCE,
+    "map": _KIND_MAP,
+    "float": _KIND_FLOAT,
+    "int": _KIND_INT,
+}
+
+
+class _ArgumentPlan:
+    __slots__ = (
+        "names",
+        "npos",
+        "posonly_count",
+        "bind_defaults",
+        "kinds",
+        "sequences",
+    )
+
+    def __init__(
+        self,
+        names: tuple[str, ...],
+        npos: int,
+        posonly_count: int,
+        bind_defaults: tuple[object, ...],
+        kinds: tuple[int, ...],
+        sequences: tuple[tuple[int, tuple[int, ...]] | None, ...],
+    ) -> None:
+        self.names = names
+        self.npos = npos
+        self.posonly_count = posonly_count
+        self.bind_defaults = bind_defaults
+        self.kinds = kinds
+        self.sequences = sequences
+
+
+def _argument_plan(
+    signature: inspect.Signature, param_specs: Sequence[tuple[str, str, bool, object]]
+) -> _ArgumentPlan:
+    """Precompute binding and canonicalization metadata for one factory signature."""
+    parameters = signature.parameters.values()
+    names = tuple(p.name for p in parameters)
+    specs = {spec[0]: spec for spec in param_specs}
+    empty = inspect.Parameter.empty
+    posonly = inspect.Parameter.POSITIONAL_ONLY
+    pos_or_kw = inspect.Parameter.POSITIONAL_OR_KEYWORD
+    npos = 0
+    posonly_count = 0
+    bind_defaults = []
+    kinds = []
+    sequences = []
+    for parameter in parameters:
+        if parameter.kind is posonly:
+            posonly_count += 1
+            npos += 1
+        elif parameter.kind is pos_or_kw:
+            npos += 1
+        default = parameter.default
+        bind_defaults.append(_NO_DEFAULT if default is empty else default)
+        spec = specs.get(parameter.name)
+        if spec is None:
+            kinds.append(_KIND_OTHER)
+            sequences.append(None)
+            continue
+        kind = _KIND_BY_NAME.get(spec[1], _KIND_OTHER)
+        kinds.append(kind)
+        spec_default = spec[3]
+        if kind is _KIND_SEQUENCE and isinstance(spec_default, tuple):
+            positions = tuple(
+                index
+                for index, item in enumerate(spec_default)
+                if isinstance(item, float)
+            )
+            sequences.append((len(spec_default), positions))
+        else:
+            sequences.append(None)
+    return _ArgumentPlan(
+        names,
+        npos,
+        posonly_count,
+        tuple(bind_defaults),
+        tuple(kinds),
+        tuple(sequences),
+    )
+
+
+def _default_arguments(plan: _ArgumentPlan) -> dict[str, object] | None:
+    if any(default is _NO_DEFAULT for default in plan.bind_defaults):
+        return None
+    return dict(zip(plan.names, plan.bind_defaults))
+
+
+def _bind_fast(
+    plan: _ArgumentPlan, args: tuple[object, ...], kwargs: dict[str, object]
+) -> dict[str, object] | None:
+    """Bind a call whose arguments fit the signature directly.
+
+    Anything the signature would reject returns `None` so `Signature.bind`
+    raises its own error.
+    """
+    nargs = len(args)
+    if nargs > plan.npos:
+        return None
+    names = plan.names
+    length = len(names)
+    arguments: dict[str, object] = {}
+    for index in range(nargs):
+        arguments[names[index]] = args[index]
+    defaults = plan.bind_defaults
+    if kwargs:
+        used = 0
+        posonly = plan.posonly_count
+        for index in range(nargs, length):
+            name = names[index]
+            if index >= posonly and name in kwargs:
+                arguments[name] = kwargs[name]
+                used += 1
+            else:
+                default = defaults[index]
+                if default is _NO_DEFAULT:
+                    return None
+                arguments[name] = default
+        if used != len(kwargs):
+            return None
+    else:
+        for index in range(nargs, length):
+            default = defaults[index]
+            if default is _NO_DEFAULT:
+                return None
+            arguments[names[index]] = default
+    return arguments
+
+
+def _canonicalize_ordered(arguments: dict[str, object], plan: _ArgumentPlan) -> None:
+    """`_canonical_arguments` for a complete argument map in signature order."""
+    kinds = plan.kinds
+    sequences = plan.sequences
+    for (name, value), kind, sequence in zip(arguments.items(), kinds, sequences):
+        value_type = type(value)
+        if value_type is int:
+            if not _INT64_MIN <= value <= _INT64_MAX:
+                raise OverflowError(
+                    f"{name}={value} does not fit a 64-bit integer parameter"
+                )
+            if kind is _KIND_FLOAT:
+                arguments[name] = float(value)
+            elif kind is _KIND_SEQUENCE:
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got int"
+                )
+            elif kind is _KIND_MAP:
+                raise TypeError(f"{name} is a mapping parameter; got int")
+            continue
+        if value_type is float:
+            if kind is _KIND_INT:
+                if value.is_integer() and abs(value) < 9.0e15:
+                    arguments[name] = int(value)
+            elif kind is _KIND_SEQUENCE:
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got float"
+                )
+            elif kind is _KIND_MAP:
+                raise TypeError(f"{name} is a mapping parameter; got float")
+            continue
+        if value is None:
+            continue
+        if value_type is bool or value_type is str:
+            if kind is _KIND_SEQUENCE:
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got {value_type.__name__}"
+                )
+            if kind is _KIND_MAP:
+                raise TypeError(
+                    f"{name} is a mapping parameter; got {value_type.__name__}"
+                )
+            continue
+        if isinstance(value, int) and not isinstance(value, bool):
+            if not _INT64_MIN <= value <= _INT64_MAX:
+                raise OverflowError(
+                    f"{name}={value} does not fit a 64-bit integer parameter"
+                )
+            if kind is _KIND_FLOAT:
+                arguments[name] = float(value)
+            elif kind is _KIND_SEQUENCE:
+                _check_sequence_units(value)
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got {value_type.__name__}"
+                )
+            elif kind is _KIND_MAP:
+                raise TypeError(
+                    f"{name} is a mapping parameter; got {value_type.__name__}"
+                )
+            continue
+        if isinstance(value, float):
+            if kind is _KIND_INT and value.is_integer() and abs(value) < 9.0e15:
+                arguments[name] = int(value)
+            elif kind is _KIND_SEQUENCE:
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got {value_type.__name__}"
+                )
+            elif kind is _KIND_MAP:
+                raise TypeError(
+                    f"{name} is a mapping parameter; got {value_type.__name__}"
+                )
+            continue
+        if kind is _KIND_SEQUENCE:
+            _check_sequence_units(value)
+            if isinstance(value, list):
+                value = tuple(value)
+            elif not isinstance(value, tuple):
+                raise TypeError(
+                    f"{name} is a tuple parameter, e.g. (0.1, 0.2); got {value_type.__name__}"
+                )
+            if sequence is not None:
+                sequence_length, positions = sequence
+                if positions and len(value) == sequence_length:
+                    items = list(value)
+                    changed = False
+                    for index in positions:
+                        item = items[index]
+                        if type(item) is int or (
+                            isinstance(item, int) and not isinstance(item, bool)
+                        ):
+                            items[index] = float(item)
+                            changed = True
+                    if changed:
+                        value = tuple(items)
+            arguments[name] = value
+        elif kind is _KIND_MAP and not isinstance(value, dict):
+            raise TypeError(f"{name} is a mapping parameter; got {value_type.__name__}")
+
+
+def _safe_default_value(value: object) -> bool:
+    if value is None or type(value) in _PRIMITIVES:
+        return True
+    if type(value) is tuple:
+        return all(_safe_default_value(item) for item in value)
+    return False
+
+
+def _encode_default_value(value: object) -> object:
+    if type(value) is tuple:
+        return tuple(_encode_default_value(item) for item in value)
+    return value
+
+
+def _fast_default_call(
+    plan: _ArgumentPlan,
+    check: Callable[[dict[str, object]], None] | None,
+) -> tuple[tuple[tuple[str, object], ...] | None, dict[str, object] | None]:
+    """Precompute a zero-argument call when every default is immutable.
+
+    The wrapper can then skip binding, validation, canonicalization, stale
+    checks and parameter encoding for a hit. Any default the generic path
+    could reject or resolve dynamically stays on that path.
+    """
+    if check is not None:
+        return None, None
+    defaults = plan.bind_defaults
+    arguments: dict[str, object] = {}
+    for name, default in zip(plan.names, defaults):
+        if default is _NO_DEFAULT or not _safe_default_value(default):
+            return None, None
+        arguments[name] = default
+    try:
+        _canonicalize_ordered(arguments, plan)
+    except Exception:
+        return None, None
+    for value in arguments.values():
+        if not _safe_default_value(value):
+            return None, None
+    params = tuple(
+        (name, _encode_default_value(value)) for name, value in arguments.items()
+    )
+    return params, arguments
 
 
 def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
@@ -102,16 +389,28 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
     for parameter, value in bound.arguments.items():
-        _check_argument(value, name, parameter)
+        if value is not None and type(value) not in _PRIMITIVES:
+            _check_argument(value, name, parameter)
 
 
 def _check_argument(value: object, name: str, parameter: str) -> None:
+    value_type = type(value)
+    if value is None or value_type in _PRIMITIVES:
+        return
+    if value_type in (list, tuple, dict):
+        items = value.values() if value_type is dict else value
+        for item in items:
+            item_type = type(item)
+            if item is not None and item_type not in _PRIMITIVES:
+                _check_argument(item, name, parameter)
+        return
     reference = getattr(value, "reference", None)
     if reference is None:
         # Match _param: literal maps contain values, not reference envelopes.
         if isinstance(value, (list, tuple, dict)):
             for item in value.values() if isinstance(value, dict) else value:
-                _check_argument(item, name, parameter)
+                if item is not None and type(item) not in _PRIMITIVES:
+                    _check_argument(item, name, parameter)
         return
     revision = getattr(value, "revision", 0)
     if not revision:
@@ -132,13 +431,69 @@ def _check_argument(value: object, name: str, parameter: str) -> None:
             )
 
 
+def _fast_signature(func: FunctionType) -> inspect.Signature | None:
+    attrs = getattr(func, "__dict__", ())
+    if "__signature__" in attrs or "__wrapped__" in attrs:
+        return None
+    code = func.__code__
+    if code.co_flags & 0x0C:
+        return None
+    annotations = getattr(func, "__annotations__", None)
+    if not isinstance(annotations, dict):
+        return None
+    defaults = func.__defaults__ or ()
+    positional = code.co_argcount
+    positional_only = code.co_posonlyargcount
+    keyword_only = code.co_kwonlyargcount
+    names = code.co_varnames
+    keyword_defaults = func.__kwdefaults__ or {}
+    parameter = inspect.Parameter
+    empty = parameter.empty
+    first_default = positional - len(defaults)
+    parameters = []
+    append = parameters.append
+    for index in range(positional):
+        kind = (
+            parameter.POSITIONAL_ONLY
+            if index < positional_only
+            else parameter.POSITIONAL_OR_KEYWORD
+        )
+        name = names[index]
+        append(
+            parameter(
+                name,
+                kind,
+                default=defaults[index - first_default]
+                if index >= first_default
+                else empty,
+                annotation=annotations.get(name, empty),
+            )
+        )
+    for index in range(positional, positional + keyword_only):
+        name = names[index]
+        append(
+            parameter(
+                name,
+                parameter.KEYWORD_ONLY,
+                default=keyword_defaults.get(name, empty),
+                annotation=annotations.get(name, empty),
+            )
+        )
+    return inspect.Signature(
+        parameters, return_annotation=annotations.get("return", empty)
+    )
+
+
 def _factory_signature(
     func: Callable[..., object], qualified: str
 ) -> inspect.Signature:
     """Bind only inputs the store can name, before looking up a realization."""
-    signature = inspect.signature(func)
-    namespace = getattr(inspect.unwrap(func), "__globals__", {})
+    signature = _fast_signature(func) if type(func) is FunctionType else None
+    if signature is None:
+        signature = inspect.signature(func)
+    namespace: dict[str, object] | None = None
     resolved = []
+    changed = False
     for parameter in signature.parameters.values():
         if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
             spelling = f"*{parameter.name}"
@@ -148,19 +503,26 @@ def _factory_signature(
                 # the public declaration, but until the schema represents them
                 # bind only the explicit arguments. This also keeps an empty
                 # bag out of apply_defaults() and hence out of the body call.
+                changed = True
                 break
             spelling = f"**{parameter.name}"
         else:
-            if isinstance(parameter.annotation, str):
-                hint = _factory_annotation(parameter.annotation, namespace)
+            annotation = parameter.annotation
+            if isinstance(annotation, str):
+                if namespace is None:
+                    namespace = getattr(inspect.unwrap(func), "__globals__", {})
+                hint = _factory_annotation(annotation, namespace)
                 if hint is not None:
                     parameter = parameter.replace(annotation=hint)
+                    changed = True
             resolved.append(parameter)
             continue
         raise TypeError(
             f"Factory {qualified!r} cannot use {spelling}: variadic inputs are not "
             "part of the cache key. Declare explicit parameters instead."
         )
+    if not changed:
+        return signature
     return signature.replace(parameters=resolved)
 
 
@@ -313,9 +675,19 @@ def _call_params(
     bound: inspect.BoundArguments,
 ) -> tuple[list[tuple[str, object]], list[tuple[str, int]] | None]:
     """Encode one call and collect its callback sources for the build frame."""
-    sources: dict[str, int] = {}
-    params = [(key, _param(value, sources)) for key, value in bound.arguments.items()]
-    return params, list(sources.items()) if sources else None
+    sources: dict[str, int] | None = None
+    params = []
+    append = params.append
+    for key, value in bound.arguments.items():
+        if value is None or type(value) in _PRIMITIVES:
+            append((key, value))
+        else:
+            if sources is None:
+                sources = {}
+            append((key, _param(value, sources)))
+    if sources:
+        return params, list(sources.items())
+    return params, None
 
 
 @overload
@@ -332,6 +704,8 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
+    if value is None or type(value) in _PRIMITIVES:
+        return value
     reference = getattr(value, "reference", None)
     if isinstance(value, CrossSection) and (
         reference is None or reference["definition"] == "gdsf.builtin.rect"
@@ -379,11 +753,21 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
         _check_sequence_units(value)
         # A sequence is spec'd element-wise, so a list of callables (a
         # `post_process`, say) hashes as a spec list.
-        return [_param(item, sources) for item in value]
+        return [
+            item if item is None or type(item) in _PRIMITIVES else _param(item, sources)
+            for item in value
+        ]
     if reference is None and isinstance(value, dict):
         # Encode what the factory actually receives. A profile-aware argument
         # is resolved before this point; a lookalike map is still user data.
-        entries = {key: _param(inner, sources) for key, inner in value.items()}
+        entries = {
+            key: (
+                inner
+                if inner is None or type(inner) in _PRIMITIVES
+                else _param(inner, sources)
+            )
+            for key, inner in value.items()
+        }
         if "kind" in value:
             return {"kind": "map", "entries": entries}
         return entries
@@ -432,6 +816,8 @@ _DEFAULT_TYPES = {
     CrossSection: "cross_section",
     Component: "cell",
 }
+_DEFAULT_TYPE_LOOKUP = {py_type: name for py_type, name in _DEFAULT_TYPES.items()}
+_ANNOTATION_TYPE_CACHE: dict[object, str | None] = {}
 
 
 def _annotation_type(annotation: object) -> str | None:
@@ -440,13 +826,24 @@ def _annotation_type(annotation: object) -> str | None:
     Validation reads metadata separately; this function
     only needs the base type (``float``/``int``/...) for the stored schema.
     """
-    import typing as _typing
+    try:
+        return _ANNOTATION_TYPE_CACHE[annotation]
+    except KeyError:
+        pass
+    except TypeError:
+        return _annotation_type_uncached(annotation)
+    result = _annotation_type_uncached(annotation)
+    _ANNOTATION_TYPE_CACHE[annotation] = result
+    return result
 
-    if _typing.get_origin(annotation) is _typing.Annotated:
+
+def _annotation_type_uncached(annotation: object) -> str | None:
+    origin = _typing.get_origin(annotation)
+    if origin is _typing.Annotated:
         arguments = _typing.get_args(annotation)
         if arguments:
             return _annotation_type(arguments[0]) or _ANNOTATIONS.get(arguments[0])
-    return _ANNOTATIONS.get(_typing.get_origin(annotation))
+    return _ANNOTATIONS.get(origin)
 
 
 def _param_specs(signature: inspect.Signature) -> list:
@@ -460,49 +857,60 @@ def _param_specs(signature: inspect.Signature) -> list:
     one with no default (required): both send `None` as the value, and only the
     flag distinguishes them.
     """
-    import inspect as _inspect
-
     specs = []
+    append = specs.append
+    annotations = _ANNOTATIONS
+    default_type_lookup = _DEFAULT_TYPE_LOOKUP
+    parameter_cls = inspect.Parameter
+    empty = parameter_cls.empty
     for parameter in signature.parameters.values():
-        if parameter.kind in (
-            _inspect.Parameter.VAR_POSITIONAL,
-            _inspect.Parameter.VAR_KEYWORD,
-        ):
+        kind = parameter.kind
+        if kind is parameter_cls.VAR_POSITIONAL or kind is parameter_cls.VAR_KEYWORD:
             continue
-        ty = _ANNOTATIONS.get(parameter.annotation)
+        annotation = parameter.annotation
+        ty = annotations.get(annotation)
         if ty is None:
-            ty = _annotation_type(parameter.annotation)
-        has_default = parameter.default is not _inspect.Parameter.empty
+            ty = _annotation_type(annotation)
+        default_value = parameter.default
+        has_default = default_value is not empty
         default = None
-        if has_default and parameter.default is not None:
-            reference = getattr(parameter.default, "reference", None)
+        if has_default and default_value is not None:
+            reference = getattr(default_value, "reference", None)
             if reference is not None:
                 ty = ty or reference["kind"]
-                default = _param(parameter.default)
-            elif isinstance(parameter.default, tuple):
+                default = _param(default_value)
+            elif isinstance(default_value, tuple):
                 ty = ty or "sequence"
-                default = tuple(parameter.default)
+                default = tuple(default_value)
             else:
-                for py_type, name in _DEFAULT_TYPES.items():
-                    if isinstance(parameter.default, py_type):
-                        ty = ty or name
-                        # A `cell`/`cross_section` default is an object the
-                        # store cannot hold: a `Component`/`CrossSection` is
-                        # not a lazy reference or a `ParamInput`, so the
-                        # type is what the spec records and the body keeps the
-                        # value. Only a primitive default is also a value.
-                        if name not in ("cell", "cross_section"):
-                            default = (
-                                _param(parameter.default)
-                                if name == "map"
-                                else parameter.default
-                            )
-                        break
-        if ty is None and parameter.default is None:
+                name = default_type_lookup.get(type(default_value))
+                if name is not None:
+                    ty = ty or name
+                    # A `cell`/`cross_section` default is an object the
+                    # store cannot hold: a `Component`/`CrossSection` is
+                    # not a lazy reference or a `ParamInput`, so the
+                    # type is what the spec records and the body keeps the
+                    # value. Only a primitive default is also a value.
+                    if name not in ("cell", "cross_section"):
+                        default = (
+                            _param(default_value) if name == "map" else default_value
+                        )
+                else:
+                    for py_type, py_name in _DEFAULT_TYPES.items():
+                        if isinstance(default_value, py_type):
+                            ty = ty or py_name
+                            if py_name not in ("cell", "cross_section"):
+                                default = (
+                                    _param(default_value)
+                                    if py_name == "map"
+                                    else default_value
+                                )
+                            break
+        if ty is None and default_value is None:
             # No annotation and a `None` default: the parameter is
             # unconstrained, so anything may be passed — a cross-section
             # reference included. Inferring `float` from `None` used to reject
             # it and empty the whole contract.
             ty = "any"
-        specs.append((parameter.name, ty or "float", has_default, default))
+        append((parameter.name, ty or "float", has_default, default))
     return specs

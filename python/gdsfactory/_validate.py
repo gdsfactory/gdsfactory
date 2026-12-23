@@ -347,6 +347,26 @@ def _compile_value(
     return check_sequence
 
 
+_VALIDATOR_CACHE: dict[tuple[object, bool], _Check | None] = {}
+_CACHE_MISS = object()
+
+
+def _compiled_validator(annotation: object, label: str, factory: bool) -> _Check | None:
+    key = (annotation, factory)
+    try:
+        return _VALIDATOR_CACHE[key]
+    except KeyError:
+        pass
+    except TypeError:
+        return _compile_value(annotation, label, factory)
+    validator = _compile_value(annotation, label, factory)
+    try:
+        _VALIDATOR_CACHE[key] = validator
+    except TypeError:
+        pass
+    return validator
+
+
 def _compile_checks(
     signature: inspect.Signature, qualified: str, *, factory: bool = False
 ) -> tuple[inspect.Signature, Callable[[dict[str, object]], None] | None]:
@@ -359,7 +379,7 @@ def _compile_checks(
     checks: list[tuple[str, str, _Check]] = []
     for param in signature.parameters.values():
         label = f"{qualified}.{param.name}"
-        validator = _compile_value(param.annotation, label, factory)
+        validator = _compiled_validator(param.annotation, label, factory)
         if validator is None:
             continue
         if param.kind in (
