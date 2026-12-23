@@ -11,7 +11,7 @@
 //! [`bus_nets`] and [`Module::bus_blast`](crate::Module::bus_blast) expand the
 //! module once into per-wire scalar nets for layout, netlisting and simulation.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt;
 use std::str::FromStr;
 
@@ -491,74 +491,6 @@ pub fn validate_tap_slice(
         return Err(format!("slice {slice} is outside bus {bus_name:?}"));
     }
     Ok(())
-}
-
-/// Suggests the next unused `tap_width`-wide [`BusSlice`] on `bus_name`,
-/// oriented in the bus's own direction.
-///
-/// Prefers aligned, completely unused slices from the lowest index upward; if
-/// every wire is already tapped, falls back to the lowest `tap_width`-wide
-/// slice in the bus's direction (`3:0` on `d[15:0]`, `0:3` on `d[0:15]`).
-///
-/// # Errors
-///
-/// Returns an error if `bus_name` does not exist, has invalid widths, or
-/// `tap_width` is zero or wider than the bus.
-pub fn next_tap_slice(
-    nets: &[ModuleNet],
-    bus_name: &str,
-    tap_width: usize,
-) -> Result<BusSlice, String> {
-    let bus = nets
-        .iter()
-        .find(|net| net.name == bus_name)
-        .ok_or_else(|| format!("no bus net named {bus_name:?}"))?;
-    let bus_width = check_net_widths(bus)?;
-    if tap_width == 0 || tap_width > bus_width {
-        return Err(format!(
-            "a {tap_width}-wide tap cannot take from the {bus_width}-wide bus {bus_name:?}"
-        ));
-    }
-    let (low, high, msb_first) = net_bus_bounds(bus_name, bus_width);
-    let span = u32::try_from(tap_width - 1).map_err(|e| e.to_string())?;
-    let used: HashSet<u32> = nets
-        .iter()
-        .flat_map(|net| &net.terminals)
-        .filter_map(|terminal| match terminal {
-            Terminal::Tap { bus, slice } if bus == bus_name => Some(slice.indices()),
-            _ => None,
-        })
-        .flatten()
-        .collect();
-    let make = |start: u32| {
-        if msb_first {
-            BusSlice::range(start + span, start)
-        } else {
-            BusSlice::range(start, start + span)
-        }
-    };
-    let is_free = |start: u32| (start..=start + span).all(|idx| !used.contains(&idx));
-    let max_start = high - span;
-    // First pass: aligned chunks from low upward (e.g. 3:0, 7:4, 11:8, 15:12).
-    let step = u32::try_from(tap_width).unwrap_or(u32::MAX);
-    let mut start = low;
-    while start <= max_start {
-        if is_free(start) {
-            return Ok(make(start));
-        }
-        match start.checked_add(step) {
-            Some(next) => start = next,
-            None => break,
-        }
-    }
-    // Second pass: any contiguous free window.
-    for start in low..=max_start {
-        if is_free(start) {
-            return Ok(make(start));
-        }
-    }
-    // Fallback when every wire is already tapped: lowest slice in bus direction.
-    Ok(make(low))
 }
 
 /// Whole-circuit validation for buses and explicit taps:
@@ -1193,46 +1125,6 @@ mod tests {
             },
         ];
         assert!(check_bus_nets(&oob).unwrap_err().contains("outside"));
-    }
-
-    #[test]
-    fn next_tap_slice_auto_increments_free_slices() {
-        let mut nets = vec![ModuleNet {
-            name: "d[3:0]".into(),
-            terminals: vec![port("u1", "q[3:0]")],
-        }];
-        assert_eq!(next_tap_slice(&nets, "d[3:0]", 1), Ok(BusSlice::single(0)));
-        nets.push(ModuleNet {
-            name: "t0".into(),
-            terminals: vec![port("u2", "a"), tap("d[3:0]", "0")],
-        });
-        assert_eq!(next_tap_slice(&nets, "d[3:0]", 1), Ok(BusSlice::single(1)));
-        // 2-wide nibble skips 0..=1 (bit 0 used) and picks aligned 3:2 in MSB order.
-        assert_eq!(
-            next_tap_slice(&nets, "d[3:0]", 2),
-            Ok(BusSlice::range(3, 2))
-        );
-        // When all bits are used, falls back to lowest slice in bus direction.
-        for bit in 1..4 {
-            nets.push(ModuleNet {
-                name: format!("t{bit}"),
-                terminals: vec![
-                    port("u2", &format!("p{bit}")),
-                    tap("d[3:0]", &bit.to_string()),
-                ],
-            });
-        }
-        assert_eq!(
-            next_tap_slice(&nets, "d[3:0]", 2),
-            Ok(BusSlice::range(1, 0))
-        );
-
-        // LSB-first bus preserves ascending direction.
-        let lsb = vec![ModuleNet {
-            name: "q[0:7]".into(),
-            terminals: vec![port("u1", "q[0:7]")],
-        }];
-        assert_eq!(next_tap_slice(&lsb, "q[0:7]", 4), Ok(BusSlice::range(0, 3)));
     }
 
     #[test]

@@ -59,7 +59,7 @@ pub use bbox::Bbox;
 pub use bus::{
     addressed_port, bus_nets, bus_pin_members, check_bus_nets, check_net_widths, instance_copies,
     is_bus_pin, is_iterated, iterated_port_widths, name_width, net_bus_bounds, net_index_position,
-    net_wire_names, next_tap_slice, terminal_width, validate_tap_slice, wires, BusRange, BusSlice,
+    net_wire_names, terminal_width, validate_tap_slice, wires, BusRange, BusSlice,
 };
 pub use check::{CheckKind, CheckRecord, CheckReport, CheckStatus, SubmissionRef};
 pub use circuit::{
