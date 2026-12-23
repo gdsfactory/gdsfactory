@@ -635,23 +635,20 @@ fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
             };
         }
     }
-    // KLayout keeps raw invalid (self-intersecting) polygons and resolves
-    // them with winding fill on merge. Valid polygons normalize to CCW outer
-    // / CW holes, so feeding all raw contours to NonZero preserves holes
-    // while giving self-crossing contours a non-empty resolved area.
-    let mut walks = Vec::new();
+    // Raw invalid (self-intersecting) polygons are resolved with winding fill.
+    // Each one on its own: in one fill with its neighbours, a contour that
+    // runs the other way would cancel their material instead of adding to it.
+    let mut resolved = Vec::with_capacity(polygons.len());
     for polygon in polygons {
         if polygon_is_valid_fast(polygon) {
-            if let Some(normalized) = polygon.normalized() {
-                walks.push(normalized.outer);
-                walks.extend(normalized.holes);
-            }
+            resolved.extend(polygon.normalized());
         } else {
-            walks.push(polygon.outer.clone());
+            let mut walks = vec![polygon.outer.clone()];
             walks.extend(polygon.holes.iter().cloned());
+            resolved.extend(boolean::fill_walks(&walks, FillRule::NonZero));
         }
     }
-    let merged = boolean::fill_walks(&walks, FillRule::NonZero);
+    let merged = union_all(resolved);
     if min_coherence {
         merged
     } else {
@@ -1499,6 +1496,30 @@ mod tests {
 
         let region = Region::new(vec![notched, cover]).unwrap();
         assert_region_invariants(&region);
+    }
+
+    #[test]
+    fn self_crossing_polygon_adds_to_its_neighbours_in_either_direction() {
+        // Runs up its right edge twice, as the stub of a route does.
+        let mut stub = Contour(vec![
+            v(20, 0),
+            v(20, 10),
+            v(5, 10),
+            v(5, 0),
+            v(20, 0),
+            v(20, 10),
+            v(15, 10),
+            v(15, 0),
+        ]);
+        for _ in 0..2 {
+            let region = Region::from_raw(vec![
+                Polygon::from(square(0, 0, 10, 10)),
+                Polygon::from(stub.clone()),
+            ]);
+            assert_close(region.merged().area(), 200.0);
+            assert_eq!(region.merged().len(), 1);
+            stub.0.reverse();
+        }
     }
 
     #[test]
