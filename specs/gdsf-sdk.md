@@ -48,6 +48,10 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   an error: the store is cleared and recreated (it is a derived cache) — the
   directory on disk, or the registered table host on the web — a
   warning is printed, and the returned `bool` reports that it happened.
+- `Project::open_with(path, init)` / `open_or_regenerate_with(path, init)` —
+  as `open` / `open_or_regenerate`, seeding a fresh or regenerated store with
+  the units and definitions in `StoreInit` in the same transaction that creates
+  and stamps it; an existing compatible store ignores the seed.
 - `Project::session()` — a `Session` on a consistent snapshot;
   `Project::session_with(current)` is one resolving against the given
   `Arc<Current>` instead of the project's (for a caller holding an older

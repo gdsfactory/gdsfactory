@@ -28,7 +28,12 @@ copy-on-write, so a read view is a snapshot a later commit does not change.
 `Store::open_memory()` is a store over a fresh `MemoryHost`;
 `Store::open_host(host)` over any host. On wasm, `Store::open(path)` uses the
 host a factory registered with `set_table_host` gives for `path`, else a fresh
-`MemoryHost`; natively it is LMDB and ignores the factory. `Store`,
+`MemoryHost`; natively it is LMDB and ignores the factory. `StoreInit`
+carries optional units and definitions; `Store::open_with` and its host and
+`open_or_reset_with` counterparts write them in the transaction that creates a
+fresh store's tables and stamps its format version (one commit, one revision
+step), while an existing compatible store ignores the seed. A compatible warm
+open validates the format and writes nothing. `Store`,
 `Session`, `WriteTxn`, the columnar encoding and the format version are
 substrate-agnostic. `tests/table_host.rs` covers the host natively (round
 trip, abort, versions, a reader's snapshot across a commit, a transaction

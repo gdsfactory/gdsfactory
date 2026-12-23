@@ -12,11 +12,11 @@
 //! Cells are keyed by name. Each stored value is a `u64` version prefix
 //! followed by the columnar encoding from [`crate::encode`].
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use crate::backend::{Backend, ReadView, Table, WriteView};
+use crate::backend::{Backend, ReadView, SeedRows, Table, WriteView};
 use crate::encode::{decode_cell, encode_cell, EncodeError};
 use crate::spatial::SpatialIndex;
 use gdsf_types::{
@@ -197,6 +197,18 @@ pub struct StoredCell {
     pub cell: Cell,
 }
 
+/// Content a fresh store starts with: its units and factory declarations.
+/// Written in the same transaction that creates the tables and stamps the
+/// format version, so opening a new project costs one commit. An existing,
+/// compatible store ignores it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StoreInit<'a> {
+    /// Library units to record.
+    pub units: Option<Units>,
+    /// Factory declarations to register.
+    pub definitions: &'a [DefinitionMeta],
+}
+
 /// The canonical paths of stores currently open in this process. LMDB must not
 /// open the same environment twice, so this enforces the invariant the
 /// `unsafe` block below relies on and turns a second open into an error.
@@ -283,9 +295,20 @@ impl Store {
     /// [`DbError::UnsupportedFormat`] if the store was written by an
     /// incompatible format version.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DbError> {
+        let init = StoreInit::default();
+        Self::open_with(path, &init)
+    }
+
+    /// [`Store::open`], seeding a fresh store with `init` in its creating
+    /// transaction. An existing, compatible store ignores `init`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::open`].
+    pub fn open_with(path: impl AsRef<Path>, init: &StoreInit<'_>) -> Result<Self, DbError> {
         #[cfg(not(target_family = "wasm"))]
         {
-            Self::open_lmdb(path)
+            Self::open_lmdb_with(path, init)
         }
         #[cfg(target_family = "wasm")]
         {
@@ -293,7 +316,7 @@ impl Store {
             // tables on the web), else a store of this process only.
             let host = registered_host(path.as_ref())
                 .unwrap_or_else(|| std::sync::Arc::new(crate::backend::MemoryHost::new()));
-            Self::open_host(host)
+            Self::open_host_with(host, init)
         }
     }
 
@@ -315,12 +338,26 @@ impl Store {
     /// Returns [`DbError::Backend`] if the host cannot be read or written, or
     /// [`DbError::UnsupportedFormat`] if it holds another format version.
     pub fn open_host(host: std::sync::Arc<dyn crate::backend::TableHost>) -> Result<Self, DbError> {
+        let init = StoreInit::default();
+        Self::open_host_with(host, &init)
+    }
+
+    /// [`Store::open_host`], seeding a fresh store with `init` in its creating
+    /// transaction. An existing, compatible store ignores `init`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::open_host`].
+    pub fn open_host_with(
+        host: std::sync::Arc<dyn crate::backend::TableHost>,
+        init: &StoreInit<'_>,
+    ) -> Result<Self, DbError> {
         let backend: Box<dyn Backend> = Box::new(crate::backend::HostBackend::new(host));
         let store = Self {
             path: None,
             backend,
         };
-        store.ensure_format_version()?;
+        store.initialize(init)?;
         Ok(store)
     }
 
@@ -333,12 +370,26 @@ impl Store {
     ///
     /// As [`Store::open`], plus the error of clearing the old store.
     pub fn open_or_reset(path: impl AsRef<Path>) -> Result<(Self, bool), DbError> {
+        let init = StoreInit::default();
+        Self::open_or_reset_with(path, &init)
+    }
+
+    /// [`Store::open_or_reset`], seeding a fresh or regenerated store with
+    /// `init` in its creating transaction.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::open_or_reset`].
+    pub fn open_or_reset_with(
+        path: impl AsRef<Path>,
+        init: &StoreInit<'_>,
+    ) -> Result<(Self, bool), DbError> {
         let path = path.as_ref();
-        match Self::open(path) {
+        match Self::open_with(path, init) {
             Ok(store) => Ok((store, false)),
             Err(DbError::UnsupportedFormat { .. }) => {
                 Self::reset(path)?;
-                Ok((Self::open(path)?, true))
+                Ok((Self::open_with(path, init)?, true))
             }
             Err(error) => Err(error),
         }
@@ -379,6 +430,18 @@ impl Store {
     /// See [`Store::open`].
     #[cfg(not(target_family = "wasm"))]
     pub fn open_lmdb(path: impl AsRef<Path>) -> Result<Self, DbError> {
+        let init = StoreInit::default();
+        Self::open_lmdb_with(path, &init)
+    }
+
+    /// [`Store::open_lmdb`], seeding a fresh store with `init` in its creating
+    /// transaction. An existing, compatible store ignores `init`.
+    ///
+    /// # Errors
+    ///
+    /// See [`Store::open`].
+    #[cfg(not(target_family = "wasm"))]
+    pub fn open_lmdb_with(path: impl AsRef<Path>, init: &StoreInit<'_>) -> Result<Self, DbError> {
         let path = path.as_ref();
         std::fs::create_dir_all(path)?;
         let canonical = dunce::canonicalize(path)?;
@@ -391,16 +454,18 @@ impl Store {
         }
 
         let result = (|| {
-            // SAFETY: `open_lmdb` records the canonical path in `open_paths`
-            // before reaching here and `Drop` removes it, so this process opens
-            // a given environment at most once.
-            let backend = unsafe { crate::backend::LmdbBackend::open(&canonical, MAP_SIZE)? };
-            let store = Self {
+            // SAFETY: `open_lmdb_with` records the canonical path in
+            // `open_paths` before reaching here and `Drop` removes it, so this
+            // process opens a given environment at most once.
+            let backend = unsafe {
+                crate::backend::LmdbBackend::open_with_seed(&canonical, MAP_SIZE, &mut |view| {
+                    Ok(initialize_rows(view, init)?.unwrap_or_default())
+                })?
+            };
+            Ok(Self {
                 path: Some(canonical.clone()),
                 backend: Box::new(backend),
-            };
-            store.ensure_format_version()?;
-            Ok(store)
+            })
         })();
 
         if result.is_err() {
@@ -412,46 +477,28 @@ impl Store {
         result
     }
 
-    /// Reads the format version and rejects a mismatch, writing the current one
-    /// on first open. This is the single compatibility gate. A store that holds
-    /// rows but records no version is one an older engine wrote: it is refused
-    /// too, rather than stamped current.
-    fn ensure_format_version(&self) -> Result<(), DbError> {
+    /// Reads the format version and rejects a mismatch, writing the current
+    /// version on first open. This is the single compatibility gate. A store
+    /// that holds rows but records no version is one an older engine wrote:
+    /// it is refused too, rather than stamped current. On a missing version
+    /// with no rows, `init` is written in the same transaction.
+    fn initialize(&self, init: &StoreInit<'_>) -> Result<(), DbError> {
+        let view = self.backend.read()?;
+        let rows = initialize_rows(&*view, init)?;
+        drop(view);
+        if rows.is_none() {
+            return Ok(());
+        }
         let mut write = self.backend.write()?;
-        match write.get(Table::Meta, KEY_FORMAT)? {
-            Some(bytes) => {
-                let raw: [u8; 4] =
-                    bytes
-                        .as_ref()
-                        .try_into()
-                        .map_err(|_| DbError::UnsupportedFormat {
-                            found: 0,
-                            expected: FORMAT_VERSION,
-                        })?;
-                let found = u32::from_le_bytes(raw);
-                if found != FORMAT_VERSION {
-                    return Err(DbError::UnsupportedFormat {
-                        found,
-                        expected: FORMAT_VERSION,
-                    });
-                }
-            }
+        let rows = match initialize_rows(&*write, init)? {
+            Some(rows) => rows,
             None => {
-                // A store with no recorded version but with rows is one this
-                // engine did not write: an older store from before the gate.
-                // Refuse it, rather than stamp it current and meet its
-                // old-format artifacts later as a decode error.
-                let has_rows = write.len(Table::Factories)? > 0
-                    || write.len(Table::Cells)? > 0
-                    || write.len(Table::Artifacts)? > 0;
-                if has_rows {
-                    return Err(DbError::UnsupportedFormat {
-                        found: 0,
-                        expected: FORMAT_VERSION,
-                    });
-                }
-                write.put(Table::Meta, KEY_FORMAT, &FORMAT_VERSION.to_le_bytes())?;
+                write.abort()?;
+                return Ok(());
             }
+        };
+        for (table, key, value) in &rows {
+            write.put(*table, key, value)?;
         }
         write.commit()
     }
@@ -1871,6 +1918,122 @@ fn decode_definition(bytes: &[u8]) -> Result<DefinitionMeta, DbError> {
         .map_err(|error| DbError::Encode(EncodeError::Definition(error.to_string())))
 }
 
+fn validate_format(bytes: &[u8]) -> Result<(), DbError> {
+    let raw: [u8; 4] = bytes.try_into().map_err(|_| DbError::UnsupportedFormat {
+        found: 0,
+        expected: FORMAT_VERSION,
+    })?;
+    let found = u32::from_le_bytes(raw);
+    if found != FORMAT_VERSION {
+        return Err(DbError::UnsupportedFormat {
+            found,
+            expected: FORMAT_VERSION,
+        });
+    }
+    Ok(())
+}
+
+/// The rows that register `init`'s units and definitions, as a fresh store
+/// would hold them after `Transaction::register` and `set_units`.
+fn seed_rows(init: &StoreInit<'_>) -> Result<SeedRows, DbError> {
+    let mut rows: BTreeMap<(Table, Vec<u8>), Vec<u8>> = BTreeMap::new();
+    if let Some(units) = init.units {
+        rows.insert(
+            (Table::Meta, KEY_UNITS_USER.to_vec()),
+            units.db_in_user.to_le_bytes().to_vec(),
+        );
+        rows.insert(
+            (Table::Meta, KEY_UNITS_METERS.to_vec()),
+            units.db_in_meters.to_le_bytes().to_vec(),
+        );
+    }
+    let mut revisions = HashSet::new();
+    let mut factories: HashMap<DefinitionId, FactoryRecord> = HashMap::new();
+    for meta in init.definitions {
+        if revisions.insert((meta.id, meta.code_hash)) {
+            let bytes = postcard::to_allocvec(meta)
+                .map_err(|error| DbError::Encode(EncodeError::Definition(error.to_string())))?;
+            rows.insert(
+                (
+                    Table::Revisions,
+                    pair_key(meta.id.0, meta.code_hash.0).to_vec(),
+                ),
+                bytes,
+            );
+        }
+        let record = FactoryRecord {
+            id: meta.id,
+            name: meta.name.clone(),
+            kind: meta.kind,
+            latest: meta.code_hash,
+        };
+        if let Some(old) = factories.get(&meta.id) {
+            if old == &record {
+                continue;
+            }
+            if old.kind != record.kind || old.name != record.name {
+                rows.remove(&(Table::Meta, factory_leaf_key(old).to_vec()));
+            }
+        }
+        let bytes = postcard::to_allocvec(&record)
+            .map_err(|error| DbError::Encode(EncodeError::Definition(error.to_string())))?;
+        let leaf = factory_leaf_key(&record).to_vec();
+        rows.insert((Table::Meta, leaf), record.name.as_bytes().to_vec());
+        rows.insert(
+            (Table::Factories, record.id.0.to_be_bytes().to_vec()),
+            bytes,
+        );
+        factories.insert(record.id, record);
+    }
+    Ok(rows
+        .into_iter()
+        .map(|((table, key), value)| (table, key, value))
+        .collect())
+}
+
+/// Validates the store's format version, or returns the rows that stamp and
+/// seed a fresh store when no version is recorded yet.
+fn initialize_rows(view: &dyn ReadView, init: &StoreInit<'_>) -> Result<Option<SeedRows>, DbError> {
+    match view.get(Table::Meta, KEY_FORMAT)? {
+        Some(bytes) => {
+            validate_format(&bytes)?;
+            Ok(None)
+        }
+        None => {
+            // A store with no recorded version but with rows is one this
+            // engine did not write: an older store from before the gate.
+            // Refuse it, rather than stamp it current and meet its
+            // old-format artifacts later as a decode error.
+            let has_rows = view.len(Table::Factories)? > 0
+                || view.len(Table::Cells)? > 0
+                || view.len(Table::Artifacts)? > 0;
+            if has_rows {
+                return Err(DbError::UnsupportedFormat {
+                    found: 0,
+                    expected: FORMAT_VERSION,
+                });
+            }
+            let seed = seed_rows(init)?;
+            let mut rows = Vec::with_capacity(seed.len() + 2);
+            rows.push((
+                Table::Meta,
+                KEY_FORMAT.to_vec(),
+                FORMAT_VERSION.to_le_bytes().to_vec(),
+            ));
+            if !seed.is_empty() {
+                let next = read_revision_row(view)? + 1;
+                rows.push((
+                    Table::Meta,
+                    KEY_REVISION.to_vec(),
+                    next.to_le_bytes().to_vec(),
+                ));
+            }
+            rows.extend(seed);
+            Ok(Some(rows))
+        }
+    }
+}
+
 /// A 16-byte key of two big-endian `u64`s, so a prefix scan by the first
 /// returns its rows in order of the second.
 fn pair_key(first: u64, second: u64) -> [u8; 16] {
@@ -2233,6 +2396,109 @@ mod tests {
         let store = Store::open_host(host.clone()).unwrap();
         drop(store);
         assert!(Store::open_host(host).is_ok());
+    }
+
+    #[test]
+    fn a_seeded_open_writes_units_and_definitions_in_one_transaction() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("seeded");
+        let straight = DefinitionMeta::new(
+            "demo.straight",
+            DefinitionKind::Primitive,
+            vec![],
+            CodeHash(7),
+        );
+        let mzi = DefinitionMeta::new("demo.mzi", DefinitionKind::Primitive, vec![], CodeHash(9));
+        let units = Units {
+            db_in_user: 2e-3,
+            db_in_meters: 2e-9,
+        };
+        let defs = [straight.clone(), mzi.clone()];
+        let init = StoreInit {
+            units: Some(units),
+            definitions: &defs,
+        };
+        let store = Store::open_with(&path, &init).unwrap();
+        assert_eq!(store.revision().unwrap(), 1, "the seed commits once");
+        let read = store.read().unwrap();
+        assert_eq!(read.units().unwrap(), units);
+        assert_eq!(
+            read.definition(straight.id).unwrap(),
+            Some(straight.clone())
+        );
+        assert_eq!(
+            read.revision(mzi.id, mzi.code_hash).unwrap(),
+            Some(mzi.clone())
+        );
+        assert_eq!(
+            read.factories_named(DefinitionKind::Primitive, "mzi")
+                .unwrap(),
+            ["demo.mzi"]
+        );
+        drop(read);
+        drop(store);
+
+        let changed = [DefinitionMeta::new(
+            "demo.changed",
+            DefinitionKind::Primitive,
+            vec![],
+            CodeHash(1),
+        )];
+        let next = StoreInit {
+            units: Some(Units::default()),
+            definitions: &changed,
+        };
+        let store = Store::open_with(&path, &next).unwrap();
+        assert_eq!(
+            store.revision().unwrap(),
+            1,
+            "an existing store ignores the seed"
+        );
+        let read = store.read().unwrap();
+        assert_eq!(read.units().unwrap(), units);
+        assert_eq!(read.definition(mzi.id).unwrap(), Some(mzi));
+        assert!(read
+            .definition(gdsf_types::definition_id("demo.changed"))
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn a_seeded_host_open_writes_the_same_content() {
+        let host: Arc<dyn crate::backend::TableHost> = Arc::new(MemoryHost::new());
+        let meta = DefinitionMeta::new(
+            "demo.pad",
+            DefinitionKind::CrossSection,
+            vec![],
+            CodeHash(3),
+        );
+        let defs = [meta.clone()];
+        let units = Units {
+            db_in_user: 1e-3,
+            db_in_meters: 1e-9,
+        };
+        let init = StoreInit {
+            units: Some(units),
+            definitions: &defs,
+        };
+        let store = Store::open_host_with(host.clone(), &init).unwrap();
+        assert_eq!(store.revision().unwrap(), 1);
+        let read = store.read().unwrap();
+        assert_eq!(read.units().unwrap(), units);
+        assert_eq!(read.definition(meta.id).unwrap(), Some(meta.clone()));
+        assert_eq!(
+            read.factories_named(DefinitionKind::CrossSection, "pad")
+                .unwrap(),
+            ["demo.pad"]
+        );
+        drop(read);
+        drop(store);
+        let store = Store::open_host(host).unwrap();
+        assert_eq!(store.revision().unwrap(), 1);
+        assert_eq!(
+            store.read().unwrap().definition(meta.id).unwrap(),
+            Some(meta)
+        );
     }
 
     #[test]

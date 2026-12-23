@@ -6770,7 +6770,20 @@ impl Session {
     #[new]
     #[pyo3(signature = (path, *, dbu=None))]
     fn new(path: &str, dbu: Option<f64>) -> PyResult<Self> {
-        let (project, _) = Project::open_or_regenerate(path).map_err(to_py)?;
+        let metas: Vec<DefinitionMeta> = declared().values().cloned().collect();
+        let fresh_units = match dbu {
+            Some(value) if value.is_finite() && value > 0.0 => Some(Units {
+                db_in_user: value,
+                db_in_meters: value * 1e-6,
+            }),
+            None => Some(grid()),
+            Some(_) => None,
+        };
+        let init = gdsf_sdk::gdsf_db::StoreInit {
+            units: fresh_units,
+            definitions: if fresh_units.is_some() { &metas } else { &[] },
+        };
+        let (project, _) = Project::open_or_regenerate_with(path, &init).map_err(to_py)?;
         // A reader follows the recorded grid. Only a selected process can
         // invalidate this derived cache, before registering its definitions.
         let recorded = project.session().map_err(to_py)?.units().ok();
@@ -6788,7 +6801,6 @@ impl Session {
         if recorded.is_none_or(|u| u.db_in_user != units.db_in_user) {
             project.set_units(units).map_err(to_py)?;
         }
-        let metas: Vec<DefinitionMeta> = declared().values().cloned().collect();
         project.register(&metas).map_err(to_py)?;
         project.set_current(declared_current());
         Ok(Self::from_project(path, project, units))

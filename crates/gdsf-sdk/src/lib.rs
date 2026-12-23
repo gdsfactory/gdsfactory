@@ -636,7 +636,21 @@ impl Project {
     ///
     /// Returns [`SdkError::Db`] if the store cannot be opened.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SdkError> {
-        let mut project = Project::with_store(Store::open(path.as_ref())?);
+        let init = gdsf_db::StoreInit::default();
+        Self::open_with(path, &init)
+    }
+
+    /// [`Project::open`], seeding a fresh store with `init` in its creating
+    /// transaction. An existing, compatible store ignores `init`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] if the store cannot be opened.
+    pub fn open_with(
+        path: impl AsRef<Path>,
+        init: &gdsf_db::StoreInit<'_>,
+    ) -> Result<Self, SdkError> {
+        let mut project = Project::with_store(Store::open_with(path.as_ref(), init)?);
         // A browser has no file locks; its store is in memory anyway.
         project.lock = (!cfg!(target_family = "wasm")).then(|| path.as_ref().join("gdsf.lock"));
         Ok(project)
@@ -1035,8 +1049,23 @@ impl Project {
     ///
     /// Returns [`SdkError::Db`] for any failure other than a format mismatch.
     pub fn open_or_regenerate(path: impl AsRef<Path>) -> Result<(Self, bool), SdkError> {
+        let init = gdsf_db::StoreInit::default();
+        Self::open_or_regenerate_with(path, &init)
+    }
+
+    /// [`Project::open_or_regenerate`], seeding a fresh or regenerated store
+    /// with `init` in its creating transaction. An existing, compatible store
+    /// ignores `init`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] for any failure other than a format mismatch.
+    pub fn open_or_regenerate_with(
+        path: impl AsRef<Path>,
+        init: &gdsf_db::StoreInit<'_>,
+    ) -> Result<(Self, bool), SdkError> {
         let path = path.as_ref();
-        let (store, regenerated) = Store::open_or_reset(path)?;
+        let (store, regenerated) = Store::open_or_reset_with(path, init)?;
         if regenerated {
             eprintln!(
                 "warning: store at {} has an incompatible format; regenerating",
