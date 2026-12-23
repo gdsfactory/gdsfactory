@@ -1294,6 +1294,26 @@ a profile without a width parameter instead keeps its auxiliary bands and
 changes only the core width. The all-angle variant keeps the requested
 profile and treats its default zero width as no override.
 
+Built-in cells that vary the guide width internally draw every band of the
+profile at each width (`tapers._helpers.at_width`), so a rib keeps its slab
+and a nitride cell draws no silicon. A width-aware factory receives its
+bound settings whether passed as a callable or as its recorded result.
+Unlike a straight's explicit width override, these cells resize a literal
+profile like a linear taper: bands spanning the spine follow the core width
+change and side bands stay fixed.
+That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
+`coupler_straight_asymmetric`, `coupler_full`, `dbr`, `dbr_cell`, `dbr_tapered`,
+`mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
+`polarization_splitter_rotator` (and its bend) and the doped meander heater's
+straights. `taper_from_csv` follows the CSV core width and moves a band that
+its factory ties to the core width with it, as the linear `taper` does. For
+the built-in `"strip"` only, it snaps each sample directly rather than building
+a profile per row. A PDK override of the same name still runs its factory. The
+ports of `coupler_straight_asymmetric`, `dbr_cell` and `taper_from_csv` use
+the same profiles as their drawn faces, including single offset cores. The
+west-facing port mirrors an asymmetric profile, not the cross-section itself. Die frames, grating couplers, `taper_sc_nc` and the doped
+heaters keep the layers they are built for.
+
 `gf.cross_section.cross_sections` is gdsfactory's registry of decorated
 profile factories as a **read-only view**, not a dict: it reads the
 extension's factory registry (`_gdsf.factory_names("xsection")`), so every

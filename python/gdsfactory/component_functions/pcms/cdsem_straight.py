@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["cdsem_straight"]
 
@@ -26,7 +26,7 @@ def cdsem_straight(
     Args:
         widths: for the sweep.
         length: for the line.
-        cross_section: for the lines.
+        cross_section: for the lines, drawn at each of `widths`.
         text: optional text for labels.
         spacing: Optional center to center spacing.
         positions: Optional positions for the text labels.
@@ -36,14 +36,13 @@ def cdsem_straight(
         Straights of each width in `widths`, `spacing` apart (`positions`
         overrides the y of each), each labelled with its width in nm, for CD-SEM.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("cdsem_straight")
     if positions is None:
         positions = [i * spacing for i in range(len(widths))]
     p = 0.0
     for width, position in zip(widths, positions):
         line = c << gf.get_cell(straight)(
-            length=length, cross_section=strip(width=width)
+            length=length, cross_section=at_width(cross_section, width)
         )
         p = position or p
         line.ymin = p

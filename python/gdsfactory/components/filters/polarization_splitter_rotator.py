@@ -65,6 +65,7 @@ def polarization_splitter_rotator_bend(
     dy: float = 5.0,
     width1: float = 0.404,
     width2: float = 0.54,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:
     """`polarization_splitter_rotator`'s S-bend: a 201-point Bezier whose
     width grows linearly with its length from `width1` to `width2`.
@@ -74,7 +75,12 @@ def polarization_splitter_rotator_bend(
         dy: vertical offset of the S-bend.
         width1: width at the input.
         width2: width at the output.
+        cross_section: spec of the guide, drawn at `width1` and `width2`.
     """
     return cf.polarization_splitter_rotator_bend(
-        length_out=length_out, dy=dy, width1=width1, width2=width2
+        length_out=length_out,
+        dy=dy,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
     )
