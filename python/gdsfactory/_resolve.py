@@ -285,19 +285,6 @@ def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
     )
 
 
-def _cross_section_ref(
-    value: _gdsf.CrossSection | dict[str, object] | None,
-) -> dict[str, object] | None:
-    """A profile's kind-tagged reference, from a `CrossSection` or a reference."""
-    if value is None:
-        return None
-    return (
-        _cross_section_reference(value)
-        if isinstance(value, _gdsf.CrossSection)
-        else value
-    )
-
-
 # `extrude` accepts a cross-section name as well as a `CrossSection`, as
 # gdsfactory's specs do; the Rust binding takes the object.
 

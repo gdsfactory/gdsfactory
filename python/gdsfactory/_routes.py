@@ -266,34 +266,6 @@ def _bend_at(bend: gt.ComponentFactory | Component, radius: float) -> Component:
 _Placements = list[tuple[Component, tuple[float, float, float, bool]]]
 
 
-def _materialize_bends(
-    component: _gdsf.Component,
-    points: np.ndarray | Sequence[tuple[float, float]],
-    straight: gt.ComponentFactory,
-    bend: gt.ComponentFactory | Component,
-    radius: float,
-    transition: gt.ComponentFactory | None = None,
-    from_: gt.CrossSectionSpec | None = None,
-    to: gt.CrossSectionSpec | None = None,
-    *,
-    bend_right: gt.ComponentFactory | Component | None = None,
-    start_mirror: bool = False,
-) -> None:
-    for cell, transform in _plan_bends(
-        points,
-        straight,
-        bend,
-        radius,
-        transition,
-        from_,
-        to,
-        bend_right=bend_right,
-        start_mirror=start_mirror,
-        radius_profile=_as_cross_section(from_) if from_ is not None else None,
-    ):
-        component.add_ref(cell, *transform)
-
-
 def _plan_bends(
     points: np.ndarray | Sequence[tuple[float, float]],
     straight: gt.ComponentFactory,
@@ -640,36 +612,6 @@ def _anchor(point: _Anchor) -> tuple[float, float, float | None]:
     return (_snap(point[0]), _snap(point[1]), 0.0)
 
 
-def _leaves_horizontally(angle: float) -> bool:
-    """Whether an outward `angle` (degrees) leaves a port horizontally."""
-    radians = math.radians(angle)
-    return abs(math.cos(radians)) >= abs(math.sin(radians))
-
-
-def _simplify_spine(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Drop duplicates, collinear interiors and reversal spurs.
-
-    The Python twin of `gdsf-types`' `simplify_spine`; a draft that moves to
-    `gdsf-sdk` (and reuses the Rust rule) when it stabilizes.
-    """
-    out = []
-    for point in points:
-        if not out or out[-1] != point:
-            out.append(point)
-    index = 1
-    while index + 1 < len(out):
-        ax, ay = out[index - 1]
-        bx, by = out[index]
-        cx, cy = out[index + 1]
-        cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-        if cross == 0:
-            out.pop(index)
-            index = max(1, index - 1)
-        else:
-            index += 1
-    return out
-
-
 def route_spine(
     from_: _Anchor,
     to: _Anchor,
@@ -929,21 +871,6 @@ def _run_materializer(
         raise TypeError(f"not a materializer: {materializer!r}")
 
     require_placed(run_atomic(component, run, spines))
-
-
-def _distance_to_polyline(
-    point: tuple[float, float], points: np.ndarray | Sequence[tuple[float, float]]
-) -> float:
-    """The distance from `point` to the polyline `points`, in microns."""
-    p = np.asarray(point, dtype=float)
-    pts = np.asarray(points, dtype=float)
-    best = math.inf
-    for a, b in zip(pts[:-1], pts[1:]):
-        d = b - a
-        span = float(np.dot(d, d))
-        t = 0.0 if span == 0 else min(1.0, max(0.0, float(np.dot(p - a, d)) / span))
-        best = min(best, float(np.hypot(*(p - (a + t * d)))))
-    return best
 
 
 def _instance_boxes(placed: Sequence[_gdsf.Instance]) -> list[tuple[float, ...]]:
