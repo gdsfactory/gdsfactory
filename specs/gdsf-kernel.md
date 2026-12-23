@@ -195,17 +195,20 @@ join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
 `not_with`, `xor_with`). Relations use exact overlay area for interior overlap
 and exact segment predicates for boundary contact.
 
-`interacting`, `not_interacting`, their count-range forms and `split_interacting`
-decide each pair of polygons only near the other polygon (`region::shape`). The
-shared box of the two polygons is the window: only vertices, edges and holes
-whose boxes meet it are probed, edges of large polygons through a box tree, and
-holes outside it are dropped before the overlay area test. Geometry outside
-the window cannot change the answer, so the result is the same as testing the
-whole polygons. Candidate edges and holes are probed only near the window;
-point location still scans the outer ring. The polygons of the other region
-are indexed by their boxes once per call, so each polygon is tested only
-against those whose boxes meet its own. The result keeps the order of the
-polygons of the receiving region.
+`interacting`, `not_interacting`, `overlapping`, `not_overlapping`, `covering`,
+`not_covering`, `inside`, `not_inside`, `outside`, `not_outside`, their
+count-range forms and their `split_` forms decide each pair of polygons only
+near the other polygon (`region::shape`). The shared box of the two polygons is
+the window: only vertices, edges and holes whose boxes meet it are probed,
+edges of large polygons through a box tree, and holes outside it are dropped
+before the overlay area test. Geometry outside the window cannot change the
+answer, so the result is the same as testing the whole polygons. Candidate
+edges and holes are probed only near the window; point location still scans
+the outer ring. The polygons of the other region are indexed by their boxes
+once per call, so each polygon is tested only against those whose boxes meet
+its own (for `inside` and `covering`, those whose boxes contain or are
+contained by it). The result keeps the order of the polygons of the receiving
+region, whether or not merged semantics are on.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
