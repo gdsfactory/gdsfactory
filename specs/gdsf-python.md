@@ -335,9 +335,11 @@ converts microns to database units and back, and holds no geometry logic:
   recursive=False)` — gdsfactory's layer ops, over the component's own
   boundaries; a layer is a pair or a PDK name. `recursive` reaches into the
   placed children; because a child is a shared, immutable store realization, the op
-  applies to the component and then to each child through a **copy** — one copy
-  per distinct child — and only this component's references move, so a cell
+  applies to the component and then to each changed child through a **copy** —
+  one copy per distinct child in each component, propagated up to the root — and
+  only this component's references move, so a cell
   another component also places is untouched where gdsfactory's edit is global.
+  A child the operation leaves unchanged keeps its reference.
   `extract` flattens first (its `recursive` is inherent).
 - `fix_width` uses an inclusive snapped minimum on orthogonal islands.
   An exactly legal track survives, even at odd widths. Sloped islands
