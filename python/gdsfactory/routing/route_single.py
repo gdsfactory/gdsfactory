@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
-    from gdsfactory._routes import _Placements
+    from gdsfactory._routes import _Anchor, _Placements
     from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import (
         ComponentSpec,
@@ -344,8 +344,8 @@ def _without_collinear(
 
 
 def _spine_between(
-    port1: gf.Port | SimpleNamespace,
-    port2: gf.Port | SimpleNamespace,
+    port1: gf.Port | SimpleNamespace | _Anchor,
+    port2: gf.Port | SimpleNamespace | _Anchor,
     points: np.ndarray | Sequence[tuple[float, float]],
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
 ) -> gf.Spine:
@@ -377,7 +377,7 @@ def _spine_between(
             port1, port2 = port2, port1
 
     def end(
-        port: gf.Port | SimpleNamespace, point: tuple[float, float]
+        port: gf.Port | SimpleNamespace | _Anchor, point: tuple[float, float]
     ) -> gf.Port | gf.cross_section.CrossSectionSpec | None:
         if not _is_port(port):
             return profile

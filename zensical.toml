@@ -58,6 +58,7 @@ nav = [
       { "Quickstart" = "notebooks/quickstart.md" },
     ] },
     { "Routing and spine materializers" = [
+      { "Planners and materializers" = "notebooks/planners-and-materializers.md" },
       { "Materializers vs route_bundle*" = "notebooks/routing-materializers-vs-route-bundle.md" },
       { "Routing tour" = "notebooks/routing_tour.md" },
       { "Manhattan routing" = "notebooks/manhattan.md" },

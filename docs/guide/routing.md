@@ -13,6 +13,45 @@ straights along the remaining segments.
 The blocks on this page run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
+## Planning a spine without placing geometry
+
+A **planner** computes a `gf.Spine` without adding anything to a component.
+For example, use `gf.routing.plan.plan_L` to join two orthogonal ports with one
+corner:
+
+```gdsf
+import gdsfactory as gf
+
+xs = gf.get_cross_section("strip")
+p1 = gf.Port(center=(0, 0), orientation=0, cross_section=xs)
+p2 = gf.Port(center=(100, 50), orientation=270, cross_section=xs)
+spine = gf.routing.plan.plan_L(p1, p2)
+print(spine.points)
+```
+
+The corner is at (100, 0) µm. `gf.routing.plan` wraps the legacy helpers and
+returns `Spine`s, so the result goes directly into
+`gf.route(c, spine, materializer)` to build geometry in component `c`.
+
+| Planner in `gf.routing.plan` | Wraps |
+| --- | --- |
+| `plan_spine` | `route_spine` (automatic, or with `waypoints=`) |
+| `plan_manhattan`, `plan_loopback` | `route_manhattan`, `route_loopback` |
+| `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`, `plan_V`, `plan_manhattan_shape` | the matching `path_*` helper |
+| `plan_astar` | `route_astar_waypoints` plus connection to the ports |
+| `plan_dubins` | `dubins_path`, with each arc as tangent-line corners for all-angle bends |
+| `plan_bundle` | `route_bundle`'s planner (one `Spine` per route) |
+
+The legacy helpers remain available where they are: point-array planners
+return points in µm, the `path_*` helpers return a `Path` with `.points`, and
+`dubins_path` returns turn and straight segment instructions. Materialize a
+Dubins spine with all-angle bends at the same radius, since the arc radius is
+not stored on the `Spine`.
+
+The [Planners and materializers](../notebooks/planners-and-materializers.md)
+notebook walks through these planners, the built-in polygon and
+bends-and-straights materializers, custom pass chains, and `@gf.materializer`.
+
 ## Connecting two ports
 
 Pass `route_single` the component to route into, the two ports and a

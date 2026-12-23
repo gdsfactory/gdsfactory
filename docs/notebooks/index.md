@@ -2,7 +2,7 @@
 
 *Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**16 interactive notebooks** (183 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
+**17 interactive notebooks** (192 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
 
 !!! tip "Running locally"
 
@@ -39,6 +39,12 @@ Hands-on introductions to declaring cells, references, routing, rendering, and G
 Spine planners and `@gf.materializer` passes, from single-instance placers to Manhattan, non-Manhattan, asymmetric, and electrical sweeps.
 
 <div class="grid cards" markdown>
+
+-   **[Planners and materializers](planners-and-materializers.md)**
+
+    ---
+
+    Plan spines with `gf.routing.plan`, then materialize them with built-in materializers or custom passes and `@gf.materializer`.
 
 -   **[Routing: materializers versus `route_bundle*`](routing-materializers-vs-route-bundle.md)**
 

@@ -454,6 +454,172 @@ def _label_lengths(
         )
 
 
+@dataclass(eq=False)
+class _PlannedBundle:
+    """The planning half of `route_bundle`, shared with `gf.routing.plan`."""
+
+    planned: list[
+        tuple[
+            gf.Port | SimpleNamespace,
+            gf.Port | SimpleNamespace,
+            np.ndarray,
+        ]
+    ]
+    bundle: list[Spine]
+    waypoints: Coordinates | None
+    cross_section: CrossSectionSpec | None
+    resolved: (
+        gt.ComponentSpecOrComponent
+        | tuple[gt.ComponentSpecOrComponent, gt.ComponentSpecOrComponent]
+        | None
+    )
+    run: gt.ComponentSpecOrComponent | None
+    radius: float
+
+
+def _plan_bundle(
+    ports1: Port | Ports | list[Pin] | list[Port] | None = None,
+    ports2: Port | Ports | list[Pin] | list[Port] | None = None,
+    *,
+    config: dict[str, object] | None = None,
+    bend: ComponentSpec | None = None,
+    straight: ComponentSpec | None = None,
+    cross_section: CrossSectionSpec | None = None,
+    radius: float | None = None,
+    start_straight_length: float = 0.0,
+    end_straight_length: float = 0.0,
+    separation: float = 3.0,
+    bboxes: Sequence[BoundingBox] | None = (),
+    sort_ports: bool = False,
+    waypoints: Coordinates | Sequence[Coordinate] | None = None,
+    steps: Sequence[dict[str, float]] | None = None,
+    start_angles: float | Sequence[float] | None = None,
+    end_angles: float | Sequence[float] | None = None,
+    show_waypoints: bool = False,
+    layer_marker: LayerSpec | None = None,
+) -> _PlannedBundle:
+    """Compute a bundle's port-ended spines without placing any geometry."""
+    from ._trans import _dbu, _um
+
+    if ports1 is None:
+        raise TypeError(
+            "route_bundle() missing 1 required positional argument: 'ports1'"
+        )
+
+    pairs = _pairs(ports1, ports2)
+
+    def _is_pin(end: gf.Port) -> bool:
+        return hasattr(end, "ports") and not hasattr(end, "x")
+
+    # gdsfactory rejects mixing Pins and Ports.
+    for first, second in pairs:
+        if _is_pin(first) != _is_pin(second):
+            raise TypeError("route_bundle cannot mix Pins and Ports")
+    # A pin (a named group of ports) resolves to its closest port pair.
+    if any(_is_pin(end) for pair in pairs for end in pair):
+        from .resolve_pins import resolve_pin_pair
+
+        pairs = [resolve_pin_pair(a, b) for a, b in pairs]
+    pairs = [(_anchor(a), _anchor(b)) for a, b in pairs]
+    if isinstance(cross_section, str):
+        cross_section = gf.get_cross_section(cross_section)
+    if radius is None:
+        fixed = _bend_radius(bend)
+        if cross_section is None and fixed is None:
+            # All lanes share one floorplan; reserve enough room for each.
+            radius = max(
+                _default_radius(getattr(port, "cross_section", None))
+                for port, _ in pairs
+            )
+        else:
+            radius = _default_radius(cross_section, fixed)
+    planning_radius = radius
+    resolved, run = bend, straight
+    if config is None:
+        from .route_single import _corner_reserve, _default_cells, _require_bend_radius
+
+        resolved, run = _default_cells(cross_section, radius, bend, straight)
+        _require_bend_radius(cross_section, radius, resolved)
+        # The reserve depends only on the bend and the port's domain, so
+        # measure one sample per domain rather than once per port.
+        samples = {getattr(port, "domain", None): port for port, _ in pairs}
+        planning_radius = max(
+            _corner_reserve(port, resolved, radius) for port in samples.values()
+        )
+    waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
+    _check_markers(show_waypoints, layer_marker)
+    routers = route_smart(
+        _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
+        _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
+        widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
+        bend90_radius=_dbu(planning_radius),
+        separation=_dbu(separation),
+        starts=[_dbu(start_straight_length)] * len(pairs),
+        ends=[_dbu(end_straight_length)] * len(pairs),
+        bboxes=_boxes(bboxes),
+        sort_ports=sort_ports,
+    )
+    # A caller's `waypoints` is the corridor each route follows (gdsfactory's
+    # `waypoints`), the route still starting and ending at its ports; without one
+    # the planner's spine is what the route follows.
+    given = None if waypoints is None else np.asarray(waypoints, dtype=np.float64)
+    corridors = (
+        _waypoint_lanes(
+            [
+                (_with_angle(a, sa), _with_angle(b, ea))
+                for (a, b), sa, ea in zip(
+                    pairs,
+                    _per_port(start_angles, len(pairs)),
+                    _per_port(end_angles, len(pairs)),
+                )
+            ],
+            given,
+            separation,
+            planning_radius,
+            sort_ports=sort_ports,
+        )
+        if given is not None and len(pairs) > 1
+        else None
+    )
+    planned = (
+        []
+        if corridors is None
+        else [(pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors]
+    )
+    for index, router in enumerate([] if corridors is not None else routers):
+        if given is not None:
+            endpoint1, endpoint2 = pairs[index]
+        else:
+            endpoint1 = pairs[router.start_index][0]
+            endpoint2 = pairs[router.end_index][1]
+        spine = (
+            _join_ends(
+                given,
+                _with_angle(endpoint1, _per_port(start_angles, len(pairs))[index]),
+                _with_angle(endpoint2, _per_port(end_angles, len(pairs))[index]),
+                planning_radius,
+            )
+            if given is not None
+            else np.asarray(
+                [(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64
+            )
+        )
+        planned.append((endpoint1, endpoint2, spine))
+    bundle = [
+        _spine_between(endpoint1, endpoint2, _without_collinear(spine), cross_section)
+        for endpoint1, endpoint2, spine in planned
+    ]
+    return _PlannedBundle(
+        planned=planned,
+        bundle=bundle,
+        waypoints=waypoints,
+        cross_section=cross_section,
+        resolved=resolved,
+        run=run,
+        radius=radius,
+    )
+
+
 @mirrors(
     "gdsfactory.routing.route_bundle",
     alternative={
@@ -603,8 +769,6 @@ def route_bundle(
     """
     import warnings
 
-    from ._trans import _dbu, _um
-
     # gdsfactory's single-pair spelling, kept as a deprecated alias.
     if port1 is not None or port2 is not None:
         warnings.warn(
@@ -621,117 +785,41 @@ def route_bundle(
             "route_bundle() missing 1 required positional argument: 'ports1'"
         )
 
-    pairs = _pairs(ports1, ports2)
-
-    def _is_pin(end: gf.Port) -> bool:
-        return hasattr(end, "ports") and not hasattr(end, "x")
-
-    # gdsfactory rejects mixing Pins and Ports.
-    for first, second in pairs:
-        if _is_pin(first) != _is_pin(second):
-            raise TypeError("route_bundle cannot mix Pins and Ports")
-    # A pin (a named group of ports) resolves to its closest port pair.
-    if any(_is_pin(end) for pair in pairs for end in pair):
-        from .resolve_pins import resolve_pin_pair
-
-        pairs = [resolve_pin_pair(a, b) for a, b in pairs]
-    pairs = [(_anchor(a), _anchor(b)) for a, b in pairs]
-    if isinstance(cross_section, str):
-        cross_section = gf.get_cross_section(cross_section)
-    if radius is None:
-        fixed = _bend_radius(bend)
-        if cross_section is None and fixed is None:
-            # All lanes share one floorplan; reserve enough room for each.
-            radius = max(
-                _default_radius(getattr(port, "cross_section", None))
-                for port, _ in pairs
-            )
-        else:
-            radius = _default_radius(cross_section, fixed)
-    planning_radius = radius
-    resolved, run = bend, straight
-    if config is None:
-        from .route_single import _corner_reserve, _default_cells, _require_bend_radius
-
-        resolved, run = _default_cells(cross_section, radius, bend, straight)
-        _require_bend_radius(cross_section, radius, resolved)
-        # The reserve depends only on the bend and the port's domain, so
-        # measure one sample per domain rather than once per port.
-        samples = {getattr(port, "domain", None): port for port, _ in pairs}
-        planning_radius = max(
-            _corner_reserve(port, resolved, radius) for port in samples.values()
-        )
-    waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
-    _check_markers(show_waypoints, layer_marker)
-    routers = route_smart(
-        _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
-        _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
-        widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
-        bend90_radius=_dbu(planning_radius),
-        separation=_dbu(separation),
-        starts=[_dbu(start_straight_length)] * len(pairs),
-        ends=[_dbu(end_straight_length)] * len(pairs),
-        bboxes=_boxes(bboxes),
+    result = _plan_bundle(
+        ports1,
+        ports2,
+        config=config,
+        bend=bend,
+        straight=straight,
+        cross_section=cross_section,
+        radius=radius,
+        start_straight_length=start_straight_length,
+        end_straight_length=end_straight_length,
+        separation=separation,
+        bboxes=bboxes,
         sort_ports=sort_ports,
+        waypoints=waypoints,
+        steps=steps,
+        start_angles=start_angles,
+        end_angles=end_angles,
+        show_waypoints=show_waypoints,
+        layer_marker=layer_marker,
     )
-    # A caller's `waypoints` is the corridor each route follows (gdsfactory's
-    # `waypoints`), the route still starting and ending at its ports; without one
-    # the planner's spine is what the route follows.
-    given = None if waypoints is None else np.asarray(waypoints, dtype=np.float64)
-    corridors = (
-        _waypoint_lanes(
-            [
-                (_with_angle(a, sa), _with_angle(b, ea))
-                for (a, b), sa, ea in zip(
-                    pairs,
-                    _per_port(start_angles, len(pairs)),
-                    _per_port(end_angles, len(pairs)),
-                )
-            ],
-            given,
-            separation,
-            planning_radius,
-            sort_ports=sort_ports,
-        )
-        if given is not None and len(pairs) > 1
-        else None
-    )
-    planned = (
-        []
-        if corridors is None
-        else [(pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors]
-    )
-    for index, router in enumerate([] if corridors is not None else routers):
-        if given is not None:
-            endpoint1, endpoint2 = pairs[index]
-        else:
-            endpoint1 = pairs[router.start_index][0]
-            endpoint2 = pairs[router.end_index][1]
-        spine = (
-            _join_ends(
-                given,
-                _with_angle(endpoint1, _per_port(start_angles, len(pairs))[index]),
-                _with_angle(endpoint2, _per_port(end_angles, len(pairs))[index]),
-                planning_radius,
-            )
-            if given is not None
-            else np.asarray(
-                [(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64
-            )
-        )
-        planned.append((endpoint1, endpoint2, spine))
-    bundle = [
-        _spine_between(endpoint1, endpoint2, _without_collinear(spine), cross_section)
-        for endpoint1, endpoint2, spine in planned
-    ]
+    bundle = result.bundle
     if config is None:
         from gdsfactory._materializers import _place_run
 
         from .route_single import _plan_builtin
 
-        assert run is not None and resolved is not None
+        assert result.run is not None and result.resolved is not None
         # Validate every lane before committing the first placement.
-        plans = _plan_builtin(bundle, run, resolved, radius, cross_section)
+        plans = _plan_builtin(
+            bundle,
+            result.run,
+            result.resolved,
+            result.radius,
+            result.cross_section,
+        )
         placements = [
             _place_run(component, one, pieces)
             for one, pieces in zip(bundle, plans, strict=True)
@@ -746,13 +834,15 @@ def route_bundle(
             [inst for inst, _ in _on_spine(placed, one.points)] for one in bundle
         ]
     spines: list[Route] = []
-    for (endpoint1, endpoint2, spine), placed in zip(planned, placements):
+    for (endpoint1, endpoint2, spine), placed in zip(
+        result.planned, placements, strict=True
+    ):
         spines.append(
             _route(
                 endpoint1,
                 endpoint2,
                 spine,
-                cross_section,
+                result.cross_section,
                 instances=tuple(placed),
                 layer=getattr(endpoint1, "layer", None),
                 width=getattr(endpoint1, "width", None),
@@ -760,7 +850,7 @@ def route_bundle(
             )
         )
     _label_lengths(component, spines, layer_label)
-    _place_markers(component, waypoints, layer_marker)
+    _place_markers(component, result.waypoints, layer_marker)
     return spines
 
 
