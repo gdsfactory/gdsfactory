@@ -1045,6 +1045,32 @@ fn cleanup_refuses_while_a_build_holds_the_store() {
 }
 
 #[test]
+fn build_locks_share_the_store_until_the_last_one_drops() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::open(dir.path().join("p")).unwrap();
+    let first = project.build_lock().unwrap();
+    let second = project.build_lock().unwrap();
+    assert!(matches!(
+        project.cleanup(&[]),
+        Err(gdsf_sdk::SdkError::Busy)
+    ));
+    drop(first);
+    assert!(
+        matches!(project.cleanup(&[]), Err(gdsf_sdk::SdkError::Busy)),
+        "a second build still holds the store"
+    );
+    drop(second);
+    project.cleanup(&[]).expect("released after the last build");
+    let again = project.build_lock().unwrap();
+    assert!(matches!(
+        project.cleanup(&[]),
+        Err(gdsf_sdk::SdkError::Busy)
+    ));
+    drop(again);
+    project.cleanup(&[]).expect("released after the next build");
+}
+
+#[test]
 fn a_publish_refuses_what_a_cleanup_removed_meanwhile() {
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();

@@ -120,7 +120,8 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   returns `SdkError::Busy` while any build holds it, so no build that looked up
   what it removes has its publish refused.
   `Project::build_lock()` → `BuildLock` takes a build's shared lock (waiting
-  while a cleanup runs; released on drop); a store with no directory (in
+  while a cleanup runs; builds in one project share one open lock file until
+  the last drop releases it); a store with no directory (in
   memory, the web) has no lock, and neither does a store directory this
   process cannot write (its builds can only be hits); an existing lock file
   it cannot write is opened read-only, which still locks. Soundness does not
@@ -273,7 +274,9 @@ units.
 - **Instances:** `add_ref(child, origin, angle, reflection, mag) -> InstanceId`
   appends an `Sref` to `child.cell_name()`, records the child's key in
   `dependency_keys()`, and keeps a summary of the child (cell name, ports,
-  `bbox()`) and its `Placement`. `add_ref_array(child, origin, angle,
+  `bbox()`) and its `Placement`; a keyed stored cell's summary is cached per
+  session by key, so repeated placements share its ports, labels and hull.
+  `add_ref_array(child, origin, angle,
   reflection, mag, columns, rows, column_pitch, row_pitch)` places an array as
   one `Aref`; the
   reference's `instance_bbox` and `instance_ports` then span every element, and `flatten`

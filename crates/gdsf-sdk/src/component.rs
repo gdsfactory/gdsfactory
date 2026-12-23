@@ -49,6 +49,8 @@ pub struct InstanceSummary {
 /// Shared resolved summaries of immutable stored cells, by content key.
 pub type InstanceSummaryCache = Arc<std::sync::Mutex<HashMap<u64, Arc<InstanceSummary>>>>;
 
+const INSTANCE_SUMMARY_CACHE_LIMIT: usize = 4096;
+
 impl InstanceSummary {
     /// Summarizes a cell for [`Component::resolve_instances_with`].
     #[must_use]
@@ -632,7 +634,7 @@ impl Component {
                             let mut cache = cache
                                 .lock()
                                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-                            if cache.len() >= 4096 {
+                            if cache.len() >= INSTANCE_SUMMARY_CACHE_LIMIT {
                                 cache.clear();
                             }
                             cache.insert(key, summary.clone());
@@ -1379,12 +1381,32 @@ impl Component {
     /// cell's summary is shared through the session's cache, so repeated
     /// placements do not recompute its labels or hull.
     fn instance_summary(&self) -> Arc<InstanceSummary> {
-        Arc::new(InstanceSummary {
+        if self.key != 0 && self.stored_bbox.is_some() {
+            if let Some(cache) = &self.instance_summary_cache {
+                let mut cache = cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if let Some(summary) = cache.get(&self.key) {
+                    return summary.clone();
+                }
+                let summary = Arc::new(self.build_instance_summary());
+                if cache.len() >= INSTANCE_SUMMARY_CACHE_LIMIT {
+                    cache.clear();
+                }
+                cache.insert(self.key, summary.clone());
+                return summary;
+            }
+        }
+        Arc::new(self.build_instance_summary())
+    }
+
+    fn build_instance_summary(&self) -> InstanceSummary {
+        InstanceSummary {
             ports: self.ports.clone(),
             bbox: self.bbox(),
             labels: Arc::new(element_labels(&self.elements)),
             hull: self.hull_shared(),
-        })
+        }
     }
 
     /// Shares the session's summaries of immutable stored cells.
@@ -5683,5 +5705,36 @@ mod units_tests {
         assert_eq!(second.placed[1].child.ports.len(), 1);
         assert_eq!(second.placed[0].child.hull, hull);
         assert!(!second.placed[0].child.hull.is_empty());
+    }
+
+    #[test]
+    fn add_ref_reuses_a_stored_child_summary_until_it_changes() {
+        let mut tile = Component::new("tile");
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        tile.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+        let mut stored = Component::from_cell(tile.to_cell());
+        stored.set_key(11);
+        stored.set_instance_summary_cache(Default::default());
+
+        let mut first = Component::new("first");
+        first.add_ref(&stored, [0, 0], 0.0, false, 1.0);
+        first.add_ref(&stored, [2000, 0], 0.0, false, 1.0);
+        assert!(Arc::ptr_eq(
+            &first.placed[0].child.labels,
+            &first.placed[1].child.labels
+        ));
+        assert!(Arc::ptr_eq(
+            &first.placed[0].child.hull,
+            &first.placed[1].child.hull
+        ));
+
+        stored.add_rectangle((2, 0), [0, 0], [500, 500]);
+        let mut second = Component::new("second");
+        second.add_ref(&stored, [0, 0], 0.0, false, 1.0);
+        second.add_ref(&stored, [2000, 0], 0.0, false, 1.0);
+        assert!(!Arc::ptr_eq(
+            &second.placed[0].child.labels,
+            &second.placed[1].child.labels
+        ));
     }
 }

@@ -591,14 +591,42 @@ pub struct Project {
     /// The store's lock file, `<store>/gdsf.lock`: builds share it, cleanup
     /// takes it alone. `None` for a store with no directory (in memory).
     lock: Option<std::path::PathBuf>,
+    /// The open lock file the running builds share, kept across builds so a
+    /// build does not reopen and close it every time.
+    lock_state: std::sync::Arc<std::sync::Mutex<LockState>>,
+}
+
+#[derive(Debug, Default)]
+struct LockState {
+    file: Option<std::fs::File>,
+    holders: usize,
 }
 
 /// A running build's share of the store's lock: while any is held, cleanup
 /// refuses. Dropping it releases it.
 #[derive(Debug)]
 pub struct BuildLock {
-    #[allow(dead_code)] // held for its lock, released on drop
-    file: Option<std::fs::File>,
+    state: Option<std::sync::Arc<std::sync::Mutex<LockState>>>,
+}
+
+impl Drop for BuildLock {
+    fn drop(&mut self) {
+        let Some(state) = &self.state else {
+            return;
+        };
+        let mut state = state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.holders -= 1;
+        if state.holders != 0 {
+            return;
+        }
+        if let Some(file) = &state.file {
+            // The descriptor stays open for the next build; releasing the
+            // lock lets a waiting cleanup run between builds.
+            let _ = file.unlock();
+        }
+    }
 }
 
 impl Project {
@@ -629,13 +657,11 @@ impl Project {
             store,
             current: std::sync::RwLock::new(std::sync::Arc::new(Current::default())),
             lock: None,
+            lock_state: Default::default(),
         }
     }
 
-    fn lock_file(&self) -> Result<Option<std::fs::File>, SdkError> {
-        let Some(path) = &self.lock else {
-            return Ok(None);
-        };
+    fn open_lock_file(path: &std::path::Path) -> Result<Option<std::fs::File>, SdkError> {
         // A store directory this process cannot write gets no lock: its
         // builds can only be hits, which write nothing.
         match std::fs::OpenOptions::new()
@@ -659,6 +685,13 @@ impl Project {
         }
     }
 
+    fn lock_file(&self) -> Result<Option<std::fs::File>, SdkError> {
+        let Some(path) = &self.lock else {
+            return Ok(None);
+        };
+        Self::open_lock_file(path)
+    }
+
     /// Takes a running build's shared lock on the store, waiting while a
     /// cleanup holds it. Hold it from a build's first lookup until it has published.
     ///
@@ -666,12 +699,26 @@ impl Project {
     ///
     /// Returns [`SdkError::Db`] if the lock file cannot be opened or locked.
     pub fn build_lock(&self) -> Result<BuildLock, SdkError> {
-        let file = self.lock_file()?;
-        if let Some(file) = &file {
-            file.lock_shared()
-                .map_err(|error| SdkError::Db(DbError::from(error)))?;
+        let Some(path) = &self.lock else {
+            return Ok(BuildLock { state: None });
+        };
+        let mut state = self
+            .lock_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.holders == 0 {
+            if state.file.is_none() {
+                state.file = Self::open_lock_file(path)?;
+            }
+            if let Some(file) = &state.file {
+                file.lock_shared()
+                    .map_err(|error| SdkError::Db(DbError::from(error)))?;
+            }
         }
-        Ok(BuildLock { file })
+        state.holders += 1;
+        Ok(BuildLock {
+            state: Some(std::sync::Arc::clone(&self.lock_state)),
+        })
     }
 
     /// Sets the revisions every later session resolves against.
