@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -24,7 +24,7 @@ from gdsfactory._resolve import (
     _spec_name,
     _spec_settings,
 )
-from gdsfactory._routes import _declared_radius, _default_radius
+from gdsfactory._routes import _declared_radius, _default_radius, _signature_parameters
 
 from ._smart import route_smart
 from ._trans import _dbu, _trans_of, _um
@@ -103,12 +103,14 @@ def _factory(
         return functools.partial(target, **settings)
 
     if isinstance(spec, functools.partial):
-        # A **partially applied** factory — a router's straight or bend
-        # specialized on the route's own profile — is that factory: the
-        # keywords travel as the reference's parameters and are bound again by
-        # `_resolve_pcell`.
-        #
-        return spec
+        # Live partials bypass reference encoding, so resolve an SDK
+        # implementation to its public wrapper here, just as `_param` does.
+        name, builder = _cell_builder(spec.func)
+        if builder is None:
+            raise ValueError(f"no cell factory named {name!r}")
+        if builder is spec.func:
+            return spec
+        return functools.partial(builder, *spec.args, **spec.keywords)
     if isinstance(spec, gf.Component):
         return spec
     if isinstance(spec, dict):
@@ -177,7 +179,6 @@ def _default_cells(
     continuous without mirroring.
     """
     import functools
-    import inspect
 
     import gdsfactory as gf
     from gdsfactory._routes import _accepts_angle
@@ -200,13 +201,14 @@ def _default_cells(
     def specialized(
         spec: gt.ComponentSpecOrComponent | None, fallback: str
     ) -> gt.ComponentFactory | gf.Component:
+        if isinstance(spec, functools.partial) and spec.args:
+            raise TypeError(
+                "partial factory and callback arguments must be bound by keyword"
+            )
         factory = _factory(spec, fallback)
         if not callable(factory):
             return factory
-        try:
-            parameters = inspect.signature(factory).parameters
-        except (TypeError, ValueError):
-            parameters = {}
+        parameters = _signature_parameters(factory) or ()
         bound = factory.keywords if isinstance(factory, functools.partial) else {}
         kwargs = {}
         if (
@@ -280,9 +282,8 @@ def _require_bend_radius(
     A bend below the profile's `radius_min` raises unless it is built with
     `allow_min_radius_violation=True`. The check runs here, in
     the router, and not only in the bend's body: a cached bend is returned
-    without running its body, and the bends a route places are
-    materialized from references, so the router checks the radius its bends
-    are built at against the route's own profile.
+    without running its body, so the router checks the radius its bends are
+    built at against the route's own profile.
     """
     import functools
 
@@ -486,23 +487,33 @@ def _plan_builtin(
     radius: float,
     cross_section: gt.CrossSectionSpec | None,
 ) -> list[_Placements]:
-    """Use the same encoded cell references as the serializable materializer.
+    """Plan the route through the materializer's bend-and-straight pass.
 
     A **built** bend travels as the cell itself (`fixed_bend`), so the
     materializer places exactly the cell the planner measured instead of
-    rebuilding its reference at the route's `radius`. A factory keeps its
-    reference and is built at the route's `radius`.
+    rebuilding its reference at the route's `radius`. A factory travels
+    live, without the reference round-trip a serializable config needs.
     """
     import json
 
     from gdsfactory._materializers import _plan_runs
 
     left, right = _bend_pair(bend)
+
+    def spec(factory: object) -> str | gt.ComponentFactory | None:
+        if factory is None:
+            return None
+        if callable(factory):
+            return cast("gt.ComponentFactory", factory)
+        return json.dumps(_param(factory))
+
     return _plan_runs(
         spines,
-        straight=json.dumps(_param(straight)),
-        bend=json.dumps(_param(left)),
-        bend_right=None if right is None else json.dumps(_param(right)),
+        straight=spec(straight),
+        bend=None if isinstance(left, gf.Component) else spec(left),
+        bend_right=None
+        if right is None or isinstance(right, gf.Component)
+        else spec(right),
         route_profile=gf.get_cross_section(cross_section)
         if cross_section is not None
         else None,

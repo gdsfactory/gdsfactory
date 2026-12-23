@@ -1,9 +1,11 @@
 """The side of a uniform band is a property of each spine, not of the batch."""
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import gdsfactory as gf
+import gdsfactory.component_functions as cf
 import pytest
 from gdsfactory._materializers import (
     bends_and_straights,
@@ -162,12 +164,44 @@ def test_fixed_pair_keeps_the_same_physical_bend(method: str, reverse: bool) -> 
     assert min(x for x, _ in band) == 0 and max(y for _, y in band) == 60
 
 
+def test_bundle_mixes_live_and_fixed_hands_per_lane() -> None:
+    c = gf.Component()
+    xs = offset_pair()
+    lanes = [lane(c, xs, 0, 100, False, False), lane(c, xs, 250, 100, False, True)]
+    right = gf.c.bend_euler(radius=5, angle=-90, cross_section=xs)
+    routes = gf.routing.route_bundle(
+        c,
+        [spine.start for spine in lanes],
+        [spine.end for spine in lanes],
+        cross_section=xs,
+        bend=(partial(cf.bend_euler, p=0.4), right),
+        straight=partial(cf.straight, npoints=4),
+        radius=15,
+    )
+    # A partial of an SDK implementation still places the public cell.
+    left = gf.c.bend_euler(radius=15, p=0.4, cross_section=xs)
+    for route, spine in zip(routes, lanes, strict=True):
+        reflected = spine.start.mirror
+        assert all(ref.mirrored == reflected for ref in route.instances)
+        cells = [ref.cell for ref in route.instances]
+        bends = [cell.name for cell in cells if cell.function_name == "bend_euler"]
+        expected = [left.name, right.name]
+        assert bends == (expected[::-1] if reflected else expected)
+        runs = [cell for cell in cells if cell.function_name == "straight"]
+        assert runs and all(cell.settings["npoints"] == 4 for cell in runs)
+    c.flatten(merge=True)
+    polygons = c.get_polygons_points(by="tuple")
+    assert [len(polygons[layer]) for layer in [(1, 0), (2, 0)]] == [2, 2]
+
+
 @pytest.mark.parametrize("reverse", [False, True])
-def test_single_fixed_bend_cannot_flip_the_band(reverse: bool) -> None:
+@pytest.mark.parametrize("built", [False, True])
+def test_single_fixed_bend_cannot_flip_the_band(reverse: bool, built: bool) -> None:
     c = gf.Component()
     xs = offset_pair()
     spine = lane(c, xs, 0, 100, reverse, False)
-    left = gf.c.bend_euler(radius=10, angle=90, cross_section=xs)
+    factory = partial(gf.c.bend_euler, angle=90, cross_section=xs)
+    left = factory(radius=10) if built else factory
     with pytest.raises(ValueError, match="bend handedness"):
         gf.routing.route_single(c, spine.start, spine.end, cross_section=xs, bend=left)
     assert c.element_count() == 2

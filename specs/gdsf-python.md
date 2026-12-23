@@ -2216,9 +2216,13 @@ passes (with an opaque `config` there is no bend cell to measure, so the route's
 `radius` is the plan). A built bend (a
 `Component`, not a factory) is placed as built: the materializer takes that cell
 itself, so a caller may hand in a bend built at a different radius than the
-route's without it being rebuilt. A factory is still built at the route's
-`radius`. The cell that is
-placed is the one that was measured, so the plan and the geometry agree by
+route's without it being rebuilt. The built-in routers pass live factories
+and their bound keywords to the planner rather than encoding and resolving
+references as a serialized config does. A bend factory is still built at the
+route's `radius`. A bundle measures the shared bend reserve once per start
+port domain, checking compatibility with each domain; the choice of hand
+and reflection remains per spine. The cell that is placed is the one that
+was measured, so the plan and the geometry agree by
 construction, a bend whose ports reach past the requested radius is not refused,
 and a cell may draw **beyond** its ports - the enclosure a joint needs - without
 moving anything the router computes. Before placement, both routers check the route's `radius` against its

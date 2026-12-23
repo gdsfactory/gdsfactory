@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.machinery
 import importlib.util
+import inspect
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -125,6 +127,29 @@ def _default_radius(
     return max(10.0, _as_cross_section(cross_section).radius_min)
 
 
+def _parameters(factory: Callable[..., object]) -> tuple[str, ...] | None:
+    try:
+        return tuple(inspect.signature(factory).parameters)
+    except (TypeError, ValueError):
+        return None
+
+
+_cached_parameters = functools.lru_cache(maxsize=256)(_parameters)
+
+
+def _signature_parameters(factory: object) -> tuple[str, ...] | None:
+    """Cache factory signatures, not route profiles or bound arguments."""
+    if not callable(factory):
+        return None
+    # Keyword bindings leave parameter names intact. Callers check the
+    # live bindings separately (for example, an already signed angle).
+    while isinstance(factory, functools.partial) and not factory.args:
+        factory = factory.func
+    if inspect.isfunction(factory):
+        return _cached_parameters(factory)
+    return _parameters(factory)
+
+
 def _accepts_radius(bend: gt.ComponentFactory | Component) -> bool:
     """Whether `bend` takes a `radius` keyword that shapes its geometry.
 
@@ -135,9 +160,6 @@ def _accepts_radius(bend: gt.ComponentFactory | Component) -> bool:
     declares the keyword uses it.
 
     """
-    import functools
-    import inspect
-
     if isinstance(bend, Component):
         return False
     spec = bend
@@ -145,25 +167,18 @@ def _accepts_radius(bend: gt.ComponentFactory | Component) -> bool:
         spec = spec.func
     if getattr(spec, "__name__", "") == "wire_corner":
         return False
-    try:
-        return "radius" in inspect.signature(bend).parameters
-    except (TypeError, ValueError):
-        return False
+    parameters = _signature_parameters(bend)
+    return parameters is not None and "radius" in parameters
 
 
 def _accepts_angle(bend: gt.ComponentFactory | Component) -> bool:
     """Whether `bend` accepts a signed `angle` keyword that is not already bound."""
-    import functools
-    import inspect
-
     if not callable(bend):
         return False
     if isinstance(bend, functools.partial) and "angle" in (bend.keywords or {}):
         return False
-    try:
-        return "angle" in inspect.signature(bend).parameters
-    except (TypeError, ValueError):
-        return False
+    parameters = _signature_parameters(bend)
+    return parameters is not None and "angle" in parameters
 
 
 def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
