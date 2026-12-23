@@ -114,54 +114,56 @@ def seal_ring_segmented(
     bl.ymin = 0.0
     br.xmax = xmax
     br.ymin = 0.0
-    pitch = length_segment + spacing_segment
     horizontal = _segment(via_stack, length_segment, width_segment)
     vertical = _segment(via_stack, width_segment, length_segment)
+    # A custom segment can be larger than requested (a via stack with layer
+    # offsets or correct_size), so space and count rows by its actual size.
+    row_height, row_width = horizontal.ysize, vertical.xsize
+    pitch_h = horizontal.xsize + spacing_segment
+    pitch_v = vertical.ysize + spacing_segment
 
     def row_h(count: int, x0: float, y: float) -> None:
         for n in range(count):
             ref = c << horizontal
-            ref.xmin = x0 + n * pitch
+            ref.xmin = x0 + n * pitch_h
             ref.ymax = y
 
     def row_v(count: int, x: float, y0: float) -> None:
         for n in range(count):
             ref = c << vertical
-            ref.ymin = y0 + n * pitch
+            ref.ymin = y0 + n * pitch_v
             ref.xmax = x
 
     dx = abs(tl.xmax - tr.xmin)
-    count_h = int(dx / pitch)
+    count_h = int(dx / pitch_h)
     top_ymax = tl.ymax
     bot_ymin = bl.ymin
     left_xmin = 0.0
     right_xmax = xmax
     dy = abs(tl.ymin - bl.ymax)
-    count_v = int(dy / pitch)
+    count_v = int(dy / pitch_v)
     if with_north:
         row_h(count_h, tl.xmax + spacing_segment, top_ymax)
         row_h(
             count_h,
-            tl.xmax + spacing_segment + pitch / 2,
-            top_ymax - width_segment - spacing_segment,
+            tl.xmax + spacing_segment + pitch_h / 2,
+            top_ymax - row_height - spacing_segment,
         )
     if with_south:
-        row_h(count_h, bl.xmax + spacing_segment, bot_ymin + width_segment)
+        row_h(count_h, bl.xmax + spacing_segment, bot_ymin + row_height)
         row_h(
             count_h,
             bl.xmax + spacing_segment + spacing_segment,
-            bot_ymin + width_segment + spacing_segment + width_segment,
+            bot_ymin + row_height + spacing_segment + row_height,
         )
     if with_east:
         row_v(count_v, right_xmax, bl.ymax)
-        row_v(
-            count_v, right_xmax - width_segment - spacing_segment, bl.ymax + pitch / 2
-        )
+        row_v(count_v, right_xmax - row_width - spacing_segment, bl.ymax + pitch_v / 2)
     if with_west:
-        row_v(count_v, left_xmin + width_segment, bl.ymax)
+        row_v(count_v, left_xmin + row_width, bl.ymax)
         row_v(
             count_v,
-            left_xmin + width_segment + spacing_segment + width_segment,
-            bl.ymax + pitch / 2,
+            left_xmin + row_width + spacing_segment + row_width,
+            bl.ymax + pitch_v / 2,
         )
     return c
