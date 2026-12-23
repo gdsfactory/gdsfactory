@@ -682,10 +682,13 @@ struct CachedSymbol {
     facts: Vec<(String, Option<Arc<SymbolFacts>>)>,
 }
 
+/// What one symbol resolution consults and records: visited modules, probed
+/// directories and the module facts read, so the result can be cached and validated.
 #[derive(Debug, Default)]
 struct SymbolTrace {
     dirs: BTreeSet<OsString>,
     facts: Vec<(String, Option<Arc<SymbolFacts>>)>,
+    seen: BTreeSet<(String, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1270,6 +1273,7 @@ impl ScanCache {
             module: module.to_owned(),
             name: name.to_owned(),
         };
+        // Take the entry out so validation can read through `self`; a hit puts it back.
         if let Some(entry) = self.symbols.remove(&key) {
             if self.cached_symbol_current(root, &entry) {
                 let result = entry.result.clone();
@@ -1278,15 +1282,7 @@ impl ScanCache {
             }
         }
         let mut trace = SymbolTrace::default();
-        let result = self.resolve_symbol(
-            root,
-            module,
-            name,
-            bases,
-            scope,
-            &mut BTreeSet::new(),
-            &mut trace,
-        );
+        let result = self.resolve_symbol(root, module, name, bases, scope, &mut trace);
         let mut dirs = Vec::with_capacity(trace.dirs.len());
         for dir_os in trace.dirs {
             let directory = PathBuf::from(dir_os);
@@ -1372,7 +1368,6 @@ impl ScanCache {
         name: &str,
         bases: &[String],
         scope: PackageScope<'_>,
-        seen: &mut BTreeSet<(String, String)>,
         trace: &mut SymbolTrace,
     ) -> Option<String> {
         if let PackageScope::Package { top, .. } = scope {
@@ -1381,7 +1376,7 @@ impl ScanCache {
                 return None;
             }
         }
-        if !seen.insert((module.to_owned(), name.to_owned())) {
+        if !trace.seen.insert((module.to_owned(), name.to_owned())) {
             return None;
         }
         if let Some(path) = self.module_path(root, &format!("{module}.{name}"), bases, scope, trace)
@@ -1405,15 +1400,14 @@ impl ScanCache {
         if let Some(sources) = facts.re_exports.get(name) {
             for source_module in sources {
                 if let Some(path) =
-                    self.resolve_symbol(root, source_module, name, bases, scope, seen, trace)
+                    self.resolve_symbol(root, source_module, name, bases, scope, trace)
                 {
                     return Some(path);
                 }
             }
         }
         for source_module in &facts.star_exports {
-            if let Some(path) =
-                self.resolve_symbol(root, source_module, name, bases, scope, seen, trace)
+            if let Some(path) = self.resolve_symbol(root, source_module, name, bases, scope, trace)
             {
                 return Some(path);
             }
