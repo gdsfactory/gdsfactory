@@ -41,6 +41,7 @@ def grating_coupler_array(
     Notes:
         A row of grating couplers, `pitch` apart, each rotated `rotation`; with
         `with_loopback`, the two edge couplers are joined by a loopback route.
+        The loopback needs `rotation = -90` and at least two couplers.
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("grating_coupler_array")
@@ -62,6 +63,8 @@ def grating_coupler_array(
             raise ValueError(
                 f"with_loopback works only with rotation = -90, got {rotation=}"
             )
+        if n < 2:
+            raise ValueError("with_loopback needs at least two grating couplers")
         if not radius:
             radius = 10.0
         # The loop is planned between the wide ends of the tapers, which would

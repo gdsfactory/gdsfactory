@@ -20,6 +20,14 @@ def test_loopback_is_connected_at_any_width(width: float) -> None:
     loop = [i for i in c.insts if not i.cell.name.startswith("grating_coupler")]
     ports = [port for inst in c.insts for port in inst.ports]
     assert loop
+    assert len([i for i in loop if i.cell.name.startswith("taper")]) == (
+        0 if width == 0.5 else 2
+    )
     for inst in loop:
         for port in inst.ports:
             assert any(_joined(port, other) for other in ports), (inst, port)
+
+
+def test_loopback_needs_two_couplers() -> None:
+    with pytest.raises(ValueError, match="at least two"):
+        gf.c.grating_coupler_array(n=1, with_loopback=True)

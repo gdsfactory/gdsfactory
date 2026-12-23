@@ -48,6 +48,8 @@ if TYPE_CHECKING:
 
 __all__ = ["route_single", "route_single_electrical"]
 
+_HEADING_TOLERANCE = 1e-3
+
 
 if TYPE_CHECKING:
     _Bend = (
@@ -348,6 +350,9 @@ def _spine_between(
     port2: gf.Port | SimpleNamespace | _Anchor,
     points: np.ndarray | Sequence[tuple[float, float]],
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    *,
+    check_start: bool = False,
+    check_end: bool = False,
 ) -> gf.Spine:
     """The port-ended spine of one route.
 
@@ -356,6 +361,12 @@ def _spine_between(
     a port the polyline does not reach -- caller `waypoints` that stop short of
     it: the route is drawn where
     the polyline goes, and is not recorded as joining a port it does not touch.
+
+    With `check_start` or `check_end`, a route on a non-electrical profile that
+    touches that port but leaves it more than `_HEADING_TOLERANCE` radians away
+    from the direction the port faces raises: a waveguide cannot turn inside
+    the port, so the two would only meet at a corner. A wire can leave a pad on
+    any side.
     """
     from gdsfactory._materializers import _END_TOLERANCE, _is_port
 
@@ -376,17 +387,39 @@ def _spine_between(
         if d_rev + 1e-6 < d_fwd:
             port1, port2 = port2, port1
 
+    optical = (
+        profile is not None and gf.get_cross_section(profile).domain != "electrical"
+    )
+
     def end(
-        port: gf.Port | SimpleNamespace | _Anchor, point: tuple[float, float]
+        port: gf.Port | SimpleNamespace | _Anchor,
+        point: np.ndarray,
+        following: np.ndarray,
+        check: bool,
     ) -> gf.Port | gf.cross_section.CrossSectionSpec | None:
         if not _is_port(port):
             return profile
         center = np.asarray(port.center, dtype=np.float64)
         if float(np.hypot(*(center - point))) > _END_TOLERANCE:
             return port.cross_section
+        leg = following - point
+        length = float(np.hypot(*leg))
+        if check and optical and length > _END_TOLERANCE:
+            angle = np.radians(float(port.orientation))
+            along = (leg[0] * np.cos(angle) + leg[1] * np.sin(angle)) / length
+            if along < np.cos(_HEADING_TOLERANCE):
+                x, y = center
+                raise ValueError(
+                    f"the route touches port {port.name!r} at ({x:g}, {y:g}), "
+                    f"but the port faces {port.orientation:g} degrees"
+                )
         return port
 
-    return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
+    return gf.Spine(
+        points,
+        end(port1, points[0], points[min(1, len(points) - 1)], check_start),
+        end(port2, points[-1], points[-min(2, len(points))], check_end),
+    )
 
 
 def _corner_reserve(
@@ -571,7 +604,9 @@ def route_single(
     interior hint; `steps` are lowered to the interior of that polyline, as
     gdsfactory9's. With `auto_taper` and a `cross_section`, a port whose width
     differs from the route's takes a taper first (`add_auto_tapers`), and the
-    route starts at the taper's far end. Returns the spine.
+    route starts at the taper's far end. An optical route whose first or last
+    leg leaves its port more than 0.001 radians off the port orientation raises
+    `ValueError`. Returns the spine.
 
     Args:
         component: to place the route into.
@@ -658,7 +693,9 @@ def route_single(
     from .auto_taper import _attach
     from .route_bundle import Route
 
-    routed = _spine_between(port1, port2, spine, cross_section)
+    routed = _spine_between(
+        port1, port2, spine, cross_section, check_start=True, check_end=True
+    )
     pieces = []
     if config is None and routed.length >= 5e-4:
         assert resolved_straight is not None and resolved_bend is not None
@@ -670,7 +707,9 @@ def route_single(
             _attach(component, port, cell)
             for port, cell in zip(original, tapers, strict=True)
         )
-        routed = _spine_between(port1, port2, spine, cross_section)
+        routed = _spine_between(
+            port1, port2, spine, cross_section, check_start=True, check_end=True
+        )
     if config is None:
         placed = _place_run(component, routed, pieces)
     else:

@@ -606,7 +606,14 @@ def _plan_bundle(
         )
         planned.append((endpoint1, endpoint2, spine))
     bundle = [
-        _spine_between(endpoint1, endpoint2, _without_collinear(spine), cross_section)
+        _spine_between(
+            endpoint1,
+            endpoint2,
+            _without_collinear(spine),
+            cross_section,
+            check_start=start_angles is None,
+            check_end=end_angles is None,
+        )
         for endpoint1, endpoint2, spine in planned
     ]
     return _PlannedBundle(
@@ -701,8 +708,10 @@ def route_bundle(
 
     `ports1`/`ports2` are two sequences of ports, or (with `ports2=None`)
     `ports1` is a sequence of `(start, end)` pairs. The pairs are one
-    `route_smart` bundle, each materialized through `route_single`. Returns the
-    spines.
+    `route_smart` bundle, each materialized through `route_single`. An optical
+    route whose first or last leg leaves its port more than 0.001 radians off
+    the port orientation raises `ValueError`; `start_angles` skips the start
+    check and `end_angles` the end check. Returns the spines.
 
     Args:
         component: component to add the routes to.
