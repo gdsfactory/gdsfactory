@@ -913,8 +913,9 @@ by index, not layer or tuple equality. Both use the same micron tuples as
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.
 The free `extrude(component, cross_section, points, ports=("o1", "o2"),
-extra_ports={…}, simplify={…})` pyfunction sweeps a profile along a polyline of
-micron points, adding one polygon per band; `cross_section` is any
+extra_ports={…}, simplify={…}, angles=None, exact=None)` pyfunction sweeps a
+profile along a polyline of micron points, adding one polygon per band; `exact`
+defaults to the unrounded input points; `cross_section` is any
 `CrossSectionSpec` — a name, a factory, a profile, gdsfactory's dict spec or the
 boundary-form reference dict of a realized cell — and is resolved through
 `get_cross_section` before the Rust binding (which takes a `CrossSection`) sees
@@ -2567,7 +2568,9 @@ start continues the bands on the same side.
 
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
-`register_cross_section`, which gdsfactory 9.51 does not read either.
+`register_cross_section`, which gdsfactory 9.51 does not read either. On a
+closed path (endpoints within 1e-6 DBU) `gf.path.extrude` raises `ValueError` unless `width_function` and
+`offset_function` give the same band offsets at the first and last sample.
 
 `from_yaml` and `cell_from_yaml` give each composed instance its netlist name
 and then call `label_instance_function(component=, instance_name=,

@@ -799,7 +799,13 @@ and an edge offset along it folds over itself. An empty or wrong-length `exact`
 is ignored, for edges and inset spines alike. The end faces are square to the
 path's headings (`angles`) when the caller has them, so they lie on the ports,
 and to the first and last segment of the unrounded path otherwise. A trimmed
-inset end keeps the segment heading.
+inset end keeps the segment heading. A path that ends where it starts is swept
+up to that point; its closing corner is mitered like any other. The two ports
+retain their respective headings, including for auxiliary band offsets. Closure
+uses the unrounded endpoints within 1e-6 DBU, not just their snapped positions.
+A closed path with only two distinct grid vertices is swept as one open strip
+with its own segment heading and insets. A closed loop needs its sampled band
+offsets to match at the first and last sample; otherwise the extrusion is empty.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
