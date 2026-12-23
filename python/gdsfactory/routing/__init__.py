@@ -1,9 +1,10 @@
 """`gdsfactory.routing`: planners and routers.
 
-A **planner** computes a path without placing geometry. For example,
-`gf.routing.route_spine(p1, p2)` returns points, while `gf.routing.path_L(p1, p2)`
-returns a path with a `.points` array. Bind the points to the ports with
-`gf.Spine(points, p1, p2)` before calling `gf.route` to materialize the spine.
+A **planner** computes a path without placing geometry. The materializer-facing
+planners live in `gf.routing.plan`: `gf.routing.plan.plan_L(p1, p2)` returns a
+`gf.Spine`, ready for `gf.route`. The legacy helpers such as
+`gf.routing.route_spine(p1, p2)` (points) and `gf.routing.path_L(p1, p2)` (a
+`Path` with `.points`) remain available and are wrapped by `plan.py`.
 Convenience routers such as `route_single` combine planning and materialization.
 
 The submodule mirrors `gf.routing`'s names so a demo cell ports nearly
@@ -31,7 +32,7 @@ from __future__ import annotations
 from gdsfactory._routes import route_spine
 from gdsfactory.kf import LoopPosition, LoopSide, PathLengthConfig
 
-from . import sort_ports, utils
+from . import plan, sort_ports, utils
 from .add_electrical_pads_shortest import add_electrical_pads_shortest
 from .add_electrical_pads_top import add_electrical_pads_top
 from .add_electrical_pads_top_dc import add_electrical_pads_top_dc
@@ -90,6 +91,7 @@ __all__ = [
     "path_Z",
     "path_manhattan",
     "path_straight",
+    "plan",
     "resolve_pin_pair",
     "resolve_pins",
     "route_astar",

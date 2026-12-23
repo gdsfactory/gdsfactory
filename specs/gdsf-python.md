@@ -2140,12 +2140,22 @@ ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
 
 `gf.routing` exposes **planners** that compute paths without placing geometry.
-`route_spine` (also `gf.route_spine`), `route_manhattan` and `route_loopback`
-return point arrays in microns. `path_straight`, `path_L`, `path_U`, `path_J`,
-`path_C`, `path_Z`, `path_V` and `path_manhattan` return a `Path` whose `.points`
-can be passed to `gf.Spine`. `route_astar_waypoints` returns grid waypoints;
-`dubins_path` returns segment instructions rather than vertices. These are
-re-exports of the same functions available in the individual modules.
+The materializer-facing namespace is `gf.routing.plan`: each `plan_*` returns a
+`gf.Spine` (or a list of `Spine`s) ready for `gf.route`. `plan_spine` wraps
+`route_spine`; `plan_manhattan` and `plan_loopback` wrap the `route_*`
+backbones; `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`,
+`plan_V` and `plan_manhattan_shape` wrap the `path_*` helpers; `plan_astar`
+wraps `route_astar_waypoints` and connects its grid waypoints to the ports;
+`plan_dubins` wraps `dubins_path`, turning each arc into tangent-line corners
+(split at quarter turns) for an all-angle bend materializer at the same radius;
+`plan_bundle` returns one `Spine` per route from `route_bundle`'s planner.
+The underlying legacy helpers remain public where they are: `route_spine` (also
+`gf.route_spine`), `route_manhattan` and `route_loopback` return point arrays
+in microns; `path_straight`, `path_L`, `path_U`, `path_J`, `path_C`, `path_Z`,
+`path_V` and `path_manhattan` return a `Path` whose `.points` can be passed to
+`gf.Spine`; `route_astar_waypoints` returns grid waypoints; `dubins_path`
+returns segment instructions rather than vertices. These are re-exports of the
+same functions available in the individual modules.
 
 `gf.routing` is a submodule of separate files, under gdsfactory's names: `_trans`,
 `_smart` (internal helpers), `route_manhattan`, `route_single`, `route_bundle`,
