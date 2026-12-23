@@ -46,7 +46,9 @@ def test_nxn_and_straight_share_the_same_aperture() -> None:
         assert p.center == pytest.approx((0, 1 + width / 2), abs=1e-14)
         assert p.width == width
         straight = c << gf.c.straight(cross_section=p.cross_section)
-        straight.connect("o2", p)
+        # Both the box port and o2 are unmirrored. The literal odd band
+        # is asymmetric by one grid unit and needs a flip to face the box.
+        straight.connect("o2", p, mirror=p.cross_section.is_asymmetric())
         assert straight["o2"].center == p.center
 
 

@@ -1,3 +1,9 @@
+# Hook priorities for prek parallel execution:
+# 10: Read-only checks and linters run in parallel.
+# 20: Notebook stripping rewrites notebooks before Python formatting.
+# 30: Python formatting rewrites Python, stubs and notebooks.
+# 40: End-of-file fixing rewrites text after formatting.
+# 50: Trailing-whitespace cleanup rewrites text last.
 exclude: '^(vendor/|docs/javascripts/vendor/|python/gdsfactory/_gdsf/)'
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -5,47 +11,63 @@ repos:
     hooks:
       - id: check-added-large-files
         args: [--maxkb=1000]
+        priority: 10
       - id: check-case-conflict
+        priority: 10
       - id: check-merge-conflict
+        priority: 10
       - id: check-symlinks
+        priority: 10
       - id: check-json
+        priority: 10
       - id: check-yaml
         # Circuit templates can contain Jinja tags before rendering.
         exclude: '\.pic\.yml$'
+        priority: 10
       - id: check-toml
+        priority: 10
       - id: debug-statements
+        priority: 10
       - id: detect-private-key
+        priority: 10
       - id: end-of-file-fixer
         # Do not rewrite imported fixtures and artwork.
         exclude: '^(crates/[^/]+/tests/(fixtures/|bench\.txt$)|crates/gdsf-types/symbols/)'
+        priority: 40
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
+        priority: 50
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
       - id: actionlint
+        priority: 10
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
     hooks:
       - id: codespell
         files: '\.(md|rst|txt)$'
         args: ['-L', 'te,ba,nd,ro,tha,unparseable,Euclidian']
+        priority: 10
   - repo: https://github.com/kynan/nbstripout
     rev: 0.7.1
     hooks:
       - id: nbstripout
         # Stable IDs let notebook checks locate the SDK example cells.
         args: [--keep-id]
+        priority: 20
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.7
     hooks:
       - id: ruff-check
         types_or: [python, pyi, jupyter]
         exclude: '^vendor/|^python/gdsfactory/_gdsf/'
+        priority: 10
       - id: ruff-format
         types_or: [python, pyi, jupyter]
         # Leave vendored files and the Rust-generated extension stub alone.
         exclude: '^vendor/|^python/gdsfactory/_gdsf/'
+        priority: 30
   - repo: local
     hooks:
       - id: rustfmt
@@ -54,6 +76,7 @@ repos:
         entry: cargo fmt --all --check
         files: '\.rs$'
         pass_filenames: false
+        priority: 10
       - id: no-decision-records
         name: no decision-record citations
         description: >-
@@ -63,6 +86,7 @@ repos:
         args: [--ignore-case]
         entry: '\b(decisions?|ADRs?)\b[ \t]*(\[?[0-9]{4}\b|points?\b)|\(\[[0-9]{4}\]|\[[0-9]{4}\]\(|decisions/[0-9]{4}|gdsf/(blob|tree)/[^/\s]+/decisions'
         exclude: ^\.pre-commit-config\.yaml$
+        priority: 10
       - id: no-private-repo-paths
         name: no private repository URLs or vendored paths
         description: >-
@@ -72,6 +96,7 @@ repos:
         language: pygrep
         entry: 'doplaydo/gdsfactory-next|vendor/gdsfactory-next'
         exclude: ^\.pre-commit-config\.yaml$
+        priority: 10
       - id: no-host-product-names
         name: no host product names
         description: >-
@@ -81,6 +106,7 @@ repos:
         args: [--ignore-case]
         entry: 'gdsfactory(plus|\+)'
         exclude: ^(\.pre-commit-config\.yaml|crates/gdsf-migrate/.*|specs/gdsf-migrate\.md)$
+        priority: 10
       - id: no-private-references
         name: no private repository, chat or bot references
         description: >-
@@ -90,3 +116,4 @@ repos:
         args: [--ignore-case]
         entry: 'doplaydo/gdsf(?![\w-])|slack\.com|jackgdsf'
         exclude: ^\.pre-commit-config\.yaml$
+        priority: 10

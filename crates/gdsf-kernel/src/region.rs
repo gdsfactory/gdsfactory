@@ -16,6 +16,7 @@ mod finish;
 mod minkowski;
 mod ops;
 mod raster;
+mod shape;
 mod sizing;
 
 use crate::geometry::boolean;

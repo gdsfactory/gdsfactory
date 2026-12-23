@@ -60,7 +60,7 @@ python-source = "python"
 features = ["pyo3/extension-module"]
 
 [tool.ruff]
-# Keep local formatting consistent with the pre-commit hook.
+# Keep local formatting consistent with the prek hooks.
 extend-exclude = ["vendor", "python/gdsfactory/_gdsf"]
 
 [tool.ruff.lint]
