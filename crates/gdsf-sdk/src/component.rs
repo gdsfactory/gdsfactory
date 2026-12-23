@@ -2942,10 +2942,9 @@ impl Component {
                 elements.push(element.clone());
             }
         }
-        let placed = std::mem::take(&mut self.placed);
         // An absorbed or removed handle keeps its slot, but its old
         // element index may now belong to a different child.
-        for reference in placed.iter().filter(|reference| !reference.removed) {
+        for reference in self.placed.iter().filter(|reference| !reference.removed) {
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
@@ -2959,6 +2958,9 @@ impl Component {
         }
         self.changed();
         self.elements = elements;
+        for reference in &mut self.placed {
+            reference.removed = true;
+        }
         if merge {
             self.merge(None);
         }

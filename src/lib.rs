@@ -4653,12 +4653,21 @@ impl Instance {
         self.id
     }
 
-    /// gdsfactory's `Instance.flatten`: bake the placed cell into the parent.
-    /// gdsfactory10 flattens the parent, which bakes every reference.
+    /// gdsfactory's `Instance.flatten`: bake this one reference into the
+    /// parent and drop it. The other references stay live. `levels=k` promotes
+    /// its sub-instances up `k` levels; `None` or 0 bakes its whole subtree.
+    /// An array sub-reference is baked whole.
     ///
-    #[pyo3(signature = (merge = false))]
-    fn flatten(&self, py: Python<'_>, merge: bool) -> PyResult<()> {
-        Component::flatten(self.parent.clone_ref(py).into_bound(py), py, merge)
+    #[pyo3(signature = (levels = None))]
+    fn flatten(slf: Bound<'_, Self>, py: Python<'_>, levels: Option<i64>) -> PyResult<()> {
+        let levels = levels.unwrap_or(0);
+        if levels < 0 {
+            return Err(PyValueError::new_err(
+                "flatten: levels must not be negative",
+            ));
+        }
+        let parent = slf.borrow().parent.clone_ref(py).into_bound(py);
+        Component::absorb(parent, py, slf.unbind(), levels)
     }
 
     /// Where the child's origin is, in microns.

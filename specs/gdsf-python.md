@@ -864,6 +864,10 @@ the reference with its child's contents. A sibling
 `Instance` handle stays valid (`ref in component.insts`), because a removed
 reference is tombstoned rather than renumbered. A later `flatten` or
 `boolean` uses the baked shapes once and visits only live references.
+`Instance.flatten(levels=None)`
+is `absorb` of that instance, `None` meaning its whole subtree. An array
+sub-reference is baked whole regardless of `levels`; a negative `levels` raises
+`ValueError`, and flattening an already removed handle raises.
 `Instance.to_component(levels=0)`
 is the parent-untouched form: this reference as a new flat component, with the
 same `levels`.

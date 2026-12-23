@@ -208,6 +208,49 @@ def test_component_reference_flatten() -> None:
     straight = gf.components.straight(length=10).copy()
     ref = c << straight
     ref.flatten()
+    assert len(c.insts) == 0
+    assert c.area((1, 0)) == pytest.approx(5)
+
+
+def test_component_reference_flatten_keeps_the_others() -> None:
+    c = gf.Component()
+    first = c << gf.components.straight(length=10)
+    second = (c << gf.components.straight(length=20)).movey(5)
+    first.flatten()
+
+    assert [ref.instance for ref in c.insts] == [second.instance]
+    assert second.ports["o2"].center == (20, 5)
+    second.movey(5)
+    assert second.ymin == pytest.approx(9.75)
+    assert c.area((1, 0)) == pytest.approx(15)
+
+
+def test_component_reference_flatten_levels() -> None:
+    inner = gf.Component()
+    inner << gf.components.straight(length=10)
+    c = gf.Component()
+    ref = (c << inner).move((5, 3))
+    ref.flatten(levels=1)
+    assert [r.cell.function_name for r in c.insts] == ["straight"]
+    assert c.area((1, 0)) == pytest.approx(5)
+    assert c.insts[0].ports["o1"].center == (5, 3)
+    c.insts[0].flatten()
+    assert len(c.insts) == 0
+    assert c.area((1, 0)) == pytest.approx(5)
+    with pytest.raises(ValueError, match="must not be negative"):
+        (c << inner).flatten(levels=-1)
+    with pytest.raises(RuntimeError):
+        ref.flatten()
+
+
+def test_parent_flatten_keeps_old_handles_as_tombstones() -> None:
+    c = gf.Component()
+    first = c << gf.components.straight(length=10).copy()
+    c.flatten()
+    new = c << gf.components.straight(length=15).copy()
+    assert first.instance != new.instance
+    assert first not in c.insts
+    assert new in c.insts
 
 
 def test_component_references_getitem() -> None:
