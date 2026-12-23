@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use gdsf_types::definition::BUILTIN_IMPORT_CELL;
+use gdsf_types::definition::{BUILTIN_IMPORT_CELL, BUILTIN_IMPORT_CELL_ID};
 use gdsf_types::{
     cell_name, Artifact, Cell, CellKey, CodeHash, ContextId, DefinitionKind, DefinitionMeta,
     Element, Library, ParamSpec, ParamType, ParamValue, Params, Payload, Reference,
@@ -17,7 +17,7 @@ use crate::{placed_names, Build, SdkError, Staged};
 pub(crate) const REVISION: CodeHash = CodeHash(5);
 
 pub(crate) fn decoder() -> (gdsf_types::DefinitionId, CodeHash) {
-    (gdsf_types::definition_id(BUILTIN_IMPORT_CELL), REVISION)
+    (BUILTIN_IMPORT_CELL_ID, REVISION)
 }
 
 #[derive(Debug)]

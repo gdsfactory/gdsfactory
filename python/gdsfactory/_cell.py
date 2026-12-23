@@ -470,9 +470,8 @@ def cell(
         finally:
             leave(token)
         # Hits are already complete and read-only. Seal a new value only
-        # after installing its settings and provenance.
+        # after installing its provenance; stage installed its settings.
         if built:
-            component.display_name = session.display_name(key)
             component.store_path = session.path
             component.reference = {
                 "kind": "cell",
@@ -480,7 +479,6 @@ def cell(
                 "params": dict(params),
             }
             component.revision = code_hash
-            component._set_settings(params)
             component.key = key
         _consume(key)
         if _progress.enabled:

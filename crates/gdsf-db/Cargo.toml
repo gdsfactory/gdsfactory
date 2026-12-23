@@ -20,4 +20,6 @@ heed = "0.22"
 dunce = "1"
 
 [dev-dependencies]
+quickcheck = "1.1.0"
+quickcheck_macros = "1.2.0"
 tempfile = "3"

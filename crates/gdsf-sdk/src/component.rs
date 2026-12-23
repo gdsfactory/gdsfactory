@@ -32,6 +32,44 @@ pub type InstanceLabel = (String, [i32; 2], i16, i16);
 /// Computed hulls of stored cells, shared across lookup hits and keyed by content key.
 pub type HullCache = Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>;
 
+/// The child data a component's placed references copy from its stored cell:
+/// the child's ports, bounds, labels and convex hull.
+#[derive(Clone, Debug)]
+pub struct InstanceSummary {
+    /// The child cell's ports.
+    pub ports: Vec<Port>,
+    /// The child cell's bounds.
+    pub bbox: Bbox,
+    /// The child cell's text labels.
+    pub labels: Vec<InstanceLabel>,
+    /// The child cell's own-shape convex hull; empty when it places references.
+    pub hull: Vec<[i32; 2]>,
+}
+
+impl InstanceSummary {
+    /// Summarizes a cell for [`Component::resolve_instances_with`].
+    #[must_use]
+    pub fn of(cell: &Cell) -> Self {
+        InstanceSummary {
+            ports: cell.ports.clone(),
+            bbox: cell.bbox,
+            labels: element_labels(&cell.elements),
+            hull: cell_hull(cell),
+        }
+    }
+
+    /// Summarizes a cell, taking its ports.
+    #[must_use]
+    pub fn from_cell(cell: Cell) -> Self {
+        InstanceSummary {
+            labels: element_labels(&cell.elements),
+            hull: cell_hull(&cell),
+            ports: cell.ports,
+            bbox: cell.bbox,
+        }
+    }
+}
+
 /// A cell under construction: its shapes, ports and references to child
 /// components, plus the identity it is stored under.
 #[derive(Clone, Debug, Default)]
@@ -175,14 +213,6 @@ struct Child {
     /// the instance's definition name and parameters in the recorded circuit.
     /// A raw or imported child has none, and is reported.
     reference: Option<Reference>,
-}
-
-/// What a placed reference needs from its child after loading it.
-struct ChildSummary {
-    ports: Vec<Port>,
-    bbox: Bbox,
-    hull: Vec<[i32; 2]>,
-    labels: Vec<(String, [i32; 2], i16, i16)>,
 }
 
 /// A handle to a reference placed in a [`Component`], returned by
@@ -525,27 +555,30 @@ impl Component {
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
+        self.resolve_instances_with(|name| load(name).map(InstanceSummary::from_cell));
+    }
+
+    /// [`Self::resolve_instances`] with precomputed summaries, so a caller can
+    /// cache a cell's loaded interface across lookups.
+    pub fn resolve_instances_with(
+        &mut self,
+        mut load: impl FnMut(&str) -> Option<InstanceSummary>,
+    ) {
         if self.placed.is_empty() {
             return;
         }
-        // A cell may be placed many times (an array or a repeated bend); load
-        // and summarize it once per call, then share the summary.
-        let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
+        let mut summaries: HashMap<String, Option<InstanceSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            if !summaries.contains_key(&placed.child.cell_name) {
-                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
-                    hull: cell_hull(&cell),
-                    ports: cell.ports,
-                    bbox: cell.bbox,
-                    labels: element_labels(&cell.elements),
-                });
-                summaries.insert(placed.child.cell_name.clone(), summary);
+            let cell_name = placed.child.cell_name.clone();
+            if !summaries.contains_key(&cell_name) {
+                let summary = load(&cell_name);
+                summaries.insert(cell_name.clone(), summary);
             }
-            if let Some(summary) = &summaries[&placed.child.cell_name] {
-                placed.child.hull.clone_from(&summary.hull);
-                placed.child.ports.clone_from(&summary.ports);
+            if let Some(Some(summary)) = summaries.get(&cell_name) {
+                placed.child.ports = summary.ports.clone();
                 placed.child.bbox = summary.bbox;
-                placed.child.labels.clone_from(&summary.labels);
+                placed.child.labels = summary.labels.clone();
+                placed.child.hull = summary.hull.clone();
             }
         }
     }
@@ -553,6 +586,12 @@ impl Component {
     /// The bare children remembered for `flatten`/`write`/publish.
     #[must_use]
     pub fn in_memory(&self) -> &HashMap<String, Cell> {
+        &self.in_memory
+    }
+
+    /// The shared map behind [`Self::in_memory`].
+    #[must_use]
+    pub fn in_memory_arc(&self) -> &Arc<HashMap<String, Cell>> {
         &self.in_memory
     }
 
@@ -734,6 +773,34 @@ impl Component {
         }
     }
 
+    /// The recorded nets whose ends a later move separated, without projecting
+    /// the rest of the circuit.
+    #[must_use]
+    pub fn stale_circuit_nets(&self) -> Vec<String> {
+        // A composed or adopted circuit projects that circuit, never the
+        // component's own connects, and its report carries no stale nets.
+        if self.adopted.is_some() {
+            return Vec::new();
+        }
+        let mut report = CircuitReport::default();
+        let mut stale = Vec::new();
+        for intent in &self.connects {
+            let Some(first) = self.remote_terminal(&intent.first, &mut report) else {
+                continue;
+            };
+            if self.remote_terminal(&intent.remote, &mut report).is_none() {
+                continue;
+            }
+            if self.intent_is_stale(intent) {
+                let net = terminal_name(&first);
+                if !stale.contains(&net) {
+                    stale.push(net);
+                }
+            }
+        }
+        stale
+    }
+
     /// The recorded connect intents, in the order they were recorded.
     #[must_use]
     pub fn connects(&self) -> &[ConnectIntent] {
@@ -891,9 +958,11 @@ impl Component {
         // A placement seeds both facets: the layout placement is the
         // authored one, and the schematic keeps its arrangement on the
         // schematic grid, since layout nanometres are not schematic units.
-        let schematic = gdsf_types::schematic_from_layout(&module.placements(true));
-        for instance in &mut module.body.instances {
-            instance.schematic = schematic.get(&instance.name).copied();
+        if !module.body.instances.is_empty() {
+            let schematic = gdsf_types::schematic_from_layout(&module.placements(true));
+            for instance in &mut module.body.instances {
+                instance.schematic = schematic.get(&instance.name).copied();
+            }
         }
         // The schematic facet's placements are recorded, but no wiring is
         // fabricated: connectivity is the netlist's, and a wire is presentation
@@ -912,6 +981,9 @@ impl Component {
     /// netlist is the source and geometric coincidence is only a cross-check.
     ///
     fn close_nets(&self, report: &mut CircuitReport) -> Vec<ModuleNet> {
+        if self.connects.is_empty() {
+            return Vec::new();
+        }
         let mut parent: HashMap<String, String> = HashMap::new();
         let mut terminals: HashMap<String, Terminal> = HashMap::new();
         let mut seen: Vec<String> = Vec::new();
@@ -928,16 +1000,7 @@ impl Component {
             let Some(second) = self.remote_terminal(&intent.remote, report) else {
                 continue;
             };
-            let is_stale = match intent.kind {
-                ConnectKind::Abutted => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != other.position),
-                ConnectKind::Routed(Some((pos1, pos2))) => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
-                ConnectKind::Routed(None) => false,
-            };
-            if is_stale {
+            if self.intent_is_stale(intent) {
                 let net = terminal_name(&first);
                 if !report.stale_nets.contains(&net) {
                     report.stale_nets.push(net);
@@ -1013,6 +1076,19 @@ impl Component {
             self.remote_port(&intent.first)?,
             self.remote_port(&intent.remote)?,
         ))
+    }
+
+    /// Whether a recorded connect's ends moved apart after it was recorded.
+    fn intent_is_stale(&self, intent: &ConnectIntent) -> bool {
+        match intent.kind {
+            ConnectKind::Abutted => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != other.position),
+            ConnectKind::Routed(Some((pos1, pos2))) => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Routed(None) => false,
+        }
     }
 
     /// The key the component is stored under: its artifact id, 0 before it
@@ -4128,6 +4204,29 @@ mod tests {
     }
 
     #[test]
+    fn resolve_instances_with_uses_precomputed_summaries() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        tile.add_port("o1", [0, 0], 0.0, profile());
+        let mut parent = Component::new("parent");
+        parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent.add_ref(&tile, [2000, 0], 0.0, false, 1.0);
+        let tile_name = tile.cell_name();
+        let summary = InstanceSummary::of(&tile.to_cell());
+        let mut loaded = Component::from_cell(parent.to_cell());
+        let mut requested = Vec::new();
+        loaded.resolve_instances_with(|name| {
+            requested.push(name.to_owned());
+            (name == tile_name).then(|| summary.clone())
+        });
+        assert_eq!(requested, [tile_name]);
+        assert_eq!(loaded.placed[0].child.ports.len(), 1);
+        assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
+        assert!(!loaded.placed[0].child.hull.is_empty());
+    }
+
+    #[test]
     fn resolve_instances_loads_each_cell_once() {
         let mut tile = Component::new("tile");
         tile.set_key(7);
@@ -4693,6 +4792,36 @@ mod tests {
     }
 
     #[test]
+    fn stale_circuit_nets_agrees_with_the_full_circuit_projection() {
+        let mut top = Component::new("top");
+        let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
+        top.set_instance_name(a, Some("a")).unwrap();
+        let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
+        top.set_instance_name(b, Some("b")).unwrap();
+        let target = top.instance_port(b, "o1").unwrap();
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
+            .unwrap();
+        top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
+        top.move_instance(a, [5000.0, 0.0], None).unwrap();
+        let (_circuit, report) = top.circuit("top");
+        assert_eq!(top.stale_circuit_nets(), report.stale_nets);
+        assert_eq!(top.stale_circuit_nets(), vec!["a,o2".to_owned()]);
+
+        // A net whose end was flattened away is dropped, never stale.
+        top.remove_instance(b).unwrap();
+        let (_circuit, report) = top.circuit("top");
+        assert_eq!(top.stale_circuit_nets(), report.stale_nets);
+        assert!(top.stale_circuit_nets().is_empty());
+
+        let mut adopted = Component::new("adopted");
+        let recorded = top.recorded_circuit();
+        adopted.adopt_recorded(recorded);
+        let (_circuit, report) = adopted.circuit("adopted");
+        assert_eq!(adopted.stale_circuit_nets(), report.stale_nets);
+        assert!(adopted.stale_circuit_nets().is_empty());
+    }
+
+    #[test]
     fn routed_connect_records_non_stale_net_between_distant_ports() {
         let mut top = Component::new("top");
         let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
@@ -4935,6 +5064,95 @@ mod tests {
                 && loaded.instance_bbox(id).ok() == live.instance_bbox(id).ok()
         }) && loaded.hull() == live.hull()
             && loaded.bbox() == live.bbox()
+    }
+    /// The fast stale-net scan reports exactly the stale nets the full circuit
+    /// projection computes, across connect kinds, moves, removals and adoption.
+    #[quickcheck]
+    fn qc_stale_circuit_nets_agrees_with_circuit_projection(
+        a_origin: (i16, i16),
+        b_origin: (i16, i16),
+        connect_kind: u8,
+        move_a: Option<(i16, i16)>,
+        move_b: Option<(i16, i16)>,
+        remove_a: bool,
+        remove_b: bool,
+        adopt: bool,
+    ) -> bool {
+        let mut top = Component::new("top");
+        let a = top.add_ref(
+            &leaf("demo.straight"),
+            [i32::from(a_origin.0 % 1000), i32::from(a_origin.1 % 1000)],
+            0.0,
+            false,
+            1.0,
+        );
+        top.set_instance_name(a, Some("a")).unwrap();
+        let b = top.add_ref(
+            &leaf("demo.straight"),
+            [i32::from(b_origin.0 % 1000), i32::from(b_origin.1 % 1000)],
+            0.0,
+            false,
+            1.0,
+        );
+        top.set_instance_name(b, Some("b")).unwrap();
+        if connect_kind % 2 == 0 {
+            let Ok(target) = top.instance_port(b, "o1") else {
+                return false;
+            };
+            if top
+                .connect_instance(a, "o2", &target, ConnectOptions::default())
+                .is_err()
+            {
+                return false;
+            }
+            top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
+        }
+        if connect_kind % 3 == 0 {
+            top.record_route_connect(
+                Remote::Instance(a, "o2".to_owned()),
+                Remote::Instance(b, "o1".to_owned()),
+            );
+        }
+        if connect_kind % 5 == 0 {
+            top.record_connect(a, "o2", Remote::Interface("o1".to_owned()));
+        }
+        if let Some((x, y)) = move_a {
+            if top
+                .move_instance(a, [f64::from(x % 500), f64::from(y % 500)], None)
+                .is_err()
+            {
+                return false;
+            }
+        }
+        if let Some((x, y)) = move_b {
+            if top
+                .move_instance(b, [f64::from(x % 500), f64::from(y % 500)], None)
+                .is_err()
+            {
+                return false;
+            }
+        }
+        if remove_a && top.remove_instance(a).is_err() {
+            return false;
+        }
+        if remove_b && top.remove_instance(b).is_err() {
+            return false;
+        }
+        let check = |component: &Component| {
+            let reported = component.stale_circuit_nets();
+            let (_circuit, report) = component.circuit("top");
+            reported == report.stale_nets
+        };
+        if !check(&top) {
+            return false;
+        }
+        if adopt {
+            let mut adopted = Component::new("top");
+            adopted.adopt_recorded(top.recorded_circuit());
+            check(&adopted) && adopted.stale_circuit_nets().is_empty()
+        } else {
+            true
+        }
     }
 }
 

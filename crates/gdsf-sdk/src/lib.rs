@@ -18,17 +18,19 @@
 //! # Ok::<(), gdsf_sdk::SdkError>(())
 //! ```
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use gdsf_db::{DbError, InsertPolicy, Store};
 use gdsf_types::{
     builtin_materializer, builtin_profile, call_key, cell_name, definition_id, extrude,
-    flatten_inputs, parse_cell_name, to_gds, unify_route_profile, Artifact, Bbox, Cell, CellId,
-    CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord, CrossSection,
-    CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta, FactoryRecord,
-    FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamValue, Params,
-    Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal, Transform, Units,
+    flatten_inputs, parse_cell_name, to_gds, unify_route_profile, Artifact, ArtifactDeps, Bbox,
+    Cell, CellId, CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord,
+    CrossSection, CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta,
+    FactoryRecord, FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamType,
+    ParamValue, Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal,
+    Transform, Units,
 };
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
@@ -62,7 +64,7 @@ pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
     cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
+    ConnectKind, ConnectOptions, HullCache, InstanceId, InstanceSummary, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 
@@ -433,6 +435,13 @@ impl Build {
     /// this build.
     pub fn remember_plain(&mut self, name: String, cell: Cell) {
         self.plain.entry(name).or_insert(cell);
+    }
+
+    /// Remembers a bare (undeclared) cell without cloning one already held.
+    pub fn remember_plain_ref(&mut self, name: &str, cell: &Cell) {
+        if !self.plain.contains_key(name) {
+            self.plain.insert(name.to_owned(), cell.clone());
+        }
     }
 
     /// A bare (undeclared) cell this build remembers.
@@ -1029,6 +1038,8 @@ impl Project {
         Ok(Transaction {
             inner: self.store.write()?,
             current: self.current(),
+            known_revisions: BTreeSet::new(),
+            known_factories: BTreeMap::new(),
         })
     }
 
@@ -1536,6 +1547,52 @@ impl Session<'_> {
         self.resolver().is_current(artifact)
     }
 
+    /// Whether every recorded factory revision in `inputs` is this session's
+    /// current one. For a cached artifact with no files or bindings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on a decode or environment failure.
+    pub fn inputs_are_current(
+        &self,
+        inputs: &[(DefinitionId, CodeHash)],
+    ) -> Result<bool, SdkError> {
+        self.resolver().inputs_current(inputs)
+    }
+
+    /// Whether an artifact is held by the store snapshot, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on an environment failure.
+    pub fn artifact_exists(&self, id: CellKey) -> Result<bool, SdkError> {
+        Ok(self.inner.artifact_exists(id)?)
+    }
+
+    /// Whether a cell is held by the store snapshot, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on an environment failure.
+    pub fn cell_exists(&self, name: &str) -> Result<bool, SdkError> {
+        Ok(self.inner.cell_exists(name)?)
+    }
+
+    /// The call key `factory` at `params` resolves to in this session: its
+    /// canonical parameters hashed under the session's context.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on a decode or environment failure.
+    pub fn call_key_for(
+        &self,
+        factory: DefinitionId,
+        params: &Params,
+    ) -> Result<CellKey, SdkError> {
+        let canonical = self.resolver().canonical_params_cow(factory, params)?;
+        Ok(call_key(factory, self.current.context, &canonical))
+    }
+
     /// An artifact by id.
     ///
     /// # Errors
@@ -1728,7 +1785,7 @@ impl Session<'_> {
         params: &Params,
     ) -> Result<Option<(CellKey, Artifact)>, SdkError> {
         let resolver = self.resolver();
-        let canonical = resolver.canonical_params(factory, params)?;
+        let canonical = resolver.canonical_params_cow(factory, params)?;
         resolver.resolve_canonical(factory, &canonical)
     }
 
@@ -1746,17 +1803,17 @@ impl Session<'_> {
         factory: DefinitionId,
         params: &Params,
     ) -> Result<Vec<DefinitionMeta>, SdkError> {
-        let canonical = self.canonical_params(factory, params)?;
+        let canonical = self.resolver().canonical_params_cow(factory, params)?;
         let mut seen = BTreeSet::new();
         let mut out = Vec::new();
         for id in self
             .inner
             .candidates(factory, call_key(factory, self.current.context, &canonical))?
         {
-            let Some(artifact) = self.inner.artifact(id)? else {
+            let Some(deps) = self.inner.artifact_deps(id)? else {
                 continue;
             };
-            for (input, fingerprint) in artifact.inputs {
+            for (input, fingerprint) in deps.inputs {
                 if self.fingerprint(input)?.is_some() || !seen.insert((input, fingerprint)) {
                     continue;
                 }
@@ -1860,6 +1917,25 @@ impl Session<'_> {
     ) -> Result<CellKey, SdkError> {
         self.resolver()
             .stage(build, meta, params, output, inputs, in_memory)
+    }
+
+    /// Like [`Self::stage_with_inputs`], taking ownership of the parameters so
+    /// an already-canonical set is stored without copying it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::stage_with_inputs`].
+    pub fn stage_with_inputs_owned(
+        &self,
+        build: &mut Build,
+        meta: &DefinitionMeta,
+        params: Params,
+        output: Output,
+        inputs: StageInputs<'_>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+    ) -> Result<CellKey, SdkError> {
+        self.resolver()
+            .stage_owned(build, meta, params, output, inputs, in_memory)
     }
 
     /// Flattens `component`: bakes each referenced child's geometry in and
@@ -3731,6 +3807,7 @@ trait Reads {
     ) -> Result<Option<DefinitionMeta>, DbError>;
     fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError>;
     fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError>;
+    fn artifact_deps(&self, id: CellKey) -> Result<Option<ArtifactDeps>, DbError>;
     fn candidates(&self, factory: DefinitionId, call: CellKey) -> Result<Vec<CellKey>, DbError>;
     fn cell(&self, name: &str) -> Result<Option<StoredCell>, DbError>;
     fn cell_exists(&self, name: &str) -> Result<bool, DbError>;
@@ -3761,6 +3838,9 @@ macro_rules! impl_reads {
             }
             fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
                 <$ty>::artifact_exists(self, id)
+            }
+            fn artifact_deps(&self, id: CellKey) -> Result<Option<ArtifactDeps>, DbError> {
+                <$ty>::artifact_deps(self, id)
             }
             fn candidates(
                 &self,
@@ -3799,6 +3879,46 @@ pub struct StageInputs<'a> {
     pub files: &'a [FileInput],
     /// Short names resolved during this call.
     pub bindings: &'a [NameBinding],
+}
+
+/// Whether [`Params::resolve_lenient`] on `schema` would return a set equal to
+/// `params`, without allocating that set.
+fn params_resolve_to_itself(schema: &[gdsf_types::ParamSpec], params: &Params) -> bool {
+    for (name, _) in params.iter() {
+        if !schema.iter().any(|spec| spec.name == name) {
+            // `resolve_lenient` refuses the whole set, and `canonicalize`
+            // falls back to cloning `params` unchanged.
+            return true;
+        }
+    }
+    let mut same = true;
+    for spec in schema {
+        match params.get(&spec.name) {
+            Some(value) => {
+                let (accepted, unchanged) = match (spec.ty, value) {
+                    (ParamType::Float, ParamValue::Int(_)) => (true, false),
+                    (ParamType::Int, ParamValue::Float(float))
+                        if float.fract() == 0.0 && float.abs() < 9.0e15 =>
+                    {
+                        (true, false)
+                    }
+                    _ => (spec.ty.accepts(value), true),
+                };
+                if !accepted {
+                    // A type mismatch is also refused as a whole, leaving the
+                    // fallback clone.
+                    return true;
+                }
+                same &= unchanged;
+            }
+            None => {
+                if spec.default.is_some() {
+                    same = false;
+                }
+            }
+        }
+    }
+    same
 }
 
 fn file_is_current(input: &FileInput) -> bool {
@@ -3859,19 +3979,75 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn canonical_params(&self, factory: DefinitionId, params: &Params) -> Result<Params, SdkError> {
+        Ok(self.canonical_params_cow(factory, params)?.into_owned())
+    }
+
+    /// [`Self::canonical_params`], borrowing `params` when it is already
+    /// canonical, as calls from the Python boundary usually are.
+    fn canonical_params_cow<'a>(
+        &self,
+        factory: DefinitionId,
+        params: &'a Params,
+    ) -> Result<Cow<'a, Params>, SdkError> {
         let Some(fingerprint) = self.fingerprint(factory)? else {
-            return self.canonicalize(None, params, 0);
+            return self.canonicalize_cow(None, params, 0);
         };
         if let Some(meta) = self.current.schemas.get(&factory) {
             if meta.code_hash == fingerprint {
-                return self.canonicalize(Some(&meta.params), params, 0);
+                return self.canonicalize_cow(Some(&meta.params), params, 0);
             }
         }
         let schema = self
             .reads
             .revision(factory, fingerprint)?
             .map(|meta| meta.params);
-        self.canonicalize(schema.as_deref(), params, 0)
+        self.canonicalize_cow(schema.as_deref(), params, 0)
+    }
+
+    fn canonicalize_cow<'a>(
+        &self,
+        schema: Option<&[gdsf_types::ParamSpec]>,
+        params: &'a Params,
+        depth: usize,
+    ) -> Result<Cow<'a, Params>, SdkError> {
+        if self.canonicalize_unchanged(schema, params, depth)? {
+            return Ok(Cow::Borrowed(params));
+        }
+        Ok(Cow::Owned(self.canonicalize(schema, params, depth)?))
+    }
+
+    /// Whether [`Self::canonicalize`] would return `params` unchanged, without
+    /// cloning it.
+    fn canonicalize_unchanged(
+        &self,
+        schema: Option<&[gdsf_types::ParamSpec]>,
+        params: &Params,
+        depth: usize,
+    ) -> Result<bool, SdkError> {
+        if let Some(schema) = schema {
+            if !params_resolve_to_itself(schema, params) {
+                return Ok(false);
+            }
+        }
+        if depth > 16 {
+            return Ok(true);
+        }
+        for (_, value) in params.iter() {
+            let reference = match value {
+                ParamValue::Cell(reference) | ParamValue::CrossSection(reference) => reference,
+                _ => continue,
+            };
+            if reference.is_builtin() {
+                continue;
+            }
+            let schema = self
+                .current_revision(definition_id(&reference.definition))?
+                .map(|meta| meta.params);
+            if !self.canonicalize_unchanged(schema.as_deref(), &reference.params, depth + 1)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// `params` resolved against `schema` (when known), with every reference
@@ -3935,18 +4111,32 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn is_current(&self, artifact: &Artifact) -> Result<bool, SdkError> {
+        self.is_current_parts(&artifact.inputs, &artifact.bindings, &artifact.files)
+    }
+
+    /// Whether an artifact's dependency-only view is current.
+    fn is_current_deps(&self, deps: &ArtifactDeps) -> Result<bool, SdkError> {
+        self.is_current_parts(&deps.inputs, &deps.bindings, &deps.files)
+    }
+
+    fn is_current_parts(
+        &self,
+        inputs: &[(DefinitionId, CodeHash)],
+        bindings: &[NameBinding],
+        files: &[FileInput],
+    ) -> Result<bool, SdkError> {
         // Older measurement-only builds recorded the bytes but no decoder.
         // A matching file digest alone cannot validate their port values.
-        if !artifact.files.is_empty() && !artifact.inputs.contains(&component::import::decoder()) {
+        if !files.is_empty() && !inputs.contains(&component::import::decoder()) {
             return Ok(false);
         }
-        for (factory, fingerprint) in &artifact.inputs {
+        for (factory, fingerprint) in inputs {
             if self.fingerprint(*factory)? != Some(*fingerprint) {
                 return Ok(false);
             }
         }
         if let Some(scope) = &self.current.factory_scope {
-            for binding in &artifact.bindings {
+            for binding in bindings {
                 let same = match binding {
                     NameBinding::Factory {
                         kind,
@@ -3999,7 +4189,17 @@ impl<R: Reads> Resolver<'_, R> {
                 }
             }
         }
-        Ok(artifact.files.iter().all(file_is_current))
+        Ok(files.iter().all(file_is_current))
+    }
+
+    /// Whether every recorded factory revision in `inputs` is the current one.
+    fn inputs_current(&self, inputs: &[(DefinitionId, CodeHash)]) -> Result<bool, SdkError> {
+        for (factory, fingerprint) in inputs {
+            if self.fingerprint(*factory)? != Some(*fingerprint) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn resolve_canonical(
@@ -4029,7 +4229,7 @@ impl<R: Reads> Resolver<'_, R> {
         params: &Params,
         with_cell: bool,
     ) -> Result<Option<Hit>, SdkError> {
-        let canonical = self.canonical_params(factory, params)?;
+        let canonical = self.canonical_params_cow(factory, params)?;
         let call = call_key(factory, self.current.context, &canonical);
         for staged in build.candidates(factory, call) {
             if self.is_current(&staged.artifact)? {
@@ -4063,6 +4263,32 @@ impl<R: Reads> Resolver<'_, R> {
         Ok(Some(Hit { id, artifact, cell }))
     }
 
+    /// The id [`Self::find`] resolves `factory` at `params` to, validating
+    /// stored candidates from their dependency-only view.
+    fn find_id(
+        &self,
+        build: &Build,
+        factory: DefinitionId,
+        params: &Params,
+    ) -> Result<Option<CellKey>, SdkError> {
+        let canonical = self.canonical_params_cow(factory, params)?;
+        let call = call_key(factory, self.current.context, &canonical);
+        for staged in build.candidates(factory, call) {
+            if self.is_current(&staged.artifact)? {
+                return Ok(Some(staged.id));
+            }
+        }
+        let candidates = self.reads.candidates(factory, call)?;
+        for id in candidates.into_iter().rev() {
+            if let Some(deps) = self.reads.artifact_deps(id)? {
+                if self.is_current_deps(&deps)? {
+                    return Ok(Some(id));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// Stages what a factory produced in `build` and returns its artifact id. `meta` is the producing revision; `consumed` the
     /// artifacts the factory consumed while running (its nested calls).
     ///
@@ -4086,6 +4312,38 @@ impl<R: Reads> Resolver<'_, R> {
         inputs: StageInputs<'_>,
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
+        let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
+        self.stage_resolved(build, meta, resolved, output, inputs, in_memory)
+    }
+
+    /// [`Self::stage`] with the parameters already in hand: canonicalize them
+    /// in place when they already are, otherwise through the schema.
+    fn stage_owned(
+        &self,
+        build: &mut Build,
+        meta: &DefinitionMeta,
+        params: Params,
+        output: Output,
+        inputs: StageInputs<'_>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+    ) -> Result<CellKey, SdkError> {
+        let resolved = if self.canonicalize_unchanged(Some(&meta.params), &params, 0)? {
+            params
+        } else {
+            self.canonicalize(Some(&meta.params), &params, 0)?
+        };
+        self.stage_resolved(build, meta, resolved, output, inputs, in_memory)
+    }
+
+    fn stage_resolved(
+        &self,
+        build: &mut Build,
+        meta: &DefinitionMeta,
+        resolved: Params,
+        output: Output,
+        inputs: StageInputs<'_>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+    ) -> Result<CellKey, SdkError> {
         let StageInputs {
             consumed,
             bindings,
@@ -4095,9 +4353,8 @@ impl<R: Reads> Resolver<'_, R> {
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
-            build.remember_plain(name.clone(), cell.clone());
+            build.remember_plain_ref(name, cell);
         }
-        let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
         let mut extra = revisions.to_vec();
         // Reading a port can affect the result without placing its cell.
@@ -4149,8 +4406,8 @@ impl<R: Reads> Resolver<'_, R> {
                 continue;
             }
             let factory = definition_id(&reference.definition);
-            if let Some(hit) = self.find(build, factory, &reference.params, false)? {
-                consumed.insert(hit.id);
+            if let Some(id) = self.find_id(build, factory, &reference.params)? {
+                consumed.insert(id);
             } else if let Some(fingerprint) = self.fingerprint(factory)? {
                 extra.push((factory, fingerprint));
             }
@@ -4168,10 +4425,10 @@ impl<R: Reads> Resolver<'_, R> {
                 files.extend(staged.artifact.files.iter().cloned());
                 bindings.extend(staged.artifact.bindings.iter().cloned());
                 children.push(staged.artifact.inputs.clone());
-            } else if let Some(artifact) = self.reads.artifact(*id)? {
-                files.extend(artifact.files);
-                bindings.extend(artifact.bindings);
-                children.push(artifact.inputs);
+            } else if let Some(deps) = self.reads.artifact_deps(*id)? {
+                files.extend(deps.files);
+                bindings.extend(deps.bindings);
+                children.push(deps.inputs);
             }
         }
         let inputs = flatten_inputs(
@@ -4440,6 +4697,10 @@ impl<R: Reads> Resolver<'_, R> {
 pub struct Transaction<'env> {
     inner: gdsf_db::WriteTxn<'env>,
     current: std::sync::Arc<Current>,
+    /// Revision rows known to exist in this transaction's view.
+    known_revisions: BTreeSet<(DefinitionId, CodeHash)>,
+    /// Factory rows known in this transaction's view.
+    known_factories: BTreeMap<DefinitionId, FactoryRecord>,
 }
 
 impl Transaction<'_> {
@@ -4454,9 +4715,13 @@ impl Transaction<'_> {
     /// Returns [`SdkError::Db`] on an encode or environment failure.
     pub fn register(&mut self, meta: &DefinitionMeta) -> Result<bool, SdkError> {
         let mut wrote = false;
-        if self.inner.revision(meta.id, meta.code_hash)?.is_none() {
-            self.inner.put_revision(meta)?;
-            wrote = true;
+        let revision = (meta.id, meta.code_hash);
+        if !self.known_revisions.contains(&revision) {
+            if self.inner.revision(meta.id, meta.code_hash)?.is_none() {
+                self.inner.put_revision(meta)?;
+                wrote = true;
+            }
+            self.known_revisions.insert(revision);
         }
         let record = FactoryRecord {
             id: meta.id,
@@ -4464,8 +4729,20 @@ impl Transaction<'_> {
             kind: meta.kind,
             latest: meta.code_hash,
         };
-        if self.inner.factory(meta.id)?.as_ref() != Some(&record) {
+        let same = match self.known_factories.get(&meta.id) {
+            Some(known) => known == &record,
+            None => match self.inner.factory(meta.id)? {
+                Some(existing) => {
+                    let same = existing == record;
+                    self.known_factories.insert(meta.id, existing);
+                    same
+                }
+                None => false,
+            },
+        };
+        if !same {
             self.inner.put_factory(&record)?;
+            self.known_factories.insert(meta.id, record);
             wrote = true;
         }
         Ok(wrote)
@@ -4479,11 +4756,22 @@ impl Transaction<'_> {
     ///
     /// Returns [`SdkError::Db`] on an encode or environment failure.
     pub fn ensure_revision(&mut self, meta: &DefinitionMeta) -> Result<(), SdkError> {
-        if self.inner.revision(meta.id, meta.code_hash)?.is_none() {
-            self.inner.put_revision(meta)?;
+        let revision = (meta.id, meta.code_hash);
+        if !self.known_revisions.contains(&revision) {
+            if self.inner.revision(meta.id, meta.code_hash)?.is_none() {
+                self.inner.put_revision(meta)?;
+            }
+            self.known_revisions.insert(revision);
         }
-        if self.inner.factory(meta.id)?.is_none() {
-            self.register(meta)?;
+        if !self.known_factories.contains_key(&meta.id) {
+            match self.inner.factory(meta.id)? {
+                Some(existing) => {
+                    self.known_factories.insert(meta.id, existing);
+                }
+                None => {
+                    self.register(meta)?;
+                }
+            }
         }
         Ok(())
     }
@@ -4918,6 +5206,9 @@ impl Transaction<'_> {
             self.inner.delete_cell(name)?;
         }
         self.inner.delete_factory(definition)?;
+        self.known_factories.remove(&definition);
+        self.known_revisions
+            .retain(|(factory, _)| *factory != definition);
         Ok(went)
     }
 
@@ -5063,5 +5354,270 @@ impl Transaction<'_> {
     pub fn abort(self) -> Result<(), SdkError> {
         self.inner.abort()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gdsf_types::{ParamSpec, ParamType, ParamValue};
+    use quickcheck_macros::quickcheck;
+
+    struct NoReads;
+
+    impl Reads for NoReads {
+        fn factories_named(&self, _: DefinitionKind, _: &str) -> Result<Vec<String>, DbError> {
+            Ok(Vec::new())
+        }
+        fn factory(&self, _: DefinitionId) -> Result<Option<FactoryRecord>, DbError> {
+            Ok(None)
+        }
+        fn revision(
+            &self,
+            _: DefinitionId,
+            _: CodeHash,
+        ) -> Result<Option<DefinitionMeta>, DbError> {
+            Ok(None)
+        }
+        fn artifact(&self, _: CellKey) -> Result<Option<Artifact>, DbError> {
+            Ok(None)
+        }
+        fn artifact_exists(&self, _: CellKey) -> Result<bool, DbError> {
+            Ok(false)
+        }
+        fn artifact_deps(&self, _: CellKey) -> Result<Option<ArtifactDeps>, DbError> {
+            Ok(None)
+        }
+        fn candidates(&self, _: DefinitionId, _: CellKey) -> Result<Vec<CellKey>, DbError> {
+            Ok(Vec::new())
+        }
+        fn cell(&self, _: &str) -> Result<Option<StoredCell>, DbError> {
+            Ok(None)
+        }
+        fn cell_exists(&self, _: &str) -> Result<bool, DbError> {
+            Ok(false)
+        }
+    }
+
+    fn params(pairs: &[(&str, ParamValue)]) -> Params {
+        let mut out = Params::new();
+        for (name, value) in pairs {
+            out.set(*name, value.clone());
+        }
+        out
+    }
+
+    #[test]
+    fn canonical_fast_path_matches_the_schema_resolution() {
+        let schema = vec![
+            ParamSpec {
+                name: "width".into(),
+                ty: ParamType::Float,
+                default: None,
+            },
+            ParamSpec {
+                name: "count".into(),
+                ty: ParamType::Int,
+                default: Some(ParamValue::Int(1)),
+            },
+            ParamSpec {
+                name: "note".into(),
+                ty: ParamType::Any,
+                default: None,
+            },
+        ];
+        let reads = NoReads;
+        let current = Current::default();
+        let resolver = Resolver {
+            reads: &reads,
+            current: &current,
+        };
+        let cases = [
+            params(&[
+                ("width", ParamValue::Float(2.0)),
+                ("count", ParamValue::Int(2)),
+            ]),
+            params(&[("width", ParamValue::Int(2)), ("count", ParamValue::Int(2))]),
+            params(&[
+                ("width", ParamValue::Float(2.0)),
+                ("count", ParamValue::Float(2.0)),
+            ]),
+            params(&[
+                ("width", ParamValue::Float(2.0)),
+                ("count", ParamValue::Float(2.5)),
+            ]),
+            params(&[("width", ParamValue::Str("wide".into()))]),
+            params(&[("unknown", ParamValue::Int(1))]),
+            params(&[("note", ParamValue::Sequence(vec![ParamValue::Int(1)]))]),
+            params(&[
+                ("width", ParamValue::Float(2.0)),
+                ("count", ParamValue::Int(2)),
+                ("note", ParamValue::Bool(true)),
+            ]),
+        ];
+        for case in &cases {
+            let canonical = resolver.canonicalize(Some(&schema), case, 0).unwrap();
+            let fast = resolver
+                .canonicalize_unchanged(Some(&schema), case, 0)
+                .unwrap();
+            assert_eq!(fast, canonical == *case, "case: {:?}", case.summary());
+            let cow = resolver.canonicalize_cow(Some(&schema), case, 0).unwrap();
+            assert_eq!(cow.as_ref(), &canonical);
+        }
+    }
+
+    #[test]
+    fn canonical_fast_path_keeps_builtin_references_borrowed() {
+        let schema = vec![ParamSpec {
+            name: "cross_section".into(),
+            ty: ParamType::CrossSection,
+            default: None,
+        }];
+        let mut reference = Reference::builtin(1, 0, 500);
+        reference.definition = gdsf_types::definition::BUILTIN_CROSS_SECTION.to_owned();
+        let case = params(&[("cross_section", ParamValue::CrossSection(reference))]);
+        let reads = NoReads;
+        let current = Current::default();
+        let resolver = Resolver {
+            reads: &reads,
+            current: &current,
+        };
+        let cow = resolver.canonicalize_cow(Some(&schema), &case, 0).unwrap();
+        assert!(matches!(cow, Cow::Borrowed(_)));
+    }
+
+    /// The allocation-free canonicalization check agrees with the full
+    /// canonicalizer for arbitrary schemas, values and nested references.
+    #[quickcheck]
+    fn qc_canonical_fast_path_matches_schema_resolution(
+        specs: Vec<(u8, bool)>,
+        values: Vec<(u8, u8, i64)>,
+    ) -> bool {
+        let ty = |code: u8| match code % 10 {
+            0 => ParamType::Int,
+            1 => ParamType::Float,
+            2 => ParamType::Str,
+            3 => ParamType::Bool,
+            4 => ParamType::CrossSection,
+            5 => ParamType::Cell,
+            6 => ParamType::Sequence,
+            7 => ParamType::Any,
+            8 => ParamType::Map,
+            _ => ParamType::Layer,
+        };
+        let default_for = |ty: ParamType| match ty {
+            ParamType::Int => ParamValue::Int(3),
+            ParamType::Float => ParamValue::Float(2.5),
+            ParamType::Str => ParamValue::Str("d".into()),
+            ParamType::Bool => ParamValue::Bool(true),
+            ParamType::CrossSection | ParamType::Cell => ParamValue::Str("s".into()),
+            ParamType::Sequence => ParamValue::Sequence(Vec::new()),
+            ParamType::Any => ParamValue::Int(1),
+            ParamType::Map => ParamValue::Map(BTreeMap::new()),
+            ParamType::Layer => ParamValue::Str("l".into()),
+        };
+        let schema: Vec<ParamSpec> = specs
+            .into_iter()
+            .take(4)
+            .enumerate()
+            .map(|(index, (code, has_default))| {
+                let ty = ty(code);
+                ParamSpec {
+                    name: format!("p{index}"),
+                    ty,
+                    default: has_default.then(|| default_for(ty)),
+                }
+            })
+            .collect();
+        let mut params = Params::new();
+        for (key_code, value_code, data) in values.into_iter().take(5) {
+            let key = if key_code % 5 == 4 {
+                "extra".to_owned()
+            } else {
+                format!("p{}", key_code % 4)
+            };
+            let bounded = i64::from(u8::try_from(data.rem_euclid(100)).unwrap());
+            let reference = |definition: &str, data: i64| {
+                let mut nested = Params::new();
+                match data.rem_euclid(3) {
+                    0 => {}
+                    1 => {
+                        nested.set("inner", ParamValue::Int(2));
+                    }
+                    _ => {
+                        nested.set("inner", ParamValue::Float(2.0));
+                    }
+                }
+                Reference::new(definition, nested)
+            };
+            let value = match value_code % 10 {
+                0 => ParamValue::None,
+                1 => ParamValue::Int(data.rem_euclid(100)),
+                2 if data.rem_euclid(2) == 0 => ParamValue::Float(bounded as f64),
+                2 => ParamValue::Float(bounded as f64 + 0.5),
+                3 => ParamValue::Str(format!("s{data}")),
+                4 => ParamValue::Bool(data.rem_euclid(2) == 0),
+                5 => ParamValue::Sequence(vec![
+                    ParamValue::Int(data.rem_euclid(7)),
+                    ParamValue::Float(1.25),
+                    ParamValue::Str("x".into()),
+                ]),
+                6 => ParamValue::Map(BTreeMap::from([("k".to_owned(), ParamValue::Int(1))])),
+                7 => {
+                    let definition = if data.rem_euclid(4) == 0 {
+                        gdsf_types::definition::BUILTIN_CROSS_SECTION
+                    } else {
+                        "demo.ref"
+                    };
+                    ParamValue::CrossSection(reference(definition, data))
+                }
+                8 => {
+                    let definition = if data.rem_euclid(4) == 0 {
+                        gdsf_types::definition::BUILTIN_CROSS_SECTION
+                    } else {
+                        "demo.ref"
+                    };
+                    ParamValue::Cell(reference(definition, data))
+                }
+                _ => ParamValue::Str("layer1".into()),
+            };
+            params.set(key, value);
+        }
+        let ref_id = gdsf_types::definition_id("demo.ref");
+        let meta = DefinitionMeta::new(
+            "demo.ref",
+            DefinitionKind::Primitive,
+            vec![ParamSpec {
+                name: "inner".into(),
+                ty: ParamType::Float,
+                default: Some(ParamValue::Float(2.0)),
+            }],
+            CodeHash(1),
+        );
+        let mut revisions = Revisions::new();
+        revisions.insert(ref_id, meta.code_hash);
+        let current = Current {
+            revisions: std::sync::Arc::new(revisions),
+            fallback_to_latest: false,
+            schemas: std::sync::Arc::new(BTreeMap::from([(ref_id, meta)])),
+            ..Current::default()
+        };
+        let reads = NoReads;
+        let resolver = Resolver {
+            reads: &reads,
+            current: &current,
+        };
+        let Ok(canonical) = resolver.canonicalize(Some(&schema), &params, 0) else {
+            return false;
+        };
+        let Ok(unchanged) = resolver.canonicalize_unchanged(Some(&schema), &params, 0) else {
+            return false;
+        };
+        let Ok(cow) = resolver.canonicalize_cow(Some(&schema), &params, 0) else {
+            return false;
+        };
+        unchanged == (canonical == params)
+            && cow.as_ref() == &canonical
+            && matches!(cow, Cow::Borrowed(_)) == unchanged
     }
 }
