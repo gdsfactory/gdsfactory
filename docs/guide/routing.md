@@ -13,6 +13,34 @@ straights along the remaining segments.
 The blocks on this page run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
+## Planning a spine without placing geometry
+
+A **planner** computes a path without adding anything to a component. For
+example, use `gf.routing.path_L` to join two orthogonal ports with one corner.
+Bind the path's points to the ports to make a spine:
+
+```gdsf
+import gdsfactory as gf
+
+xs = gf.rect((1, 0), 0.5)
+p1 = gf.Port(center=(0, 0), orientation=0, cross_section=xs)
+p2 = gf.Port(center=(100, 50), orientation=270, cross_section=xs)
+path = gf.routing.path_L(p1, p2)
+spine = gf.Spine(path.points, p1, p2)
+print(spine.points)
+```
+
+The corner is at (100, 0) µm. To compute the points without choosing a shape,
+use `points = gf.routing.route_spine(p1, p2)` instead. Once you have a spine,
+`gf.route(c, spine, materializer)` builds its geometry in component `c`.
+
+| Planner in `gf.routing` | Result |
+| --- | --- |
+| `route_spine`, `route_manhattan`, `route_loopback` | Point array in µm |
+| `path_straight`, `path_L`, `path_U`, `path_J`, `path_C`, `path_Z`, `path_V`, `path_manhattan` | `Path` with a `.points` array |
+| `route_astar_waypoints` | Waypoints on a routing grid |
+| `dubins_path` | Turn and straight segment instructions, not points |
+
 ## Connecting two ports
 
 Pass `route_single` the component to route into, the two ports and a

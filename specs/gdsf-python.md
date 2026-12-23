@@ -2138,8 +2138,16 @@ driver records each route from geometry instead: coincident ports among the
 placed cells and the spine's ends, each spine taking the placed cells whose
 ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
-`gf.routing` is a
-submodule of separate files, under gdsfactory's names: `_trans`,
+
+`gf.routing` exposes **planners** that compute paths without placing geometry.
+`route_spine` (also `gf.route_spine`), `route_manhattan` and `route_loopback`
+return point arrays in microns. `path_straight`, `path_L`, `path_U`, `path_J`,
+`path_C`, `path_Z`, `path_V` and `path_manhattan` return a `Path` whose `.points`
+can be passed to `gf.Spine`. `route_astar_waypoints` returns grid waypoints;
+`dubins_path` returns segment instructions rather than vertices. These are
+re-exports of the same functions available in the individual modules.
+
+`gf.routing` is a submodule of separate files, under gdsfactory's names: `_trans`,
 `_smart` (internal helpers), `route_manhattan`, `route_single`, `route_bundle`,
 `route_loopback`, `route_quad`, `route_ports_to_side`, `fanout2x2`,
 `route_fiber_array`, `add_fiber_array`, `add_fiber_single` — each mirroring
