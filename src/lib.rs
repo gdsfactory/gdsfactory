@@ -1083,9 +1083,10 @@ impl Component {
 
     /// Drop every element on `layers` (gdsfactory's `Component.remove_layers`).
     ///
-    /// `recursive` reaches into the placed children, each through a **copy**.
+    /// `recursive`, the default as in gdsfactory9, reaches into the placed
+    /// children, each through a **copy**.
     ///
-    #[pyo3(signature = (layers, recursive = false))]
+    #[pyo3(signature = (layers, recursive = true))]
     fn remove_layers(
         &mut self,
         py: Python<'_>,
@@ -1095,7 +1096,7 @@ impl Component {
         self.require_editable()?;
         let wanted = resolve_layers(self, layers)?;
         self.inner.remove_layers(&wanted);
-        if recursive {
+        if recursive && !wanted.is_empty() {
             // The children too, each through a copy.
             self.apply_recursive(py, &mut |component| component.remove_layers(&wanted))?;
         }
