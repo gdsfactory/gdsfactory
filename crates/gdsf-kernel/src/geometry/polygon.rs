@@ -3,6 +3,7 @@
 use core::fmt;
 
 use super::edge::SegmentRelation;
+use super::index::BoxTree;
 use super::predicates::Orientation;
 use super::{in_range, Bbox, Contour, Edge, Vec2, COORD_MAX, COORD_MIN};
 
@@ -232,6 +233,10 @@ impl fmt::Display for ValidationError {
 
 impl std::error::Error for ValidationError {}
 
+/// Rings with fewer edges than this are checked pairwise, since building an
+/// index costs more than it saves.
+const INDEX_MIN_EDGES: usize = 32;
+
 impl Polygon {
     /// Checks a polygon's coordinates, contours, self-intersections and holes.
     ///
@@ -239,7 +244,17 @@ impl Polygon {
     /// them) and checks winding only where it matters for hole containment; the
     /// stored direction of a contour is not an error. Everything is evaluated
     /// after the same cleanup [`Contour::normalized`] performs.
+    ///
+    /// Candidate edge and hole pairs come from bounding-box indexes, so the
+    /// pair search costs O((E + H) log (E + H) + K) for E edges, H holes and
+    /// K pairs of overlapping boxes. Each hole also scans the outer contour
+    /// once for point location, and a nesting check scans a ring's edges. The
+    /// first error found is the same as in a pairwise check.
     pub fn validate(&self) -> Result<(), ValidationError> {
+        self.validate_with(INDEX_MIN_EDGES)
+    }
+
+    fn validate_with(&self, index_min_edges: usize) -> Result<(), ValidationError> {
         for point in self.contours().flat_map(|c| c.iter().copied()) {
             if !in_range(point.x) || !in_range(point.y) {
                 return Err(ValidationError::CoordinateOutOfRange { point });
@@ -252,13 +267,17 @@ impl Polygon {
             holes.push(cleaned(hole, index + 1)?);
         }
 
-        check_self_intersection(&outer, 0)?;
+        let outer_edges = RingEdges::new(&outer, index_min_edges);
+        check_self_intersection(&outer, 0, outer_edges.tree.as_ref())?;
+        let mut hole_edges = Vec::with_capacity(holes.len());
         for (index, hole) in holes.iter().enumerate() {
-            check_self_intersection(hole, index + 1)?;
+            let ring = RingEdges::new(hole, index_min_edges);
+            check_self_intersection(hole, index + 1, ring.tree.as_ref())?;
+            hole_edges.push(ring);
         }
 
         for (index, hole) in holes.iter().enumerate() {
-            if rings_intersect(&outer, hole) {
+            if outer_edges.intersects(hole) {
                 return Err(ValidationError::HoleIntersectsOuter { hole: index });
             }
             if point_in_ring(&outer, hole[0]) != PointLocation::Inside {
@@ -266,9 +285,20 @@ impl Polygon {
             }
         }
 
+        // Rings whose boxes are disjoint cannot touch, and a point inside or
+        // on a ring lies in its box, so only overlapping boxes need a look.
+        let hole_tree = BoxTree::new(hole_edges.iter().map(|ring| ring.bbox));
+        let mut candidates = Vec::new();
         for first in 0..holes.len() {
-            for second in (first + 1)..holes.len() {
-                if rings_intersect(&holes[first], &holes[second]) {
+            candidates.clear();
+            hole_tree.query(hole_edges[first].bbox, |id| {
+                if id as usize > first {
+                    candidates.push(id as usize);
+                }
+            });
+            candidates.sort_unstable();
+            for &second in &candidates {
+                if hole_edges[first].intersects(&holes[second]) {
                     return Err(ValidationError::HolesIntersect { first, second });
                 }
                 if point_in_ring(&holes[second], holes[first][0]) != PointLocation::Outside {
@@ -304,11 +334,32 @@ fn cleaned(contour: &Contour, contour_index: usize) -> Result<Vec<Vec2>, Validat
         })
 }
 
-fn check_self_intersection(ring: &[Vec2], contour: usize) -> Result<(), ValidationError> {
+fn edge_boxes(ring: &[Vec2]) -> impl Iterator<Item = Bbox> + '_ {
+    (0..ring.len()).map(|index| edge_at(ring, index).bounding_box())
+}
+
+fn check_self_intersection(
+    ring: &[Vec2],
+    contour: usize,
+    tree: Option<&BoxTree>,
+) -> Result<(), ValidationError> {
     let count = ring.len();
+    let mut candidates = Vec::new();
     for first in 0..count {
         let a = edge_at(ring, first);
-        for second in (first + 1)..count {
+        candidates.clear();
+        match tree {
+            Some(tree) => {
+                tree.query(a.bounding_box(), |id| {
+                    if id as usize > first {
+                        candidates.push(id as usize);
+                    }
+                });
+                candidates.sort_unstable();
+            }
+            None => candidates.extend((first + 1)..count),
+        }
+        for &second in &candidates {
             let relation = a.segments_relation(edge_at(ring, second));
             if relation == SegmentRelation::Disjoint {
                 continue;
@@ -327,16 +378,48 @@ fn check_self_intersection(ring: &[Vec2], contour: usize) -> Result<(), Validati
     Ok(())
 }
 
-fn rings_intersect(a: &[Vec2], b: &[Vec2]) -> bool {
-    for first in 0..a.len() {
-        for second in 0..b.len() {
-            if edge_at(a, first).segments_relation(edge_at(b, second)) != SegmentRelation::Disjoint
-            {
-                return true;
-            }
+/// A ring with its box and, for long rings, an index of its edge boxes.
+struct RingEdges<'a> {
+    ring: &'a [Vec2],
+    bbox: Bbox,
+    tree: Option<BoxTree>,
+}
+
+impl<'a> RingEdges<'a> {
+    fn new(ring: &'a [Vec2], index_min_edges: usize) -> Self {
+        Self {
+            ring,
+            bbox: Bbox::from_points(ring.iter().copied()),
+            tree: (ring.len() >= index_min_edges).then(|| BoxTree::new(edge_boxes(ring))),
         }
     }
-    false
+
+    /// Whether any edge of `other` is not disjoint from an edge of this ring.
+    fn intersects(&self, other: &[Vec2]) -> bool {
+        let other_box = Bbox::from_points(other.iter().copied());
+        if !self.bbox.overlaps(&other_box) {
+            return false;
+        }
+        for first in 0..other.len() {
+            let edge = edge_at(other, first);
+            let touches = |second: usize| {
+                edge.segments_relation(edge_at(self.ring, second)) != SegmentRelation::Disjoint
+            };
+            match &self.tree {
+                Some(tree) => {
+                    if tree.query_while(edge.bounding_box(), |id| touches(id as usize)) {
+                        return true;
+                    }
+                }
+                None => {
+                    if (0..self.ring.len()).any(touches) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
 }
 
 fn edge_at(ring: &[Vec2], index: usize) -> Edge {
@@ -515,5 +598,185 @@ mod tests {
                 point: out_of_range_point
             })
         );
+    }
+
+    /// The straightforward pairwise validation, kept as the oracle.
+    fn validate_pairwise(polygon: &Polygon) -> Result<(), ValidationError> {
+        for point in polygon.contours().flat_map(|c| c.iter().copied()) {
+            if !in_range(point.x) || !in_range(point.y) {
+                return Err(ValidationError::CoordinateOutOfRange { point });
+            }
+        }
+        let outer = cleaned(&polygon.outer, 0)?;
+        let mut holes = Vec::new();
+        for (index, hole) in polygon.holes.iter().enumerate() {
+            holes.push(cleaned(hole, index + 1)?);
+        }
+        let intersect = |a: &[Vec2], b: &[Vec2]| {
+            (0..a.len()).any(|i| {
+                (0..b.len()).any(|j| {
+                    edge_at(a, i).segments_relation(edge_at(b, j)) != SegmentRelation::Disjoint
+                })
+            })
+        };
+        let self_check = |ring: &[Vec2], contour: usize| {
+            let count = ring.len();
+            for first in 0..count {
+                for second in (first + 1)..count {
+                    let relation = edge_at(ring, first).segments_relation(edge_at(ring, second));
+                    let adjacent = second == first + 1 || (first == 0 && second == count - 1);
+                    if relation == SegmentRelation::Disjoint
+                        || (adjacent && matches!(relation, SegmentRelation::Touch(_)))
+                    {
+                        continue;
+                    }
+                    return Err(ValidationError::SelfIntersection {
+                        contour,
+                        edge_a: first,
+                        edge_b: second,
+                    });
+                }
+            }
+            Ok(())
+        };
+        self_check(&outer, 0)?;
+        for (index, hole) in holes.iter().enumerate() {
+            self_check(hole, index + 1)?;
+        }
+        for (index, hole) in holes.iter().enumerate() {
+            if intersect(&outer, hole) {
+                return Err(ValidationError::HoleIntersectsOuter { hole: index });
+            }
+            if point_in_ring(&outer, hole[0]) != PointLocation::Inside {
+                return Err(ValidationError::HoleNotInsideOuter { hole: index });
+            }
+        }
+        for first in 0..holes.len() {
+            for second in (first + 1)..holes.len() {
+                if intersect(&holes[first], &holes[second]) {
+                    return Err(ValidationError::HolesIntersect { first, second });
+                }
+                if point_in_ring(&holes[second], holes[first][0]) != PointLocation::Outside {
+                    return Err(ValidationError::HoleInsideHole {
+                        outer: second,
+                        inner: first,
+                    });
+                }
+                if point_in_ring(&holes[first], holes[second][0]) != PointLocation::Outside {
+                    return Err(ValidationError::HoleInsideHole {
+                        outer: first,
+                        inner: second,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn below(&mut self, modulus: u64) -> Scalar {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % modulus) as Scalar
+        }
+    }
+
+    fn random_ring(rng: &mut Rng, grid: u64, max_points: u64) -> Contour {
+        if rng.below(2) == 0 {
+            let (x, y) = (rng.below(grid), rng.below(grid));
+            return rect_contour(x, y, x + 1 + rng.below(grid), y + 1 + rng.below(grid));
+        }
+        let count = 3 + rng.below(max_points - 2) as usize;
+        Contour(
+            (0..count)
+                .map(|_| v(rng.below(grid), rng.below(grid)))
+                .collect(),
+        )
+    }
+
+    /// A rectilinear comb: a long valid ring that tests can poke a defect into.
+    fn comb(teeth: Scalar) -> Vec<Vec2> {
+        let mut ring = vec![v(0, 0), v(teeth * 4, 0)];
+        for tooth in (0..teeth).rev() {
+            let x = tooth * 4;
+            ring.extend([
+                v(x + 4, 10),
+                v(x + 3, 10),
+                v(x + 3, 2),
+                v(x + 1, 2),
+                v(x + 1, 10),
+            ]);
+            if tooth == 0 {
+                ring.push(v(0, 10));
+            }
+        }
+        ring
+    }
+
+    #[test]
+    fn indexed_validation_matches_the_pairwise_check_on_random_polygons() {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let mut valid = 0;
+        for _ in 0..30_000 {
+            let outer = if rng.below(3) == 0 {
+                random_ring(&mut rng, 8, 8)
+            } else {
+                rect_contour(0, 0, 8, 8)
+            };
+            let holes = (0..rng.below(6))
+                .map(|_| random_ring(&mut rng, 8, 6))
+                .collect();
+            let polygon = Polygon::new(outer, holes);
+            let expected = validate_pairwise(&polygon);
+            valid += usize::from(expected.is_ok());
+            assert_eq!(polygon.validate_with(0), expected, "{polygon:?}");
+            assert_eq!(polygon.validate(), expected, "{polygon:?}");
+        }
+        assert!(valid > 100, "only {valid} valid polygons were generated");
+    }
+
+    #[test]
+    fn indexed_validation_matches_the_pairwise_check_on_long_rings() {
+        let base = comb(40);
+        assert_eq!(Polygon::from(Contour(base.clone())).validate(), Ok(()));
+        let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+        for _ in 0..300 {
+            let mut ring = base.clone();
+            let slot = rng.below(ring.len() as u64) as usize;
+            ring[slot] = v(rng.below(165), rng.below(12));
+            let holes = (0..rng.below(4))
+                .map(|_| {
+                    let (x, y) = (rng.below(160), rng.below(10));
+                    rect_contour(x, y, x + 1 + rng.below(6), y + 1 + rng.below(6))
+                })
+                .collect();
+            let polygon = Polygon::new(Contour(ring), holes);
+            assert_eq!(
+                polygon.validate(),
+                validate_pairwise(&polygon),
+                "{polygon:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn many_holes_are_valid() {
+        let pitch = 10;
+        let side = 80;
+        let outer = rect_contour(0, 0, side * pitch, side * pitch);
+        let holes = (0..side * side)
+            .map(|i| {
+                rect_contour(
+                    i % side * pitch + 2,
+                    i / side * pitch + 2,
+                    i % side * pitch + 8,
+                    i / side * pitch + 8,
+                )
+            })
+            .collect();
+        assert_eq!(Polygon::new(outer, holes).validate(), Ok(()));
     }
 }
