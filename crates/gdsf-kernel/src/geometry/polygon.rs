@@ -246,9 +246,10 @@ impl Polygon {
     /// after the same cleanup [`Contour::normalized`] performs.
     ///
     /// Candidate edge and hole pairs come from bounding-box indexes, so the
-    /// cost is O((E + H) log (E + H) + K) for E edges, H holes and K pairs of
-    /// overlapping boxes, plus one point location per hole in the outer
-    /// contour. The first error found is the same as in a pairwise check.
+    /// pair search costs O((E + H) log (E + H) + K) for E edges, H holes and
+    /// K pairs of overlapping boxes. Each hole also scans the outer contour
+    /// once for point location, and a nesting check scans a ring's edges. The
+    /// first error found is the same as in a pairwise check.
     pub fn validate(&self) -> Result<(), ValidationError> {
         self.validate_with(INDEX_MIN_EDGES)
     }
@@ -266,12 +267,15 @@ impl Polygon {
             holes.push(cleaned(hole, index + 1)?);
         }
 
-        check_self_intersection(&outer, 0, index_min_edges)?;
+        let outer_edges = RingEdges::new(&outer, index_min_edges);
+        check_self_intersection(&outer, 0, outer_edges.tree.as_ref())?;
+        let mut hole_edges = Vec::with_capacity(holes.len());
         for (index, hole) in holes.iter().enumerate() {
-            check_self_intersection(hole, index + 1, index_min_edges)?;
+            let ring = RingEdges::new(hole, index_min_edges);
+            check_self_intersection(hole, index + 1, ring.tree.as_ref())?;
+            hole_edges.push(ring);
         }
 
-        let outer_edges = RingEdges::new(&outer, index_min_edges);
         for (index, hole) in holes.iter().enumerate() {
             if outer_edges.intersects(hole) {
                 return Err(ValidationError::HoleIntersectsOuter { hole: index });
@@ -283,10 +287,6 @@ impl Polygon {
 
         // Rings whose boxes are disjoint cannot touch, and a point inside or
         // on a ring lies in its box, so only overlapping boxes need a look.
-        let hole_edges: Vec<RingEdges<'_>> = holes
-            .iter()
-            .map(|hole| RingEdges::new(hole, index_min_edges))
-            .collect();
         let hole_tree = BoxTree::new(hole_edges.iter().map(|ring| ring.bbox));
         let mut candidates = Vec::new();
         for first in 0..holes.len() {
@@ -341,15 +341,14 @@ fn edge_boxes(ring: &[Vec2]) -> impl Iterator<Item = Bbox> + '_ {
 fn check_self_intersection(
     ring: &[Vec2],
     contour: usize,
-    index_min_edges: usize,
+    tree: Option<&BoxTree>,
 ) -> Result<(), ValidationError> {
     let count = ring.len();
-    let tree = (count >= index_min_edges).then(|| BoxTree::new(edge_boxes(ring)));
     let mut candidates = Vec::new();
     for first in 0..count {
         let a = edge_at(ring, first);
         candidates.clear();
-        match &tree {
+        match tree {
             Some(tree) => {
                 tree.query(a.bounding_box(), |id| {
                     if id as usize > first {
@@ -408,9 +407,7 @@ impl<'a> RingEdges<'a> {
             };
             match &self.tree {
                 Some(tree) => {
-                    let mut hit = false;
-                    tree.query(edge.bounding_box(), |id| hit = hit || touches(id as usize));
-                    if hit {
+                    if tree.query_while(edge.bounding_box(), |id| touches(id as usize)) {
                         return true;
                     }
                 }

@@ -23,7 +23,10 @@ impl BoxTree {
             .into_iter()
             .enumerate()
             .filter(|(_, bbox)| !bbox.is_empty())
-            .map(|(id, bbox)| (bbox, id as u32))
+            .map(|(id, bbox)| {
+                let id = u32::try_from(id).expect("more than u32::MAX boxes in one index");
+                (bbox, id)
+            })
             .collect();
         let center_x = |bbox: &Bbox| i128::from(bbox.min.x) + i128::from(bbox.max.x);
         let center_y = |bbox: &Bbox| i128::from(bbox.min.y) + i128::from(bbox.max.y);
@@ -50,24 +53,41 @@ impl BoxTree {
     /// Calls `visit` with the id of every indexed box that shares a point
     /// with `query` (boundaries count), in no particular order.
     pub(crate) fn query(&self, query: Bbox, mut visit: impl FnMut(u32)) {
-        if self.items.is_empty() || query.is_empty() {
-            return;
-        }
-        self.descend(self.levels.len(), 0, &query, &mut visit);
+        self.query_while(query, |id| {
+            visit(id);
+            false
+        });
+    }
+
+    /// Calls `visit` until it returns true, then stops. Returns whether a
+    /// visit asked to stop.
+    pub(crate) fn query_while(&self, query: Bbox, mut visit: impl FnMut(u32) -> bool) -> bool {
+        !self.items.is_empty()
+            && !query.is_empty()
+            && self.descend(self.levels.len(), 0, &query, &mut visit)
+    }
+
+    /// Whether any indexed box shares a point with `query`.
+    pub(crate) fn any_overlap(&self, query: Bbox) -> bool {
+        self.query_while(query, |_| true)
     }
 
     /// Visits node `index` of `level`, where level 0 is the item list.
-    fn descend(&self, level: usize, index: usize, query: &Bbox, visit: &mut impl FnMut(u32)) {
+    /// Returns whether a visit asked to stop.
+    fn descend(
+        &self,
+        level: usize,
+        index: usize,
+        query: &Bbox,
+        visit: &mut impl FnMut(u32) -> bool,
+    ) -> bool {
         if level == 0 {
             let (bbox, id) = &self.items[index];
-            if bbox.overlaps(query) {
-                visit(*id);
-            }
-            return;
+            return bbox.overlaps(query) && visit(*id);
         }
         let nodes = &self.levels[level - 1];
         if !nodes[index].overlaps(query) {
-            return;
+            return false;
         }
         let child_count = if level == 1 {
             self.items.len()
@@ -75,8 +95,11 @@ impl BoxTree {
             self.levels[level - 2].len()
         };
         for child in index * FANOUT..((index + 1) * FANOUT).min(child_count) {
-            self.descend(level - 1, child, query, visit);
+            if self.descend(level - 1, child, query, visit) {
+                return true;
+            }
         }
+        false
     }
 }
 

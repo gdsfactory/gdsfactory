@@ -1,7 +1,7 @@
 //! Pair tests between polygons that skip geometry far from the other polygon.
 //!
-//! The exact relation is the one `ops::polygons_interact` computes: interiors
-//! overlap, or boundaries touch. Everything left out here lies outside the
+//! A pair interacts when its interiors overlap or its boundaries touch.
+//! Everything left out here lies outside the
 //! box shared by the two polygons, so the answer is unchanged. What changes is
 //! the cost: a polygon with many holes or edges is probed only near the other
 //! polygon, and a list of polygons is probed only where boxes overlap.
@@ -202,12 +202,14 @@ fn touch(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
 /// Counts how many of a fixed list of polygons interact with a query polygon.
 pub(super) struct InteractionIndex<'a> {
     shapes: Vec<Shape<'a>>,
+    tree: BoxTree,
 }
 
 impl<'a> InteractionIndex<'a> {
     pub(super) fn new(polygons: &'a [Polygon]) -> Self {
         let shapes: Vec<Shape<'a>> = polygons.iter().map(Shape::new).collect();
-        Self { shapes }
+        let tree = BoxTree::new(shapes.iter().map(Shape::bbox));
+        Self { shapes, tree }
     }
 
     /// The number of indexed polygons interacting with `polygon`, counting
@@ -216,16 +218,18 @@ impl<'a> InteractionIndex<'a> {
         if cap == 0 {
             return 0;
         }
+        let bbox = polygon.bounding_box();
+        if !self.tree.any_overlap(bbox) {
+            return 0;
+        }
         let shape = Shape::new(polygon);
         let mut count = 0;
-        for other in &self.shapes {
-            if count == cap {
-                break;
-            }
-            if shape.bbox.overlaps(&other.bbox) && interact(&shape, other) {
+        self.tree.query_while(shape.bbox, |id| {
+            if count < cap && interact(&shape, &self.shapes[id as usize]) {
                 count += 1;
             }
-        }
+            count >= cap
+        });
         count
     }
 }
