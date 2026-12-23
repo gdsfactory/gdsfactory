@@ -110,3 +110,42 @@ def test_two_anonymous_children_with_one_name_stay_apart(
     names = [n for n in _structure_names(path) if n.startswith("same_name")]
     assert len(names) == len(set(names)) == 2, names
     assert gf.Component.read(path).area(layer=(1, 0)) == pytest.approx(5.0)
+
+
+@gf.cell
+def _edited_leaf(size: float = 1.0) -> gf.Component:
+    c = gf.Component()
+    for layer in ((1, 0), (2, 0)):
+        c.add_polygon([(0, 0), (size, 0), (size, size), (0, size)], layer=layer)
+    return c
+
+
+@gf.cell
+def _edited_parent() -> gf.Component:
+    c = gf.Component()
+    c << _edited_leaf()
+    c.remove_layers([(2, 0)], recursive=True)
+    return c
+
+
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("max_name_length", [None, 32])
+def test_an_edited_copy_keeps_the_name_of_its_source(
+    tmp_path: pathlib.Path, suffix: str, max_name_length: int | None
+) -> None:
+    alone = _edited_parent().write_gds(
+        tmp_path / f"alone.{suffix}", max_name_length=max_name_length
+    )
+    names = [n for n in _structure_names(alone) if "edited_leaf" in n]
+    assert names == [_edited_leaf().name]
+
+    top = gf.Component("both")
+    top << _edited_parent()
+    top.add_ref(_edited_leaf(), 10, 0)
+    both = top.write_gds(tmp_path / f"both.{suffix}", max_name_length=max_name_length)
+    names = sorted(n for n in _structure_names(both) if "edited_leaf" in n)
+    assert names == [_edited_leaf().name, f"{_edited_leaf().name}_0"]
+    read = gf.Component.read(both)
+    assert read.area(layer=(1, 0)) == pytest.approx(2.0)
+    assert read.area(layer=(2, 0)) == pytest.approx(1.0)

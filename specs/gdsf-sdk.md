@@ -66,8 +66,10 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
 - `Project::export_gds_named(project)` — as `export_gds`, prefixing each
   parameterized cell name with `project` (`[project].name`). `Session`'s
   `gds_write_options(library, project)` gathers the settings and signature
-  order the naming needs, and `Session::export_cell_gds_named(cell, project)`
-  is the one-cell form.
+  order the naming needs, and fills `copied_settings` for an edited copy, whose
+  `copy_source` strips every trailing `@<content address>` from the name, so the
+  copy is named after its source and records no settings of its own.
+  `Session::export_cell_gds_named(cell, project)` is the one-cell form.
 - `Session::export_cell_oasis_named(cell, project)` — a single stored cell and
   its referenced closure as OASIS, sharing the closure selection and metadata
   naming of `export_cell_gds_named`. Custom layout export uses these two methods

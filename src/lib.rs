@@ -7963,7 +7963,8 @@ fn write_gds(
     let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
         std::collections::BTreeMap::new();
     for cell in cells {
-        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
+        let source = gdsf_sdk::copy_source(&cell.name).unwrap_or(&cell.name);
+        let Some((factory, _key)) = parse_store_cell_name(source) else {
             continue;
         };
         if let Ok(Some(meta)) = session.definition(factory) {
@@ -7973,20 +7974,30 @@ fn write_gds(
             );
         }
     }
+    // An edited copy is named after its source, so it needs the source's
+    // settings, but the file must not claim they build the copy.
+    let mut copied_settings = std::collections::BTreeMap::new();
     let store = session.project.session().map_err(to_py)?;
     for cell in cells {
-        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
+        let copied = gdsf_sdk::copy_source(&cell.name);
+        let Some((_factory, key)) = parse_store_cell_name(copied.unwrap_or(&cell.name)) else {
             continue;
         };
-        if !settings.contains_key(&cell.name) {
+        let known = if copied.is_some() {
+            &mut copied_settings
+        } else {
+            &mut settings
+        };
+        if !known.contains_key(&cell.name) {
             if let Ok(Some(artifact)) = store.artifact(key) {
-                settings.insert(cell.name.clone(), artifact.params);
+                known.insert(cell.name.clone(), artifact.params);
             }
         }
     }
     let options = GdsWriteOptions {
         settings,
         param_order,
+        copied_settings,
         parameterized_names,
         project,
         max_name_length,

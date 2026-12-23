@@ -494,9 +494,12 @@ converts microns to database units and back, and holds no geometry logic:
   any name) when nothing else in the file asks for that name, else under the
   address, so the written file reads back (issue #139). An unnamed component
   keeps its address, as does a given name that is `$$$CONTEXT_INFO$$$` or ends
-  in another `@<16 hex>`. With `columns`/`rows` beyond one it is an **array
-  reference** repeated at the pitches; the reference's `ports` and `bbox` then
-  span every element, and `flatten` expands it. Pass `name` to name
+  in another `@<16 hex>`. A cell that a recursive edit copied is written under
+  the parameterized name of its source, with `_<i>` when the source or any
+  other cell in the file takes that name. With `columns`/`rows` beyond one it
+  is an **array reference** repeated at the pitches; the reference's `ports`
+  and `bbox` then span every element, and `flatten` expands it. Pass `name` to
+  name
   the instance, or assign `ref.name`; a name is
   written as the reference's GDS `PROPATTR 0`, and `ref.explicit_name` reads it
   (`None` when `ref.name` is derived). One element of an array is

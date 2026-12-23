@@ -304,6 +304,21 @@ pub fn is_content_addressed(name: &str) -> bool {
     })
 }
 
+/// The cell an edited copy was made from: a copy is stored as
+/// `<source>@<content address>`, and an edit of a copy adds another address.
+/// `None` for any other name.
+#[must_use]
+pub fn copy_source(name: &str) -> Option<&str> {
+    if !is_content_addressed(name) {
+        return None;
+    }
+    let mut source = name;
+    while is_content_addressed(source) {
+        source = source.rsplit_once('@').map_or(source, |(head, _)| head);
+    }
+    Some(source)
+}
+
 /// Physical address: excludes incidental port info and producer history.
 #[must_use]
 pub fn content_address(cell: &Cell) -> u64 {
@@ -1254,7 +1269,8 @@ impl Session<'_> {
 
     /// The GDS write options a parameterized export needs:
     /// each stored realization's canonical settings, the declared parameter
-    /// order from its factory's schema, and the project prefix. A cell with no
+    /// order from its factory's schema, and the project prefix. An edited copy
+    /// of a realization gets its source's settings to be named by. A cell with no
     /// parseable `<factory>$<key>` name or no artifact is left out, so the
     /// writer keeps its name.
     ///
@@ -1268,15 +1284,21 @@ impl Session<'_> {
         project: Option<&str>,
     ) -> Result<GdsWriteOptions, SdkError> {
         let mut settings = BTreeMap::new();
+        let mut copied_settings = BTreeMap::new();
         let mut param_order = BTreeMap::new();
         for cell in library.cells() {
-            let Some((factory, key)) = parse_cell_name(&cell.name) else {
+            let source = copy_source(&cell.name).unwrap_or(&cell.name);
+            let Some((factory, key)) = parse_cell_name(source) else {
                 continue;
             };
             let Some(artifact) = self.artifact(key)? else {
                 continue;
             };
-            settings.insert(cell.name.clone(), artifact.params.clone());
+            if source == cell.name {
+                settings.insert(cell.name.clone(), artifact.params.clone());
+            } else {
+                copied_settings.insert(cell.name.clone(), artifact.params.clone());
+            }
             if let Some(meta) = self.definition(definition_id(factory))? {
                 param_order.insert(
                     cell.name.clone(),
@@ -1287,6 +1309,7 @@ impl Session<'_> {
         Ok(GdsWriteOptions {
             settings,
             param_order,
+            copied_settings,
             project: project.map(str::to_owned),
             ..GdsWriteOptions::default()
         })

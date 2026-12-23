@@ -983,6 +983,14 @@ them with `gdsii::writer::GdsWriter`:
   `$$$CONTEXT_INFO$$$`, and when no cell references it. A given name that
   itself ends in `@<16 hex>` loses only the trailing address.
   `parameterized_names=False` keeps the address.
+- An edited copy of a realization, stored as `<factory>$<key>@<content address>`
+  or a deeper edit `<factory>$<key>@<address>@<address>`, is written under the
+  parameterized name of its source when `copied_settings` holds the source's
+  settings. The source keeps its name: a copy next to it, or next to another
+  copy or any other cell that takes that name, gets `_<i>`. The file records no
+  settings for a copy, since they do not build its content. With
+  `on_name_collision` set to error, a copy whose name is taken keeps its stored
+  name, which `max_name_length` bounds like any other name.
 - Without `max_name_length`, every structure name is also reduced to the OASIS
   n-string set: printable ASCII without spaces. Whitespace, control characters
   and non-ASCII characters become `_` (an empty name becomes `_`), in kept

@@ -87,6 +87,11 @@ pub struct GdsWriteOptions {
     /// cell absent here falls back to its settings' sorted order.
     ///
     pub param_order: BTreeMap<String, Vec<String>>,
+    /// The settings of the cell each edited copy was made from, by the name of
+    /// the copy, `<factory>$<key>@<content address>`. They only name the copy:
+    /// its content is not what they build, so the file records none for it.
+    ///
+    pub copied_settings: BTreeMap<String, Params>,
     /// Maximum number of vertices (including the closing point) written in one
     /// GDS `BOUNDARY` `XY` record before fracturing it into smaller boundaries.
     /// Defaults to [`gdsii::PORTABLE_XY_POINTS_PER_RECORD`] (4094, keeping each
@@ -105,6 +110,7 @@ impl Default for GdsWriteOptions {
             on_name_collision: NameCollision::Suffix,
             project: None,
             param_order: BTreeMap::new(),
+            copied_settings: BTreeMap::new(),
             max_points: PORTABLE_XY_POINTS_PER_RECORD,
         }
     }
@@ -342,6 +348,7 @@ pub(crate) fn rename_for_export<'a>(
         && library.cells().iter().all(|cell| {
             is_nstring_name(&cell.name) && given_name(&cell.name, options, &referenced).is_none()
         })
+        && options.copied_settings.is_empty()
     {
         return Ok(Renamed {
             library: Cow::Borrowed(library),
@@ -391,7 +398,8 @@ pub(crate) fn rename_for_export<'a>(
         bases.insert(old.clone(), (given.clone(), false));
         all.insert(old, given);
     }
-    if bases.is_empty() {
+    let copies = copy_names(&all, options);
+    if bases.is_empty() && copies.is_empty() {
         return Ok(Renamed {
             library: Cow::Borrowed(library),
             options: Cow::Borrowed(options),
@@ -447,6 +455,24 @@ pub(crate) fn rename_for_export<'a>(
             }
         }
     }
+    // Copies come last, so the cell a copy was made from keeps its name.
+    for (old, base) in copies {
+        if options.on_name_collision == NameCollision::Error && reserved.contains(&base) {
+            continue;
+        }
+        let limit = options.max_name_length.unwrap_or(DEFAULT_NAME_LENGTH);
+        let mut candidate = base.clone();
+        let mut index = 0_u64;
+        while !reserved.insert(candidate.clone()) {
+            let suffix = format!("_{index}");
+            let room = limit
+                .checked_sub(suffix.len())
+                .ok_or_else(|| format!("no available suffix for {base:?}"))?;
+            candidate = format!("{}{suffix}", truncated(&base, room));
+            index += 1;
+        }
+        rename.insert(old, candidate);
+    }
     // Apply: the cell names, the references to them, and the settings keys.
     let mut cells = library.cells().to_vec();
     for cell in &mut cells {
@@ -499,12 +525,48 @@ fn given_name<'a>(
 ) -> Option<&'a str> {
     let given = address_stem(name)?;
     (options.parameterized_names
+        && !options.copied_settings.contains_key(name)
         && referenced.contains(name)
         && !given.is_empty()
         && given != UNNAMED_CELL
         && given != crate::meta::CONTEXT_CELL
         && parse_cell_name(name).is_none())
     .then_some(given)
+}
+
+/// The parameterized name of the source of every edited copy in the file, by
+/// stored name. A caller that forbids name collisions keeps the stored name of
+/// a copy whose base is taken.
+fn copy_names(all: &BTreeMap<String, String>, options: &GdsWriteOptions) -> Vec<(String, String)> {
+    if !options.parameterized_names {
+        return Vec::new();
+    }
+    options
+        .copied_settings
+        .iter()
+        .filter(|(copy, _)| all.contains_key(*copy))
+        .filter_map(|(copy, params)| {
+            let source = without_fingerprint(copy);
+            let (factory, _) = parse_cell_name(source)?;
+            let order = options
+                .param_order
+                .get(copy)
+                .or_else(|| options.param_order.get(source))
+                .map_or(&[][..], Vec::as_slice);
+            let name = parameterized_name(
+                factory,
+                params,
+                order,
+                options.project.as_deref(),
+                options.max_name_length,
+            );
+            let name = match options.max_name_length {
+                Some(limit) => bounded_name(&name, limit),
+                None => nstring_name(&name),
+            };
+            Some((copy.clone(), name))
+        })
+        .collect()
 }
 
 /// Given names nothing else in the file asks for, by stored name. A name that
@@ -1434,6 +1496,43 @@ mod naming_tests {
             ..GdsWriteOptions::default()
         };
         assert!(written_names(&source, &short).contains(&"mark".to_owned()));
+    }
+
+    #[test]
+    fn an_edited_copy_is_written_under_the_name_of_its_source() {
+        let source = "demo.leaf$00000000000000aa";
+        let first = format!("{source}@00000000000000bb");
+        let second = format!("{source}@00000000000000cc");
+        let nested = format!("{first}@00000000000000dd");
+        let names = |cells: &[&str], options: &GdsWriteOptions| {
+            let cells = cells
+                .iter()
+                .zip(0..)
+                .map(|(name, id)| cell(id, name))
+                .collect();
+            let mut options = options.clone();
+            options.settings.insert(source.to_owned(), Params::new());
+            for copy in [&first, &second, &nested] {
+                options.copied_settings.insert(copy.clone(), Params::new());
+            }
+            written_names(&library(cells), &options)
+        };
+        let options = GdsWriteOptions::default();
+        assert_eq!(names(&["top", &first], &options), ["leaf", "top"]);
+        assert_eq!(names(&["top", &nested], &options), ["leaf", "top"]);
+        assert_eq!(
+            names(&["top", source, &first, &second], &options),
+            ["leaf", "leaf_0", "leaf_1", "top"]
+        );
+        let strict = GdsWriteOptions {
+            on_name_collision: NameCollision::Error,
+            ..GdsWriteOptions::default()
+        };
+        assert_eq!(names(&["top", &first], &strict), ["leaf", "top"]);
+        assert_eq!(
+            names(&["top", source, &first], &strict),
+            [first.as_str(), "leaf", "top"]
+        );
     }
 
     #[test]
