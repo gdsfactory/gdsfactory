@@ -103,6 +103,9 @@ pub struct Component {
     /// The stored bounds of a component read from the store, until it is
     /// changed: its children are not loaded, so this is the only way to know.
     stored_bbox: Option<Bbox>,
+    /// The child summary placed references copy, once it has been computed;
+    /// cleared whenever the component changes.
+    summary: OnceLock<Arc<InstanceSummary>>,
     /// The recorded connect intents: the intent to join two
     /// ports exists for one moment — inside `connect` — and nowhere later, so
     /// it is recorded there and closed into nets when the circuit is projected.
@@ -463,6 +466,7 @@ impl Component {
             reference: None,
             revision: 0,
             stored_bbox: Some(bbox),
+            summary: OnceLock::new(),
             connects: Vec::new(),
             cleared: Vec::new(),
             adopted: None,
@@ -609,6 +613,7 @@ impl Component {
         if self.placed.is_empty() {
             return;
         }
+        self.summary = OnceLock::new();
         let cache = self.instance_summary_cache.clone();
         let mut summaries: HashMap<String, Option<Arc<InstanceSummary>>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
@@ -795,8 +800,8 @@ impl Component {
     /// bridging distant ports is never falsely flagged as stale, while a later
     /// move away from the route still reports a stale net.
     pub fn record_route_connect(&mut self, first: Remote, remote: Remote) {
-        let positions = match (self.remote_port(&first), self.remote_port(&remote)) {
-            (Some(one), Some(other)) => Some((one.position, other.position)),
+        let positions = match (self.remote_position(&first), self.remote_position(&remote)) {
+            (Some(one), Some(other)) => Some((one, other)),
             _ => None,
         };
         self.connects.push(ConnectIntent {
@@ -887,17 +892,21 @@ impl Component {
         if self.adopted.is_some() || self.deferred_circuit.is_some() {
             return Vec::new();
         }
-        let mut report = CircuitReport::default();
         let mut stale = Vec::new();
         for intent in &self.connects {
-            let Some(first) = self.remote_terminal(&intent.first, &mut report) else {
-                continue;
-            };
-            if self.remote_terminal(&intent.remote, &mut report).is_none() {
+            if !remote_exists(&self.placed, &intent.first)
+                || !remote_exists(&self.placed, &intent.remote)
+            {
                 continue;
             }
             if self.intent_is_stale(intent) {
-                let net = terminal_name(&first);
+                let net = match &intent.first {
+                    Remote::Interface(name) => name.clone(),
+                    Remote::Instance(reference, port) => {
+                        format!("{},{}", self.recorded_instance_name(*reference), port)
+                    }
+                    Remote::Unknown(_) => continue,
+                };
                 if !stale.contains(&net) {
                     stale.push(net);
                 }
@@ -1019,7 +1028,9 @@ impl Component {
             if (placed.placement.mag - 1.0).abs() > f64::EPSILON {
                 report.scaled.push(instance.clone());
             }
-            names.insert(definition_id(&definition), definition.clone());
+            names
+                .entry(definition_id(&definition))
+                .or_insert_with(|| definition.clone());
             instances.push(Instance {
                 // A placement repeated by an array is an **array reference**: the circuit records the instance once, with
                 // its repetition. `gdsf_types::Array`'s pitches are microns,
@@ -1089,9 +1100,27 @@ impl Component {
         if self.connects.is_empty() {
             return Vec::new();
         }
-        let mut parent: HashMap<String, String> = HashMap::new();
-        let mut terminals: HashMap<String, Terminal> = HashMap::new();
-        let mut seen: Vec<String> = Vec::new();
+        let mut parent: Vec<usize> = Vec::new();
+        let mut terminals: Vec<Option<Terminal>> = Vec::new();
+        let mut terminal_ids: HashMap<String, usize> = HashMap::new();
+        let mut seen: Vec<usize> = Vec::new();
+        let intern = |terminal: Terminal,
+                      parent: &mut Vec<usize>,
+                      terminals: &mut Vec<Option<Terminal>>,
+                      terminal_ids: &mut HashMap<String, usize>,
+                      seen: &mut Vec<usize>|
+         -> usize {
+            let key = terminal_key(&terminal);
+            if let Some(&id) = terminal_ids.get(&key) {
+                return id;
+            }
+            let id = terminals.len();
+            parent.push(id);
+            terminals.push(Some(terminal));
+            seen.push(id);
+            terminal_ids.insert(key, id);
+            id
+        };
         for intent in &self.connects {
             // A flattened child is no longer placed, so neither end of a
             // connect that names it exists any more. gdsfactory drops a
@@ -1111,19 +1140,27 @@ impl Component {
                     report.stale_nets.push(net);
                 }
             }
-            for terminal in [&first, &second] {
-                let key = terminal_key(terminal);
-                if terminals.insert(key.clone(), terminal.clone()).is_none() {
-                    seen.push(key);
-                }
-            }
-            union(&mut parent, &terminal_key(&first), &terminal_key(&second));
+            let one = intern(
+                first,
+                &mut parent,
+                &mut terminals,
+                &mut terminal_ids,
+                &mut seen,
+            );
+            let other = intern(
+                second,
+                &mut parent,
+                &mut terminals,
+                &mut terminal_ids,
+                &mut seen,
+            );
+            union(&mut parent, one, other);
         }
         let mut groups: Vec<(String, Vec<Terminal>)> = Vec::new();
-        let mut index: HashMap<String, usize> = HashMap::new();
-        for key in &seen {
-            let root = find(&mut parent, key);
-            let terminal = terminals.get(key).cloned().unwrap_or(Terminal::Open);
+        let mut index: HashMap<usize, usize> = HashMap::new();
+        for id in seen {
+            let root = find(&mut parent, id);
+            let terminal = terminals[id].take().unwrap_or(Terminal::Open);
             match index.get(&root) {
                 Some(&at) => groups[at].1.push(terminal),
                 None => {
@@ -1164,34 +1201,52 @@ impl Component {
         }
     }
 
-    /// Resolves one end of a recorded connect to its placed world `Port`.
-    fn remote_port(&self, remote: &Remote) -> Option<Port> {
+    /// The placed world position of a recorded connect's end: what staleness
+    /// compares, without building the full placed port profile.
+    fn remote_position(&self, remote: &Remote) -> Option<[i32; 2]> {
         match remote {
-            Remote::Interface(name) => self.ports.iter().find(|port| &port.name == name).cloned(),
-            Remote::Instance(reference, port) => self.instance_port(*reference, port).ok(),
+            Remote::Interface(name) => self
+                .ports
+                .iter()
+                .find(|port| &port.name == name)
+                .map(|port| port.position),
+            Remote::Instance(reference, port) => {
+                let placed = self
+                    .placed
+                    .get(reference.0)
+                    .filter(|placed| !placed.removed)?;
+                if placed.placement.mag != 1.0 {
+                    return self
+                        .instance_port(*reference, port)
+                        .ok()
+                        .map(|port| port.position);
+                }
+                let position = if let Ok(port) = child_port(&placed.child, port) {
+                    placed.placement.apply(port.exact_position())
+                } else {
+                    let own = placed_child_port(placed, port).ok()?;
+                    placed.placement.apply(own.exact_position())
+                };
+                Some([on_grid(position[0]), on_grid(position[1])])
+            }
             Remote::Unknown(_) => None,
         }
     }
 
-    /// The placed world ports a recorded connect joined, when both resolve. `None` when a child's ports are unknown, which is not
-    /// a stale net — just unverifiable here.
-    ///
-    fn intent_ports(&self, intent: &ConnectIntent) -> Option<(Port, Port)> {
-        Some((
-            self.remote_port(&intent.first)?,
-            self.remote_port(&intent.remote)?,
-        ))
-    }
-
     /// Whether a recorded connect's ends moved apart after it was recorded.
     fn intent_is_stale(&self, intent: &ConnectIntent) -> bool {
+        if matches!(intent.kind, ConnectKind::Routed(None)) {
+            return false;
+        }
+        let (Some(one), Some(other)) = (
+            self.remote_position(&intent.first),
+            self.remote_position(&intent.remote),
+        ) else {
+            return false;
+        };
         match intent.kind {
-            ConnectKind::Abutted => self
-                .intent_ports(intent)
-                .is_some_and(|(one, other)| one.position != other.position),
-            ConnectKind::Routed(Some((pos1, pos2))) => self
-                .intent_ports(intent)
-                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Abutted => one != other,
+            ConnectKind::Routed(Some((pos1, pos2))) => one != pos1 || other != pos2,
             ConnectKind::Routed(None) => false,
         }
     }
@@ -1206,6 +1261,12 @@ impl Component {
     /// Sets the key the component is stored under.
     pub fn set_key(&mut self, key: u64) {
         self.key = key;
+    }
+
+    /// Records the bounds of the stored cell this component realizes, as a
+    /// store read does; [`Self::changed`] clears them.
+    pub fn set_stored_bbox(&mut self, bbox: Bbox) {
+        self.stored_bbox = Some(bbox);
     }
 
     /// The content-addressed cell name, `name$<key>`.
@@ -1381,26 +1442,42 @@ impl Component {
     /// cell's summary is shared through the session's cache, so repeated
     /// placements do not recompute its labels or hull.
     fn instance_summary(&self) -> Arc<InstanceSummary> {
-        if self.key != 0 && self.stored_bbox.is_some() {
+        // An editable component can still change; only an anonymous or
+        // sealed one (with stored bounds) reuses its computed summary.
+        let cacheable = self.key == 0 || self.stored_bbox.is_some();
+        if cacheable {
+            if let Some(summary) = self.summary.get() {
+                return summary.clone();
+            }
+        }
+        let summary = if self.key != 0 && self.stored_bbox.is_some() {
             if let Some(cache) = &self.instance_summary_cache {
                 let mut cache = cache
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some(summary) = cache.get(&self.key) {
-                    return summary.clone();
+                    summary.clone()
+                } else {
+                    let summary = Arc::new(self.compute_instance_summary());
+                    if cache.len() >= INSTANCE_SUMMARY_CACHE_LIMIT {
+                        cache.clear();
+                    }
+                    cache.insert(self.key, summary.clone());
+                    summary
                 }
-                let summary = Arc::new(self.build_instance_summary());
-                if cache.len() >= INSTANCE_SUMMARY_CACHE_LIMIT {
-                    cache.clear();
-                }
-                cache.insert(self.key, summary.clone());
-                return summary;
+            } else {
+                Arc::new(self.compute_instance_summary())
             }
+        } else {
+            Arc::new(self.compute_instance_summary())
+        };
+        if cacheable {
+            let _ = self.summary.set(summary.clone());
         }
-        Arc::new(self.build_instance_summary())
+        summary
     }
 
-    fn build_instance_summary(&self) -> InstanceSummary {
+    fn compute_instance_summary(&self) -> InstanceSummary {
         InstanceSummary {
             ports: self.ports.clone(),
             bbox: self.bbox(),
@@ -1438,6 +1515,7 @@ impl Component {
     /// Marks the component changed: its stored bounds no longer hold.
     fn changed(&mut self) {
         self.stored_bbox = None;
+        self.summary = OnceLock::new();
     }
 
     /// A rectangle between two corners on `layer`, a `(layer, datatype)` pair.
@@ -1850,6 +1928,25 @@ impl Component {
             .iter_mut()
             .find(|port| port.name == name)
         {
+            port.mirror = mirror;
+            self.changed();
+        }
+    }
+
+    /// Sets a port's domain, metadata and mirror in one update.
+    pub fn set_port_attributes(
+        &mut self,
+        name: &str,
+        domain: gdsf_types::PortDomain,
+        info: gdsf_types::Info,
+        mirror: bool,
+    ) {
+        if let Some(port) = Arc::make_mut(&mut self.ports)
+            .iter_mut()
+            .find(|port| port.name == name)
+        {
+            port.domain = domain;
+            port.info = info;
             port.mirror = mirror;
             self.changed();
         }
@@ -2810,6 +2907,17 @@ impl Component {
     }
 }
 
+/// Whether a recorded connect end still names a placed reference.
+fn remote_exists(placed: &[Placed], remote: &Remote) -> bool {
+    match remote {
+        Remote::Interface(_) => true,
+        Remote::Instance(reference, _) => placed
+            .get(reference.0)
+            .is_some_and(|placed| !placed.removed),
+        Remote::Unknown(_) => false,
+    }
+}
+
 /// The name an instance reads back under: its explicit name,
 /// else its derived one.
 ///
@@ -2845,30 +2953,26 @@ fn terminal_key(terminal: &Terminal) -> String {
 
 /// Finds a terminal's net root, with path compression.
 ///
-fn find(parent: &mut HashMap<String, String>, key: &str) -> String {
-    let mut root = key.to_owned();
-    while let Some(next) = parent.get(&root) {
-        if next == &root {
-            break;
-        }
-        root = next.clone();
+fn find(parent: &mut [usize], mut id: usize) -> usize {
+    let mut root = id;
+    while parent[root] != root {
+        root = parent[root];
     }
-    let mut node = key.to_owned();
-    while node != root {
-        let next = parent.get(&node).cloned().unwrap_or_else(|| root.clone());
-        parent.insert(node.clone(), root.clone());
-        node = next;
+    while parent[id] != root {
+        let next = parent[id];
+        parent[id] = root;
+        id = next;
     }
     root
 }
 
 /// Joins two terminals' nets.
 ///
-fn union(parent: &mut HashMap<String, String>, a: &str, b: &str) {
+fn union(parent: &mut [usize], a: usize, b: usize) {
     let root_a = find(parent, a);
     let root_b = find(parent, b);
     if root_a != root_b {
-        parent.insert(root_a, root_b);
+        parent[root_a] = root_b;
     }
 }
 
@@ -2922,6 +3026,8 @@ struct Recorded {
 /// dropped.
 ///
 fn derived_name(placed: &Placed) -> String {
+    use std::fmt::Write as _;
+
     let origin = placed.placement.grid_origin();
     // An instance reads back under the cell it places, **with its settings**: a
     // child's own name is `<leaf>_<params>`, and the leaf
@@ -2947,20 +3053,19 @@ fn derived_name(placed: &Placed) -> String {
         placed_name.rsplit('.').next().unwrap_or(placed_name)
     };
     // The child's own name carries its settings; the definition's leaf does not.
-    let base = placed
-        .child
-        .display_name
-        .as_deref()
-        .unwrap_or(leaf)
-        .to_owned();
-    let base = base.as_str();
-    let mut name = format!("{}_{}_{}", base, origin[0], origin[1]);
+    let base = placed.child.display_name.as_deref().unwrap_or(leaf);
+    let mut name = String::with_capacity(base.len() + 24);
+    name.push_str(base);
+    let _ = write!(name, "_{}_{}", origin[0], origin[1]);
     let angle = placed.placement.angle;
     if angle != 0.0 {
         if angle.fract() == 0.0 {
-            name.push_str(&format!("_A{}", angle as i64));
+            let _ = write!(name, "_A{}", angle as i64);
         } else {
-            name.push_str(&format!("_A{}", angle.to_string().replace('.', "p")));
+            name.push_str("_A");
+            for ch in angle.to_string().chars() {
+                name.push(if ch == '.' { 'p' } else { ch });
+            }
         }
     }
     if placed.placement.mirror {

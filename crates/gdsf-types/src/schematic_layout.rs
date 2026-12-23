@@ -47,6 +47,19 @@ const SEED_SNAP_DBU: i32 = 1000;
 /// mirroring carry over unchanged.
 #[must_use]
 pub fn schematic_from_layout(layout: &BTreeMap<String, Placement>) -> BTreeMap<String, Placement> {
+    if layout.is_empty() {
+        return BTreeMap::new();
+    }
+    if layout.len() == 1 {
+        let (name, placement) = layout.iter().next().expect("length checked above");
+        return BTreeMap::from([(
+            name.clone(),
+            Placement {
+                origin: [0, 0],
+                strans: placement.strans,
+            },
+        )]);
+    }
     let origins: Vec<[i32; 2]> = layout.values().map(|p| p.origin).collect();
     let x_cluster = clusters(&origins, 0);
     let y_cluster = clusters(&origins, 1);

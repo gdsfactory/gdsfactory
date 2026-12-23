@@ -56,6 +56,19 @@ pub fn encode_cell(cell: &Cell) -> Vec<u8> {
     encode_cell_with(cell, true)
 }
 
+/// Writes an `Info` map as one postcard blob. Postcard encodes an empty map as
+/// the single byte 0, written directly to skip the allocation.
+fn write_info(w: &mut Writer, info: &Info) {
+    if info.is_empty() {
+        w.u32(1);
+        w.u8(0);
+        return;
+    }
+    let bytes = postcard::to_allocvec(info).expect("info encodes");
+    w.u32(u32::try_from(bytes.len()).expect("info fits u32"));
+    w.bytes(&bytes);
+}
+
 /// Encodes a cell into a columnar byte block. A port's domain is always
 /// written: it is part of the content address. `port_extras`
 /// controls whether each port's `info` and mirror are written: the content
@@ -112,9 +125,7 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
             None => w.u8(0),
         }
         if port_extras {
-            let info = postcard::to_allocvec(&port.info).expect("port info encodes");
-            w.u32(u32::try_from(info.len()).expect("port info fits u32"));
-            w.bytes(&info);
+            write_info(&mut w, &port.info);
             if let Some(origin) = xs.origin() {
                 let next = origins.len() + 1;
                 let index = *origins.entry(origin).or_insert(next);
@@ -131,9 +142,7 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
     }
 
     // `info` is small and cold, so it is one postcard blob, not a column.
-    let info = postcard::to_allocvec(&cell.info).expect("info encodes");
-    w.u32(u32::try_from(info.len()).expect("info fits u32"));
-    w.bytes(&info);
+    write_info(&mut w, &cell.info);
 
     let boundaries = collect::<Boundary, _>(cell, |e| match e {
         Element::Boundary(x) => Some(x),
@@ -388,30 +397,42 @@ fn bitmask(present: impl Iterator<Item = bool>, count: usize) -> Vec<u8> {
     bits
 }
 
-fn write_opt_u16(w: &mut Writer, values: &[Option<u16>]) {
-    w.bytes(&bitmask(values.iter().map(Option::is_some), values.len()));
-    for value in values.iter().flatten() {
-        w.u16(*value);
+fn write_opt_u16<I>(w: &mut Writer, values: I, len: usize)
+where
+    I: Iterator<Item = Option<u16>> + Clone,
+{
+    w.bytes(&bitmask(values.clone().map(|value| value.is_some()), len));
+    for value in values.flatten() {
+        w.u16(value);
     }
 }
 
-fn write_opt_i16(w: &mut Writer, values: &[Option<i16>]) {
-    w.bytes(&bitmask(values.iter().map(Option::is_some), values.len()));
-    for value in values.iter().flatten() {
-        w.i16(*value);
+fn write_opt_i16<I>(w: &mut Writer, values: I, len: usize)
+where
+    I: Iterator<Item = Option<i16>> + Clone,
+{
+    w.bytes(&bitmask(values.clone().map(|value| value.is_some()), len));
+    for value in values.flatten() {
+        w.i16(value);
     }
 }
 
-fn write_opt_i32(w: &mut Writer, values: &[Option<i32>]) {
-    w.bytes(&bitmask(values.iter().map(Option::is_some), values.len()));
-    for value in values.iter().flatten() {
-        w.i32(*value);
+fn write_opt_i32<I>(w: &mut Writer, values: I, len: usize)
+where
+    I: Iterator<Item = Option<i32>> + Clone,
+{
+    w.bytes(&bitmask(values.clone().map(|value| value.is_some()), len));
+    for value in values.flatten() {
+        w.i32(value);
     }
 }
 
-fn write_strans(w: &mut Writer, values: &[Option<Strans>]) {
-    w.bytes(&bitmask(values.iter().map(Option::is_some), values.len()));
-    for value in values.iter().flatten() {
+fn write_strans<I>(w: &mut Writer, values: I, len: usize)
+where
+    I: Iterator<Item = Option<Strans>> + Clone,
+{
+    w.bytes(&bitmask(values.clone().map(|value| value.is_some()), len));
+    for value in values.flatten() {
         w.u8(u8::from(value.reflection));
         w.u8(u8::from(value.abs_mag));
         w.u8(u8::from(value.abs_angle));
@@ -421,52 +442,52 @@ fn write_strans(w: &mut Writer, values: &[Option<Strans>]) {
 }
 
 /// Writes per-element coordinate runs as an offsets column plus a flat column.
-fn write_coords(w: &mut Writer, runs: &[&[i32]]) {
-    let mut offsets = Vec::with_capacity(runs.len() + 1);
-    let mut flat = Vec::new();
-    offsets.push(0u32);
+fn write_coords<'a, I>(w: &mut Writer, runs: I)
+where
+    I: Iterator<Item = &'a [i32]> + Clone,
+{
+    w.u32(0);
+    let mut total = 0usize;
+    for run in runs.clone() {
+        total += run.len();
+        w.u32(u32::try_from(total).expect("coordinate count fits u32"));
+    }
     for run in runs {
-        flat.extend_from_slice(run);
-        offsets.push(u32::try_from(flat.len()).expect("coordinate count fits u32"));
-    }
-    for offset in &offsets {
-        w.u32(*offset);
-    }
-    for value in &flat {
-        w.i32(*value);
+        for value in run {
+            w.i32(*value);
+        }
     }
 }
 
 /// Writes per-element property lists as counts, offsets, and a blob.
-fn write_props(w: &mut Writer, lists: &[&[Property]]) {
-    let mut blob = Vec::new();
-    let mut offsets = Vec::with_capacity(lists.len());
-    for list in lists {
-        offsets.push(u32::try_from(blob.len()).expect("property blob fits u32"));
-        for property in *list {
-            blob.extend_from_slice(&property.attr.to_le_bytes());
-            blob.extend_from_slice(
-                &u32::try_from(property.value.len())
-                    .expect("property value fits u32")
-                    .to_le_bytes(),
-            );
-            blob.extend_from_slice(property.value.as_bytes());
-        }
-    }
-    for list in lists {
+fn write_props<'a, I>(w: &mut Writer, lists: I)
+where
+    I: Iterator<Item = &'a [Property]> + Clone,
+{
+    for list in lists.clone() {
         w.u32(u32::try_from(list.len()).expect("property count fits u32"));
     }
-    for offset in &offsets {
-        w.u32(*offset);
+    let mut offset = 0usize;
+    for list in lists.clone() {
+        w.u32(u32::try_from(offset).expect("property blob fits u32"));
+        for property in list {
+            offset += 2 + 4 + property.value.len();
+        }
     }
-    w.u32(u32::try_from(blob.len()).expect("property blob fits u32"));
-    w.bytes(&blob);
+    w.u32(u32::try_from(offset).expect("property blob fits u32"));
+    for list in lists {
+        for property in list {
+            w.i16(property.attr);
+            w.u32(u32::try_from(property.value.len()).expect("property value fits u32"));
+            w.bytes(property.value.as_bytes());
+        }
+    }
 }
 
 fn encode_boundaries(w: &mut Writer, items: &[&Boundary]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|b| b.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|b| b.plex).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|b| b.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|b| b.plex), items.len());
     for item in items {
         w.i16(item.layer);
     }
@@ -477,11 +498,8 @@ fn encode_boundaries(w: &mut Writer, items: &[&Boundary]) {
         w.u32(u32::try_from(b.geometry.contours().len()).expect("contour count fits u32"));
     }
     let contours: Vec<_> = items.iter().flat_map(|b| b.geometry.contours()).collect();
-    write_coords(w, &contours.iter().map(|r| r.xy).collect::<Vec<_>>());
-    write_props(
-        w,
-        &items.iter().map(|b| b.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_coords(w, contours.iter().map(|r| r.xy));
+    write_props(w, items.iter().map(|b| b.props.as_slice()));
     // Sparse tail by contour ordinal, not by owner. An exact interior must
     // survive even when its exterior is entirely on grid.
     let exact: Vec<_> = contours
@@ -506,33 +524,27 @@ fn encode_boundaries(w: &mut Writer, items: &[&Boundary]) {
 
 fn encode_paths(w: &mut Writer, items: &[&Path]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|p| p.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|p| p.plex).collect::<Vec<_>>());
-    write_opt_i16(w, &items.iter().map(|p| p.pathtype).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|p| p.width).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|p| p.bgn_extn).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|p| p.end_extn).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|p| p.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|p| p.plex), items.len());
+    write_opt_i16(w, items.iter().map(|p| p.pathtype), items.len());
+    write_opt_i32(w, items.iter().map(|p| p.width), items.len());
+    write_opt_i32(w, items.iter().map(|p| p.bgn_extn), items.len());
+    write_opt_i32(w, items.iter().map(|p| p.end_extn), items.len());
     for item in items {
         w.i16(item.layer);
     }
     for item in items {
         w.i16(item.datatype);
     }
-    write_coords(
-        w,
-        &items.iter().map(|p| p.xy.as_slice()).collect::<Vec<_>>(),
-    );
-    write_props(
-        w,
-        &items.iter().map(|p| p.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_coords(w, items.iter().map(|p| p.xy.as_slice()));
+    write_props(w, items.iter().map(|p| p.props.as_slice()));
 }
 
 fn encode_srefs(w: &mut Writer, items: &[&Sref]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|s| s.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|s| s.plex).collect::<Vec<_>>());
-    write_strans(w, &items.iter().map(|s| s.strans).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|s| s.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|s| s.plex), items.len());
+    write_strans(w, items.iter().map(|s| s.strans), items.len());
     for item in items {
         w.string(&item.sname);
     }
@@ -540,10 +552,7 @@ fn encode_srefs(w: &mut Writer, items: &[&Sref]) {
         w.i32(item.origin[0]);
         w.i32(item.origin[1]);
     }
-    write_props(
-        w,
-        &items.iter().map(|s| s.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_props(w, items.iter().map(|s| s.props.as_slice()));
     // Exact origins of explicitly exact srefs, sparse: only
     // recorded for srefs placed via `add_ref_off_grid` or `connect` to an exact
     // port, and only while they still round to `origin`.
@@ -562,9 +571,9 @@ fn encode_srefs(w: &mut Writer, items: &[&Sref]) {
 
 fn encode_arefs(w: &mut Writer, items: &[&Aref]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|a| a.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|a| a.plex).collect::<Vec<_>>());
-    write_strans(w, &items.iter().map(|a| a.strans).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|a| a.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|a| a.plex), items.len());
+    write_strans(w, items.iter().map(|a| a.strans), items.len());
     for item in items {
         w.string(&item.sname);
     }
@@ -577,20 +586,17 @@ fn encode_arefs(w: &mut Writer, items: &[&Aref]) {
             w.i32(*value);
         }
     }
-    write_props(
-        w,
-        &items.iter().map(|a| a.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_props(w, items.iter().map(|a| a.props.as_slice()));
 }
 
 fn encode_texts(w: &mut Writer, items: &[&Text]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|t| t.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|t| t.plex).collect::<Vec<_>>());
-    write_opt_u16(w, &items.iter().map(|t| t.presentation).collect::<Vec<_>>());
-    write_opt_i16(w, &items.iter().map(|t| t.pathtype).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|t| t.width).collect::<Vec<_>>());
-    write_strans(w, &items.iter().map(|t| t.strans).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|t| t.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|t| t.plex), items.len());
+    write_opt_u16(w, items.iter().map(|t| t.presentation), items.len());
+    write_opt_i16(w, items.iter().map(|t| t.pathtype), items.len());
+    write_opt_i32(w, items.iter().map(|t| t.width), items.len());
+    write_strans(w, items.iter().map(|t| t.strans), items.len());
     for item in items {
         w.i16(item.layer);
     }
@@ -601,58 +607,43 @@ fn encode_texts(w: &mut Writer, items: &[&Text]) {
         w.i32(item.origin[0]);
         w.i32(item.origin[1]);
     }
-    write_strings(
-        w,
-        &items.iter().map(|t| t.string.as_str()).collect::<Vec<_>>(),
-    );
-    write_props(
-        w,
-        &items.iter().map(|t| t.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_strings(w, items.iter().map(|t| t.string.as_str()));
+    write_props(w, items.iter().map(|t| t.props.as_slice()));
 }
 
 fn encode_nodes(w: &mut Writer, items: &[&Node]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|n| n.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|n| n.plex).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|n| n.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|n| n.plex), items.len());
     for item in items {
         w.i16(item.layer);
     }
     for item in items {
         w.i16(item.nodetype);
     }
-    write_coords(
-        w,
-        &items.iter().map(|n| n.xy.as_slice()).collect::<Vec<_>>(),
-    );
-    write_props(
-        w,
-        &items.iter().map(|n| n.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_coords(w, items.iter().map(|n| n.xy.as_slice()));
+    write_props(w, items.iter().map(|n| n.props.as_slice()));
 }
 
 fn encode_boxes(w: &mut Writer, items: &[&GdsBox]) {
     w.u32(u32::try_from(items.len()).expect("count fits u32"));
-    write_opt_u16(w, &items.iter().map(|b| b.elflags).collect::<Vec<_>>());
-    write_opt_i32(w, &items.iter().map(|b| b.plex).collect::<Vec<_>>());
+    write_opt_u16(w, items.iter().map(|b| b.elflags), items.len());
+    write_opt_i32(w, items.iter().map(|b| b.plex), items.len());
     for item in items {
         w.i16(item.layer);
     }
     for item in items {
         w.i16(item.boxtype);
     }
-    write_coords(
-        w,
-        &items.iter().map(|b| b.xy.as_slice()).collect::<Vec<_>>(),
-    );
-    write_props(
-        w,
-        &items.iter().map(|b| b.props.as_slice()).collect::<Vec<_>>(),
-    );
+    write_coords(w, items.iter().map(|b| b.xy.as_slice()));
+    write_props(w, items.iter().map(|b| b.props.as_slice()));
 }
 
-fn write_strings(w: &mut Writer, values: &[&str]) {
-    for value in values {
+fn write_strings<'a, I>(w: &mut Writer, values: I)
+where
+    I: Iterator<Item = &'a str> + Clone,
+{
+    for value in values.clone() {
         w.u32(u32::try_from(value.len()).expect("string fits u32"));
     }
     for value in values {
@@ -1157,6 +1148,8 @@ fn decode_boxes(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
 
 #[cfg(test)]
 mod tests {
+    use quickcheck_macros::quickcheck;
+
     use super::*;
 
     #[test]
@@ -1164,19 +1157,20 @@ mod tests {
         fn decode(count: u32, indices: &[u32], sample: f64, close: i32) -> Result<(), EncodeError> {
             let mut w = Writer::default();
             w.u32(1);
-            write_opt_u16(&mut w, &[None]);
-            write_opt_i32(&mut w, &[None]);
+            write_opt_u16(&mut w, [None].into_iter(), 1);
+            write_opt_i32(&mut w, [None].into_iter(), 1);
             w.i16(1);
             w.i16(0);
             w.u32(count);
             write_coords(
                 &mut w,
-                &[
-                    &[0, 0, 20, 0, 20, 20, 0, 20, 0, 0],
-                    &[2, 2, 2, 4, 4, 4, 4, 2, 2, close],
-                ],
+                [
+                    &[0, 0, 20, 0, 20, 20, 0, 20, 0, 0][..],
+                    &[2, 2, 2, 4, 4, 4, 4, 2, 2, close][..],
+                ]
+                .into_iter(),
             );
-            write_props(&mut w, &[&[]]);
+            write_props(&mut w, [&[][..]].into_iter());
             w.u32(indices.len() as u32);
             for &index in indices {
                 w.u32(index);
@@ -1280,5 +1274,47 @@ mod tests {
             // Any truncation must decode to an error, not panic.
             let _ = decode_cell(CellId::new(0), &bytes[..length]);
         }
+    }
+    #[quickcheck]
+    fn qc_cell_encoding_round_trips_boundaries(
+        pieces: Vec<(i16, i16, i32, i32, i32, i32, String)>,
+    ) -> bool {
+        let mut elements = Vec::new();
+        for (layer, datatype, x0, y0, x1, y1, text) in pieces.into_iter().take(8) {
+            let mut geometry = vec![x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+            if x1 < x0 || y1 < y0 {
+                geometry.reverse();
+            }
+            let props = if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![Property {
+                    attr: layer,
+                    value: text.chars().take(24).collect(),
+                }]
+            };
+            elements.push(Element::Boundary(Boundary {
+                elflags: Some(datatype as u16),
+                plex: Some(i32::from(datatype)),
+                layer,
+                datatype,
+                geometry: geometry.into(),
+                props,
+            }));
+        }
+        let cell = Cell {
+            id: CellId::new(7),
+            name: "property".to_owned(),
+            timestamps: [1; 12],
+            bbox: gdsf_types::Bbox {
+                min: [-100, -200],
+                max: [300, 400],
+            },
+            elements,
+            ports: vec![],
+            info: Default::default(),
+        };
+        let bytes = encode_cell(&cell);
+        decode_cell(cell.id, &bytes).is_ok_and(|decoded| decoded == cell)
     }
 }

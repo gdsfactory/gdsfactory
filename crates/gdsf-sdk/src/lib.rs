@@ -1726,9 +1726,12 @@ impl Session<'_> {
         let Some(meta) = self.definition(factory)? else {
             return Ok(None);
         };
-        let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
-        Ok(Some(gdsf_types::export::parameterized_name(
-            &meta.name, &params, &order, None, None,
+        Ok(Some(gdsf_types::export::parameterized_name_iter(
+            &meta.name,
+            &params,
+            meta.params.iter().map(|param| param.name.as_str()),
+            None,
+            None,
         )))
     }
 
@@ -4029,17 +4032,12 @@ pub struct StageInputs<'a> {
 /// Whether [`Params::resolve_lenient`] on `schema` would return a set equal to
 /// `params`, without allocating that set.
 fn params_resolve_to_itself(schema: &[gdsf_types::ParamSpec], params: &Params) -> bool {
-    for (name, _) in params.iter() {
-        if !schema.iter().any(|spec| spec.name == name) {
-            // `resolve_lenient` refuses the whole set, and `canonicalize`
-            // falls back to cloning `params` unchanged.
-            return true;
-        }
-    }
     let mut same = true;
+    let mut matched = 0;
     for spec in schema {
         match params.get(&spec.name) {
             Some(value) => {
+                matched += 1;
                 let (accepted, unchanged) = match (spec.ty, value) {
                     (ParamType::Float, ParamValue::Int(_)) => (true, false),
                     (ParamType::Int, ParamValue::Float(float))
@@ -4050,7 +4048,7 @@ fn params_resolve_to_itself(schema: &[gdsf_types::ParamSpec], params: &Params) -
                     _ => (spec.ty.accepts(value), true),
                 };
                 if !accepted {
-                    // A type mismatch is also refused as a whole, leaving the
+                    // A type mismatch is refused as a whole, leaving the
                     // fallback clone.
                     return true;
                 }
@@ -4062,6 +4060,11 @@ fn params_resolve_to_itself(schema: &[gdsf_types::ParamSpec], params: &Params) -
                 }
             }
         }
+    }
+    // `resolve_lenient` refuses the whole set for an unknown parameter, and
+    // `canonicalize` falls back to cloning `params` unchanged.
+    if matched != params.len() {
+        return true;
     }
     same
 }

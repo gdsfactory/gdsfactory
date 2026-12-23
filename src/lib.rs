@@ -2096,12 +2096,14 @@ impl Component {
         // component off grid rounds them once, in its frame (issue #29).
         if points.as_array().ncols() == 2 {
             let array = points.as_array();
+            let units = self.inner.units();
+            let to_exact = units.db_in_user;
             let mut exact = Vec::with_capacity(array.nrows());
             let mut rounded = Vec::with_capacity(array.nrows());
             for point in array.outer_iter() {
                 let (x, y) = (point[0], point[1]);
-                rounded.push(dbu_point(self.inner.units(), "polygon point", (x, y))?);
-                exact.push(dbu_f(self.inner.units(), (x, y)));
+                rounded.push(dbu_point(units, "polygon point", (x, y))?);
+                exact.push([x / to_exact, y / to_exact]);
             }
             check_outline(&rounded)?;
             self.inner.add_polygon_exact((layer, datatype), &exact);
@@ -2378,8 +2380,6 @@ impl Component {
                 )?;
             }
         }
-        this.inner.set_port_domain(&added_name, domain);
-        this.inner.set_port_info(&added_name, info);
         // gdsfactory's `keep_mirror` keeps the copied port's bit; `mirror` is
         // gdsfactory10's explicit form.
         let wanted_mirror = match mirror {
@@ -2387,7 +2387,8 @@ impl Component {
             None if keep_mirror == Some(true) => copied.map(|port| port.mirror).unwrap_or(false),
             None => false,
         };
-        this.inner.set_port_mirror(&added_name, wanted_mirror);
+        this.inner
+            .set_port_attributes(&added_name, domain, info, wanted_mirror);
         if let (true, Some((_, reference, port_name))) = (same, origin) {
             let id = gdsf_sdk::InstanceId::from_index(reference);
             // The promoted port is one net with a port of the reference it was
@@ -5990,11 +5991,14 @@ fn snap(value: f64) -> PyResult<f64> {
 /// resolves against. Process-wide, because a declaration
 /// happens at import and outlives a switch of store.
 ///
-static DECLARED: std::sync::Mutex<std::collections::BTreeMap<DefinitionId, DefinitionMeta>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static DECLARED: std::sync::Mutex<
+    std::collections::BTreeMap<DefinitionId, std::sync::Arc<DefinitionMeta>>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-fn declared(
-) -> std::sync::MutexGuard<'static, std::collections::BTreeMap<DefinitionId, DefinitionMeta>> {
+fn declared() -> std::sync::MutexGuard<
+    'static,
+    std::collections::BTreeMap<DefinitionId, std::sync::Arc<DefinitionMeta>>,
+> {
     DECLARED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -6010,9 +6014,12 @@ fn declared_display_name(factory: DefinitionId, params: &Params) -> Option<Strin
     }
     let declared = declared();
     let meta = declared.get(&factory)?;
-    let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
-    Some(gdsf_sdk::gdsf_types::export::parameterized_name(
-        &meta.name, params, &order, None, None,
+    Some(gdsf_sdk::gdsf_types::export::parameterized_name_iter(
+        &meta.name,
+        params,
+        meta.params.iter().map(|param| param.name.as_str()),
+        None,
+        None,
     ))
 }
 
@@ -6039,7 +6046,12 @@ fn declared_current() -> Current {
     revisions.extend(declared.values().map(|meta| (meta.id, meta.code_hash)));
     let mut current = Current::declared(revisions);
     // Declarations not yet written still canonicalize their calls.
-    current.schemas = std::sync::Arc::new(declared.clone());
+    current.schemas = std::sync::Arc::new(
+        declared
+            .iter()
+            .map(|(id, meta)| (*id, (**meta).clone()))
+            .collect(),
+    );
     current
 }
 
@@ -6490,6 +6502,39 @@ impl Session {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn register_declaration(
+        name: &str,
+        kind: &str,
+        code_hash: u64,
+        params: Vec<ParamInputSpec>,
+        source: Option<(String, u32)>,
+        symbol: Option<String>,
+        tags: Vec<String>,
+    ) -> PyResult<std::sync::Arc<DefinitionMeta>> {
+        let mut meta = DefinitionMeta::new(
+            name,
+            parse_kind(kind)?,
+            param_specs_from(params)?,
+            CodeHash(code_hash),
+        );
+        meta.source = source.map(|(file, line)| SourceLocation { file, line });
+        meta.symbol = symbol;
+        // Sorted and deduplicated, so a set of tags has one stored spelling
+        // and `factories_by_tag` is an exact match.
+        let mut tags = tags;
+        tags.sort();
+        tags.dedup();
+        meta.tags = tags;
+        let meta = std::sync::Arc::new(meta);
+        declared().insert(meta.id, meta.clone());
+        REVISIONS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert((meta.id, meta.code_hash), meta.clone());
+        Ok(meta)
+    }
+
     fn declared_meta(name: &str, code_hash: u64) -> PyResult<std::sync::Arc<DefinitionMeta>> {
         REVISIONS
             .lock()
@@ -6770,7 +6815,7 @@ impl Session {
     #[new]
     #[pyo3(signature = (path, *, dbu=None))]
     fn new(path: &str, dbu: Option<f64>) -> PyResult<Self> {
-        let metas: Vec<DefinitionMeta> = declared().values().cloned().collect();
+        let metas: Vec<DefinitionMeta> = declared().values().map(|meta| (**meta).clone()).collect();
         let fresh_units = match dbu {
             Some(value) if value.is_finite() && value > 0.0 => Some(Units {
                 db_in_user: value,
@@ -6835,26 +6880,7 @@ impl Session {
         symbol: Option<String>,
         tags: Vec<String>,
     ) -> PyResult<()> {
-        let mut meta = DefinitionMeta::new(
-            name,
-            parse_kind(kind)?,
-            param_specs_from(params)?,
-            CodeHash(code_hash),
-        );
-        meta.source = source.map(|(file, line)| SourceLocation { file, line });
-        meta.symbol = symbol;
-        // Sorted and deduplicated, so a set of tags has one stored spelling
-        // and `factories_by_tag` is an exact match.
-        let mut tags = tags;
-        tags.sort();
-        tags.dedup();
-        meta.tags = tags;
-        let meta = std::sync::Arc::new(meta);
-        declared().insert(meta.id, (*meta).clone());
-        REVISIONS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert((meta.id, meta.code_hash), meta);
+        Self::register_declaration(name, kind, code_hash, params, source, symbol, tags)?;
         Ok(())
     }
 
@@ -6870,13 +6896,16 @@ impl Session {
         symbol: Option<String>,
         tags: Vec<String>,
     ) -> PyResult<()> {
-        Self::_register_declaration(name, kind, code_hash, params, source, symbol, tags)?;
-        let meta = Self::declared_meta(name, code_hash)?;
+        let meta = Self::register_declaration(name, kind, code_hash, params, source, symbol, tags)?;
         // What `declared_current` would rebuild, updated in place: rebuilding
         // it on every declaration is quadratic in the declarations.
         self.project.update_current(|current| {
-            std::sync::Arc::make_mut(&mut current.revisions).insert(meta.id, meta.code_hash);
-            std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, (*meta).clone());
+            if current.revisions.get(&meta.id) != Some(&meta.code_hash) {
+                std::sync::Arc::make_mut(&mut current.revisions).insert(meta.id, meta.code_hash);
+            }
+            if current.schemas.get(&meta.id) != Some(&*meta) {
+                std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, (*meta).clone());
+            }
         });
         self.clear_lookup_cache();
         let session = self.project.session().map_err(to_py)?;
@@ -7557,9 +7586,10 @@ impl Session {
         // The cell carries the circuit it recorded, so a store read projects
         // it.
         let cell = source.to_cell();
+        let bbox = cell.bbox;
         let in_memory = source.in_memory_arc().clone();
         drop(owned);
-        self.stage_output(
+        let key = self.stage_output(
             name,
             code_hash,
             params,
@@ -7568,7 +7598,13 @@ impl Session {
             &in_memory,
             Some(&mut component.settings),
             context,
-        )
+        )?;
+        component.inner.set_stored_bbox(bbox);
+        component.inner.set_hull_cache(self.hull_cache.clone());
+        component
+            .inner
+            .set_instance_summary_cache(self.instance_summaries.clone());
+        Ok(key)
     }
 
     /// Stages a profile a cross-section factory produced; returns its id.

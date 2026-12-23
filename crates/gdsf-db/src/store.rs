@@ -523,6 +523,8 @@ impl Store {
         Ok(WriteTxn {
             view: self.backend.write()?,
             dirty: false,
+            parents: HashMap::new(),
+            changed_parents: HashSet::new(),
         })
     }
 
@@ -1184,6 +1186,10 @@ pub struct WriteTxn<'env> {
     view: Box<dyn WriteView + 'env>,
     /// Whether this transaction has written anything.
     dirty: bool,
+    /// Parent sets read or edited by this transaction, written once at commit.
+    parents: HashMap<String, BTreeSet<String>>,
+    /// Children whose parent set was edited.
+    changed_parents: HashSet<String>,
 }
 
 impl WriteTxn<'_> {
@@ -1597,6 +1603,9 @@ impl WriteTxn<'_> {
     ///
     /// Returns [`DbError`] on an environment failure.
     pub fn parents_of(&self, child: &str) -> Result<Vec<String>, DbError> {
+        if let Some(parents) = self.parents.get(child) {
+            return Ok(parents.iter().cloned().collect());
+        }
         match self.view.get(Table::Parents, child.as_bytes())? {
             Some(bytes) => Ok(decode_names(&bytes).into_iter().collect()),
             None => Ok(Vec::new()),
@@ -1867,7 +1876,16 @@ impl WriteTxn<'_> {
     /// # Errors
     ///
     /// Returns [`DbError`] on an environment failure.
-    pub fn commit(self) -> Result<(), DbError> {
+    pub fn commit(mut self) -> Result<(), DbError> {
+        for child in std::mem::take(&mut self.changed_parents) {
+            let parents = self.parents.remove(&child).unwrap_or_default();
+            if parents.is_empty() {
+                self.view.delete(Table::Parents, child.as_bytes())?;
+            } else {
+                let encoded = encode_names(&parents);
+                self.view.put(Table::Parents, child.as_bytes(), &encoded)?;
+            }
+        }
         let mut view = self.view;
         if self.dirty {
             let next = read_revision_row(&*view)? + 1;
@@ -1885,28 +1903,31 @@ impl WriteTxn<'_> {
         self.view.abort()
     }
 
+    fn parent_set(&mut self, child: &str) -> Result<&mut BTreeSet<String>, DbError> {
+        if !self.parents.contains_key(child) {
+            let set = match self.view.get(Table::Parents, child.as_bytes())? {
+                Some(bytes) => decode_names(&bytes),
+                None => BTreeSet::new(),
+            };
+            self.parents.insert(child.to_owned(), set);
+        }
+        Ok(self
+            .parents
+            .get_mut(child)
+            .expect("inserted when missing above"))
+    }
+
     fn add_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
-            Some(bytes) => decode_names(&bytes),
-            None => BTreeSet::new(),
-        };
-        set.insert(parent.to_owned());
-        let encoded = encode_names(&set);
-        self.put(Table::Parents, child.as_bytes(), &encoded)?;
+        self.parent_set(child)?.insert(parent.to_owned());
+        self.changed_parents.insert(child.to_owned());
+        self.dirty = true;
         Ok(())
     }
 
     fn remove_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
-            Some(bytes) => decode_names(&bytes),
-            None => return Ok(()),
-        };
-        set.remove(parent);
-        if set.is_empty() {
-            self.delete(Table::Parents, child.as_bytes())?;
-        } else {
-            let encoded = encode_names(&set);
-            self.put(Table::Parents, child.as_bytes(), &encoded)?;
+        if self.parent_set(child)?.remove(parent) {
+            self.changed_parents.insert(child.to_owned());
+            self.dirty = true;
         }
         Ok(())
     }

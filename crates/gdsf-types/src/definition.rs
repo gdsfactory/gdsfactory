@@ -1117,15 +1117,21 @@ pub fn content_key(
     params: &Params,
     dependencies: &[CellKey],
 ) -> CellKey {
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(32 + dependencies.len() * 8 + params.len() * 12);
     bytes.extend_from_slice(&definition.0.to_le_bytes());
     bytes.extend_from_slice(&code_hash.0.to_le_bytes());
     bytes.extend_from_slice(&context.0.to_le_bytes());
     params.write_canonical(&mut bytes);
-    let mut keys: Vec<u64> = dependencies.iter().map(|key| key.0).collect();
-    keys.sort_unstable();
-    for key in keys {
-        bytes.extend_from_slice(&key.to_le_bytes());
+    if dependencies.is_sorted() {
+        for key in dependencies {
+            bytes.extend_from_slice(&key.0.to_le_bytes());
+        }
+    } else {
+        let mut keys: Vec<u64> = dependencies.iter().map(|key| key.0).collect();
+        keys.sort_unstable();
+        for key in keys {
+            bytes.extend_from_slice(&key.to_le_bytes());
+        }
     }
     CellKey(fnv1a(&bytes))
 }

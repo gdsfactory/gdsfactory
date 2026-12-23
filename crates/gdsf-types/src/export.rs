@@ -126,18 +126,20 @@ pub fn to_gds(library: &Library) -> Result<Vec<u8>, GdsWriteError> {
 /// A parameter name's label: the uppercase first letter of every
 /// `_`-separated word (gdsfactory's `join_first_letters`), so `cross_section`
 /// reads `CS` and `length` reads `L`.
-fn param_label(name: &str) -> String {
-    name.split('_')
-        .filter_map(|word| word.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect()
+fn push_param_label(out: &mut String, name: &str) {
+    for word in name.split('_') {
+        if let Some(first) = word.chars().next() {
+            for ch in first.to_uppercase() {
+                out.push(ch);
+            }
+        }
+    }
 }
 
 /// gdsfactory's `clean_name`: the characters its map replaces, dropped or
 /// rewritten, so a value is representable in a cell name. A character it has no
 /// rule for is dropped: the result is ASCII letters, digits and underscores.
-fn clean_name(name: &str) -> String {
-    let mut out = String::with_capacity(name.len());
+fn push_clean_name(out: &mut String, name: &str) {
     for ch in name.chars() {
         match ch {
             // A separator: a cell name cannot carry whitespace, and a comma or
@@ -153,7 +155,6 @@ fn clean_name(name: &str) -> String {
             _ => {}
         }
     }
-    out
 }
 
 /// A definition name without the `@<16 hex>` code fingerprints a fingerprinted
@@ -171,33 +172,46 @@ fn without_fingerprint(name: &str) -> &str {
     name
 }
 
-/// gdsfactory's `clean_value` for one [`ParamValue`].
-fn value_label(value: &ParamValue) -> String {
+/// gdsfactory's `clean_value` for one [`ParamValue`], appended to `out`.
+fn push_value_label(out: &mut String, value: &ParamValue) {
     match value {
-        ParamValue::None => "None".to_owned(),
+        ParamValue::None => out.push_str("None"),
         // A Python bool is an int, so gdsfactory spells it `True`/`False`.
-        ParamValue::Bool(value) => {
-            if *value {
-                "True".to_owned()
-            } else {
-                "False".to_owned()
-            }
-        }
+        ParamValue::Bool(true) => out.push_str("True"),
+        ParamValue::Bool(false) => out.push_str("False"),
         // A negative number carries a minus, which a structure name spells `m`.
-        ParamValue::Int(value) => clean_name(&value.to_string()),
-        ParamValue::Float(value) => clean_name(&clean_float(*value)),
-        ParamValue::Str(value) => clean_name(value),
+        ParamValue::Int(value) => {
+            let text = value.to_string();
+            push_clean_name(out, &text);
+        }
+        ParamValue::Float(value) => {
+            let text = clean_float(*value);
+            push_clean_name(out, &text);
+        }
+        ParamValue::Str(value) => push_clean_name(out, value),
         ParamValue::Sequence(values) => {
-            values.iter().map(value_label).collect::<Vec<_>>().join("_")
+            for (index, value) in values.iter().enumerate() {
+                if index > 0 {
+                    out.push('_');
+                }
+                push_value_label(out, value);
+            }
         }
         // A mapping reads as its **keys**, in key order: that is what the
         // name had before a dict was recorded as one (it recorded as a sequence
         // of its keys), and it is what gdsfactory's recorded names spell.
-        ParamValue::Map(map) => clean_name(&map.keys().cloned().collect::<Vec<_>>().join("_")),
+        ParamValue::Map(map) => {
+            for (index, key) in map.keys().enumerate() {
+                if index > 0 {
+                    out.push('_');
+                }
+                push_clean_name(out, key);
+            }
+        }
         // gdsfactory uses the referenced object's name; gdsfactory10 spells the
         // definition's leaf, without the code fingerprint that made it.
         ParamValue::Cell(reference) | ParamValue::CrossSection(reference) => {
-            clean_name(without_fingerprint(leaf(&reference.definition)))
+            push_clean_name(out, without_fingerprint(leaf(&reference.definition)));
         }
     }
 }
@@ -231,7 +245,7 @@ fn python_float(value: f64) -> String {
 /// the in-memory name keeps [`DEFAULT_NAME_LENGTH`].
 ///
 /// A name this function makes is a **structure name**: every part of it is
-/// encoded through [`clean_name`], so no `-`, `@`, `.` or other punctuation a
+/// encoded through [`push_clean_name`], so no `-`, `@`, `.` or other punctuation a
 /// parameter happens to carry reaches a structure name (a minus reads `m`, a
 /// dot `p`), and the `@<16 hex>` fingerprint of a fingerprinted callback is
 /// dropped from its leaf. `max_name_length` caps the result, the default being
@@ -248,49 +262,79 @@ pub fn parameterized_name(
     project: Option<&str>,
     max_name_length: Option<usize>,
 ) -> String {
+    parameterized_name_iter(
+        factory,
+        params,
+        order.iter().map(String::as_str),
+        project,
+        max_name_length,
+    )
+}
+
+/// [`parameterized_name`], taking the signature order as an iterator of names.
+#[must_use]
+pub fn parameterized_name_iter<'a>(
+    factory: &str,
+    params: &Params,
+    order: impl IntoIterator<Item = &'a str>,
+    project: Option<&str>,
+    max_name_length: Option<usize>,
+) -> String {
     if factory == crate::definition::BUILTIN_IMPORT_CELL {
         if let Some(ParamValue::Str(name)) = params.get("name") {
             return name.clone();
         }
     }
-    let mut name = String::new();
-    let leaf = clean_name(without_fingerprint(leaf(factory)));
-    name.push_str(if leaf.is_empty() { "_" } else { &leaf });
-    let declared: Vec<&str> = if order.is_empty() {
-        params.iter().map(|(key, _)| key).collect()
-    } else {
-        order.iter().map(String::as_str).collect()
-    };
-    for key in declared {
-        let Some(value) = params.get(key) else {
-            continue;
-        };
+    let mut name = String::with_capacity(32);
+    let leaf = without_fingerprint(leaf(factory));
+    let before = name.len();
+    push_clean_name(&mut name, leaf);
+    if name.len() == before {
         name.push('_');
-        name.push_str(&param_label(key));
-        name.push_str(&value_label(value));
+    }
+    let mut append = |key: &str, value: &ParamValue| {
+        name.push('_');
+        push_param_label(&mut name, key);
+        push_value_label(&mut name, value);
+    };
+    let mut order = order.into_iter().peekable();
+    if order.peek().is_some() {
+        for key in order {
+            if let Some(value) = params.get(key) {
+                append(key, value);
+            }
+        }
+    } else {
+        for (key, value) in params.iter() {
+            append(key, value);
+        }
     }
     let limit = max_name_length.unwrap_or(DEFAULT_NAME_LENGTH);
     let Some(project) = project.filter(|project| !project.is_empty()) else {
-        return shortened(&name, limit);
+        return shortened_owned(name, limit);
     };
     // `<project>.<name>`, unless the project would leave no room for the name.
     let prefix = format!("{project}.");
     if prefix.chars().count() + NAME_HASH_LENGTH >= limit {
-        return shortened(&name, limit);
+        return shortened_owned(name, limit);
     }
     let room = limit - prefix.chars().count();
-    format!("{prefix}{}", shortened(&name, room))
+    format!("{prefix}{}", shortened_owned(name, room))
 }
 
 /// `name` cut to at most `limit` characters, keeping a prefix and eight hex
 /// digits of the whole name's FNV-1a hash; unchanged when it already fits.
 fn shortened(name: &str, limit: usize) -> String {
+    shortened_owned(name.to_owned(), limit)
+}
+
+fn shortened_owned(name: String, limit: usize) -> String {
     if name.chars().count() <= limit {
-        return name.to_owned();
+        return name;
     }
     let keep = limit.saturating_sub(NAME_HASH_LENGTH);
     let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
-    format!("{}_{hash:08x}", truncated(name, keep))
+    format!("{}_{hash:08x}", truncated(&name, keep))
 }
 
 /// The longest prefix of `name` that fits `limit` characters, on a character
