@@ -80,10 +80,11 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   they are generated from the implementations by a script in the development
   repository, which also checks them for staleness.
 - `mzi` supplies `length` and `cross_section` to the horizontal arm factories
-  when their signatures accept those keywords. For `length_x=None` or
-  a nonpositive length the top arm sets the horizontal span. A fixed-length
-  arm that misses the required span by more than one grid unit raises
-  `ValueError` because the arms would miss the combiner.
+  when their signatures accept those keywords, and builds all four vertical
+  sections with `straight_y` (the `straight` factory when empty). For
+  `length_x=None` or a nonpositive length the top arm sets the horizontal span.
+  A fixed-length arm that misses the required span by more than one grid unit
+  raises `ValueError` because the arms would miss the combiner.
 - `coupler_adiabatic` measures input, coupling and output separations
   edge to edge. Its two tapers span `length2`; the zero-length straight
   sets their gap without adding to the total `length1 + length2 + length3`.

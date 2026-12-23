@@ -146,7 +146,7 @@ def mzi(
         cross_section_x_bot: optional bottom cross_section (defaults to cross_section).
         auto_rename_ports: if True, renames ports.
         bend: 90 degrees bend library.
-        straight_y: straight for length_y and delta_length.
+        straight_y: straight for all four vertical sections (defaults to straight).
         port1: input port name.
         port2: output port name.
         nbends: from straight top/bot to combiner (at least 2).
@@ -178,9 +178,11 @@ def mzi(
         lower arm `delta_length` longer (upper when negative). The combiner's
         lower port is joined to that arm in the recorded circuit. `straight_x_top`/
         `straight_x_bot` (a straight when empty) are the long top/bottom straights.
-        Each horizontal arm receives only the length and cross-section
-        keywords its factory accepts. A fixed-length arm must span the
-        requested distance so both arms reach the combiner.
+        All four vertical sections come from `straight_y` (the `straight`
+        factory when empty), including the lower-right section padded by
+        `combiner_offset`. Each horizontal arm receives only the length and
+        cross-section keywords its factory accepts. A fixed-length arm must span
+        the requested distance so both arms reach the combiner.
     """
     cross_section = gf.get_cross_section(cross_section)
     combiner = combiner or splitter
@@ -223,9 +225,6 @@ def mzi(
         (long_arm, short_arm) if delta_length > 0 else (short_arm, long_arm)
     )
 
-    def _straight(length: float) -> gf.Component:
-        return gf.get_component(straight, length=length, cross_section=cross_section)
-
     def _straight_y(length: float) -> gf.Component:
         return gf.get_component(straight_y, length=length, cross_section=cross_section)
 
@@ -259,7 +258,7 @@ def mzi(
     sytr = (c << _straight_y(top_arm + combiner_offset)).connect("o2", b3["o1"])
     b4 = (c << bend_component).connect("o1", sytr["o1"])
     b7 = (c << bend_component).connect("o1", sxb["o2"])
-    sybr = (c << _straight(bot_arm + combiner_offset)).connect("o1", b7["o2"])
+    sybr = (c << _straight_y(bot_arm + combiner_offset)).connect("o1", b7["o2"])
     # The combiner is placed by its top port. The bottom bend already meets
     # `port_e0_combiner`; record that joint, or the stored circuit leaves the
     # combiner's lower port open. gdsfactory never moves that bend: when the

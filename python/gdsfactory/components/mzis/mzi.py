@@ -67,7 +67,7 @@ def mzi(
         cross_section_x_bot: optional bottom cross_section (defaults to cross_section).
         auto_rename_ports: if True, renames ports.
         bend: 90 degrees bend library.
-        straight_y: straight for length_y and delta_length.
+        straight_y: straight for all four vertical sections (defaults to straight).
         port1: input port name.
         port2: output port name.
         nbends: from straight top/bot to combiner (at least 2).
@@ -99,9 +99,11 @@ def mzi(
         lower arm `delta_length` longer (upper when negative). The combiner's
         lower port is joined to that arm in the recorded circuit. `straight_x_top`/
         `straight_x_bot` (a straight when empty) are the long top/bottom straights.
-        Each horizontal arm receives only the length and cross-section
-        keywords its factory accepts. A fixed-length arm must span the
-        requested distance so both arms reach the combiner.
+        All four vertical sections come from `straight_y` (the `straight`
+        factory when empty), including the lower-right section padded by
+        `combiner_offset`. Each horizontal arm receives only the length and
+        cross-section keywords its factory accepts. A fixed-length arm must span
+        the requested distance so both arms reach the combiner.
     """
     return cf.mzi(
         delta_length=delta_length,
