@@ -96,6 +96,13 @@ def test_slab_follows_the_core_in_taper_from_csv(name: str) -> None:
     assert c.area(SLAB) == pytest.approx(c.area(SI) + 6 * length, rel=1e-3)
 
 
+def test_csv_strip_edges_match_factory_grid_rounding() -> None:
+    from gdsfactory.component_functions.tapers.taper_from_csv import _band_edges
+
+    widths = [0.5, 0.501, 0.502, 0.503, 0.501, 0.5]
+    assert _band_edges("strip", widths) == _band_edges(gf.cross_section.strip, widths)
+
+
 def test_ports_keep_the_slab() -> None:
     c = gf.c.coupler_straight_asymmetric(cross_section="rib", width_top=0.7)
     assert {layer for layer, *_ in c["o2"].cross_section.bands()} == {SI, SLAB}

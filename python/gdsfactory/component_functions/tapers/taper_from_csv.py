@@ -21,10 +21,23 @@ def _band_edges(
 ) -> list[tuple[tuple[int, int], list[float], list[float]]]:
     """Per band, the lower and upper edge at each of `widths`, evaluated at
     that width so a slab or cladding derived from the core follows it."""
+    from gdsfactory.pdk import cross_section_factory
+
     narrow = min(widths)
-    layers = [layer for layer, _, _ in at_width(cross_section, narrow).bands()]
+    initial = at_width(cross_section, narrow).bands()
+    # The library strip has just one centered band. Snap each sample exactly
+    # as its factory does without building hundreds of intermediate profiles.
+    # A PDK can redefine even the name "strip", so check the factory too.
+    if (
+        isinstance(cross_section, str)
+        and cross_section == "strip"
+        and cross_section_factory(cross_section) is gf.cross_section.strip
+    ):
+        half = [gf._gdsf._snap_width(width) / 2 for width in widths]
+        return [(initial[0][0], [-h for h in half], half)]
+    layers = [layer for layer, _, _ in initial]
     edges = [(layer, [], []) for layer in layers]
-    cache: dict[float, list[tuple[tuple[int, int], float, float]]] = {}
+    cache: dict[float, list[tuple[tuple[int, int], float, float]]] = {narrow: initial}
     for width in widths:
         bands = cache.get(width)
         if bands is None:
