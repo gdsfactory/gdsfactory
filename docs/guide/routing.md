@@ -48,6 +48,10 @@ return points in µm, the `path_*` helpers return a `Path` with `.points`, and
 Dubins spine with all-angle bends at the same radius, since the arc radius is
 not stored on the `Spine`.
 
+The [Planners and materializers](../notebooks/planners-and-materializers.md)
+notebook walks through these planners, the built-in polygon and
+bends-and-straights materializers, custom pass chains, and `@gf.materializer`.
+
 ## Connecting two ports
 
 Pass `route_single` the component to route into, the two ports and a
