@@ -241,3 +241,34 @@ def test_off_grid_port_stays_exact_in_native_gds_metadata(
     assert component.ports["o1"].center == (0.0004, 0.5)
     gdspath = component.write_gds(tmp_path / "off_grid_port.gds")
     assert gf.import_gds(gdspath).ports["o1"].center == (0.0004, 0.5)
+
+
+def test_zero_argument_call_keeps_canonical_settings_and_hits() -> None:
+    @gf.cell
+    def defaults(
+        length: float = 10,
+        count: int = 2,
+        size: tuple[float, float] = (1, 2),
+    ) -> gf.Component:
+        c = gf.Component()
+        c.add_polygon([(0, 0), (length, 0), (length, 1), (0, 1)], layer=(1, 0))
+        return c
+
+    first = defaults()
+    second = defaults()
+    explicit = defaults(length=10.0, count=2, size=(1, 2))
+    assert first.key == second.key == explicit.key
+    assert first.settings.model_dump() == {
+        "length": 10.0,
+        "count": 2,
+        "size": (1.0, 2.0),
+    }
+
+
+def test_precomputed_parameter_types_still_validate() -> None:
+    @gf.cell
+    def sequence_param(values: tuple[float, ...] = (1, 2)) -> gf.Component:
+        return gf.Component()
+
+    with pytest.raises(TypeError, match="is a tuple parameter"):
+        sequence_param(3)  # ty: ignore[invalid-argument-type]

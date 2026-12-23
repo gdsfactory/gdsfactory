@@ -532,7 +532,7 @@ impl Store {
         txn.commit()
     }
 
-    /// Empties the store **in place**, keeping only the format version, so an
+    /// Empties the store **in place**, advancing its revision, so an
     /// environment change can invalidate every cached result without closing
     /// and reopening the store.
     /// The store is a derived cache, so this is a rebuild, not a migration.
@@ -542,6 +542,8 @@ impl Store {
     /// Returns [`DbError`] if a table cannot be read or the transaction fails.
     pub fn clear(&self) -> Result<(), DbError> {
         let mut write = self.backend.write()?;
+        // Readers may still hold geometry cached under the old revision.
+        let next = read_revision_row(&*write)? + 1;
         for table in Table::all() {
             for (key, _) in write.iter(table)? {
                 write.delete(table, &key)?;
@@ -550,6 +552,7 @@ impl Store {
         // The format version is the store's identity, not a result: keep it, so
         // a cleared store is not mistaken for an older engine's.
         write.put(Table::Meta, KEY_FORMAT, &FORMAT_VERSION.to_le_bytes())?;
+        write.put(Table::Meta, KEY_REVISION, &next.to_le_bytes())?;
         write.commit()
     }
 
@@ -581,6 +584,14 @@ pub struct Session<'env> {
 }
 
 impl Session<'_> {
+    /// The store revision visible in this read transaction.
+    ///
+    /// # Errors
+    /// Returns [`DbError`] if the revision cannot be read.
+    pub fn snapshot_revision(&self) -> Result<u64, DbError> {
+        read_revision_row(&*self.view)
+    }
+
     /// The stored version of a cell, if present.
     ///
     /// # Errors
@@ -607,6 +618,15 @@ impl Session<'_> {
             }
             None => Ok(None),
         }
+    }
+
+    /// Whether a cell named `name` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn cell_exists(&self, name: &str) -> Result<bool, DbError> {
+        Ok(self.view.get(Table::Cells, name.as_bytes())?.is_some())
     }
 
     /// All stored cell names, sorted.
@@ -827,6 +847,18 @@ impl Session<'_> {
     /// Returns [`DbError`] on a decode or environment failure.
     pub fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
         read_artifact(&*self.view, id)
+    }
+
+    /// Whether an artifact `id` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
+        Ok(self
+            .view
+            .get(Table::Artifacts, &id.0.to_be_bytes())?
+            .is_some())
     }
 
     /// Every artifact, ordered by id.
@@ -1126,6 +1158,15 @@ impl WriteTxn<'_> {
         }
     }
 
+    /// Whether a cell named `name` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn cell_exists(&self, name: &str) -> Result<bool, DbError> {
+        Ok(self.view.get(Table::Cells, name.as_bytes())?.is_some())
+    }
+
     /// A factory's row, read inside the transaction.
     ///
     /// # Errors
@@ -1167,6 +1208,18 @@ impl WriteTxn<'_> {
     /// Returns [`DbError`] on a decode or environment failure.
     pub fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
         read_artifact(&*self.view, id)
+    }
+
+    /// Whether an artifact `id` is stored, without decoding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on an environment failure.
+    pub fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
+        Ok(self
+            .view
+            .get(Table::Artifacts, &id.0.to_be_bytes())?
+            .is_some())
     }
 
     /// The candidates for a call, read inside the transaction.
@@ -2065,9 +2118,9 @@ mod tests {
     }
 
     #[test]
-    fn clear_empties_every_table_but_the_format_version() {
+    fn clear_empties_cached_rows_and_advances_revision() {
         // An environment change invalidates every cached result: the store is
-        // emptied in place, keeping only its identity.
+        // emptied in place, keeping its identity.
         let host: Arc<dyn crate::backend::TableHost> = Arc::new(MemoryHost::new());
         let store = Store::open_host(host.clone()).unwrap();
         let mut write = store.backend.write().unwrap();
@@ -2077,7 +2130,9 @@ mod tests {
         write.put(Table::Cells, b"c", b"4").unwrap();
         write.put(Table::Meta, KEY_UNITS_USER, b"nm").unwrap();
         write.commit().unwrap();
+        let before = store.revision().unwrap();
         store.clear().unwrap();
+        assert_eq!(store.revision().unwrap(), before + 1);
         let read = store.backend.read().unwrap();
         for table in [
             Table::Factories,

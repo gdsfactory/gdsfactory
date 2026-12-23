@@ -389,7 +389,11 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   placements, arrays and dependency keys — so `instances()`/`instance(name)`
   work on it; the child's ports and bounds need the store, so
   `Component::resolve_instances(load)` fills them (and `Session::component(name)`
-  does both), while a name alone never needs the store.
+  does both), while a name alone never needs the store. Each distinct child
+  is loaded once per resolution. Python lookup hits share stored leaf hulls
+  per store and `Session::snapshot_revision()`. Staged cells and parents
+  with potentially unresolved children bypass that cache. A component holds
+  only its own slot, which it drops on mutation or rekeying.
 - **Transform operations** (`move_instance`, `rotate_instance`, …) follow
   gdsfactory's instance (kfactory's `DInstance` in the pinned
   `v9.51.0`), quirks included, and each composes a transform on the left,

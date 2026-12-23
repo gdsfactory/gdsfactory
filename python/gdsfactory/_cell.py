@@ -9,6 +9,7 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 import warnings
@@ -318,6 +319,15 @@ def cell(
         source_line = 0
 
     source_decl = (_relative_source(source_file), source_line) if source_file else None
+    param_types = {spec[0]: spec[1] for spec in param_specs}
+    param_defaults = {spec[0]: spec[3] for spec in param_specs}
+    try:
+        default_binding = signature.bind()
+    except TypeError:
+        default_arguments = None
+    else:
+        default_binding.apply_defaults()
+        default_arguments = dict(default_binding.arguments)
     declared_stores: set[str] = set()
 
     def _ensure_declared(session: _gdsf.Session) -> None:
@@ -338,8 +348,11 @@ def cell(
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
-        bound = signature.bind(*args, **kwargs)
-        bound.apply_defaults()
+        if not args and not kwargs and default_arguments is not None:
+            bound = inspect.BoundArguments(signature, default_arguments.copy())
+        else:
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
@@ -348,23 +361,22 @@ def cell(
             # contribute their realized values to the parent's parameters.
             for parameter, value in list(bound.arguments.items()):
                 if isinstance(value, _Default):
-                    bound.arguments[parameter] = value.resolve()
-            # A reference parameter may arrive as a boundary-form dict (from
-            # `realize`), so turn it back into its object before calling.
-            parameter_types = {spec[0]: spec[1] for spec in param_specs}
-            for parameter, value in list(bound.arguments.items()):
+                    value = value.resolve()
+                    bound.arguments[parameter] = value
                 # Structured and unconstrained arguments are literal Python data.
                 # Serialized arguments are decoded at the realization boundary.
-                if parameter_types.get(parameter) in ("map", "sequence", "any"):
+                if param_types.get(parameter) in ("map", "sequence", "any"):
                     continue
-                # Rehydration rebuilds plain sequences, erasing DBU tags before
-                # the parameter encoder can reject them.
                 if isinstance(value, (list, tuple, dict)):
+                    # The boundary form (e.g. from `realize`) becomes an object
+                    # again; check DBU tags first because rebuilt sequences lose them.
                     _check_sequence_units(value, recursive=True)
-                bound.arguments[parameter] = _rehydrate(value)
+                    bound.arguments[parameter] = _rehydrate(value)
             if check is not None:
                 check(bound.arguments)
-            _canonical_arguments(bound, param_specs)
+            _canonical_arguments(
+                bound, param_specs, types=param_types, defaults=param_defaults
+            )
             _refuse_stale_arguments(bound, name)
             params, sources = _call_params(bound)
             session = _store()
