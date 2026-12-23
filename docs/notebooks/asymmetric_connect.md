@@ -2,9 +2,9 @@
 
 Take two identical toy roads. Each has a **blue lane** and an **orange stripe**. Hold one still and move the other until their ends touch. Did the stripes meet too?
 
-No router here. `moving.connect("o1", fixed["o2"])` means **move the first piece** so its `o1` faces the fixed piece's `o2`. We'll try changing just one thing at a time.
+`moving.connect("o1", fixed["o2"])` moves the first piece so its `o1` faces the fixed piece's `o2`. By default, gdsfactory10 **keeps the moving piece's current reflection**. Ask for `mirror=True` to **toggle** it. If the stripes would miss, the call stops before moving the piece.
 
-This is a diagnostic, not a rule for every release. The observations below are for gdsfactory10 [at d9e40ab4](https://github.com/gdsfactory/gdsfactory/tree/d9e40ab4c). Run the cells to test your installed SDK. The [routing notebook](asymmetric_routing_eli5.md) uses the same road, but you can start here.
+Let's try both ends of the same road. The [routing notebook](asymmetric_routing_eli5.md) uses the same paint, but you can start here.
 
 ```gdsf
 import tempfile
@@ -34,23 +34,24 @@ for name in ("o1", "o2"):
 ## Three things with similar names
 
 - `port.mirror` tells you which side the stripe is on **looking out of that end**. Looking west from `o1` and east from `o2` gives opposite answers for the very same stripe.
-- `mirror=` is an **instruction** to `connect()`. On this build it toggles the reflection the placement would otherwise use.
-- `moving.mirrored` tells you **what actually happened** to the whole piece.
+- `moving.mirrored` tells you whether the **whole piece** is reflected.
+- `mirror=` tells `connect()` whether to **change** that reflection. The fixed port's flag isn't an instruction to flip anything.
 
-Here's a tiny test bench. Start fresh each time so a previous flip can't affect the next experiment. Count the orange pieces **after** merging shapes that touch. One is good; two means there's a break.
+When two ports face each other, one's left is the other's right. So for the **same asymmetric profile**, their **final** `port.mirror` flags must be **opposite**. That's the handedness check.
+
+Here's a tiny test bench. Start fresh each time and merge shapes that touch. A good join makes **one blue piece and one orange piece**.
 
 ```gdsf
-views = {
-    "layer_views": {
-        "Lane": {"layer": blue, "fill_color": "#42b9ff", "frame_color": "#42b9ff"},
-        "Stripe": {"layer": orange, "fill_color": "#ffac3d", "frame_color": "#ffac3d"},
-    }
-}
+views = gf.technology.LayerViews()
+views.add_layer_view("Lane", blue, color="#42b9ff")
+views.add_layer_view("Stripe", orange, color="#ffac3d")
 
 
 def pair() -> tuple[gf.Component, gf.Instance, gf.Instance]:
     c = gf.Component()
-    return c, c << road, c << road
+    fixed, moving = c << road, c << road
+    moving.move((0, 10))
+    return c, fixed, moving
 
 
 def inspect_join(c: gf.Component, moving: gf.Instance) -> bytes:
@@ -58,12 +59,13 @@ def inspect_join(c: gf.Component, moving: gf.Instance) -> bytes:
     c.flatten(merge=True)
     shapes = c.get_polygons_points(by="tuple")
     print("Blue pieces:", len(shapes[blue]), " Orange pieces:", len(shapes[orange]))
+    assert len(shapes[blue]) == len(shapes[orange]) == 1
     return gf.plot(c, width=440, height=170, layer_views=views)
 ```
 
 ## 1. Add a piece on the right
 
-Put the moving piece's left end (`o1`) against the fixed piece's right end (`o2`). Both stripes start below the lane. Sliding the new piece to the right is enough.
+Put the moving piece's left end (`o1`) against the fixed piece's right end (`o2`). Their flags are already opposite. Slide the piece into place without flipping it.
 
 ```gdsf
 c, fixed, moving = pair()
@@ -73,7 +75,7 @@ inspect_join(c, moving)
 
 ## 2. Add the same piece on the left
 
-Now use the moving piece's right end (`o2`) and the fixed piece's left end (`o1`). We should only need to slide the piece to the left. **Should swapping the ends break the stripe?**
+Swap ends. The fixed port is now `o1`, with `mirror=True`. Does that make the moving piece flip?
 
 ```gdsf
 c, fixed, moving = pair()
@@ -81,67 +83,108 @@ moving.connect("o2", fixed["o1"])
 inspect_join(c, moving)
 ```
 
-On the reference build the blue lane joins, but the orange stripe breaks. The fixed `o1` carries a mirror, and this build reflected the moving piece. **Try toggling that decision** with `mirror=True`.
+**No.** The flags are still opposite. If we ask for an extra flip, they'd become equal. Let's catch the `ValueError` and check that the moving piece stayed exactly where we left it.
 
 ```gdsf
-c, fixed, moving = pair()
-moving.connect("o2", fixed["o1"], mirror=True)
-inspect_join(c, moving)
-```
+def pose(ref: gf.Instance) -> tuple[tuple[float, float], float, bool]:
+    return ref["o1"].center, ref.angle, ref.mirrored
 
-Here `mirror=True` left the moving piece **unreflected**. The two flips canceled.
+
+c, fixed, moving = pair()
+before = pose(moving)
+try:
+    moving.connect("o2", fixed["o1"], mirror=True)
+except ValueError as error:
+    assert "handedness" in str(error)
+    print(error)
+else:
+    raise AssertionError("The extra flip should have been rejected")
+assert pose(moving) == before
+print("Still at:", pose(moving))
+```
 
 ## 3. Join two left ends
 
-Keep the same fixed `o1`, but attach the moving `o1` this time. Imagine rotating a paper road half a turn: its left end now points right, but the stripe is above the lane. We **do** need a reflection as well as a rotation. Does `connect()` already supply it?
+Keep the same fixed `o1`, but attach the moving `o1` this time. Imagine rotating a paper road half a turn: its left end now points right, but the stripe is above the lane. Both flags are `True`. **Rotation alone can't fix that.**
 
 ```gdsf
 c, fixed, moving = pair()
-moving.connect("o1", fixed["o1"])
-inspect_join(c, moving)
+before = pose(moving)
+try:
+    moving.connect("o1", fixed["o1"])
+except ValueError as error:
+    assert "handedness" in str(error)
+    print(error)
+else:
+    raise AssertionError("Two equal flags should have been rejected")
+assert pose(moving) == before
 ```
 
-On the reference build it does. Now add the explicit instruction from the original gdsfactory10 rc1 slide. What happens when we toggle a reflection we actually wanted?
+Now ask for the flip explicitly. We can retry on the **same** moving piece. Its `o1` flag changes to `False`, opposite the fixed `o1`.
 
 ```gdsf
-c, fixed, moving = pair()
 moving.connect("o1", fixed["o1"], mirror=True)
+print("Facing flags:", moving["o1"].mirror, fixed["o1"].mirror)
 inspect_join(c, moving)
 ```
 
-## 4. Check every pair instead of memorizing a workaround
+## 4. Check all eight cases
 
-For these two fresh roads, **equal port flags before placement mean the moving piece needs a reflection**. Opposite flags mean it doesn't. Why? Once the ports face each other, they look in opposite directions. A continuous stripe must be on one's left and the other's right.
+Two moving ends × two fixed ends × two instructions. For each fresh pair, predict the moving port's flag **after** the requested toggle. If it matches the fixed flag, expect a rejection, not a broken road. Otherwise count the actual orange pieces.
 
-That's a prediction about the **final placement**, not the keyword. Let's compare it with the actual placement and the actual paint. `need` and `got` refer to reflection of the moving piece.
+| Moving → fixed | Default (`mirror=False`) | `mirror=True` |
+| --- | --- | --- |
+| `o1` → `o1` | Reject | Join reflected |
+| `o1` → `o2` | Join unreflected | Reject |
+| `o2` → `o1` | Join unreflected | Reject |
+| `o2` → `o2` | Reject | Join reflected |
+
+Let's check those predictions against the actual placements.
 
 ```gdsf
-print("moving → fixed  mirror=   need   got    orange pieces")
+print("moving → fixed  mirror=  result       reflected  orange pieces")
 for src in ("o1", "o2"):
     for dst in ("o1", "o2"):
         for toggle in (False, True):
             c, fixed, moving = pair()
-            need = moving[src].mirror == fixed[dst].mirror
-            moving.connect(src, fixed[dst], mirror=toggle)
-            got = moving.mirrored
-            c.flatten(merge=True)
-            count = len(c.get_polygons_points(by="tuple")[orange])
-            print(
-                f"  {src}   →  {dst}     {toggle!s:5}   {need!s:5}  {got!s:5}  {count}"
-            )
+            before = pose(moving)
+            final_flag = moving[src].mirror ^ toggle
+            compatible = final_flag != fixed[dst].mirror
+            row = f"  {src}   →  {dst}     {toggle!s:5}"
+            try:
+                moving.connect(src, fixed[dst], mirror=toggle)
+            except ValueError as error:
+                assert "handedness" in str(error) and not compatible
+                assert pose(moving) == before
+                print(row, "  rejected       —          —")
+            else:
+                assert compatible and moving[src].mirror == final_flag
+                assert moving.mirrored == toggle  # Started unreflected.
+                reflected = moving.mirrored
+                c.flatten(merge=True)
+                count = len(c.get_polygons_points(by="tuple")[orange])
+                assert count == 1
+                print(row, f"  joined       {reflected!s:5}        {count}")
 ```
 
-## What changed since the slide?
+## 5. What if the piece is already flipped?
 
-The rc1 slide described **explicit permission to flip**: leave unlike ends alone, ask for `mirror=True` for `o1` onto `o1`. The [reference implementation of `connect_instance`](https://github.com/gdsfactory/gdsfactory/blob/d9e40ab4c/crates/gdsf-sdk/src/component.rs#L2459-L2479) instead uses the fixed port's mirror for these asymmetric roads, ignores the moving port's own flag, and toggles the result with `mirror=`. That distinction matters even when neither piece has ever been moved.
+Turn the moving road over **before** connecting. Now two `o1` ends have opposite flags. The default should keep the reflection. In a second pair, `mirror=True` should turn the piece **back over** to join unlike ends.
 
-| Moving → fixed | Final reflection needed | rc1 slide: `mirror=` | Reference build: `mirror=` that joins the stripe |
-| --- | --- | --- | --- |
-| `o1` → `o2` | No | False | False |
-| `o2` → `o1` | No | False | True |
-| `o1` → `o1` | Yes | True | False |
-| `o2` → `o2` | Yes | Not shown | True |
+```gdsf
+for dst, toggle in (("o1", False), ("o2", True)):
+    c, fixed, moving = pair()
+    moving.mirror_y()
+    assert moving.mirrored
+    if toggle:
+        moving.connect("o1", fixed[dst], mirror=True)
+    else:
+        moving.connect("o1", fixed[dst])
+    print(f"mirror={toggle} → reflected: {moving.mirrored}")
+    assert moving.mirrored != toggle
+    assert moving["o1"].mirror != fixed[dst].mirror
+    c.flatten(merge=True)
+    assert len(c.get_polygons_points(by="tuple")[orange]) == 1
+```
 
-**Why did Solution C work in the other notebook?** It always placed a fresh piece starting at `o1`. Here we can choose *either* end. Looking only at the fixed port can't distinguish example 2 from example 3. They have the same target but need opposite final reflections.
-
-These results are for identical asymmetric straights starting unreflected. Don't turn the keyword column into a general rule for other SDK versions, already reflected instances, or different profiles. Check the stripe, not just the center line.
+**Keep or toggle, then check the two facing flags.** Don't memorize a rule about port names. With `connect()` you choose the flip. When you [route between two fixed pads](asymmetric_routing_eli5.md), the materializer reads their ports and orients the new pieces for you.

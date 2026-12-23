@@ -344,6 +344,16 @@ pub enum ComponentError {
         /// The option that allows it.
         flag: &'static str,
     },
+    /// The two facing ports put identical asymmetric bands on opposite sides.
+    #[error("cannot connect {port:?} to {other:?}: incompatible handedness for the same asymmetric profile; use {suggestion} to align the bands")]
+    HandednessMismatch {
+        /// The moving port.
+        port: String,
+        /// The fixed port.
+        other: String,
+        /// The opposite of the requested mirror toggle.
+        suggestion: &'static str,
+    },
     /// A port is already a member of another pin.
     #[error("port {port:?} is already on pin {pin:?}; a port belongs to at most one pin")]
     PinPortReused {
@@ -2438,14 +2448,15 @@ impl Component {
     /// on `other`, facing it. Like kfactory's default (`use_mirror=False`,
     /// `use_angle=True`), it replaces the reference's transform (rotation,
     /// translation, magnification) and keeps its reflection, XORed with
-    /// `options.mirror`. The
+    /// `options.mirror`. Identical asymmetric apertures must face each other
+    /// with opposite mirror flags after placement. The
     /// ports' profiles are compared (core width, core layer, domain) unless
     /// the matching `allow_*` is set.
     ///
     /// # Errors
     ///
     /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`],
-    /// or [`ComponentError::Mismatch`].
+    /// [`ComponentError::Mismatch`] or [`ComponentError::HandednessMismatch`].
     pub fn connect_instance(
         &mut self,
         id: InstanceId,
@@ -2467,12 +2478,32 @@ impl Component {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        // The destination's asymmetric aperture sets the handedness;
-        // the moving port's mirror does not constrain the join.
-        let destination = Placement::connection_target(other);
+        // Port mirrors describe the aperture, not permission to reflect a
+        // device. Use only the positions and headings to align the ports.
+        let mut destination = Placement::of_port(other);
+        destination.mirror = false;
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
+        // Facing ports see the same physical stripe on opposite sides. Compare
+        // identical apertures, not labels or bend radii. As before, different
+        // stacks (e.g. a heater ending at a waveguide) only match their cores.
+        let (a, b) = (own.cross_section.value(), other.cross_section.value());
+        if (own.mirror ^ placement.mirror) == other.mirror
+            && a.bands == b.bands
+            && a.core_bands == b.core_bands
+            && a.is_asymmetric()
+        {
+            return Err(ComponentError::HandednessMismatch {
+                port: own.name,
+                other: other.name.clone(),
+                suggestion: if options.mirror {
+                    "mirror=False"
+                } else {
+                    "mirror=True"
+                },
+            });
+        }
         self.changed();
         // Joined to an exact port, the reference is kept exact so the join
         // does not crack; otherwise it is settled by the kind of transform

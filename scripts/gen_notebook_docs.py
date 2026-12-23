@@ -103,7 +103,7 @@ NOTEBOOK_SUMMARIES: dict[str, str] = {
     "manhattan": "Compose spine materializer passes over a catalogue of Manhattan spines (`spine_catalogue.json`).",
     "nonmanhattan": "All-angle bends, tapers, S-bends, and off-grid non-Manhattan materialization.",
     "asymmetric_routing": "Asymmetric cross-sections and keeping off-centre bands continuous through turns.",
-    "asymmetric_routing_eli5": "Two pads, one corner, and three ways to keep an offset stripe connected when reversing a route.",
+    "asymmetric_routing_eli5": "Use the starting port to keep the stripe connected when drawing a straight or placing a bend backwards.",
     "asymmetric_connect": "Compare port flags, the explicit mirror argument and the actual placement for every pair of straight ends.",
     "electrical": "Single-layer electrical polygon sweeps and bounded slope tapers on spines.",
     "cross_sections": "Band profiles, extrusion, layer-stack cross-section plots, and transitions.",

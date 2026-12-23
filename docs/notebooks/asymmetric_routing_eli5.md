@@ -2,9 +2,9 @@
 
 Imagine a toy road with a **blue lane** down the middle and an **orange stripe** on your right. Walk the other way. Your right hand now points to the other side of the road. The paint on the ground hasn't moved!
 
-That's the puzzle in [#5279](https://github.com/gdsfactory/gdsfactory/pull/5279). We'll connect two short pieces of road, first with a straight and then with **one corner**.
+Let's connect two short pieces of road in gdsfactory10, first with a straight and then with **one corner**. We'll ask for the same road in both directions. The trick is to give the builder the **actual ports on the pads**, not just the paint recipe.
 
-Run top to bottom on gdsfactory10. The first example calls your installed `gf.route` (the bug is on [main at d9e40ab4](https://github.com/gdsfactory/gdsfactory/tree/d9e40ab4c)). The corner examples replay the geometry choices of **A**, **B** and **C** with ordinary cells, so you don't need to switch commits. No router internals or netlist bookkeeping needed.
+We could build from the other end (A), or make new pieces with the stripe on the other side (B). Instead we'll see **Solution C** at work: keep the requested direction and the original road pieces, but turn the pieces over together when the starting port calls for it.
 
 ```gdsf
 import tempfile
@@ -26,35 +26,38 @@ A **pad** here is just a short fixed straight. The **spine** is the pencil line 
 Here's our ruler. Merge touching shapes on each layer and count the pieces. For these roads we want **one blue, one orange**. The pictures show the actual polygons.
 
 ```gdsf
-views = {
-    "layer_views": {
-        "Lane": {"layer": blue, "fill_color": "#42b9ff", "frame_color": "#42b9ff"},
-        "Stripe": {"layer": orange, "fill_color": "#ffac3d", "frame_color": "#ffac3d"},
-    }
-}
+views = gf.technology.LayerViews()
+views.add_layer_view("Lane", blue, color="#42b9ff")
+views.add_layer_view("Stripe", orange, color="#ffac3d")
 
 
-def picture(c: gf.Component, *, corner: bool = False) -> bytes:
+def picture(c: gf.Component, *, corner: bool = False, stripes: int = 1) -> bytes:
     c.flatten(merge=True)
     shapes = c.get_polygons_points(by="tuple")
     print(f"Blue: {len(shapes[blue])}    Orange: {len(shapes[orange])}")
+    assert len(shapes[blue]) == 1 and len(shapes[orange]) == stripes
     w, h = (360, 360) if corner else (600, 140)
     return gf.plot(c, width=w, height=h, layer_views=views)
 ```
 
-## 1. Can it break without a single bend?
+## 1. Draw a straight in both directions
 
-**Draw left → right.** The pads occupy the first and last 5 µm. Only the middle 12 µm are new.
+The pads occupy the first and last 5 µm. Only the middle 12 µm are new. Look **out of each pad into the gap**. The stripe is on your right at the left pad (`False`), but on your left at the right pad (`True`). Neither pad was reflected!
+
+Let's give `gf.Spine` both ports and draw **left → right**.
 
 ```gdsf
-def straight(backwards: bool) -> gf.Component:
+def gap() -> tuple[gf.Component, gf.Port, gf.Port]:
     c = gf.Component()
     left, right = c << pad, c << pad
     right.move((17, 0))
-    p, q = left["o2"], right["o1"]
-    if backwards:
-        p, q = q, p  # Swap the instructions, not the pads.
-    print("Start port mirror:", p.mirror)
+    return c, left["o2"], right["o1"]
+
+
+def straight(backwards: bool) -> gf.Component:
+    c, left, right = gap()
+    p, q = (right, left) if backwards else (left, right)
+    print("Start and end mirrors:", p.mirror, q.mirror)
     gf.route(c, gf.Spine([p.center, q.center], p, q))
     return c
 
@@ -62,19 +65,25 @@ def straight(backwards: bool) -> gf.Component:
 picture(straight(backwards=False))
 ```
 
-**Draw right → left.** Predict where the middle orange stripe will land before running the cell.
+**Draw right → left.** Swap the instructions, not the pads. The starting flag changes. Does the paint move?
 
 ```gdsf
 picture(straight(backwards=True))
 ```
 
-On the affected `main`, the count changes from **1, 1** to **1, 3**. The new stripe is above the lane. Both old stripes are below. If you see **1, 1** twice, your installed sweep already handles this case.
+**One blue, one orange, both ways.** The default `gf.route` draws polygons. For a mirrored start it reverses the samples used to paint them, not the start and end of your route.
 
-Why did `mirror` change? Look **out of each pad into the gap**. The stripe is on your right at the left pad (`False`), but on your left at the right pad (`True`). Neither pad was reflected. The port flag tells us which side to match.
+### What used to go wrong?
 
-**No bend was involved.** Having both left and right bends solves a different problem: keeping the stripe continuous *inside* the road as it turns.
+Here's the old mistake in miniature. Draw backwards again but give the builder **only the recipe** at both ends. Without the pads' flags it paints on the right as it walks west. That's above the lane, while the pads' stripes are below. Count the **three orange pieces**.
 
-## 2. Give the builder both bends
+```gdsf
+c, left, right = gap()
+gf.route(c, gf.Spine([right.center, left.center], xs, xs))  # No pad flags.
+picture(c, stripes=3)
+```
+
+## 2. Solution C: turn the pieces over together
 
 Move the second pad above the corner. We'll ask to draw **from the top pad down, then left**. That's a right turn (point your finger down the page: your right is now the page's left). In the opposite direction it's a left turn.
 
@@ -84,6 +93,8 @@ Move the second pad above the corner. We'll ask to draw **from the top pad down,
                     │
 left pad  ←─────────┘
 ```
+
+This time we'll place **cells** instead of painting polygons. Imagine the pieces are printed on clear plastic. Turn them over and the stripe swaps sides. A left bend also becomes a right bend!
 
 Give the left bend a big radius (10 µm) and the right bend a small one (5 µm). That way we can **see which piece was picked**. Both fit.
 
@@ -96,71 +107,16 @@ def pads() -> tuple[gf.Component, gf.Port, gf.Port]:
     return c, top["o1"], left["o2"]
 
 
-def bends(profile: gf.CrossSection) -> tuple[gf.Component, gf.Component]:
-    left = gf.c.bend_euler(angle=90, radius=10, cross_section=profile)
-    right = gf.c.bend_euler(angle=-90, radius=5, cross_section=profile)
-    return left, right
+left_bend = gf.c.bend_euler(angle=90, radius=10, cross_section=xs)
+right_bend = gf.c.bend_euler(angle=-90, radius=5, cross_section=xs)
 
 
-original_pair = bends(xs)
-
-
-def draw(
-    c: gf.Component, spine: gf.Spine, pair: tuple[gf.Component, gf.Component]
-) -> bytes:
-    runs = place_bends_at_corners(c, spine, *pair)
-    bend = list(c.insts)[-1]
-    print("Bend radius:", bend.cell.settings["radius"], "µm")
-    assert not place_straights(c, runs, gf.c.straight)
-    assert not any(ref.mirrored for ref in c.insts)
-    return picture(c, corner=True)
+def road_pieces(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+    runs = place_bends_at_corners(c, spines, left_bend, right_bend)
+    return place_straights(c, runs, gf.c.straight)
 ```
 
-**Old rule:** follow the points and use the original paint recipe. We pass just the recipe at both ends to reproduce a builder that doesn't look at the pads' `mirror` flags, even on a newer SDK. Trace the orange line through the corner, then check both ends.
-
-```gdsf
-c, start, end = pads()
-points = [start.center, (18, 0), end.center]
-print("Top to left:", points, "  Start mirror:", start.mirror)
-draw(c, gf.Spine(points, xs, xs), original_pair)
-```
-
-## 3. Solution A: walk the other way, use the same pieces
-
-[178ed537](https://github.com/gdsfactory/gdsfactory/commit/178ed5379) asks: **Which end lets me build with my usual stripe on the right?**
-
-The top port says `mirror=True`, so for placement only, start at the left pad. Walk right, then up. That's a **left** turn. Use the big bend from the original pair. The caller still asked for top → left; A just builds it from the other end.
-
-```gdsf
-c, start, end = pads()
-placement = points[::-1] if start.mirror else points
-print("Build along:", placement)
-draw(c, gf.Spine(placement, xs, xs), original_pair)
-```
-
-## 4. Solution B: walk the same way, change the paint recipe
-
-[2ae0758a](https://github.com/gdsfactory/gdsfactory/commit/2ae0758a) asks: **Which side should I paint while walking the requested way?**
-
-Still walk down, then left. That's a **right** turn. For this mirrored start, put the stripe on the left instead. The orange interval `0.8 … 1.6` becomes `−1.6 … −0.8`. The centered blue lane stays the same.
-
-This is the idea behind `spine.travel_profile`. We build the pair explicitly for clarity; the PR can rebuild just the selected bend if its factory accepts `cross_section`.
-
-```gdsf
-c, start, end = pads()
-other_side = gf.CrossSection(
-    "road", [(blue, -0.4, 0.4), (orange, -1.6, -0.8)], domain="optical"
-)
-recipe = other_side if start.mirror else xs
-print("Build along:", points)
-draw(c, gf.Spine(points, recipe, recipe), bends(recipe))
-```
-
-## 5. Solution C: read the starting port, then flip the pieces together
-
-[af2e1691](https://github.com/gdsfactory/gdsfactory/commit/af2e1691f) asks: **What if we keep both the walking direction and the paint recipe?** Imagine the road pieces are printed on clear plastic. Turn them over and the stripe swaps sides. A left bend also becomes a right bend!
-
-First look at a single pad. Its two ports point in opposite directions. Do they really have different paint recipes?
+Which bend should the materializer pick? First look at the two ends of a pad. Do they have different paint recipes?
 
 ```gdsf
 for name in ("o1", "o2"):
@@ -177,62 +133,63 @@ for name in ("o1", "o2"):
 | True | Left | Right | Yes |
 | **True** | **Right** | **Left** | **Yes** |
 
-We're in the last row. From the top, walk down and turn right. Take the **original left bend** and reflect it. Its 10 µm radius takes up 10 µm of each 13 µm leg, leaving two 3 µm straights. Each piece starts at its local origin and initially heads east, so we can place the next one at the previous one's exit.
+We're in the last row. From the top, walk down and turn right. Take the **original left bend** and reflect it. Its 10 µm radius takes up 10 µm of each 13 µm leg, leaving two 3 µm straights.
+
+Let's give `gf.route` the two **placed ports**. We won't reverse the points, edit `xs` or flip anything ourselves. We'll inspect what the two passes in `road_pieces` actually placed.
 
 ```gdsf
-c, start, end = pads()
-mirror = start.mirror
-left_bend, right_bend = original_pair
-bend = left_bend if mirror else right_bend  # We want a right turn.
-short = gf.c.straight(length=3, cross_section=xs)
-
-tip = start
-for piece in (short, bend, short):
-    ref = c.add_ref(piece, *tip.center, angle=tip.angle, reflection=mirror)
-    tip = ref["o2"]
-    print(piece.function_name, "mirrored:", ref.mirrored, "ends at:", tip.center)
-
-assert tip.center == end.center and tip.mirror != end.mirror
-picture(c, corner=True)
-```
-
-### Does the SDK already do this?
-
-Try the same corner in both directions with the SDK's `bends_and_straights` instead of the default sweep from example 1. Here we let it pick its own cells and inspect what actually landed, excluding the two pads. On the affected `main`, it already uses C: the **same +90° bend** in both directions, but all three pieces are reflected only on the return trip.
-
-```gdsf
-from gdsfactory._materializers import bends_and_straights
-
-for backwards in (False, True):
+def corner(backwards: bool) -> gf.Component:
     c, top, left = pads()
-    p, q = (top, left) if backwards else (left, top)
-    spine = gf.Spine([p.center, (18, 0), q.center], p, q)
-    gf.route(c, spine, bends_and_straights)
-    pieces = list(c.insts)[2:]
-    print("Start mirror:", p.mirror, "→ piece mirrors:", [r.mirrored for r in pieces])
-    print("Bend before placement:", pieces[1].cell.settings["angle"], "degrees")
-    c.flatten(merge=True)
-    print("Orange pieces:", len(c.get_polygons_points(by="tuple")[orange]))
+    start, end = (top, left) if backwards else (left, top)
+    spine = gf.Spine([start.center, (18, 0), end.center], start, end)
+    gf.route(c, spine, road_pieces)
+
+    pieces = list(c.insts)[2:]  # Skip the two pads.
+    bend = pieces[0]  # The bend pass runs first.
+    print("Start mirror:", start.mirror)
+    print("Original bend radius:", bend.cell.settings["radius"], "µm")
+    print("Piece reflections:", [ref.mirrored for ref in pieces])
+    assert bend.cell.settings["radius"] == 10
+    assert len(pieces) == 3 and all(ref.mirrored == start.mirror for ref in pieces)
+    return c
+
+
+picture(corner(backwards=True), corner=True)
 ```
 
-## 6. What if the bends come in a box and we can't repaint them?
+### Now walk from the left pad to the top
 
-Look at the input port of each supplied bend. Does its stripe match the recipe the solution needs? A fixed cell can be rotated, but rotating it doesn't change which side its stripe is on **relative to its input**.
+This time we want a left turn and the starting flag is `False`. Look for the **same big left bend**, now with **no reflections**. The paint should be in exactly the same place.
 
 ```gdsf
-print("A and C: original left bend fits?", left_bend["o1"].cross_section == xs)
-print("B: original right bend fits?", right_bend["o1"].cross_section == recipe)
+picture(corner(backwards=False), corner=True)
 ```
 
-| Top → left request | Build from | Bend | Orange pieces |
-| --- | --- | --- | --- |
-| Old rule | Top | Original right, 5 µm | 3 |
-| **A** | Left | Original left, 10 µm | 1 |
-| **B** | Top | Right with opposite stripe, 5 µm | 1 |
-| **C** | Top | Original left, 10 µm, reflected | 1 |
+## 3. What if just one pad is upside down?
 
-**All three fix the stripe.** A builds from the other end. B needs a right bend with the stripe on the other side; if it can't rebuild the bend and you don't supply that version, it raises an error. C keeps the requested direction and the original cells, provided those cells may be reflected.
+Go back to the straight gap and turn over **only the right pad**. The ports now have equal flags. They look towards each other, so that puts their stripes on opposite sides of the page. No single uniform road can meet both stripes.
 
-The difference is about **placing cells**. For a plain polygon sweep like example 1, all three can reverse the samples. We assumed compatible pads and one uniform profile. A stripe already painted on the wrong side of just one pad needs a different solution.
+Let's catch the `ValueError` and check there's nothing in the gap.
 
-What if you place the pieces yourself? [Try the same stripe with `connect()`](asymmetric_connect.md). The `mirror=` argument there is not the same as `add_ref(reflection=...)`.
+```gdsf
+c = gf.Component()
+left, right = c << pad, c << pad
+right.mirror_y()
+right.move((17, 0))
+p, q = left["o2"], right["o1"]
+print("Facing flags:", p.mirror, q.mirror)
+assert p.mirror == q.mirror
+try:
+    gf.route(c, gf.Spine([p.center, q.center], p, q))
+except ValueError as error:
+    assert "handedness" in str(error)
+    print(error)
+else:
+    raise AssertionError("The mismatched stripes should have been rejected")
+assert c.element_count() == 2  # Still just the two pads.
+gf.plot(c, width=600, height=140, layer_views=views)
+```
+
+**Give the builder the ports, not just the recipe.** For the same asymmetric profile, the two fixed ports need opposite flags. The start tells the materializer which side to put the stripe on. The end tells it whether the stripe can meet the other pad.
+
+What if you're holding one loose piece instead? With [`connect()`](asymmetric_connect.md) you decide whether to turn it over. The default keeps its current reflection, `mirror=True` toggles it, and a join that would leave equal flags is rejected before the piece moves.

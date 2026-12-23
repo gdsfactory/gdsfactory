@@ -126,7 +126,7 @@ def test_straight_from_magnified_port_meets_every_band(mirror: bool) -> None:
     assert child.ports["o2"].cross_section_origin
 
     other = c << gf.c.straight(length=7, cross_section=p.cross_section)
-    other.connect("o1", p)
+    other.connect("o1", p, mirror=p.mirror)
     polygons = c.get_polygons(merge=True)
     (core,) = polygons[(7, 0)]
     (side,) = polygons[(2, 1)]

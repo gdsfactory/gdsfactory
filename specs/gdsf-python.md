@@ -531,6 +531,12 @@ converts microns to database units and back, and holds no geometry logic:
     allow_width_mismatch=False, allow_layer_mismatch=False,
     allow_type_mismatch=False)`. `port` is a name or one of the reference's
     ports; `other` is a `Port`, or a reference with `other_port_name`.
+    `mirror=True` toggles the moving instance's existing reflection; neither
+    port implicitly reflects it. For the same asymmetric bands and core
+    indices the facing ports must have opposite mirror flags after placement.
+    Otherwise `connect` raises `ValueError` before moving or recording a link
+    and suggests the other `mirror=` value. For fresh asymmetric straights,
+    `o2` to `o1` needs no toggle; `o1` to `o1` needs `mirror=True`.
 
   `ref["o1"]` and `ref[0]` are `ref.ports[...]`. `Component.add_ports(ports,
   prefix="", suffix="")` copies ports (a `Ports` or any iterable of `Port`s),
@@ -2022,12 +2028,21 @@ its leftover work-list, and `place` and `chain` both read a `None` return as
 no leftovers. A pass declines geometry it cannot place — a span that is not
 straight, a corner whose legs are too short for the bend — by returning it as
 a leftover instead of raising; only the checked `place_all` reports what no
-pass could place. A placement pass **never mirrors** the cells it places:
-handedness is carried by the cell the pass asks for, not by a transform — the
-bend pass takes the signed turn (a right turn gets the bend built for it,
-`bend_euler(angle=-90)`), the S-bend pass the signed offset, and the crossing
-pass a centred, mirror-symmetric cell — so an asymmetric profile's off-core
-bands stay on one side. A **spine** is `gf.Spine(points, start, end)`: an
+pass could place. Each uniform asymmetric spine takes its handedness from
+the starting port, independently of other spines in the work-list. A mirrored
+start reflects straights and asks for the opposite signed bend or S-bend
+offset before reflection. A missing bend hand leaves that corner unplaced.
+Polygon passes reverse only the sweep samples, keeping named ports at their
+requested ends. Two placed terminals requiring opposite sides are incompatible.
+Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the
+hand of a free port. `port.inward()` returns the same owned terminal facing
+into the circuit with the asymmetric mirror bit complemented, without
+changing the exported port. A host can supply `frames` (two `{angle, mirror}`
+objects or nulls for unconstrained ends) alongside `from` and `to` in
+`materialize_routes`. Through-junction frames carry the remote terminal's
+hand at the junction's own angle.
+
+A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
 a placed cell's port, an interface port, or a free `gf.Port` (`port.is_free`, a
 port no cell owns: a junction, a cut a pass makes without placing a cell, or an
@@ -2170,7 +2185,10 @@ it; a
 2-tuple `(left_bend, right_bend)` of specs or built components (inferred
 `radius` uses a built bend's declared radius before the shared default), and for an asymmetric cross-section with a single bend
 factory accepting `angle` a right-turn bend with `angle=-90` is derived
-automatically so off-center conductors stay continuous without mirroring; a `bend` that accepts
+automatically. For uniform asymmetric runs `route_single` and `route_bundle`
+use the start mirror for every piece, choosing the opposite bend before
+reflection. They reject incompatible placed ends and a missing bend hand
+rather than silently breaking an offset band. A `bend` that accepts
 `with_arc_floorplan` is pinned to `True`, so a bend built from a radius is an
 arc-floorplan bend. A bend is otherwise a black box: the router reads its two
 ports and nothing else - where each port is and which way it points - so the
@@ -2370,9 +2388,9 @@ crossing, whatever order the ports arrive in. The built-in
 `extrude`; the SDK fallback `gdsf.builtin.bends_and_straights` decomposes an
 axis-aligned polyline into straight runs and quarter-turn bends (taking an
 optional `bend_right` — or deriving `angle=-90` for an asymmetric cross-section
-when `bend` accepts `angle` — so left and right turns place handed bends
-without mirroring, carrying the start port's mirror on an asymmetric route, and
-mirroring a single bend on a right turn otherwise), placing the named pcells by
+when `bend` accepts `angle` — so asymmetric runs keep one reflection
+throughout, while symmetric runs may reflect a single bend on a right turn),
+placing the named pcells by
 qualified name. Both are deterministic
 and append to the component they are given, like `extrude`. A route whose two
 ends name different cross-sections carries a `transition`: the SDK fallback

@@ -716,7 +716,13 @@ their waypoint heuristic for callers without a stored graph.
 `graph_segments` reports rendered indices, coordinates, axes and draggability;
 `slid_edge` applies the same checked edit for preview and commit. Splitting an
 edge on cardinal approaches preserves its rendered path and reserves both
-local directions at the new junction. Tapping an existing junction reuses it;
+local directions at the new junction. `NetGraph::through_terminals` follows
+opposite reserved arms to find the terminal behind each edge end regardless
+of the order or direction of the intervening edges. An unmatched arm or a
+cycle with no terminal has no source. `Port::into_inward` turns an outward
+interface port by 180° and complements its mirror bit for an asymmetric
+profile so the aperture stays on the same physical side.
+Tapping an existing junction reuses it;
 a diagonal tap is refused until cardinal approaches are authored. Invalid tap
 coordinates or indices are rejected without mutation. `validate_geometry`
 checks actual post-repair spines for reserved signed directions, self-intersection,

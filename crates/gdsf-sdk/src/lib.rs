@@ -2497,12 +2497,12 @@ impl Session<'_> {
                 let Some(placed) = spec.layout else {
                     return Ok(None);
                 };
-                Ok(Some(self.interface_terminal(
-                    module,
-                    spec,
-                    placed.position,
-                    placed.routing_angle(),
-                )?))
+                // Resolve inherited attributes and explicit overrides in the
+                // exported frame first. Only the routing view turns inward.
+                Ok(Some(
+                    self.interface_terminal(module, spec, placed.position, placed.angle)?
+                        .into_inward(),
+                ))
             }
             Terminal::Open | Terminal::Ground | Terminal::Global(_) | Terminal::Tap { .. } => {
                 Ok(None)
@@ -3377,8 +3377,9 @@ impl Session<'_> {
                     .validate_geometry(&anchors)
                     .map_err(SdkError::Routing)?;
             }
+            let frames = materialization::routing_frames(graph, &ports, &profile, true)?;
             let mut polygons = Vec::new();
-            for edge in 0..graph.edges.len() {
+            for (edge, pair) in frames.iter().enumerate() {
                 if let Some(materialization) = component_routes.get(&format!("{name}:{edge}")) {
                     append_materialization(&mut elements, materialization)?;
                     continue;
@@ -3388,9 +3389,7 @@ impl Session<'_> {
                         "net {name:?} edge {edge} has an unresolved endpoint"
                     ))
                 })?;
-                polygons.extend(
-                    extrude(&spine, &profile, None, &[], &[], &[], None, None, &[], None).elements,
-                );
+                polygons.extend(materialization::sweep_route(&spine, &profile, pair)?);
             }
             // Overlapping bands at a junction are one physical region per
             // layer; a second tap also materializes the junction-to-junction edge.
