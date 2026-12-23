@@ -5787,6 +5787,96 @@ def test_fill_tiles_a_shared_cell_over_a_region() -> None:
         raise AssertionError("a non-empty fill_regions must be refused")
 
 
+def _fill_scene(noise: bool) -> tuple[gf.Component, Callable[[], gf.Component]]:
+    """A hierarchy of rotated and arrayed children, with optional bulk on an unrelated layer."""
+    import gdsfactory as gf
+
+    @gf.cell
+    def tile() -> gf.Component:
+        c = gf.Component()
+        c << gf.components.rectangle(layer=(3, 0), size=(1, 1))
+        return c
+
+    @gf.cell
+    def leaf() -> gf.Component:
+        c = gf.Component()
+        c.add_polygon([(0, 0), (9, 0), (9, 4), (0, 4)], layer=(1, 0))
+        c.add_polygon([(3, 1), (4, 1), (4, 2), (3, 2)], layer=(2, 0))
+        if noise:
+            c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(50, 0))
+        return c
+
+    @gf.cell
+    def mid() -> gf.Component:
+        c = gf.Component()
+        ref = c << leaf()
+        ref.rotate(90)
+        ref.dmove((10, 0))
+        if noise:
+            c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(51, 0))
+        return c
+
+    @gf.cell
+    def bulk() -> gf.Component:
+        c = gf.Component()
+        for i in range(20):
+            c.add_polygon([(i, 0), (i + 0.5, 0), (i + 0.5, 1), (i, 1)], layer=(50, 0))
+        return c
+
+    top = gf.Component()
+    top.add_polygon([(0, 0), (60, 0), (60, 40), (0, 40)], layer=(1, 0))
+    arr = top << gf.components.array(
+        mid(), rows=2, columns=3, row_pitch=14, column_pitch=20
+    )
+    arr.rotate(30)
+    arr.dmove((25, 5))
+    flip = top << mid()
+    flip.mirror_x()
+    flip.rotate(-90)
+    flip.dmove((5, 35))
+    if noise:
+        top << gf.components.array(
+            bulk(), rows=5, columns=5, row_pitch=30, column_pitch=30
+        )
+    return top, tile
+
+
+def _fill_cells(component: gf.Component) -> list:
+    flat = component.copy()
+    flat.flatten()
+    return sorted(
+        tuple(map(tuple, poly.tolist() if hasattr(poly, "tolist") else poly))
+        for poly in flat.get_polygons(merge=False)[(3, 0)]
+    )
+
+
+def test_fill_places_the_same_cells_whatever_other_layers_hold() -> None:
+    """With a fixed grid origin, unrelated layers do not change the fill placements."""
+
+    def fill(component: gf.Component, tile: Callable[[], gf.Component]) -> None:
+        component.fill(
+            fill_cell=tile,
+            fill_layers=[((1, 0), 0.5)],
+            exclude_layers=[((2, 0), 1.0)],
+            x_space=1,
+            y_space=1,
+        )
+
+    plain, tile = _fill_scene(noise=False)
+    fill(plain, tile)
+    noisy, tile = _fill_scene(noise=True)
+    fill(noisy, tile)
+    expected = _fill_cells(plain)
+    assert len(expected) > 20, "the scene must take real fill"
+    assert _fill_cells(noisy) == expected, "unrelated layers must not move the fill"
+
+    # Bake the hierarchy without filtering before fill reads the same region.
+    flat, tile = _fill_scene(noise=False)
+    flat.flatten()
+    fill(flat, tile)
+    assert _fill_cells(flat) == expected
+
+
 def test_area_measures_the_merged_region() -> None:
     """`Component.area` measures the **merged** region, like gdsfactory's
     `Region.merge`: a shape drawn twice over itself counts once, and

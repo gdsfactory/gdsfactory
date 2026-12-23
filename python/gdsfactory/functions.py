@@ -851,7 +851,7 @@ def remove_shapes_near_exclusion(
             shapes, halo, "not", layer=target, layer1=target, layer2=exclusion
         ).polygon_contours(target)
 
-    out.remove_layers([target])
+    out.remove_layers([target], recursive=False)
     for polygon in kept:
         out.add_polygon(polygon.exterior, target, holes=polygon.holes)
     return out

@@ -291,6 +291,10 @@ sweep reports.
 - `via_stack` and `via_stack_corner45` accept one via entry per gap or
   one per layer. Omitting the final `None` leaves the top plate unchanged.
   Other via counts and mismatched layer offset counts still warn.
+- `rectangles(layers=…)` draws one rectangle per layer, each grown on every
+  side by its own `offsets` entry. `offsets=None` gives zero offsets for every
+  layer, and a different count raises `ValueError`; gdsfactory9 zipped the two
+  lists and drew only the first two layers.
 
 ### `Component` (Rust)
 
@@ -330,14 +334,16 @@ converts microns to database units and back, and holds no geometry logic:
   its centreline; `paths()` still
   exposes the bare centreline. `flatten()` first to include referenced
   geometry; these back `gf.functions.get_layers`/`get_polygons`.
-- `extract(layers)`, `remove_layers(layers, recursive=False)`,
+- `extract(layers)`, `remove_layers(layers, recursive=True)`,
   `remap_layers(mapping, recursive=False)`, `copy_layers(mapping,
   recursive=False)` — gdsfactory's layer ops, over the component's own
   boundaries; a layer is a pair or a PDK name. `recursive` reaches into the
   placed children; because a child is a shared, immutable store realization, the op
-  applies to the component and then to each child through a **copy** — one copy
-  per distinct child — and only this component's references move, so a cell
+  applies to the component and then to each changed child through a **copy** —
+  one copy per distinct child in each component, propagated up to the root — and
+  only this component's references move, so a cell
   another component also places is untouched where gdsfactory's edit is global.
+  A child the operation leaves unchanged keeps its reference.
   `extract` flattens first (its `recursive` is inherent).
 - `fix_width` uses an inclusive snapped minimum on orthogonal islands.
   An exactly legal track survives, even at odd widths. Sloped islands
@@ -359,12 +365,14 @@ converts microns to database units and back, and holds no geometry logic:
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
-  excludes: the
-  region is read through a flattened **copy** (the placed children count and no
-  referenced cell is touched), the grid is anchored at the component's
-  lower-left corner with a step of the cell's bbox plus `x_space`/`y_space` (a
-  cell is placed only where its bbox fits wholly inside the region), and a run
-  of positions becomes one array reference. `fill_regions`/`exclude_regions`
+  excludes. The region is read through a flattened **copy** of the boundaries
+  and paths on just the fill and exclude layers. Placed children count, no
+  referenced cell is touched, and a cell with none of those layers below it is
+  resolved once and skipped. The grid stays anchored at the lower-left corner
+  of the **original component's** bbox, not the filtered copy's, with a step of
+  the fill cell's bbox plus `x_space`/`y_space`. A cell is placed only where
+  its bbox fits wholly inside the region, and a run of positions becomes one
+  array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
 - `fix_spacing` fills only opposing edge spans closer than the grid-rounded
@@ -531,6 +539,12 @@ converts microns to database units and back, and holds no geometry logic:
     allow_width_mismatch=False, allow_layer_mismatch=False,
     allow_type_mismatch=False)`. `port` is a name or one of the reference's
     ports; `other` is a `Port`, or a reference with `other_port_name`.
+    `mirror=True` toggles the moving instance's existing reflection; neither
+    port implicitly reflects it. For the same asymmetric bands and core
+    indices the facing ports must have opposite mirror flags after placement.
+    Otherwise `connect` raises `ValueError` before moving or recording a link
+    and suggests the other `mirror=` value. For fresh asymmetric straights,
+    `o2` to `o1` needs no toggle; `o1` to `o1` needs `mirror=True`.
 
   `ref["o1"]` and `ref[0]` are `ref.ports[...]`. `Component.add_ports(ports,
   prefix="", suffix="")` copies ports (a `Ports` or any iterable of `Port`s),
@@ -1279,9 +1293,13 @@ a profile without a width parameter instead keeps its auxiliary bands and
 changes only the core width. The all-angle variant keeps the requested
 profile and treats its default zero width as no override.
 
-Built-in cells that draw guides of their own widths take the profile they are
-given at each width with the same rule (`tapers._helpers.at_width`), and draw
-every band of it, so a rib keeps its slab and a nitride cell draws no silicon.
+Built-in cells that vary the guide width internally draw every band of the
+profile at each width (`tapers._helpers.at_width`), so a rib keeps its slab
+and a nitride cell draws no silicon. A width-aware factory receives its
+bound settings whether passed as a callable or as its recorded result.
+Unlike a straight's explicit width override, these cells resize a literal
+profile like a linear taper: bands spanning the spine follow the core width
+change and side bands stay fixed.
 That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
 `coupler_straight_asymmetric`, `coupler_full`, `dbr`, `dbr_cell`, `dbr_tapered`,
 `mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
@@ -2038,12 +2056,21 @@ its leftover work-list, and `place` and `chain` both read a `None` return as
 no leftovers. A pass declines geometry it cannot place — a span that is not
 straight, a corner whose legs are too short for the bend — by returning it as
 a leftover instead of raising; only the checked `place_all` reports what no
-pass could place. A placement pass **never mirrors** the cells it places:
-handedness is carried by the cell the pass asks for, not by a transform — the
-bend pass takes the signed turn (a right turn gets the bend built for it,
-`bend_euler(angle=-90)`), the S-bend pass the signed offset, and the crossing
-pass a centred, mirror-symmetric cell — so an asymmetric profile's off-core
-bands stay on one side. A **spine** is `gf.Spine(points, start, end)`: an
+pass could place. Each uniform asymmetric spine takes its handedness from
+the starting port, independently of other spines in the work-list. A mirrored
+start reflects straights and asks for the opposite signed bend or S-bend
+offset before reflection. A missing bend hand leaves that corner unplaced.
+Polygon passes reverse only the sweep samples, keeping named ports at their
+requested ends. Two placed terminals requiring opposite sides are incompatible.
+Symmetric profiles do not constrain reflection. `gf.Port(mirror=...)` sets the
+hand of a free port. `port.inward()` returns the same owned terminal facing
+into the circuit with the asymmetric mirror bit complemented, without
+changing the exported port. A host can supply `frames` (two `{angle, mirror}`
+objects or nulls for unconstrained ends) alongside `from` and `to` in
+`materialize_routes`. Through-junction frames carry the remote terminal's
+hand at the junction's own angle.
+
+A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
 a placed cell's port, an interface port, or a free `gf.Port` (`port.is_free`, a
 port no cell owns: a junction, a cut a pass makes without placing a cell, or an
@@ -2171,8 +2198,10 @@ routing would change subsequent short-name lookups.
 The rectangular wire routers `route_single_electrical` and
 `route_bundle_electrical` take the profile layer and width from its first
 designated core, not a leading auxiliary band. Explicit single-wire layer
-and width and bundle width overrides take precedence. They extrude without
-ports so existing component terminals, links and mirrors stay in place.
+and width and bundle width overrides take precedence. `route_single_electrical`
+without a `cross_section` reads a missing layer or width from `metal_routing`,
+and reads a `None` straight length as zero. They extrude without ports so
+existing component terminals, links and mirrors stay in place.
 
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
@@ -2186,7 +2215,10 @@ it; a
 2-tuple `(left_bend, right_bend)` of specs or built components (inferred
 `radius` uses a built bend's declared radius before the shared default), and for an asymmetric cross-section with a single bend
 factory accepting `angle` a right-turn bend with `angle=-90` is derived
-automatically so off-center conductors stay continuous without mirroring; a `bend` that accepts
+automatically. For uniform asymmetric runs `route_single` and `route_bundle`
+use the start mirror for every piece, choosing the opposite bend before
+reflection. They reject incompatible placed ends and a missing bend hand
+rather than silently breaking an offset band. A `bend` that accepts
 `with_arc_floorplan` is pinned to `True`, so a bend built from a radius is an
 arc-floorplan bend. A bend is otherwise a black box: the router reads its two
 ports and nothing else - where each port is and which way it points - so the
@@ -2204,9 +2236,13 @@ passes (with an opaque `config` there is no bend cell to measure, so the route's
 `radius` is the plan). A built bend (a
 `Component`, not a factory) is placed as built: the materializer takes that cell
 itself, so a caller may hand in a bend built at a different radius than the
-route's without it being rebuilt. A factory is still built at the route's
-`radius`. The cell that is
-placed is the one that was measured, so the plan and the geometry agree by
+route's without it being rebuilt. The built-in routers pass live factories
+and their bound keywords to the planner rather than encoding and resolving
+references as a serialized config does. A bend factory is still built at the
+route's `radius`. A bundle measures the shared bend reserve once per start
+port domain, checking compatibility with each domain; the choice of hand
+and reflection remains per spine. The cell that is placed is the one that
+was measured, so the plan and the geometry agree by
 construction, a bend whose ports reach past the requested radius is not refused,
 and a cell may draw **beyond** its ports - the enclosure a joint needs - without
 moving anything the router computes. Before placement, both routers check the route's `radius` against its
@@ -2386,9 +2422,9 @@ crossing, whatever order the ports arrive in. The built-in
 `extrude`; the SDK fallback `gdsf.builtin.bends_and_straights` decomposes an
 axis-aligned polyline into straight runs and quarter-turn bends (taking an
 optional `bend_right` — or deriving `angle=-90` for an asymmetric cross-section
-when `bend` accepts `angle` — so left and right turns place handed bends
-without mirroring, carrying the start port's mirror on an asymmetric route, and
-mirroring a single bend on a right turn otherwise), placing the named pcells by
+when `bend` accepts `angle` — so asymmetric runs keep one reflection
+throughout, while symmetric runs may reflect a single bend on a right turn),
+placing the named pcells by
 qualified name. Both are deterministic
 and append to the component they are given, like `extrude`. A route whose two
 ends name different cross-sections carries a `transition`: the SDK fallback

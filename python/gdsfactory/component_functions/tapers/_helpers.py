@@ -5,17 +5,12 @@ from collections.abc import Mapping
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory._resolve import _rehydrate
 
 
 def _resolve(cross_section: gf.cross_section.CrossSectionSpec) -> gf.CrossSection:
     """A cross-section name the PDK resolves, a reference dict, or the object
     itself."""
-    if isinstance(cross_section, str):
-        from gdsfactory.pdk import get_cross_section
-
-        return get_cross_section(cross_section)
-    if isinstance(cross_section, Mapping):
+    if isinstance(cross_section, (str, Mapping)):
         from gdsfactory.pdk import get_cross_section
 
         return get_cross_section(cross_section)
@@ -84,7 +79,7 @@ def resize_bands(
     width = gf.snap.snap(width)
     if width <= 0:
         raise ValueError("width snaps to a non-positive width")
-    layer = layer or cs.layer
+    layer = layer or core(cs)[0]
     delta = round(width / dbu) - round(cs.width / dbu)
     if delta == 0 and layer == cs.layer:
         return cs
@@ -116,7 +111,7 @@ def resize_bands(
 def at_width(spec: gf.cross_section.CrossSectionSpec, width: float) -> gf.CrossSection:
     """`spec` with its core `width` replaced, cladding and slabs following.
 
-    A named cross-section whose factory takes `width` is built at that width,
+    A cross-section whose factory takes `width` is built at that width,
     so a slab or cladding derived from it follows the core. Any other spec
     resizes the core and every band spanning it by the same width change, as
     the linear `taper` does; side bands stay where they are.
@@ -125,27 +120,22 @@ def at_width(spec: gf.cross_section.CrossSectionSpec, width: float) -> gf.CrossS
         raise ValueError(f"width must be positive, got {width}")
     from gdsfactory.pdk import cross_section_factory
 
-    name = spec.get("cross_section") if isinstance(spec, Mapping) else spec
-    if (
-        isinstance(spec, Mapping)
-        and name is None
-        and spec.get("kind") == "cross_section"
-    ):
-        name = spec.get("definition")
-    if isinstance(name, str):
-        factory = cross_section_factory(name)
-        if factory is not None and "width" in inspect.signature(factory).parameters:
-            # Pass width before realization: cladding can depend on it.
-            return gf.get_cross_section(spec, width=width)
-    if callable(spec):
-        if "width" in inspect.signature(spec).parameters:
-            return gf.get_cross_section(spec, width=width)
+    # A bound factory and its result share a cell cache key. Replay the
+    # recorded settings, not the profile's display name or factory defaults.
+    request = spec
     if isinstance(spec, gf.CrossSection) and spec.reference is not None:
-        factory = cross_section_factory(spec.name)
-        if factory is not None and "width" in inspect.signature(factory).parameters:
-            return gf.get_cross_section(spec, width=width)
-    # A callable with its defaults bound and the value of that call have
-    # the same parameter identity. Both describe fixed auxiliary bands.
+        request = spec.reference
+    if callable(request):
+        factory = request
+    else:
+        name = request
+        if isinstance(request, Mapping):
+            name = request.get("cross_section")
+            if name is None and request.get("kind") == "cross_section":
+                name = request.get("definition")
+        factory = cross_section_factory(name) if isinstance(name, str) else None
+    if factory is not None and "width" in inspect.signature(factory).parameters:
+        return gf.get_cross_section(request, width=width)
     return resize_bands(gf.get_cross_section(spec), width)
 
 

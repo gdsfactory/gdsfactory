@@ -14,7 +14,7 @@ use gdsf_sdk::gdsf_types::tech::{
 };
 use pyo3::exceptions::{PyKeyError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyDict, PyList, PyTuple};
+use pyo3::types::{PyAny, PyDict, PyList};
 use pyo3::IntoPyObjectExt;
 use serde_json::Value;
 
@@ -947,11 +947,4 @@ impl LayerStackMap {
             .collect::<PyResult<Vec<_>>>()?;
         Ok(PyList::new(py, items)?.into_any().unbind())
     }
-}
-
-/// Keep `PyTuple` used (a helper for the operators' argument shapes).
-#[allow(dead_code)]
-fn _unused(py: Python<'_>) -> PyResult<()> {
-    let _ = PyTuple::empty(py);
-    Ok(())
 }

@@ -207,6 +207,50 @@ impl NetGraph {
         )
     }
 
+    /// Terminal behind each end of a run, looking through any number of
+    /// straight-through junctions. A tap perpendicular to the trunk must not
+    /// dictate its hand. A side without a terminal stays unconstrained.
+    pub fn through_terminals(&self) -> Vec<[Option<&Terminal>; 2]> {
+        let ends = |index: usize| {
+            let edge = &self.edges[index];
+            [
+                (&edge.from, edge.from_direction),
+                (&edge.to, edge.to_direction),
+            ]
+        };
+        let mut arms = BTreeMap::new();
+        for index in 0..self.edges.len() {
+            for (side, (endpoint, direction)) in ends(index).into_iter().enumerate() {
+                if let (Endpoint::Junction(id), Some(direction)) = (endpoint, direction) {
+                    arms.insert((id, direction.vector()), (index, side));
+                }
+            }
+        }
+        // Walk away from each terminal. Entering a neighbour at its `to`
+        // instead of its `from` automatically accounts for reversed edges.
+        let mut sources = vec![[None; 2]; self.edges.len()];
+        for index in 0..self.edges.len() {
+            for (side, (endpoint, _)) in ends(index).into_iter().enumerate() {
+                let Endpoint::Port(port) = endpoint else {
+                    continue;
+                };
+                let mut at = (index, side);
+                while sources[at.0][at.1].is_none() {
+                    sources[at.0][at.1] = Some(port);
+                    let (Endpoint::Junction(id), Some(dir)) = ends(at.0)[1 - at.1] else {
+                        break;
+                    };
+                    let [x, y] = dir.vector();
+                    let Some(&next) = arms.get(&(id, [-x, -y])) else {
+                        break;
+                    };
+                    at = next;
+                }
+            }
+        }
+        sources
+    }
+
     /// Directions available for a new attachment, in deterministic ranking order.
     pub fn available(&self, junction: &str) -> Vec<Cardinal> {
         Cardinal::ALL

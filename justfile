@@ -21,6 +21,10 @@ venv:
     @if [ -L target ] && [ ! -d target ]; then mkdir -p "$(readlink target)"; fi
     uv sync -v --all-extras --all-groups --upgrade --force-reinstall
 
+# Create an ipykernel
+ipykernel:
+    uv run python -m ipykernel install --user --name `basename ${PWD}`
+
 # Create or refresh the full root environment: all extras, all dependency groups.
 [group('setup')]
 [script('powershell.exe')]
