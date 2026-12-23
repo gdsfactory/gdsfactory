@@ -1305,7 +1305,9 @@ That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
 `mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
 `polarization_splitter_rotator` (and its bend) and the doped meander heater's
 straights. `taper_from_csv` follows the CSV core width and moves a band that
-its factory ties to the core width with it, as the linear `taper` does. The
+its factory ties to the core width with it, as the linear `taper` does. For
+the built-in `"strip"` only, it snaps each sample directly rather than building
+a profile per row. A PDK override of the same name still runs its factory. The
 ports of `coupler_straight_asymmetric`, `dbr_cell` and `taper_from_csv` carry
 the bands too. Die frames, grating couplers, `taper_sc_nc` and the doped
 heaters keep the layers they are built for.
