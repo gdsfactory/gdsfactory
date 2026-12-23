@@ -61,7 +61,7 @@ pub mod python;
 pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
-    cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
+    cell_has_off_grid_placements, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
     ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
@@ -1171,6 +1171,14 @@ pub struct Session<'env> {
 }
 
 impl Session<'_> {
+    /// The store revision visible in this snapshot, for scoping derived data.
+    ///
+    /// # Errors
+    /// Returns [`SdkError::Db`] if the revision cannot be read.
+    pub fn snapshot_revision(&self) -> Result<u64, SdkError> {
+        Ok(self.inner.snapshot_revision()?)
+    }
+
     /// All stored cell names, sorted.
     ///
     /// # Errors
@@ -1879,6 +1887,25 @@ impl Session<'_> {
         self.resolver().flatten(build, component, merge)
     }
 
+    /// [`Session::flatten`] reading only the boundaries and paths on `layers`.
+    /// A referenced cell with none of them below it is resolved once and
+    /// skipped.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_layers(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: &[(i16, i16)],
+    ) -> Result<Component, SdkError> {
+        self.resolver()
+            .flatten_layers(build, component, merge, layers)
+    }
+
     /// Fractionally flattens one reference of `component`:
     /// bakes its subtree (`levels == 0`) or promotes its sub-instances up
     /// `levels` levels, leaving every other reference live.
@@ -2497,12 +2524,12 @@ impl Session<'_> {
                 let Some(placed) = spec.layout else {
                     return Ok(None);
                 };
-                Ok(Some(self.interface_terminal(
-                    module,
-                    spec,
-                    placed.position,
-                    placed.routing_angle(),
-                )?))
+                // Resolve inherited attributes and explicit overrides in the
+                // exported frame first. Only the routing view turns inward.
+                Ok(Some(
+                    self.interface_terminal(module, spec, placed.position, placed.angle)?
+                        .into_inward(),
+                ))
             }
             Terminal::Open | Terminal::Ground | Terminal::Global(_) | Terminal::Tap { .. } => {
                 Ok(None)
@@ -2604,6 +2631,7 @@ impl Session<'_> {
                             .and_then(|i| i.layout.as_ref())
                             .and_then(|layout| layout.strans)
                         {
+                            next.mirror ^= transform.reflection;
                             placement::magnify_aperture(&mut next.cross_section, transform.mag)?;
                         }
                         if let Some(previous) = &mut candidate {
@@ -3377,8 +3405,9 @@ impl Session<'_> {
                     .validate_geometry(&anchors)
                     .map_err(SdkError::Routing)?;
             }
+            let frames = materialization::routing_frames(graph, &ports, &profile, true)?;
             let mut polygons = Vec::new();
-            for edge in 0..graph.edges.len() {
+            for (edge, pair) in frames.iter().enumerate() {
                 if let Some(materialization) = component_routes.get(&format!("{name}:{edge}")) {
                     append_materialization(&mut elements, materialization)?;
                     continue;
@@ -3388,9 +3417,7 @@ impl Session<'_> {
                         "net {name:?} edge {edge} has an unresolved endpoint"
                     ))
                 })?;
-                polygons.extend(
-                    extrude(&spine, &profile, None, &[], &[], &[], None, None, &[], None).elements,
-                );
+                polygons.extend(materialization::sweep_route(&spine, &profile, pair)?);
             }
             // Overlapping bands at a junction are one physical region per
             // layer; a second tap also materializes the junction-to-junction edge.
@@ -3549,7 +3576,7 @@ impl Session<'_> {
             .collect();
         let mut cells = Vec::with_capacity(library.cells().len() + 1);
         for cell in library.cells() {
-            if crate::component::cell_has_off_grid_srefs(cell) {
+            if crate::component::cell_has_off_grid_placements(cell) {
                 let mut comp = Component::from_cell(cell.clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name
@@ -3623,7 +3650,7 @@ impl Session<'_> {
         if !library
             .cells()
             .iter()
-            .any(crate::component::cell_has_off_grid_srefs)
+            .any(crate::component::cell_has_off_grid_placements)
         {
             return Ok(library);
         }
@@ -3634,7 +3661,7 @@ impl Session<'_> {
             .collect();
         let mut cells = Vec::with_capacity(library.cells().len());
         for cell in library.cells() {
-            if crate::component::cell_has_off_grid_srefs(cell) {
+            if crate::component::cell_has_off_grid_placements(cell) {
                 let mut comp = Component::from_cell(cell.clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name
@@ -3688,7 +3715,7 @@ impl Session<'_> {
             let found = by_name
                 .get(name.as_str())
                 .ok_or_else(|| SdkError::NotFound(name.clone()))?;
-            let cell_to_write = if crate::component::cell_has_off_grid_srefs(found) {
+            let cell_to_write = if crate::component::cell_has_off_grid_placements(found) {
                 let mut comp = Component::from_cell((*found).clone());
                 comp.flatten_to_grid(false, &mut |target| {
                     by_name
@@ -4278,9 +4305,37 @@ impl<R: Reads> Resolver<'_, R> {
         component: &Component,
         merge: bool,
     ) -> Result<Component, SdkError> {
+        self.flatten_filtered(build, component, merge, None)
+    }
+
+    /// [`Resolver::flatten`] reading only the boundaries and paths on `layers`.
+    /// A referenced cell with none of them below it is resolved once and
+    /// skipped.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_layers(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: &[(i16, i16)],
+    ) -> Result<Component, SdkError> {
+        self.flatten_filtered(build, component, merge, Some(layers))
+    }
+
+    fn flatten_filtered(
+        &self,
+        build: &Build,
+        component: &Component,
+        merge: bool,
+        layers: Option<&[(i16, i16)]>,
+    ) -> Result<Component, SdkError> {
         let mut result = component.clone();
         let in_memory = component.in_memory();
-        result.flatten_with(
+        result.flatten_layers_with(
             &mut |target: &str| {
                 if let Some(cell) = in_memory.get(target) {
                     return Ok(cell.clone());
@@ -4303,6 +4358,7 @@ impl<R: Reads> Resolver<'_, R> {
                     .ok_or_else(|| SdkError::ForeignReference(target.to_owned()))
             },
             merge,
+            layers,
         )?;
         Ok(result)
     }

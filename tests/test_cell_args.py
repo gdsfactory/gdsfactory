@@ -256,7 +256,8 @@ def test_zero_argument_call_keeps_canonical_settings_and_hits() -> None:
 
     first = defaults()
     second = defaults()
-    assert first.key == second.key
+    explicit = defaults(length=10.0, count=2, size=(1, 2))
+    assert first.key == second.key == explicit.key
     assert first.settings.model_dump() == {
         "length": 10.0,
         "count": 2,

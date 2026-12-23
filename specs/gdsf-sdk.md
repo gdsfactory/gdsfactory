@@ -177,7 +177,15 @@ params)`, `unknown_inputs(factory, params)` (the stored
   frames (pose including exact point and reflection, and effective domain),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
-  a transition.
+  a transition. Stored and directly composed polygon sweeps orient each
+  asymmetric spine from the starting frame or the opposite of the ending
+  frame. Equal bits on two facing terminals are incompatible. Through a
+  junction, the opposite reserved arm supplies the remote terminal's hand
+  at the local position and angle, even on a junction-to-junction edge.
+  Perpendicular taps do not set the trunk's hand. An asymmetric run with
+  no reachable through terminal is ambiguous. The built-in sweep also
+  rejects a T whose tap ends at the centreline short of a band entirely
+  on the vacant side. Symmetric profiles retain their given point order.
   `route_materialization(request)` reads its current internal cell artifact;
   missing referenced cells or consumed artifacts make it a miss.
   `Project::store_route_materialization(request, elements)` stores polygon
@@ -222,8 +230,10 @@ units.
   unplaced. The composed cell carries the module's interface ports: a **placed**
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward
-  direction `(angle + 180°) % 360`, adopting its partner instance port's
-  cross-section when explicitly inherited). Sources must agree on the value,
+  direction `(angle + 180°) % 360`, complementing the mirror bit for an
+  asymmetric profile after inheritance and overrides). Inheritance uses
+  the source's effective mirror, including its layout reflection. The exported port
+  retains its outward angle and mirror bit. Sources must agree on the value,
   label, handedness and effective domain; different origins and disagreeing
   info entries are dropped. Explicit factory bindings resolve to a realized
   cross-section, literals require a matching grid. Terminal overrides apply
@@ -259,10 +269,9 @@ units.
   rounding and composes handedness by XOR with the reference reflection,
   including circuit promotions and array elements. Initial handedness
   follows `CrossSection::is_asymmetric` (gdsfactory's own
-  predicate). `Placement::of_port` carries the bit. A join keeps the
-  destination's reflection for asymmetric apertures and drops the moving
-  port's mirror. A symmetric destination has no preferred side: a reflected
-  bend does not reverse the turn of its successor by default. `set_port_mirror(name, mirror)` is how an owner sets it
+  predicate). `Placement::of_port` carries the bit. `connect_instance` uses
+  both port mirrors to check the proposed join, not to choose a reflection.
+  `set_port_mirror(name, mirror)` is how an owner sets it
   (`set_port_type`'s analogue; a port is a read-only view).
 
 - **Bounds:** `bbox()` is the union of the component's own shapes (a
@@ -275,13 +284,18 @@ units.
   `dependency_keys()`, and keeps a summary of the child (cell name, ports,
   `bbox()`) and its `Placement`. `add_ref_array(child, origin, angle,
   reflection, mag, columns, rows, column_pitch, row_pitch)` places an array as
-  one `Aref`; the
-  reference's `instance_bbox` and `instance_ports` then span every element, and `flatten`
-  expands it. Reads: `instance_placement`, `instance_ports` (the
+  one `Aref` with pitches along the reference's own axes. `from_cell` keeps
+  an imported array as one instance with its name and both step vectors. It
+  exchanges rows and columns when the file steps exactly along the opposite
+  axes. A slant, even one DBU at a corner, survives in placements, ports and
+  `to_cell`. The scalar pitches in `instance_array` and the recorded circuit
+  are only the local column x and row y components; they cannot encode skew.
+  `instance_bbox` and `instance_ports` span every element, and `flatten`
+  expands the array. Reads: `instance_placement`, `instance_ports` (the
   child's ports placed), `instance_port(name)`, `instance_bbox`. On an array,
   `instance_port` also resolves an element port `<port>_<row>_<col>`
   (1-based) to the child's port shifted by that element's
-  pitches, named by the element; `connect_instance` with such a name moves
+  offset, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
   `remembered_child(name)` shares the parent's in-memory hierarchy and
@@ -349,9 +363,10 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   cell with their exact origin on the `Sref`: cache hits
   return the same instances, off-grid state and recorded circuit as fresh
   builds. `write_gds` and the SDK's GDS/OASIS export paths flatten every
-  off-grid placement, exact ones included (GDS cannot hold such a transform
-  without double-rounding), baking both root components and any referenced
-  stored child cells that carry exact off-grid `Sref`s. Staging drops the
+  off-grid placement or array step, exact Srefs included (GDS cannot hold an
+  off-grid transform without double-rounding, and OASIS rejects an array corner
+  that is not a whole number of steps), baking both root components and any
+  referenced child cells that carry one. Staging drops the
   exact points of a component that was not off grid
   (`drop_exact_unless_off_grid`), so an on-grid cell stores nothing extra.
   Limits: only geometry that reaches `add_polygon_exact` keeps exact points
@@ -374,7 +389,11 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   placements, arrays and dependency keys — so `instances()`/`instance(name)`
   work on it; the child's ports and bounds need the store, so
   `Component::resolve_instances(load)` fills them (and `Session::component(name)`
-  does both), while a name alone never needs the store.
+  does both), while a name alone never needs the store. Each distinct child
+  is loaded once per resolution. Python lookup hits share stored leaf hulls
+  per store and `Session::snapshot_revision()`. Staged cells and parents
+  with potentially unresolved children bypass that cache. A component holds
+  only its own slot, which it drops on mutation or rekeying.
 - **Transform operations** (`move_instance`, `rotate_instance`, …) follow
   gdsfactory's instance (kfactory's `DInstance` in the pinned
   `v9.51.0`), quirks included, and each composes a transform on the left,
@@ -390,10 +409,13 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   - `mirror_x_instance(id, x)` and `mirror_y_instance(id, y)`: pure reflections
     across the vertical line at `x` and the horizontal line at `y`;
   - `connect_instance(id, port, other, options)`: the reference's port
-    `port` onto the port `other`, facing it. Like kfactory's defaults
-    (`use_mirror=False`, `use_angle=True`), it replaces the transform with
-    `other · (R180 or M90) · port⁻¹`, keeping the reflection XORed with
-    `options.mirror`. Unless `ConnectOptions` allows it, ports whose core
+    `port` onto the port `other`, facing it. Alignment uses positions and
+    headings, not port mirrors. The instance keeps its existing reflection
+    XORed with `options.mirror`; joining a port never implicitly flips a
+    device. For identical asymmetric apertures (same bands and core indices),
+    facing ports must have opposite mirror bits after placement. Otherwise
+    `ComponentError::HandednessMismatch` suggests the opposite toggle and
+    leaves the instance unchanged. Unless `ConnectOptions` allows it, ports whose core
     group's widths or layers differ are refused (`ComponentError::Mismatch`);
     incompatible domains require the independent type override. No name
     or artifact lookup is needed. The core group's `(layer, datatype, width)` bands come from
@@ -579,7 +601,9 @@ box's width — so a fill is `O(rows × boundary edges)` however many cells it
 places, not a boolean per candidate. It sweeps exterior and interior edges
 without synthetic bridge segments. It only **adds** references to `target`: it
 never removes a layer and never edits a child, so the region may be read
-recursively through a flattened copy.
+recursively through a flattened copy. That copy holds only the layers the
+region reads (`flatten_layers_with`, below), so unrelated layers are neither
+baked nor merged.
 
 ### Text
 
@@ -599,6 +623,8 @@ because gdsfactory justifies the already-quantized glyph components.
 reference and drops the references, keeping the component's `dependencies`.
 It skips tombstones before looking up elements because another reference
 can now occupy a removed reference's element index.
+An array reference bakes one copy per step. Its step vectors are measured after
+its own rotation and mirror, so they move the copy that is already turned.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
 baked boundaries per layer, so a flattened cell is the region
 a GDS reader sees; the default is `merge = false`, which keeps the separate
@@ -610,6 +636,17 @@ and the reference's leaf otherwise. The settings matter: two children of one
 factory with different parameters at the same place would otherwise derive the
 same name, and a netlist's instance map silently keeps only one
 (the internal deferred-decisions log entry 19).
+
+`Component::flatten_layers_with(resolve, merge, layers)` is the same bake
+restricted to a set of `(layer, datatype)` pairs: only boundaries and paths on
+them are kept, and a referenced cell with none of them anywhere below it is
+resolved once and skipped, so it is never baked however large its arrays. Each
+kept cell is resolved once and reused for every reference and array copy.
+Filtered and full flattens use the same placements, including the transformed
+steps of nested arrays, and merge per layer, so a reader of the selected layers
+sees the same region. `Session::flatten_layers` is
+its store-aware form. `Component.fill` and the single-layer region reads of the
+Python extension use it.
 
 `Session::flatten(build, component, merge)` is the store-aware form, resolving
 from the running build first, then the store. `Component::flatten_reference_with(id, levels,

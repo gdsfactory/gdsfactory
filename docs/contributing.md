@@ -10,7 +10,7 @@ privately using the [security policy](https://github.com/gdsfactory/gdsfactory/s
 
 Fork the repository, then clone your fork with the public regression data.
 Install [Rust via rustup](https://rustup.rs/), [uv](https://docs.astral.sh/uv/),
-[just](https://just.systems/) and [pre-commit](https://pre-commit.com/).
+[just](https://just.systems/) and [prek](https://prek.j178.dev/).
 
 ```sh
 git clone --recurse-submodules https://github.com/YOUR-USERNAME/gdsfactory.git
@@ -18,7 +18,7 @@ cd gdsfactory
 git switch -c my-change
 rustup show
 uv sync --locked
-pre-commit install
+prek install
 uv run python -c "import gdsfactory as gf; print(gf.c.straight())"
 ```
 
@@ -46,7 +46,7 @@ for the regression data, compatibility suites and notebook checks.
 
 - Update the relevant file in `specs/` when behavior changes. For documentation
   or API updates run `just docs-gen` and commit regenerated pages.
-- Run `pre-commit run --all-files` and `uv run --locked ty check`.
+- Run `prek run --all-files` and `uv run --locked ty check`.
 - Push the branch to your fork and open a pull request against `main`. Explain
   what changed, why, and which tests you ran. Mention any migration impact.
 

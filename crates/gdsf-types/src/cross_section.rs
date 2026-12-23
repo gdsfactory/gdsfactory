@@ -173,6 +173,15 @@ impl CrossSection {
             .all(|&(layer, datatype, min, max)| bands.contains(&(layer, datatype, -max, -min)))
     }
 
+    /// Whether two facing ports must have opposite effective mirror bits.
+    /// Only identical asymmetric apertures constrain handedness. Different
+    /// auxiliary stacks can still join by their cores; names and bend rules
+    /// are not part of the aperture. This does not check core compatibility.
+    #[must_use]
+    pub fn requires_opposite_mirrors(&self, other: &Self) -> bool {
+        self.bands == other.bands && self.core_bands == other.core_bands && self.is_asymmetric()
+    }
+
     /// The core group's bands as `(layer, datatype, width)` in database units:
     /// the one rule two ports' profiles must agree on to join.    ///
     #[must_use]
@@ -404,7 +413,8 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 /// before rounding; a band it does not name takes the
 /// profile's own tolerance, if any. Core ports carry the supplied end
 /// values (or the constant sweep); auxiliary ports carry the aperture at
-/// their own face. A path shorter than two points, or a profile
+/// their own face. `exact` is the same path before rounding, point for point;
+/// the edges are offset from it. A path shorter than two points, or a profile
 /// with no bands, yields nothing. So does an inset which consumes the
 /// path, references a missing band or would require resampling a varying
 /// band. Nonzero insets cut or extend each constant band independently.
@@ -432,15 +442,18 @@ pub fn extrude(
         return Extrusion::default();
     }
     let mut retained = Vec::new();
-    let points: Vec<_> = dedup(path, (!band_offsets.is_empty()).then_some(&mut retained))
-        .into_iter()
-        .map(|p| p.map(f64::from))
-        .collect();
-    if points.len() < 2 {
+    let grid = dedup(path, Some(&mut retained));
+    if grid.len() < 2 {
         return Extrusion::default();
     }
-    // Only an inset needs the exact walk. Don't change the grid used
-    // for other bands just because one has a setback.
+    // Between grid vertices a few DBU apart, rounding turns the tangent by many
+    // degrees. An edge offset along that normal folds over itself, so offset the
+    // unrounded vertices.
+    let exact = exact.filter(|exact| !exact.is_empty() && exact.len() == path.len());
+    let points: Vec<[f64; 2]> = match exact {
+        Some(exact) => retained.iter().map(|&i| exact[i]).collect(),
+        None => grid.iter().map(|p| p.map(f64::from)).collect(),
+    };
     let mut clipped = Vec::new();
     for &(index, start, end) in insets {
         if start == 0.0 && end == 0.0 {
@@ -474,7 +487,10 @@ pub fn extrude(
         if band.width() <= 0 {
             continue;
         }
-        let (points, _, _) = path_for(index);
+        let (points, start, end) = path_for(index);
+        // The end faces lie on the ports. The first and last segments of a
+        // sampled curve are turned from its heading by half a step.
+        let facing = (start, end);
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
@@ -487,8 +503,8 @@ pub fn extrude(
                 vec![f64::from(band.min); points.len()],
             ),
         };
-        let mut far = offset_polyline_varying(points, &far_at);
-        let mut near = offset_polyline_varying(points, &near_at);
+        let mut far = offset_polyline_varying(points, &far_at, facing);
+        let mut near = offset_polyline_varying(points, &near_at, facing);
         let tolerance = simplify
             .iter()
             .find(|(band, _)| *band == index)
@@ -688,7 +704,7 @@ fn rounded(point: [f64; 2]) -> [i32; 2] {
 
 /// Position and outward heading on one band's own path. The caller's
 /// analytic heading survives at an untouched end. An auxiliary band sits
-/// on the face of the swept polygon, perpendicular to the end segment.
+/// on the face of the swept polygon, perpendicular to the same heading.
 fn band_end(
     points: &[[f64; 2]],
     from_end: bool,
@@ -701,10 +717,11 @@ fn band_end(
     let dy = points[i + 1][1] - points[i][1];
     let len = dx.hypot(dy);
     let base = points[if from_end { last } else { 0 }];
-    let position = if offset == 0.0 || len == 0.0 {
+    let position = if offset == 0.0 || (angle.is_none() && len == 0.0) {
         base
     } else {
-        shift(base, (dx / len, dy / len), offset)
+        let dir = angle.map_or_else(|| (dx / len, dy / len), crate::transform::cos_sin);
+        shift(base, dir, offset)
     };
     let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
     (
@@ -746,7 +763,11 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
 /// The result stays in database units as `f64`, so a caller can simplify
 /// before rounding.
 ///
-fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
+fn offset_polyline_varying(
+    points: &[[f64; 2]],
+    offsets: &[f64],
+    facing: (Option<f64>, Option<f64>),
+) -> Vec<[f64; 2]> {
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
@@ -759,13 +780,14 @@ fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]
         let len = dx.hypot(dy);
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
+    let unit = crate::transform::cos_sin;
     for (index, point) in points.iter().enumerate() {
         let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
-            (None, Some(dir)) => shift(p, dir, d(index)),
-            (Some(dir), None) => shift(p, dir, d(index)),
+            (None, Some(dir)) => shift(p, facing.0.map_or(dir, unit), d(index)),
+            (Some(dir), None) => shift(p, facing.1.map_or(dir, unit), d(index)),
             (Some(a), Some(b)) => miter(p, a, b, d(index)),
             (None, None) => p,
         });
@@ -895,6 +917,19 @@ mod tests {
         assert_eq!(extended[0], [-1., 0.]);
         assert_eq!(extended[1], [10., 0.]);
         assert_eq!(rounded(extended[2]), [21, 11]);
+    }
+
+    #[test]
+    fn only_matching_asymmetric_apertures_constrain_mirrors() {
+        let core = Band::new(1, 0, -10, 10);
+        let bands = vec![core, Band::new(2, 0, 15, 25)];
+        let bare = CrossSection::new("bare", vec![core]);
+        let a = CrossSection::new("a", bands.clone());
+        let b = CrossSection::new("b", bands).with_radius_min(100);
+        assert!(a.requires_opposite_mirrors(&b));
+        assert!(!a.requires_opposite_mirrors(&b.with_core_bands([1])));
+        assert!(!a.requires_opposite_mirrors(&bare));
+        assert!(!bare.requires_opposite_mirrors(&bare));
     }
 
     #[test]

@@ -716,7 +716,13 @@ their waypoint heuristic for callers without a stored graph.
 `graph_segments` reports rendered indices, coordinates, axes and draggability;
 `slid_edge` applies the same checked edit for preview and commit. Splitting an
 edge on cardinal approaches preserves its rendered path and reserves both
-local directions at the new junction. Tapping an existing junction reuses it;
+local directions at the new junction. `NetGraph::through_terminals` follows
+opposite reserved arms to find the terminal behind each edge end regardless
+of the order or direction of the intervening edges. An unmatched arm or a
+cycle with no terminal has no source. `Port::into_inward` turns an outward
+interface port by 180° and complements its mirror bit for an asymmetric
+profile so the aperture stays on the same physical side.
+Tapping an existing junction reuses it;
 a diagonal tap is refused until cardinal approaches are authored. Invalid tap
 coordinates or indices are rejected without mutation. `validate_geometry`
 checks actual post-repair spines for reserved signed directions, self-intersection,
@@ -765,7 +771,11 @@ two ports' profiles must agree on to be **realized** as one route — and
 `core_layers()` is that same core group projected onto identity, its
 `(layer, datatype)` pairs as an order-independent, deduplicated set. The two
 are one source: identity (same medium, width-free) gates a schematic **link**,
-realization (layer and width) keeps a route strict. The free
+realization (layer and width) keeps a route strict. Independently,
+`a.requires_opposite_mirrors(b)` tells a caller whether facing ports must
+have opposite effective mirror bits: only identical asymmetric apertures
+(bands and core indices, independent of labels and bend rules) require it.
+This permits checking known handedness before a placement exists. The free
 `unify_route_profile(profiles, lenient)` is the one place a route's endpoints
 collapse to a single sweep: it returns the shared profile when they are
 identical and, when `lenient` is set (the built-in `gdsf.builtin.polygons`
@@ -782,7 +792,14 @@ of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifie
 that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
 profile's own `simplify`. The core group carries the physical profile at each
 end, not a longitudinal recipe. Band insets move the polygon face and its
-terminal together.
+terminal together. The edges are offset from `exact` before rounding when the
+caller has it (the Python binding passes its input points), and are rounded
+once: between vertices a few DBU apart the rounded path turns by many degrees,
+and an edge offset along it folds over itself. An empty or wrong-length `exact`
+is ignored, for edges and inset spines alike. The end faces are square to the
+path's headings (`angles`) when the caller has them, so they lie on the ports,
+and to the first and last segment of the unrounded path otherwise. A trimmed
+inset end keeps the segment heading.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
@@ -862,9 +879,9 @@ carries over.
 4. Computes each cell's bounding box bottom-up, memoizing each cell's subtree
    box and mapping it through a reference's placement transform. The result
    contains every transformed point: a GDSII placement rotates by a multiple of
-   90 degrees, so a child's box maps to a box and the result is exact (only a
-   malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. For an `Aref`, the four child box corners are
+   90 degrees, so a child's box maps to a box and the result is exact (any other
+   angle makes it conservative); fractional extremes are rounded outward. For an
+   `Aref`, the four child box corners are
    transformed once and translated by the per-axis extremes of the row and
    column offsets before rounding, independent of array size. `compute_bboxes`
    is public, so a caller that builds a cell outside this path — the SDK's

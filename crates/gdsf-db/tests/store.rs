@@ -274,15 +274,17 @@ fn reader_keeps_a_snapshot_while_the_writer_commits() {
         std::thread::spawn(move || {
             let session = store.read().unwrap();
             assert_eq!(session.cell_count().unwrap(), 1);
-            ready_tx.send(()).unwrap();
+            let revision = session.snapshot_revision().unwrap();
+            ready_tx.send(revision).unwrap();
             go_rx.recv().unwrap();
             // After the writer commits, this snapshot is unchanged.
+            assert_eq!(session.snapshot_revision().unwrap(), revision);
             assert_eq!(session.cell_count().unwrap(), 1);
             assert!(session.cell("b").unwrap().is_none());
         })
     };
 
-    ready_rx.recv().unwrap();
+    let before = ready_rx.recv().unwrap();
     let mut txn = store.write().unwrap();
     insert(&mut txn, &boundary_cell("b"), InsertPolicy::Insert);
     txn.commit().unwrap();
@@ -291,6 +293,7 @@ fn reader_keeps_a_snapshot_while_the_writer_commits() {
 
     // A fresh session sees the committed state.
     let after = store.read().unwrap();
+    assert_eq!(after.snapshot_revision().unwrap(), before + 1);
     assert_eq!(after.cell_count().unwrap(), 2);
     assert!(after.cell("b").unwrap().is_some());
 }

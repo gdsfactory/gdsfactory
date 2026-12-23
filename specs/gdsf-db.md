@@ -234,7 +234,7 @@ step; nothing runs automatically. Deciding which artifacts are unreachable and
 deleting their rows is `gdsf-sdk`'s `Project::cleanup` ([`gdsf-sdk`](gdsf-sdk.md)).
 
 [`Store::clear`] empties every table **in place**, in one write transaction,
-keeping only the format version, so an environment change invalidates every
+keeping the format version and advancing the revision, so an environment change invalidates every
 cached result without closing and reopening the store (a host's `Arc` handles
 and other processes' sessions keep working) and the cleared store is not
 mistaken for one an older engine wrote. It is
@@ -279,7 +279,7 @@ A store carries a **revision** (`meta["revision"]`, a `u64`, absent reads as
 `WriteTxn` that wrote anything reads it **inside its own transaction** and
 writes it back plus one, so every process sharing an LMDB store, and both
 runtimes sharing the page's tables on the web, count the same; a transaction
-that wrote nothing does not move it. `Store::revision()` reads it; tests use it
+that wrote nothing does not move it. `Store::revision()` reads it and `Session::snapshot_revision()` reads it in the same snapshot as the cells; tests use it
 to show that a hit writes nothing.
 
 There is no replication: on the web the host page and Pyodide use **one** store, the

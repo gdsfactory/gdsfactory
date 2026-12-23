@@ -35,3 +35,18 @@ def test_export_exclude_layers() -> None:
         to_stl(component, filepath, exclude_layers=exclude_layers)
         filepath = "test_49_0.stl"
         assert not pathlib.Path(filepath).exists()
+
+
+def test_export_derived_layer(tmp_path: pathlib.Path) -> None:
+    """The core is WG minus the etches, and it is written from WG."""
+    component = gf.components.straight_heater_metal(length=50)
+    gf.export.to_stl(component, tmp_path / "heater.stl")
+    core = (tmp_path / "heater_1_0.stl").read_text()
+    vertices = [
+        [float(v) for v in line.split()[1:]]
+        for line in core.splitlines()
+        if line.split()[0] == "vertex"
+    ]
+    assert min(z for _, _, z in vertices) == 0
+    assert max(z for _, _, z in vertices) == 0.22
+    assert (tmp_path / "heater_47_0.stl").exists()

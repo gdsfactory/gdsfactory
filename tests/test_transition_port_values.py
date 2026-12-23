@@ -55,7 +55,7 @@ def test_transition_leads_meet_both_edges_of_every_band(
     for name in ("o1", "o2"):
         p = ref[name]
         lead = top << gf.c.straight(length=3, cross_section=p.cross_section)
-        lead.connect("o1", p)
+        lead.connect("o1", p, mirror=p.mirror)
     polygons = top.get_polygons_points(by="tuple")
     for layer in (core, rail):
         for y in (0, 10):
@@ -96,7 +96,7 @@ def test_each_core_port_can_extend_the_entire_stack() -> None:
             xs.simplify if layer == a else [(0, 0.02), (2, 0.01)]
         )
         lead = top << gf.c.straight(length=3, cross_section=profile)
-        lead.connect("o1", port)
+        lead.connect("o1", port, mirror=port.mirror)
         polygons = top.get_polygons_points(by="tuple")
         for key in (a, b, rail):
             before, after = [{y for x, y in poly if x == 0} for poly in polygons[key]]
@@ -117,9 +117,8 @@ def test_odd_multiband_aperture_uses_a_whole_grid_translation(reverse: bool) -> 
     assert p.center == pytest.approx((0, -0.1))
     assert p.width == 0.501
     lead = top << gf.c.straight(length=3, cross_section=p.cross_section)
-    # connect uses the destination frame, so reverse the moving strip
-    # explicitly when attaching its far end rather than its start.
-    lead.connect("o2" if reverse else "o1", p, mirror=reverse)
+    # Joining o1 to o1 needs a reflection; o2 to o1 already matches.
+    lead.connect("o2" if reverse else "o1", p, mirror=not reverse)
     for polys in top.get_polygons_points(by="tuple").values():
         before, after = [{y for x, y in poly if x == 0} for poly in polys]
         assert before == after
