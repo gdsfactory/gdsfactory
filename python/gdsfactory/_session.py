@@ -178,7 +178,9 @@ _gdsf.set_profile_consumer(_consume_profile)
 
 def _consume(key: int) -> None:
     """Record that the running factory body consumed artifact `key`."""
-    frames = _frames()
+    frames = getattr(_local, "frames", None)
+    if frames is None:
+        frames = _local.frames = []
     if frames:
         frames[-1].append(key)
 
@@ -273,9 +275,9 @@ def _open_store(path: str, dbu: float | None = None) -> None:
     _flush()
     _STORE_PATH = path
     _PROJECT_ROOT = _project_root_of(path)
-    from gdsfactory._context import _declared_contexts
+    from gdsfactory._context import _clear_declared_contexts
 
-    _declared_contexts.cache_clear()
+    _clear_declared_contexts()
     _gdsf.open_pooled_session(path, _PROJECT_ROOT, replace=True, dbu=dbu)
 
 

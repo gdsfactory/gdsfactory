@@ -18,7 +18,7 @@ from types import FunctionType
 from typing import Annotated, ParamSpec, Protocol, TypedDict, Unpack, cast, overload
 
 from gdsfactory import _gdsf, _progress
-from gdsfactory._context import context_id, enter, leave
+from gdsfactory._context import _BUILD, context_id, enter, leave
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
@@ -377,7 +377,7 @@ def cell(
             sources = None
             call_arguments = None
 
-        token = enter(func.__module__)
+        token = None if _BUILD.get() is not None else enter(func.__module__)
         try:
             if params is None:
                 arguments = bound.arguments
@@ -416,7 +416,7 @@ def cell(
             # context inside a build, so a library cell
             # called from a foundry project is realized and keyed in that project's
             # process. `context_id()` is the entered build's module's process.
-            context = context_id()
+            context = context_id(session)
 
             def lookup() -> tuple[Component, int] | None:
                 # A lookup, not a re-keying: the stored artifact whose recorded
@@ -499,7 +499,8 @@ def cell(
                 session, lookup, run, name, code_hash, sources=sources
             )
         finally:
-            leave(token)
+            if token is not None:
+                leave(token)
         # Hits are already complete and read-only. Seal a new value only
         # after installing its settings and provenance.
         if built:
@@ -553,16 +554,18 @@ _SIDES = {0: "right", 1: "top", 2: "left", 3: "bottom"}
 
 
 def _check_duplicate_ports(component: Component) -> None:
+    names = component.ports.names()
+    if len(names) < 2 or len(set(names)) == len(names):
+        return
     counts: dict[str | None, int] = {}
-    for port in component.ports:
-        counts[port.name] = counts.get(port.name, 0) + 1
+    for name in names:
+        counts[name] = counts.get(name, 0) + 1
     duplicates = [(name, n) for name, n in counts.items() if n > 1]
-    if duplicates:
-        raise ValueError(
-            "Found duplicate port names: "
-            + ", ".join(f"{name}: {n}" for name, n in duplicates)
-            + " If this intentional, please pass `check_ports=False` to the @cell decorator"
-        )
+    raise ValueError(
+        "Found duplicate port names: "
+        + ", ".join(f"{name}: {n}" for name, n in duplicates)
+        + " If this intentional, please pass `check_ports=False` to the @cell decorator"
+    )
 
 
 def _side(port: _gdsf.Port) -> str:
@@ -681,9 +684,12 @@ def _label_named_instances(component: Component) -> None:
     (`<leaf>_<x>_<y>`) is unnamed and gets no label. A label with the same text
     already on that layer is not added twice.
     """
-    if component in _INSTANCES_LABELLED:
+    if _INSTANCES_LABELLED and component in _INSTANCES_LABELLED:
         return
-    named = [inst for inst in component.insts if inst.explicit_name is not None]
+    insts = component.insts
+    if not insts:
+        return
+    named = [inst for inst in insts if inst.explicit_name is not None]
     if not named:
         return
     from gdsfactory.add_pins import _instance_label_layer, add_instance_label

@@ -161,43 +161,45 @@ def mirrors(
 
         @functools.wraps(function)
         def wrapper(*args: object, **kwargs: object) -> _Result:
-            for idx, name in positional_refused:
-                if idx < len(args):
+            if positional_refused:
+                for idx, name in positional_refused:
+                    if idx < len(args):
+                        warnings.warn(
+                            f"{gdsfactory_path} argument `{name}` is not honored by "
+                            f"gdsfactory10's {function.__qualname__}; gdsfactory10 has removed it: "
+                            f"{refused[name]}",
+                            GdsfDivergenceWarning,
+                            stacklevel=2,
+                        )
+            if kwargs:
+                for key in list(kwargs):
+                    if key in accepted and key not in refused:
+                        continue
+                    if alternatives.get(key) in accepted:
+                        hint = f"; try `{alternatives[key]}` instead"
+                    elif key in alternatives:
+                        hint = f"; gdsfactory10's alternative is `{alternatives[key]}`"
+                    elif key in owed:
+                        hint = "; not implemented by gdsfactory10 yet"
+                    elif key in under_review:
+                        note = under_review[key]
+                        hint = (
+                            f"; gdsfactory10 has not decided whether to carry it ({note})"
+                            if note
+                            else "; gdsfactory10 has not decided whether to carry it"
+                        )
+                    elif key in refused:
+                        hint = f"; gdsfactory10 has removed it: {refused[key]}"
+                    else:
+                        hint = ""
                     warnings.warn(
-                        f"{gdsfactory_path} argument `{name}` is not honored by "
-                        f"gdsfactory10's {function.__qualname__}; gdsfactory10 has removed it: "
-                        f"{refused[name]}",
+                        f"{gdsfactory_path} argument `{key}` is not honored by "
+                        f"gdsfactory10's {function.__qualname__}{hint}",
                         GdsfDivergenceWarning,
                         stacklevel=2,
                     )
-            for key in list(kwargs):
-                if key in accepted and key not in refused:
-                    continue
-                if alternatives.get(key) in accepted:
-                    hint = f"; try `{alternatives[key]}` instead"
-                elif key in alternatives:
-                    hint = f"; gdsfactory10's alternative is `{alternatives[key]}`"
-                elif key in owed:
-                    hint = "; not implemented by gdsfactory10 yet"
-                elif key in under_review:
-                    note = under_review[key]
-                    hint = (
-                        f"; gdsfactory10 has not decided whether to carry it ({note})"
-                        if note
-                        else "; gdsfactory10 has not decided whether to carry it"
-                    )
-                elif key in refused:
-                    hint = f"; gdsfactory10 has removed it: {refused[key]}"
-                else:
-                    hint = ""
-                warnings.warn(
-                    f"{gdsfactory_path} argument `{key}` is not honored by "
-                    f"gdsfactory10's {function.__qualname__}{hint}",
-                    GdsfDivergenceWarning,
-                    stacklevel=2,
-                )
-                if key not in accepted:
-                    del kwargs[key]
+                    if key not in accepted:
+                        del kwargs[key]
             return function(*args, **kwargs)
 
         wrapper.__gdsf_mirrors__ = {

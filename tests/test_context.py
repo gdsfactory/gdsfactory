@@ -52,7 +52,7 @@ def _register(module_name: str, file: str | pathlib.Path) -> types.ModuleType:
 
 def _clear() -> None:
     """Forget every context cache, so a fresh temp project is seen."""
-    _context._declared_contexts.cache_clear()
+    _context._clear_declared_contexts()
     for name in list(sys.modules):
         if name == "pkg" or name.startswith("pkg."):
             del sys.modules[name]
@@ -682,3 +682,50 @@ def test_a_symlinked_project_root_resolves_to_its_real_path(
     resolved = os.path.realpath(real)
     assert _context._nearest_pyproject(str(link)) == resolved
     assert _session._project_root_of(str(link / ".gdsf" / "store")) == resolved
+
+
+def test_generic_selection_tracks_the_gpdk_tech_attribute() -> None:
+    """The cached generic selection follows a replaced `gpdk.TECH`."""
+    import gdsfactory.gpdk as gpdk
+    from gdsfactory import _context
+
+    original = _context._resolve("gdsfactory.components.straight")
+    assert original.tech is gpdk.TECH
+    other = gpdk.TECH.copy(dbu=0.002)
+    gpdk.TECH = other
+    try:
+        assert _context._resolve("gdsfactory.components.straight").tech is other
+    finally:
+        del gpdk.TECH
+    assert _context._resolve("gdsfactory.components.straight").tech is original.tech
+
+
+def test_component_technology_provider_paths(tmp_path: pathlib.Path) -> None:
+    import gdsfactory as gf
+    from gdsfactory import _context
+
+    gf.open_store(str(tmp_path / "store.gdsf"))
+    with gf.build():
+        assert _context._component_technology(None) is gf.gpdk.TECH
+        with pytest.raises(ValueError, match="cannot switch technology"):
+            _context._component_technology(gf.gpdk.TECH.copy(dbu=0.0005))
+    with pytest.raises(TypeError, match="tech must be a gf.Technology"):
+        _context._component_technology(object())
+
+
+def test_clearing_declared_contexts_forgets_the_cached_context(
+    tmp_path: pathlib.Path,
+) -> None:
+    import gdsfactory as gf
+    from gdsfactory import _context
+
+    gf.open_store(str(tmp_path / "store.gdsf"))
+    with gf.build():
+        first = _context.context_id()
+    assert isinstance(first, int)
+    assert _context._DECLARED_CONTEXTS
+    _context._clear_declared_contexts()
+    assert not _context._DECLARED_CONTEXTS
+    with gf.build():
+        assert isinstance(_context.context_id(), int)
+    assert _context._DECLARED_CONTEXTS

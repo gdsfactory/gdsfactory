@@ -75,6 +75,7 @@ class _Source(Enum):
 
 
 _FOREIGN = _Source.FOREIGN
+_NO_WRAPPED = object()
 # The code objects each verified module loaded, by (path, module name), keyed
 # by qualified name and first line: a factory's function must be one of them.
 _CodeIndex = dict[tuple[str, int], list[CodeType]]
@@ -412,19 +413,24 @@ def _record_loaded() -> None:
 def _live_runs(path: str) -> tuple:
     """What the modules loaded from `path` ran: one entry per module name
     still loaded from it (`-1` for `_FOREIGN`), sorted."""
-    key = path
-    if key not in _executed:
+    executed = _executed.get(path)
+    if executed is None:
         wanted = _path_key(path)
         key = next(
             (candidate for candidate in _executed if _path_key(candidate) == wanted),
             path,
         )
+        executed = _executed.get(key, {})
+    if not executed:
+        return ()
+    modules = sys.modules
     runs = []
-    for name, ran in _executed.get(key, {}).items():
-        file = getattr(sys.modules.get(name), "__file__", None)
+    append = runs.append
+    for name, ran in executed.items():
+        file = getattr(modules.get(name), "__file__", None)
         if file != path and (not file or _path_key(file) != _path_key(path)):
             continue
-        runs.append(-1 if ran is _FOREIGN else ran)
+        append(-1 if ran is _FOREIGN else ran)
     return tuple(sorted(runs))
 
 
@@ -465,11 +471,16 @@ def _code_changes(state: _SourceState, func: FunctionType) -> str | None:
     (declared without a file) reads from its globals — changed on disk or was
     loaded again since it was declared."""
     code, snapshots = state
-    if inspect.unwrap(func).__code__ is not code:
+    if getattr(func, "__wrapped__", _NO_WRAPPED) is _NO_WRAPPED:
+        current_code = func.__code__
+    else:
+        current_code = inspect.unwrap(func).__code__
+    if current_code is not code:
         return "its code was replaced in place (an autoreload); reload its module with importlib.reload or restart"
+    if not snapshots:
+        return None
     for absolute, (fingerprint, files) in snapshots:
-        now = _fingerprint(absolute) if os.path.isfile(absolute) else None
-        if now != fingerprint:
+        if _fingerprint(absolute) != fingerprint:
             return (
                 f"{os.path.basename(absolute)}, or a module it imports, changed on disk since it was declared; "
                 "reload it (or restart) so the code that runs is the code on disk"
@@ -479,14 +490,14 @@ def _code_changes(state: _SourceState, func: FunctionType) -> str | None:
             # fingerprinted bytes, and only if everything loaded at the
             # declaration had; one no longer loaded changes nothing.
             allowed = set(runs)
-            if all(ran == digest for ran in runs):
+            if runs.count(digest) == len(runs):
                 allowed.add(digest)
-            current = _live_runs(path)
-            if not set(current) <= allowed:
-                return (
-                    f"{os.path.basename(path)} was loaded again, from other content, since it was declared; "
-                    "reload its importers too (or restart) so the code that runs is the code on disk"
-                )
+            for ran in _live_runs(path):
+                if ran not in allowed:
+                    return (
+                        f"{os.path.basename(path)} was loaded again, from other content, since it was declared; "
+                        "reload its importers too (or restart) so the code that runs is the code on disk"
+                    )
     return None
 
 
@@ -511,25 +522,22 @@ def _refuse_if_reloaded(
     describes."""
     module = sys.modules.get(func.__module__)
     spec = getattr(wrapper, "_gdsf_spec", None)
-    if (
-        module is not None
-        and spec is not None
-        and getattr(module, "__spec__", None) is not spec
-    ):
-        raise RuntimeError(
-            f"{name} was declared before its module was reloaded; call the reloaded "
-            f"function ({func.__module__}.{func.__name__}) instead of a reference kept from before"
-        )
-    if "<locals>" in func.__qualname__ and module is not None:
-        return
-    if module is None:
+    if module is not None:
+        if spec is not None and getattr(module, "__spec__", None) is not spec:
+            raise RuntimeError(
+                f"{name} was declared before its module was reloaded; call the reloaded "
+                f"function ({func.__module__}.{func.__name__}) instead of a reference kept from before"
+            )
+        current = module.__dict__.get(func.__name__)
+        if current is wrapper or "<locals>" in func.__qualname__:
+            return
+    else:
         if getattr(wrapper, "_gdsf_generation", 0) <= _purged.get(func.__module__, -1):
             raise RuntimeError(
                 f"{name} comes from {func.__module__}, which was re-imported for changed files; "
                 "import it again and call the new function"
             )
         return
-    current = module.__dict__.get(func.__name__)
     seen = set()
     while current is not None and id(current) not in seen:
         seen.add(id(current))

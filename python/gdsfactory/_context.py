@@ -11,11 +11,24 @@ import typing
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, TypedDict
 
+import gdsfactory._session as _session_module
 from gdsfactory import _gdsf
 from gdsfactory._session import _store
 
 if TYPE_CHECKING:
     from gdsfactory.pdk import Technology
+
+_TECHNOLOGY_CLS: type | None = None
+
+
+def _technology_class() -> type:
+    global _TECHNOLOGY_CLS
+    cls = _TECHNOLOGY_CLS
+    if cls is None:
+        from gdsfactory.pdk import Technology
+
+        cls = _TECHNOLOGY_CLS = Technology
+    return cls
 
 
 __all__ = [
@@ -61,6 +74,10 @@ def _factory_origin() -> str:
     technology the generic store may serve several distinct project modules;
     use the outermost module, not the SDK helper currently executing.
     """
+    active = _BUILD.get()
+    if active is not None:
+        library = active[2].owner
+        return library if library != "gdsfactory" else active[1] or ""
     library = current_library()
     return library if library != "gdsfactory" else current_module() or ""
 
@@ -125,16 +142,21 @@ def _nearest_pyproject(directory: str, stop: str | None = None) -> str | None:
         directory = parent
 
 
+_SITE_PACKAGES_ROOTS: dict[str, str | None] = {}
+
+
 def _site_packages_root(file: str) -> str | None:
     """If `file` lives inside a `site-packages` directory, return that
     `site-packages` root so package walks stay inside the installed distribution
     rather than crossing into a consuming project's `pyproject.toml`."""
     path = os.path.abspath(file)
+    if path in _SITE_PACKAGES_ROOTS:
+        return _SITE_PACKAGES_ROOTS[path]
     marker = f"{os.sep}site-packages{os.sep}"
-    idx = _path_key(path).rfind(marker)
-    if idx != -1:
-        return path[: idx + len(marker) - 1]
-    return None
+    idx = os.path.normcase(path).rfind(marker)
+    root = path[: idx + len(marker) - 1] if idx != -1 else None
+    _SITE_PACKAGES_ROOTS[path] = root
+    return root
 
 
 def project_root_of_file(file: str) -> str:
@@ -214,10 +236,8 @@ def current_module() -> str | None:
 
 def _active_workspace_project_root() -> str | None:
     """The open project root whose `.gdsf/stores/` hosts library stores."""
-    from gdsfactory import _gdsf, _session
-
-    if _session._PROJECT_ROOT:
-        return _session._PROJECT_ROOT
+    if _session_module._PROJECT_ROOT:
+        return _session_module._PROJECT_ROOT
     return _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
 
 
@@ -254,15 +274,30 @@ def _import_root(top: str) -> str | None:
     return None
 
 
+_GENERIC: _Selection | None = None
+
+
 def _generic() -> _Selection:
+    global _GENERIC
+    selection = _GENERIC
+    if selection is not None:
+        gpdk = sys.modules.get("gdsfactory.gpdk")
+        tech_module = sys.modules.get("gdsfactory.gpdk.tech")
+        if gpdk is not None and tech_module is not None:
+            if "TECH" in gpdk.__dict__:
+                current = gpdk.__dict__["TECH"]
+            else:
+                current = tech_module.__dict__.get("TECH")
+            if current is selection.tech:
+                return selection
     from gdsfactory.gpdk import TECH
 
-    return _Selection("gdsfactory", "gdsfactory.gpdk.tech", TECH)
+    selection = _Selection("gdsfactory", "gdsfactory.gpdk.tech", TECH)
+    _GENERIC = selection
+    return selection
 
 
 def _resolve(module: str | None, *, required: bool = False) -> _Selection:
-    from gdsfactory.pdk import Technology
-
     if module == "gdsfactory" or (module and module.startswith("gdsfactory.")):
         return _generic()
     resolved = (
@@ -294,7 +329,7 @@ def _resolve(module: str | None, *, required: bool = False) -> _Selection:
             if fingerprint is not None:
                 _declared_files[filename] = fingerprint
     value = vars(namespace).get("TECH")
-    if not isinstance(value, Technology):
+    if not isinstance(value, _technology_class()):
         raise TypeError(
             f"{declaration}.TECH must be a gf.Technology, got {type(value).__name__}"
         )
@@ -302,9 +337,7 @@ def _resolve(module: str | None, *, required: bool = False) -> _Selection:
 
 
 def _explicit(tech: Technology) -> _Selection:
-    from gdsfactory.pdk import Technology
-
-    if not isinstance(tech, Technology):
+    if not isinstance(tech, _technology_class()):
         raise TypeError("tech must be a gf.Technology")
     if tech is _generic().tech:
         return _generic()
@@ -351,8 +384,6 @@ def enter(
     switch_store: bool = True,
 ) -> _ContextToken | None:
     """Choose once, before evaluating defaults or looking for a cached artifact."""
-    from gdsfactory import _session
-
     if _BUILD.get() is not None:
         return None
     if tech is not None and library is not None:
@@ -369,10 +400,12 @@ def enter(
     try:
         _gdsf.set_grid(selected.tech.dbu)
         if switch_store:
-            _session._bind_build_store(
+            force = tech is not None or library is not None
+            pinned = _session_module._PINNED_STORE is not None and not force
+            _session_module._bind_build_store(
                 selected.owner,
-                _active_workspace_project_root(),
-                force=tech is not None or library is not None,
+                None if pinned else _active_workspace_project_root(),
+                force=force,
             )
         return build_token
     except BaseException:
@@ -395,8 +428,8 @@ def context_id_of_module(module_name: str) -> int:
     return _declare(_selection() if _BUILD.get() else _resolve(module_name))
 
 
-def context_id() -> int:
-    return _declare(_selection())
+def context_id(session: _gdsf.Session | None = None) -> int:
+    return _declare(_selection(), session)
 
 
 def compose_context(root: str) -> int:
@@ -488,24 +521,33 @@ def _process_entries(tech: Technology) -> list[tuple[str, str]]:
     return entries
 
 
-@functools.cache
-def _declared_contexts() -> dict:
-    return {}
+_DECLARED_CONTEXTS: dict[str, tuple[object, str, object, int]] = {}
 
 
-def _declare(selected: _Selection) -> int:
-    session = _store()
-    key = (selected.owner, selected.tech)
-    cache = _declared_contexts()
-    active = cache.get(session.path)
-    if active is None or active[0] is not session or active[1] != key:
+def _clear_declared_contexts() -> None:
+    _DECLARED_CONTEXTS.clear()
+
+
+def _declare(selected: _Selection, session: _gdsf.Session | None = None) -> int:
+    if session is None:
+        session = _store()
+    owner = selected.owner
+    tech = selected.tech
+    active = _DECLARED_CONTEXTS.get(session.path)
+    if (
+        active is None
+        or active[0] is not session
+        or active[1] != owner
+        or active[2] is not tech
+    ):
         active = (
             session,
-            key,
-            session.declare_context(selected.owner, _process_entries(selected.tech)),
+            owner,
+            tech,
+            session.declare_context(owner, _process_entries(tech)),
         )
-        cache[session.path] = active
-    return active[2]
+        _DECLARED_CONTEXTS[session.path] = active
+    return active[3]
 
 
 @functools.cache
@@ -538,11 +580,9 @@ def layers() -> _gdsf.LayerMap:
 
 
 def _component_technology(tech: Technology | None) -> Technology:
-    from gdsfactory.pdk import Technology
-
     if tech is None:
         return current_technology()
-    if not isinstance(tech, Technology):
+    if not isinstance(tech, _technology_class()):
         raise TypeError("tech must be a gf.Technology")
     if _BUILD.get() and tech is not current_technology():
         raise ValueError("a component cannot switch technology during a build")
@@ -553,8 +593,9 @@ def _restore_technology(entries: dict[str, str]) -> Technology:
     """Rebuild from native process entries, without importing the author's kit."""
     import json
 
-    from gdsfactory.pdk import Technology
     from gdsfactory.technology import MaterialLibrary
+
+    Technology = _technology_class()
 
     def pair(value: object) -> tuple[int, int]:
         if isinstance(value, list) and len(value) == 2:
