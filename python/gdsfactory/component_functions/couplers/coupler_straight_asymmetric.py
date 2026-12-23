@@ -1,7 +1,7 @@
 """couplers.coupler_straight_asymmetric: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-from gdsfactory.component_functions.tapers._helpers import core, profile
+from gdsfactory.component_functions.tapers._helpers import add_bands, at_width, profile
 
 __all__ = ["coupler_straight_asymmetric"]
 
@@ -23,15 +23,17 @@ def coupler_straight_asymmetric(
         cross_section: cross_section spec.
 
     Notes:
-        Two straights of different widths, `gap` apart edge to edge.
+        Two straights of different widths, `gap` apart edge to edge, each on
+        `cross_section` at its own width.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("coupler_straight_asymmetric")
-    layer, _ = core(cross_section)
     dy = (width_top + width_bot) / 2 + gap
-    c.add_rectangle(layer, 0, -width_bot / 2, length, width_bot / 2)
-    c.add_rectangle(layer, 0, dy - width_top / 2, length, dy + width_top / 2)
-    top, bot = profile(cross_section, width_top), profile(cross_section, width_bot)
+    wg_top, wg_bot = (at_width(cross_section, w) for w in (width_top, width_bot))
+    add_bands(c, wg_bot, 0, length)
+    add_bands(c, wg_top, 0, length, dy)
+    top, bot = (
+        profile(cross_section, w, side_bands=True) for w in (width_top, width_bot)
+    )
     c.add_port("o1", 0, 0, 180, bot)
     c.add_port("o2", 0, dy, 180, top)
     c.add_port("o3", length, dy, 0, top)

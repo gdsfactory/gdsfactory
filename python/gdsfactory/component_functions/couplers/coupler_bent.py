@@ -5,7 +5,7 @@ import math
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["coupler_bent", "coupler_bent_half"]
 
@@ -30,7 +30,7 @@ def coupler_bent_half(
         width2: width2.
         length_straight: input and output straight length.
         length_straight_exit: length straight exit.
-        cross_section: cross_section.
+        cross_section: the profile of both guides, at `width1` and `width2`.
 
     Notes:
         Half of a bent directional coupler: an outer guide of `width1` and an
@@ -38,7 +38,6 @@ def coupler_bent_half(
         parting, the inner one bending away. Ports `o1`/`o2` at the outer/inner
         starts, `o3`/`o4` at their ends.
     """
-    cross_section = gf.get_cross_section(cross_section)
     radius_outer = radius + (width1 + gap) / 2
     radius_inner = radius - (width2 + gap) / 2
     alpha = round(math.degrees(length / (2 * radius)), 4)
@@ -67,7 +66,7 @@ def coupler_bent_half(
     geometry.sweep(
         c,
         [(x, y + dy_outer) for x, y in outer],
-        strip(width=width1),
+        at_width(cross_section, width1),
         0,
         outer_end,
         ports=("o1", "o3"),
@@ -75,7 +74,7 @@ def coupler_bent_half(
     geometry.sweep(
         c,
         [(x, y + dy_inner) for x, y in inner],
-        strip(width=width2),
+        at_width(cross_section, width2),
         0,
         inner_end,
         ports=("o2", "o4"),
@@ -105,13 +104,12 @@ def coupler_bent(
         width1: width1.
         width2: width2.
         length_straight: input and output straight length.
-        cross_section: cross_section.
+        cross_section: the profile of both guides, at `width1` and `width2`.
 
     Notes:
         A bent directional coupler: two `coupler_bent_half`s joined back to
         back, the left one mirrored.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("coupler_bent")
     half = gf.get_cell(coupler_bent_half)(
         gap=gap,

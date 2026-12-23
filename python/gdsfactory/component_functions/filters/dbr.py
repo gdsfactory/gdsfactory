@@ -3,7 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.tapers._helpers import core, profile
+from gdsfactory.component_functions.tapers._helpers import add_bands, at_width, profile
 
 __all__ = ["PERIOD", "dbr", "dbr_cell"]
 
@@ -43,17 +43,17 @@ def dbr_cell(
     ```
 
     Notes:
-        One Bragg period: `l1` of width `w1`, then `l2` of width `w2`.
+        One Bragg period: `l1` of width `w1`, then `l2` of width `w2`, both on
+        `cross_section` at that width.
     """
-    cross_section = gf.get_cross_section(cross_section)
     l1, l2 = gf.snap.snap_to_grid(l1), gf.snap.snap_to_grid(l2)
     w1, w2 = snap2(w1), snap2(w2)
-    layer, _ = core(cross_section)
+    xs1, xs2 = at_width(cross_section, w1), at_width(cross_section, w2)
     c = gf.Component("dbr_cell")
-    c.add_rectangle(layer, 0, -w1 / 2, l1, w1 / 2)
-    c.add_rectangle(layer, l1, -w2 / 2, l1 + l2, w2 / 2)
-    c.add_port("o1", 0, 0, 180, profile(cross_section, w1))
-    c.add_port("o2", l1 + l2, 0, 0, profile(cross_section, w2))
+    add_bands(c, xs1, 0, l1)
+    add_bands(c, xs2, l1, l1 + l2)
+    c.add_port("o1", 0, 0, 180, profile(cross_section, w1, side_bands=True))
+    c.add_port("o2", l1 + l2, 0, 0, profile(cross_section, w2, side_bands=True))
     return c
 
 
@@ -97,7 +97,6 @@ def dbr(
         `n` `dbr_cell`s in a row, with a short straight at each end. Like
         gdsfactory9's, only the west port `o1` is exposed.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("dbr")
     period = gf.snap.snap_to_grid(l1) + gf.snap.snap_to_grid(l2)
     cell = gf.get_cell(dbr_cell)(

@@ -3,7 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._taper_data import TAPERS
-from gdsfactory.component_functions.tapers._helpers import core, profile
+from gdsfactory.component_functions.tapers._helpers import at_width, profile
 
 __all__ = [
     "taper_0p5_to_3_l36",
@@ -14,6 +14,30 @@ __all__ = [
     "taper_w11_l200",
     "taper_w12_l200",
 ]
+
+
+def _band_edges(
+    cross_section: gf.cross_section.CrossSectionSpec, widths: list[float]
+) -> list[tuple[tuple[int, int], list[float], list[float]]]:
+    """Per band, the lower and upper edge at each of `widths`, evaluated at
+    that width so a slab or cladding derived from the core follows it."""
+    narrow = min(widths)
+    layers = [layer for layer, _, _ in at_width(cross_section, narrow).bands()]
+    edges = [(layer, [], []) for layer in layers]
+    cache: dict[float, list[tuple[tuple[int, int], float, float]]] = {}
+    for width in widths:
+        bands = cache.get(width)
+        if bands is None:
+            bands = list(at_width(cross_section, width).bands())
+            if [layer for layer, _, _ in bands] != layers:
+                raise ValueError(
+                    "taper_from_csv needs a cross-section whose bands do not change with width"
+                )
+            cache[width] = bands
+        for (layer, lows, highs), (_, low, high) in zip(edges, bands, strict=True):
+            lows.append(low)
+            highs.append(high)
+    return edges
 
 
 def taper_from_csv(
@@ -31,9 +55,10 @@ def taper_from_csv(
     Notes:
         An adiabatic taper whose profile follows gdsfactory9's CSV table `name`
         (position and width in metres, embedded in `demo._taper_data`), or the
-        CSV at `filepath` when given.
+        CSV at `filepath` when given. The table gives the core width. A band
+        whose factory derives it from `width`, such as a slab, follows it, and
+        the ports sit on `cross_section` at the end widths.
     """
-    cross_section = gf.get_cross_section(cross_section)
     if filepath is not None:
         import csv
 
@@ -43,13 +68,14 @@ def taper_from_csv(
         ys = [round(float(row["width"]) * 1e6 / 2, 3) for row in rows]
     else:
         xs, ys = TAPERS[name]
-    layer, _ = core(cross_section)
     c = gf.Component("taper_from_csv")
-    points = [(float(x), float(y)) for x, y in zip(xs, ys)]
-    points += [(float(x), -float(y)) for x, y in zip(xs, ys)][::-1]
-    c.add_polygon(points, layer)
-    c.add_port("o1", xs[0], 0, 180, profile(cross_section, 2 * ys[0], layer))
-    c.add_port("o2", xs[-1], 0, 0, profile(cross_section, 2 * ys[-1], layer))
+    xs = [float(x) for x in xs]
+    for layer, lows, highs in _band_edges(cross_section, [2 * float(y) for y in ys]):
+        points = [(x, -low) for x, low in zip(xs, lows)]
+        points += [(x, -high) for x, high in zip(xs, highs)][::-1]
+        c.add_polygon(points, layer)
+    for name, x, angle, y in (("o1", xs[0], 180, ys[0]), ("o2", xs[-1], 0, ys[-1])):
+        c.add_port(name, x, 0, angle, profile(cross_section, 2 * y, side_bands=True))
     return c
 
 
