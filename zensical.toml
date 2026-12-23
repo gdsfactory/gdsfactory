@@ -64,6 +64,7 @@ nav = [
       { "Non-Manhattan routing" = "notebooks/nonmanhattan.md" },
       { "Asymmetric routing" = "notebooks/asymmetric_routing.md" },
       { "Reversing an asymmetric route" = "notebooks/asymmetric_routing_eli5.md" },
+      { "Connecting asymmetric ports" = "notebooks/asymmetric_connect.md" },
       { "Electrical routing" = "notebooks/electrical.md" },
     ] },
     { "Geometry and layout topics" = [

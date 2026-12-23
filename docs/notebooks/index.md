@@ -2,7 +2,7 @@
 
 *Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**15 interactive notebooks** (173 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
+**16 interactive notebooks** (184 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
 
 !!! tip "Running locally"
 
@@ -74,7 +74,13 @@ Spine planners and `@gf.materializer` passes, from single-instance placers to Ma
 
     ---
 
-    Two pads, one corner, and two ways to keep an offset stripe connected when reversing a route.
+    Two pads, one corner, and three ways to keep an offset stripe connected when reversing a route.
+
+-   **[What does `mirror=True` mean in `connect()`?](asymmetric_connect.md)**
+
+    ---
+
+    Compare port flags, the explicit mirror argument and the actual placement for every pair of straight ends.
 
 -   **[Single-layer electrical routing: polygons on spines](electrical.md)**
 

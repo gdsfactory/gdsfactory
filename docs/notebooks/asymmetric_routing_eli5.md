@@ -4,7 +4,7 @@ Imagine a toy road with a **blue lane** down the middle and an **orange stripe**
 
 That's the puzzle in [#5279](https://github.com/gdsfactory/gdsfactory/pull/5279). We'll connect two short pieces of road, first with a straight and then with **one corner**.
 
-Run top to bottom on gdsfactory10. The first example calls your installed `gf.route` (the bug is on [main at d9e40ab4](https://github.com/gdsfactory/gdsfactory/tree/d9e40ab4c)). The corner examples replay the geometry choices of **A** and **B** with ordinary cells, so you don't need to check out either commit. No router internals or netlist bookkeeping needed.
+Run top to bottom on gdsfactory10. The first example calls your installed `gf.route` (the bug is on [main at d9e40ab4](https://github.com/gdsfactory/gdsfactory/tree/d9e40ab4c)). The corner examples replay the geometry choices of **A**, **B** and **C** with ordinary cells, so you don't need to switch commits. No router internals or netlist bookkeeping needed.
 
 ```gdsf
 import tempfile
@@ -156,13 +156,71 @@ print("Build along:", points)
 draw(c, gf.Spine(points, recipe, recipe), bends(recipe))
 ```
 
-## 5. What if the bends come in a box and we can't repaint them?
+## 5. Solution C: read the starting port, then flip the pieces together
+
+[af2e1691](https://github.com/gdsfactory/gdsfactory/commit/af2e1691f) asks: **What if we keep both the walking direction and the paint recipe?** Imagine the road pieces are printed on clear plastic. Turn them over and the stripe swaps sides. A left bend also becomes a right bend!
+
+First look at a single pad. Its two ports point in opposite directions. Do they really have different paint recipes?
+
+```gdsf
+for name in ("o1", "o2"):
+    p = pad[name]
+    print(name, "mirror:", p.mirror, "same recipe:", p.cross_section == xs)
+```
+
+**The port carries the mirror, not the cross-section.** For this uniform road, read the starting port once. If it's mirrored, reflect **every** route piece, not just one bend. Leave both pads alone.
+
+| Start mirror | Turn we want | Piece to pick | Reflect each piece? |
+| --- | --- | --- | --- |
+| False | Left | Left | No |
+| False | Right | Right | No |
+| True | Left | Right | Yes |
+| **True** | **Right** | **Left** | **Yes** |
+
+We're in the last row. From the top, walk down and turn right. Take the **original left bend** and reflect it. Its 10 µm radius takes up 10 µm of each 13 µm leg, leaving two 3 µm straights. Each piece starts at its local origin and initially heads east, so we can place the next one at the previous one's exit.
+
+```gdsf
+c, start, end = pads()
+mirror = start.mirror
+left_bend, right_bend = original_pair
+bend = left_bend if mirror else right_bend  # We want a right turn.
+short = gf.c.straight(length=3, cross_section=xs)
+
+tip = start
+for piece in (short, bend, short):
+    ref = c.add_ref(piece, *tip.center, angle=tip.angle, reflection=mirror)
+    tip = ref["o2"]
+    print(piece.function_name, "mirrored:", ref.mirrored, "ends at:", tip.center)
+
+assert tip.center == end.center and tip.mirror != end.mirror
+picture(c, corner=True)
+```
+
+### Does the SDK already do this?
+
+Try the same corner in both directions with the SDK's `bends_and_straights` instead of the default sweep from example 1. Here we let it pick its own cells and inspect what actually landed, excluding the two pads. On the affected `main`, it already uses C: the **same +90° bend** in both directions, but all three pieces are reflected only on the return trip.
+
+```gdsf
+from gdsfactory._materializers import bends_and_straights
+
+for backwards in (False, True):
+    c, top, left = pads()
+    p, q = (top, left) if backwards else (left, top)
+    spine = gf.Spine([p.center, (18, 0), q.center], p, q)
+    gf.route(c, spine, bends_and_straights)
+    pieces = list(c.insts)[2:]
+    print("Start mirror:", p.mirror, "→ piece mirrors:", [r.mirrored for r in pieces])
+    print("Bend before placement:", pieces[1].cell.settings["angle"], "degrees")
+    c.flatten(merge=True)
+    print("Orange pieces:", len(c.get_polygons_points(by="tuple")[orange]))
+```
+
+## 6. What if the bends come in a box and we can't repaint them?
 
 Look at the input port of each supplied bend. Does its stripe match the recipe the solution needs? A fixed cell can be rotated, but rotating it doesn't change which side its stripe is on **relative to its input**.
 
 ```gdsf
-left_bend, right_bend = original_pair
-print("A: original left bend fits? ", left_bend["o1"].cross_section == xs)
+print("A and C: original left bend fits?", left_bend["o1"].cross_section == xs)
 print("B: original right bend fits?", right_bend["o1"].cross_section == recipe)
 ```
 
@@ -171,7 +229,10 @@ print("B: original right bend fits?", right_bend["o1"].cross_section == recipe)
 | Old rule | Top | Original right, 5 µm | 3 |
 | **A** | Left | Original left, 10 µm | 1 |
 | **B** | Top | Right with opposite stripe, 5 µm | 1 |
+| **C** | Top | Original left, 10 µm, reflected | 1 |
 
-**Both fix the broken stripe.** A reuses the two fixed bends. B preserves the requested turn, but needs a different version of that right bend. If it can't rebuild the bend and you don't supply that version, B raises an error instead of drawing a broken road.
+**All three fix the stripe.** A builds from the other end. B needs a right bend with the stripe on the other side; if it can't rebuild the bend and you don't supply that version, it raises an error. C keeps the requested direction and the original cells, provided those cells may be reflected.
 
-The difference is about **placing cells**. For a plain polygon sweep like example 1, both revisions can simply draw the samples in reverse. These examples assume two compatible pads and one uniform profile; neither trick can move a stripe already painted on just one pad.
+The difference is about **placing cells**. For a plain polygon sweep like example 1, all three can reverse the samples. We assumed compatible pads and one uniform profile. A stripe already painted on the wrong side of just one pad needs a different solution.
+
+What if you place the pieces yourself? [Try the same stripe with `connect()`](asymmetric_connect.md). The `mirror=` argument there is not the same as `add_ref(reflection=...)`.
