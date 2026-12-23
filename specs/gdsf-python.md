@@ -1290,7 +1290,10 @@ straights. `taper_from_csv` follows the CSV core width and moves a band that
 its factory ties to the core width with it, as the linear `taper` does. The
 ports of `coupler_straight_asymmetric`, `dbr_cell` and `taper_from_csv` carry
 the bands too. Die frames, grating couplers, `taper_sc_nc` and the doped
-heaters keep the layers they are built for.
+heaters keep the layers they are built for. `coupler90` and `coupler90circular`
+default `cross_section_bend` to `None`, meaning the bend uses `cross_section`,
+unlike gdsfactory9's `"strip"` default, and passing a separate bend profile
+still works.
 
 `gf.cross_section.cross_sections` is gdsfactory's registry of decorated
 profile factories as a **read-only view**, not a dict: it reads the
