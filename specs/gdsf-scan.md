@@ -275,7 +275,11 @@ so new code can be written in the module's own terms:
   - resolved symbol lookups shared by files importing the same names, keyed
     by root, import bases, package scope, module and symbol. Each remembers
     the directories it probed and the module facts it read, so a moved
-    directory or an edited re-exporting module invalidates it.
+    directory or an edited re-exporting module invalidates it;
+  - candidate probes shared across modules resolving the same names, keyed
+    by root, package scope and candidate, remembering the directories whose
+    listings they read, so a module appearing or disappearing invalidates
+    the probe.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a

@@ -418,15 +418,20 @@ fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked
         }
         let links = source.links(&current, pyproject);
         for vouch in &links.absent_dirs {
-            let key = vouch.key();
-            walked.absent_dirs.insert(key.clone(), vouch.clone());
-            walked.vouching.insert(key, vouch.clone());
+            if !walked.absent_dirs.contains_key(vouch.dir.as_os_str()) {
+                let key = vouch.key();
+                walked.absent_dirs.insert(key.clone(), vouch.clone());
+                walked.vouching.insert(key, vouch.clone());
+            }
         }
         for vouch in &links.found_dirs {
-            walked.vouching.insert(vouch.key(), vouch.clone());
+            if !walked.vouching.contains_key(vouch.dir.as_os_str()) {
+                walked.vouching.insert(vouch.key(), vouch.clone());
+            }
         }
         for found in &links.found {
-            if walked.modules.insert(found.clone()) {
+            if !walked.modules.contains(found.as_str()) {
+                walked.modules.insert(found.clone());
                 queue.push(found.clone());
             }
         }
@@ -664,6 +669,23 @@ pub struct ScanCache {
     /// stamps it again, so a directory that moved is seen and the walk
     /// converges.
     generation: u64,
+    /// Candidate probes shared by modules that resolve the same names, each
+    /// remembering the directories whose listings it read so a module
+    /// appearing or going invalidates it.
+    probes: HashMap<ProbeKey, CachedProbe>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct ProbeKey {
+    root: PathBuf,
+    package: Option<(String, String)>,
+    candidate: String,
+}
+
+#[derive(Debug)]
+struct CachedProbe {
+    result: Probe,
+    dirs: Vec<Vouch>,
 }
 
 #[derive(Debug, PartialEq, Eq, Hash)]
@@ -771,6 +793,7 @@ struct CachedFile {
     links: Option<(bool, Arc<Links>)>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Probe {
     /// The candidate is a file in this existing directory.
     Found(PathBuf),
@@ -878,8 +901,14 @@ impl ScanCache {
     /// Top-down candidate probe under `start_dir`: walks existing directory
     /// listings from `start_dir` down through `relative`, so a missing prefix
     /// stops immediately at its nearest existing ancestor with zero `ENOENT`
-    /// `stat` syscalls.
-    fn probe_from(&mut self, mut cur_dir: PathBuf, relative: &str) -> Probe {
+    /// `stat` syscalls. Records each directory whose listing was read in
+    /// `traced`.
+    fn probe_from(
+        &mut self,
+        mut cur_dir: PathBuf,
+        relative: &str,
+        traced: &mut Vec<PathBuf>,
+    ) -> Probe {
         let (dir_part, file_name) = match relative.rsplit_once('/') {
             Some((dirs, file)) => (Some(dirs), file),
             None => (None, relative),
@@ -896,11 +925,14 @@ impl ScanCache {
                 };
                 if !exists {
                     if first {
-                        return Probe::Absent(self.existing_dir(&cur_dir));
+                        let existing = self.existing_dir(&cur_dir);
+                        traced.push(existing.clone());
+                        return Probe::Absent(existing);
                     }
                     cur_dir.pop();
                     return Probe::Absent(cur_dir);
                 }
+                traced.push(cur_dir.clone());
                 first = false;
                 if kind != Some(EntryKind::Dir) {
                     return Probe::Absent(cur_dir);
@@ -917,11 +949,14 @@ impl ScanCache {
         };
         if !exists {
             if first {
-                return Probe::Absent(self.existing_dir(&cur_dir));
+                let existing = self.existing_dir(&cur_dir);
+                traced.push(existing.clone());
+                return Probe::Absent(existing);
             }
             cur_dir.pop();
             return Probe::Absent(cur_dir);
         }
+        traced.push(cur_dir.clone());
         if kind == Some(EntryKind::File) {
             Probe::Found(cur_dir)
         } else {
@@ -942,14 +977,72 @@ impl ScanCache {
         if !is_relevant_relative(candidate) {
             return None;
         }
-        match scope {
-            PackageScope::SingleFile => None,
+        let (package, start, relative) = match scope {
+            PackageScope::SingleFile => return None,
+            PackageScope::Project => (None, root.to_owned(), candidate),
             PackageScope::Package { top, prefix } => {
                 let sub = candidate.strip_prefix(prefix)?;
-                Some(self.probe_from(full(root, top), sub))
+                (
+                    Some((top.to_owned(), prefix.to_owned())),
+                    full(root, top),
+                    sub,
+                )
             }
-            PackageScope::Project => Some(self.probe_from(root.to_owned(), candidate)),
+        };
+        let key = ProbeKey {
+            root: root.to_owned(),
+            package,
+            candidate: candidate.to_owned(),
+        };
+        if let Some(mut entry) = self.probes.remove(&key) {
+            let mut all_current = true;
+            let mut any_updated = false;
+            for vouch in &entry.dirs {
+                let (current, updated) = self.check_vouch_in_gen(vouch);
+                if !current {
+                    all_current = false;
+                    break;
+                }
+                if updated.is_some() {
+                    any_updated = true;
+                }
+            }
+            if all_current {
+                if any_updated {
+                    for vouch in &mut entry.dirs {
+                        if let Some(mtime_ns) = self.dir(&vouch.dir).mtime_ns {
+                            vouch.mtime_ns = mtime_ns;
+                        }
+                    }
+                }
+                let result = entry.result.clone();
+                self.probes.insert(key, entry);
+                return Some(result);
+            }
         }
+        let mut traced = Vec::new();
+        let result = self.probe_from(start, relative, &mut traced);
+        let mut dirs = Vec::with_capacity(traced.len());
+        for dir in traced {
+            let cached = self.dir(&dir);
+            if let Some(mtime_ns) = cached.mtime_ns {
+                dirs.push(Vouch {
+                    dir,
+                    mtime_ns,
+                    relevant: Arc::clone(&cached.relevant),
+                });
+            }
+        }
+        if !dirs.is_empty() {
+            self.probes.insert(
+                key,
+                CachedProbe {
+                    result: result.clone(),
+                    dirs,
+                },
+            );
+        }
+        Some(result)
     }
 
     /// Resolves a module's `imports` against the filesystem, through the
@@ -2139,6 +2232,56 @@ mod tests {
             closure.watched.iter().map(|v| &v.dir).collect::<Vec<_>>()
         );
         assert!(closure.watched.iter().all(|vouch| vouch.dir.exists()));
+    }
+
+    #[test]
+    fn a_cached_probe_follows_a_module_becoming_a_package() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("cells.py"), "import helpers\nX = helpers.W\n").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        let mut cache = ScanCache::default();
+        let before = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_eq!(
+            before
+                .files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["cells.py", "helpers.py"]
+        );
+
+        // The probed candidate changes kind: the package `__init__` wins over
+        // the module that was found when the probe was cached.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::fs::remove_file(root.join("helpers.py")).unwrap();
+        std::fs::create_dir(root.join("helpers")).unwrap();
+        std::fs::write(root.join("helpers/__init__.py"), "W = 2\n").unwrap();
+        let after = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_eq!(
+            after
+                .files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["cells.py", "helpers/__init__.py"]
+        );
+        assert_ne!(before.fingerprint, after.fingerprint);
+
+        // And back: the cached package probe is dropped when it disappears.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::fs::remove_dir_all(root.join("helpers")).unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        let back = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_eq!(
+            back.files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["cells.py", "helpers.py"]
+        );
+        assert_eq!(before.fingerprint, back.fingerprint);
     }
 
     #[test]
