@@ -201,7 +201,8 @@ Deleting and overwriting are what compaction later reclaims.
   (LMDB must not open an environment twice); the record is released when the
   [`Store`] is dropped.
 - [`Store::read`] returns a [`Session`] on a consistent snapshot; it never
-  blocks and is never blocked by the writer. The environment keeps LMDB's
+  blocks and is never blocked by the writer. Its `snapshot_revision()` reports
+  the revision the snapshot began at. The environment keeps LMDB's
   default per-thread reader-slot caching, so a warm thread's read transactions
   are lock-free and scale across threads; a session is tied to its thread.
   `MDB_NOTLS`, which takes and releases a slot per transaction, was tried and
@@ -286,8 +287,10 @@ A store carries a **revision** (`meta["revision"]`, a `u64`, absent reads as
 `WriteTxn` that wrote anything reads it **inside its own transaction** and
 writes it back plus one, so every process sharing an LMDB store, and both
 runtimes sharing the page's tables on the web, count the same; a transaction
-that wrote nothing does not move it. `Store::revision()` reads it; tests use it
-to show that a hit writes nothing.
+that wrote nothing does not move it. `Store::revision()` reads it; a read
+session's `Session::snapshot_revision()` reports the revision its snapshot
+began at, which a later commit does not change. Tests use it to show that a
+hit writes nothing.
 
 There is no replication: on the web the host page and Pyodide use **one** store, the
 page's shared tables, as their table host; Pyodide runs in a worker and

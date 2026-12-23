@@ -628,6 +628,16 @@ pub struct Session<'env> {
 }
 
 impl Session<'_> {
+    /// The store's revision in this snapshot: how many write transactions had
+    /// committed when the snapshot began.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] if a transaction cannot be read.
+    pub fn snapshot_revision(&self) -> Result<u64, DbError> {
+        read_revision_row(&*self.view)
+    }
+
     /// The stored version of a cell, if present.
     ///
     /// # Errors
@@ -2396,6 +2406,20 @@ mod tests {
         let store = Store::open_host(host.clone()).unwrap();
         drop(store);
         assert!(Store::open_host(host).is_ok());
+    }
+
+    #[test]
+    fn a_snapshot_revision_stays_at_its_start() {
+        let host: Arc<dyn crate::backend::TableHost> = Arc::new(MemoryHost::new());
+        let store = Store::open_host(host).unwrap();
+        let snapshot = store.read().unwrap();
+        assert_eq!(snapshot.snapshot_revision().unwrap(), 0);
+        let mut write = store.write().unwrap();
+        write.put(Table::Meta, b"key", b"value").unwrap();
+        write.commit().unwrap();
+        assert_eq!(snapshot.snapshot_revision().unwrap(), 0);
+        assert_eq!(store.revision().unwrap(), 1);
+        assert_eq!(store.read().unwrap().snapshot_revision().unwrap(), 1);
     }
 
     #[test]

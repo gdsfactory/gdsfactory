@@ -1624,9 +1624,14 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    unresolved module (for example an unloaded namespace package) is a
    miss, not a reason to trust the stored revision. A hit
    returns the stored cell under its `name$<key>` name without calling the body
-   and **writes nothing**. Every call resolves through the store: the SDK keeps
-   no in-process cache of cells or of calls, since another process may change
-   the store (decision 5).
+   and **writes nothing**. Completed hits are cached per call key, including
+   artifacts with short-name bindings or file inputs, so repeated calls do not
+   decode and reconstruct the same cell. A cached hit is checked against the
+   current store snapshot, factory scope and recorded dependencies; when the
+   store snapshot revision and factory scope are unchanged and the artifact has
+   no external files, those checks are skipped. Declarations, observations and
+   cleanup clear the cache; a write by this or another process moves the store's
+   revision, so the next lookup revalidates the cached hit (decision 5).
 3. On a miss it pushes a **consumed-frame**, calls the body to obtain a
    `Component`, and stages it with the frame's ids (`Session.stage`); the
    store adds the cells it places (`add_ref`) and live reference arguments.

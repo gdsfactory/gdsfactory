@@ -133,7 +133,8 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   re-checks in its own.
 - `Session`: `names`, `cell_count`, `version`, `cell`, `require_cell`,
   `library`, `units`, `overlapping(region)`, `cells_using_layer(layer,
-  datatype)`, `parents_of(child)`; the factory reads `definitions` /
+  datatype)`, `parents_of(child)`, `snapshot_revision()` (the store revision
+  this snapshot began at); the factory reads `definitions` /
   `definition(id)` (each factory's **latest** revision), `factory(id)`, `factories`,
   `revision(factory, fingerprint)`, `revisions(factory)`, `latest_revisions`;
   resolution against the session's `current()`: `fingerprint(factory)` (the
@@ -143,7 +144,8 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   call; each reference parameter's own parameters are canonicalized against
   its factory's current schema too, recursively, so `strip(width=1)` and
   `strip(width=1.0)` name one call; `stage` canonicalizes the same way),
-  `is_current(artifact)`, `artifact(id)`, `artifacts()`,
+  `is_current(artifact)`, `dependencies_are_current(deps)` (an artifact's
+  inputs, files and name bindings), `artifact(id)`, `artifacts()`,
   `stale_staged(build)` (the staged artifacts that could no longer be
 published: one whose consumed artifacts or placed cells neither the store nor
 a still-publishable staged artifact holds; reads only), `resolve(factory,
@@ -324,7 +326,10 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   A reference's bounds are its child's turned box, except an exact reference
   off the quarter turns, which is bounded by its child's convex hull placed
   (`Child::hull`, from `Component::hull()` or the stored cell's own shapes),
-  so a reference that stays live measures what its baked geometry would.
+  so a reference that stays live measures what its baked geometry would. The
+  hull is computed lazily on first use from the geometry's outline points, so
+  placing a reference only pays for its box until an exact placement needs the
+  outline.
   `instance_ports` and `instance_port` place ports with `Placement::port`.
 - **Exact shapes and ports.** `add_polygon_exact` stores the rounded Boundary
   and, when any point is off grid (more than 1e-6 dbu from an integer, so

@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import gdsfactory as gf
 import pytest
 
 
@@ -193,3 +194,26 @@ with open("key") as inp:
 """
     for body in [before, after] if restart else [before + after]:
         subprocess.run([sys.executable, "-c", setup + body], cwd=tmp_path, check=True)
+
+
+_TILE_RUNS: list[int] = []
+
+
+def test_bound_hits_are_cached_without_rerunning_the_body(tmp_path: Path) -> None:
+    gf.open_store(str(tmp_path / "store.gdsf"))
+    _TILE_RUNS.clear()
+
+    @gf.cell
+    def tile() -> gf.Component:
+        _TILE_RUNS.append(1)
+        cross_section = gf.get_cross_section("strip")
+        component = gf.Component()
+        component.add_rectangle(cross_section.layer, 0, 0, 1, cross_section.width)
+        return component
+
+    first = tile()
+    second = tile()
+    third = tile()
+    assert len(_TILE_RUNS) == 1
+    assert second.key == first.key
+    assert third is second

@@ -64,8 +64,8 @@ pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
     cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, HullCache, InstanceId, InstanceSummary, InstanceSummaryCache,
-    Remote,
+    ConnectKind, ConnectOptions, Hull, HullCache, InstanceId, InstanceSummary,
+    InstanceSummaryCache, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 
@@ -1660,6 +1660,26 @@ impl Session<'_> {
         inputs: &[(DefinitionId, CodeHash)],
     ) -> Result<bool, SdkError> {
         self.resolver().inputs_current(inputs)
+    }
+
+    /// The store's revision in this session's snapshot: how many write
+    /// transactions had committed when the snapshot began.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] if the revision cannot be read.
+    pub fn snapshot_revision(&self) -> Result<u64, SdkError> {
+        Ok(self.inner.snapshot_revision()?)
+    }
+
+    /// Whether an artifact's dependency-only view is current: every input
+    /// revision, recorded file and short-name binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on a decode or environment failure.
+    pub fn dependencies_are_current(&self, deps: &ArtifactDeps) -> Result<bool, SdkError> {
+        self.resolver().is_current_deps(deps)
     }
 
     /// Whether an artifact is held by the store snapshot, without decoding it.

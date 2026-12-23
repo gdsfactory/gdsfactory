@@ -27,13 +27,13 @@ use gdsf_sdk::gdsf_types::{
 };
 use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, SymbolLibrary};
 use gdsf_sdk::gdsf_types::{
-    to_gds_with_options, to_oasis_with_options, Artifact, DefinitionId, GdsWriteOptions, Payload,
-    Revisions,
+    to_gds_with_options, to_oasis_with_options, Artifact, ArtifactDeps, DefinitionId,
+    GdsWriteOptions, Payload, Revisions,
 };
 use gdsf_sdk::{
     gdsf_picyml, gdsf_project, gdsf_render, gdsf_scan, gdsf_scene, gdsf_schematic_adapters,
 };
-use gdsf_sdk::{Build, Current, HeadHit, HitCircuit, Output, Project, StageInputs};
+use gdsf_sdk::{Build, Current, FactoryScope, HeadHit, HitCircuit, Output, Project, StageInputs};
 
 /// The spec `declare` receives per parameter: name, type, whether it has a
 /// default at all, the default value, and numeric bounds. The `has_default`
@@ -6081,12 +6081,25 @@ impl std::ops::DerefMut for ThreadBuilding<'_> {
 }
 
 /// A concluded cell lookup: the artifact's identity, its dependency inputs,
-/// and the complete read-only component returned for it.
+/// the store revision and factory scope it was validated against, and the
+/// complete read-only component returned for it.
 struct CachedHit {
     id: u64,
     cell_name: std::sync::Arc<str>,
-    inputs: std::sync::Arc<[(DefinitionId, CodeHash)]>,
+    deps: std::sync::Arc<ArtifactDeps>,
+    revision: u64,
+    scope: Option<FactoryScope>,
     component: Py<Component>,
+}
+
+fn same_scope(a: Option<&FactoryScope>, b: Option<&FactoryScope>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            std::sync::Arc::ptr_eq(&a.live, &b.live) && a.origin == b.origin && a.root == b.root
+        }
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 /// A handle on a `.gdsf` store, kept open for the process lifetime.
@@ -6284,6 +6297,7 @@ impl Session {
         py: Python<'_>,
         session: &gdsf_sdk::Session<'_>,
         key: &(DefinitionId, u64, u64),
+        revision: u64,
     ) -> PyResult<Option<Py<Component>>> {
         let entry = {
             let cache = self
@@ -6294,22 +6308,36 @@ impl Session {
                 (
                     cached.id,
                     cached.cell_name.clone(),
-                    cached.inputs.clone(),
+                    cached.deps.clone(),
+                    cached.revision,
+                    cached.scope.clone(),
                     cached.component.clone_ref(py),
                 )
             })
         };
-        let Some((id, cell_name, inputs, component)) = entry else {
+        let Some((id, cell_name, deps, cached_revision, cached_scope, component)) = entry else {
             return Ok(None);
         };
         let staged = self.building().build.get(CellKey(id)).is_some();
+        let scope = session.current().factory_scope.clone();
+        // A validated hit stays valid while the store snapshot, the factory
+        // scope and the process's declared revisions are unchanged: the cache
+        // is cleared whenever a declaration changes. Files are external to the
+        // store and checked on every hit.
+        if !staged
+            && deps.files.is_empty()
+            && cached_revision == revision
+            && same_scope(cached_scope.as_ref(), scope.as_ref())
+        {
+            return Ok(Some(component));
+        }
         let live = if staged {
             true
         } else {
             session.artifact_exists(CellKey(id)).map_err(to_py)?
                 && session.cell_exists(&cell_name).map_err(to_py)?
         };
-        let current = live && session.inputs_are_current(&inputs).map_err(to_py)?;
+        let current = live && session.dependencies_are_current(&deps).map_err(to_py)?;
         if !current {
             let removed = self
                 .lookup_cache
@@ -6319,18 +6347,22 @@ impl Session {
             drop(removed);
             return Ok(None);
         }
+        if !staged {
+            let mut cache = self
+                .lookup_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(cached) = cache.get_mut(key) {
+                if cached.id == id {
+                    cached.revision = revision;
+                    cached.scope = scope;
+                }
+            }
+        }
         Ok(Some(component))
     }
 
-    fn store_cached_hit(
-        &self,
-        py: Python<'_>,
-        key: (DefinitionId, u64, u64),
-        id: u64,
-        cell_name: std::sync::Arc<str>,
-        inputs: std::sync::Arc<[(DefinitionId, CodeHash)]>,
-        component: &Py<Component>,
-    ) {
+    fn store_cached_hit(&self, key: (DefinitionId, u64, u64), entry: CachedHit) {
         let mut cache = self
             .lookup_cache
             .lock()
@@ -6340,15 +6372,7 @@ impl Session {
         } else {
             None
         };
-        cache.insert(
-            key,
-            CachedHit {
-                id,
-                cell_name,
-                inputs,
-                component: component.clone_ref(py),
-            },
-        );
+        cache.insert(key, entry);
         drop(cache);
         drop(old);
     }
@@ -7310,11 +7334,12 @@ impl Session {
         with_unknowns: bool,
     ) -> PyResult<(Option<Py<Component>>, Vec<(String, u64, Option<String>)>)> {
         let session = self.session_for(name, code_hash, context)?;
+        let revision = session.snapshot_revision().map_err(to_py)?;
         let factory = definition_id(name);
         let params = params_from(params);
         let call_key = session.call_key_for(factory, &params).map_err(to_py)?;
         let cache_key = (factory, code_hash, call_key.0);
-        if let Some(cached) = self.cached_hit(py, &session, &cache_key)? {
+        if let Some(cached) = self.cached_hit(py, &session, &cache_key, revision)? {
             return Ok((Some(cached), Vec::new()));
         }
         let found = {
@@ -7326,14 +7351,13 @@ impl Session {
         let component = if let Some(hit) = found {
             let id = hit.id;
             if let Some(cell) = hit.cell {
-                let cacheable = hit.artifact.files.is_empty() && hit.artifact.bindings.is_empty();
-                let inputs = if cacheable {
-                    hit.artifact.inputs.clone()
-                } else {
-                    Vec::new()
-                };
                 let artifact_factory = hit.artifact.factory;
                 let settings = hit.artifact.params;
+                let deps = std::sync::Arc::new(ArtifactDeps {
+                    inputs: hit.artifact.inputs,
+                    files: hit.artifact.files,
+                    bindings: hit.artifact.bindings,
+                });
                 let circuit = hit.circuit;
                 let mut component = Component::from_cell(cell);
                 let cell_name = component.inner.cell_name();
@@ -7384,16 +7408,17 @@ impl Session {
                     })
                 });
                 let component = Py::new(py, component)?;
-                if cacheable {
-                    self.store_cached_hit(
-                        py,
-                        cache_key,
-                        id.0,
-                        std::sync::Arc::from(cell_name),
-                        std::sync::Arc::from(inputs),
-                        &component,
-                    );
-                }
+                self.store_cached_hit(
+                    cache_key,
+                    CachedHit {
+                        id: id.0,
+                        cell_name: std::sync::Arc::from(cell_name),
+                        deps,
+                        revision,
+                        scope: session.current().factory_scope.clone(),
+                        component: component.clone_ref(py),
+                    },
+                );
                 Some(component)
             } else {
                 None

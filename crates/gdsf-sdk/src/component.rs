@@ -29,8 +29,80 @@ pub type LayerMapping = ((i16, i16), (i16, i16));
 /// A placed label: its text, origin, layer and text type.
 pub type InstanceLabel = (String, [i32; 2], i16, i16);
 
+/// A child's convex hull, computed on first use from the points its geometry
+/// contributes. Placing a component usually only needs its box; only an
+/// exact reference turned off the quarter turns needs the outline. The raw
+/// points are released once the hull is computed.
+#[derive(Debug, Default)]
+struct HullData {
+    points: std::sync::Mutex<Option<Vec<[i32; 2]>>>,
+    hull: OnceLock<Arc<Vec<[i32; 2]>>>,
+    nonempty: bool,
+}
+
+/// A shared, lazily computed convex hull.
+#[derive(Clone, Debug, Default)]
+pub struct Hull(Arc<HullData>);
+
+impl Hull {
+    fn from_points(points: Vec<[i32; 2]>) -> Self {
+        if points.is_empty() {
+            return Self::default();
+        }
+        Self(Arc::new(HullData {
+            points: std::sync::Mutex::new(Some(points)),
+            hull: OnceLock::new(),
+            nonempty: true,
+        }))
+    }
+
+    fn computed(&self) -> &Arc<Vec<[i32; 2]>> {
+        self.0.hull.get_or_init(|| {
+            let points = self
+                .0
+                .points
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
+                .unwrap_or_default();
+            Arc::new(convex_hull(points))
+        })
+    }
+
+    /// Whether the hull has no points. Does not compute the hull.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        !self.0.nonempty
+    }
+
+    #[cfg(test)]
+    fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for Hull {
+    type Target = Vec<[i32; 2]>;
+
+    fn deref(&self) -> &Self::Target {
+        self.computed()
+    }
+}
+
+impl AsRef<Vec<[i32; 2]>> for Hull {
+    fn as_ref(&self) -> &Vec<[i32; 2]> {
+        self.computed()
+    }
+}
+
+impl PartialEq for Hull {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || self.as_ref() == other.as_ref()
+    }
+}
+
 /// Computed hulls of stored cells, shared across lookup hits and keyed by content key.
-pub type HullCache = Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>;
+pub type HullCache = Arc<std::sync::Mutex<HashMap<u64, Hull>>>;
 
 /// The child data a component's placed references copy from its stored cell:
 /// the child's ports, bounds, labels and convex hull.
@@ -43,7 +115,7 @@ pub struct InstanceSummary {
     /// The child cell's text labels.
     pub labels: Arc<Vec<InstanceLabel>>,
     /// The child cell's own-shape convex hull; empty when it places references.
-    pub hull: Arc<Vec<[i32; 2]>>,
+    pub hull: Hull,
 }
 
 /// Shared resolved summaries of immutable stored cells, by content key.
@@ -59,7 +131,7 @@ impl InstanceSummary {
             ports: Arc::new(cell.ports.clone()),
             bbox: cell.bbox,
             labels: Arc::new(element_labels(&cell.elements)),
-            hull: Arc::new(cell_hull(cell)),
+            hull: Hull::from_points(cell_hull_points(cell)),
         }
     }
 
@@ -68,7 +140,7 @@ impl InstanceSummary {
     pub fn from_cell(cell: Cell) -> Self {
         InstanceSummary {
             labels: Arc::new(element_labels(&cell.elements)),
-            hull: Arc::new(cell_hull(&cell)),
+            hull: Hull::from_points(cell_hull_points(&cell)),
             ports: Arc::new(cell.ports),
             bbox: cell.bbox,
         }
@@ -217,7 +289,7 @@ struct Child {
     /// turned off the quarter turns is bounded by what it draws, not by its
     /// turned box. Empty when unknown: the turned box is used.
     ///
-    hull: Arc<Vec<[i32; 2]>>,
+    hull: Hull,
     /// The child's text elements, for a recursive `get_labels`.
     labels: Arc<Vec<InstanceLabel>>,
     /// The definition reference the child was realized from, if it has one:
@@ -531,7 +603,7 @@ impl Component {
                     display_name: None,
                     ports: Arc::new(Vec::new()),
                     bbox: Bbox::EMPTY,
-                    hull: Arc::new(Vec::new()),
+                    hull: Hull::default(),
                     labels: Arc::new(Vec::new()),
                     reference: None,
                 },
@@ -1355,12 +1427,13 @@ impl Component {
     /// it by.
     #[must_use]
     pub fn hull(&self) -> Vec<[i32; 2]> {
-        self.hull_shared().as_ref().clone()
+        let hull = self.hull_shared();
+        hull.as_ref().clone()
     }
 
     /// The hull shared with a placed reference's summary, from the shared
     /// cache when present.
-    fn hull_shared(&self) -> Arc<Vec<[i32; 2]>> {
+    fn hull_shared(&self) -> Hull {
         if self.key != 0 && self.stored_bbox.is_some() {
             if let Some(cache) = &self.hull_cache {
                 let mut cache = cache
@@ -1369,12 +1442,12 @@ impl Component {
                 if let Some(hull) = cache.get(&self.key) {
                     return hull.clone();
                 }
-                let hull = Arc::new(self.compute_hull());
+                let hull = Hull::from_points(self.hull_points());
                 cache.insert(self.key, hull.clone());
                 return hull;
             }
         }
-        Arc::new(self.compute_hull())
+        Hull::from_points(self.hull_points())
     }
 
     /// The summary a placed reference copies from this child. A keyed stored
@@ -1414,7 +1487,7 @@ impl Component {
         self.instance_summary_cache = Some(cache);
     }
 
-    fn compute_hull(&self) -> Vec<[i32; 2]> {
+    fn hull_points(&self) -> Vec<[i32; 2]> {
         let mut points = Vec::new();
         for element in &self.elements {
             match element {
@@ -1432,7 +1505,7 @@ impl Component {
                 points.extend(placed_points(&placement, &placed.child, placed.exact));
             }
         }
-        convex_hull(points)
+        points
     }
 
     /// Marks the component changed: its stored bounds no longer hold.
@@ -3190,9 +3263,10 @@ fn bbox_corners(bbox: Bbox) -> Vec<[i32; 2]> {
     ]
 }
 
-/// A stored cell's hull from its own shapes; empty (so its box is used) when
-/// it holds references, whose geometry is not at hand.
-fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
+/// The outline points a stored cell contributes to a hull from its own
+/// shapes; empty (so its box is used) when it holds references, whose geometry
+/// is not at hand.
+fn cell_hull_points(cell: &Cell) -> Vec<[i32; 2]> {
     let mut points = Vec::new();
     for element in &cell.elements {
         match element {
@@ -3204,7 +3278,7 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
             Element::Sref(_) | Element::Aref(_) => return Vec::new(),
         }
     }
-    convex_hull(points)
+    points
 }
 
 /// A stored cell's hull, shared through the session cache when it holds no
@@ -3212,14 +3286,14 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
 fn cell_hull_shared(
     cell: &Cell,
     key: Option<u64>,
-    cache: &Option<Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>>,
-) -> Arc<Vec<[i32; 2]>> {
+    cache: &Option<Arc<std::sync::Mutex<HashMap<u64, Hull>>>>,
+) -> Hull {
     if cell
         .elements
         .iter()
         .any(|element| matches!(element, Element::Sref(_) | Element::Aref(_)))
     {
-        return Arc::new(Vec::new());
+        return Hull::default();
     }
     if let (Some(key), Some(cache)) = (key, cache) {
         let mut cache = cache
@@ -3228,13 +3302,13 @@ fn cell_hull_shared(
         if let Some(hull) = cache.get(&key) {
             return hull.clone();
         }
-        let hull = Arc::new(cell_hull(cell));
+        let hull = Hull::from_points(cell_hull_points(cell));
         if !hull.is_empty() {
             cache.insert(key, hull.clone());
         }
         return hull;
     }
-    Arc::new(cell_hull(cell))
+    Hull::from_points(cell_hull_points(cell))
 }
 
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
@@ -3472,7 +3546,7 @@ impl Component {
                 display_name: None,
                 ports: Arc::new(cell.ports.clone()),
                 bbox,
-                hull: Arc::new(cell_hull(cell)),
+                hull: Hull::from_points(cell_hull_points(cell)),
                 labels: Arc::new(element_labels(&cell.elements)),
                 reference: None,
             },
@@ -5708,6 +5782,40 @@ mod units_tests {
     }
 
     #[test]
+    fn add_ref_keeps_the_lazy_hull_for_a_later_exact_connect() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_polygon((1, 0), &[[0, 0], [4000, 0], [0, 4000]]);
+        tile.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+
+        let mut parent = Component::new("parent");
+        parent.add_port_exact(
+            "target",
+            [1000.4, 500.3],
+            17.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
+        let target = parent.ports()[0].clone();
+        let reference = parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent
+            .connect_instance(reference, "o1", &target, ConnectOptions::default())
+            .unwrap();
+        assert!(parent.is_off_grid());
+        let placement = parent.instance_placement(reference).unwrap();
+        let mut expected = Bbox::EMPTY;
+        for point in tile.hull() {
+            let [x, y] = placement.apply([f64::from(point[0]), f64::from(point[1])]);
+            expected.include([on_grid(x), on_grid(y)]);
+        }
+        assert_eq!(parent.instance_bbox(reference).unwrap(), expected);
+        assert_ne!(
+            parent.instance_bbox(reference).unwrap(),
+            placement.bbox(tile.bbox()),
+            "the exact reference is bounded by the triangle's hull, not its box"
+        );
+    }
+
+    #[test]
     fn add_ref_reuses_a_stored_child_summary_until_it_changes() {
         let mut tile = Component::new("tile");
         tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
@@ -5723,10 +5831,10 @@ mod units_tests {
             &first.placed[0].child.labels,
             &first.placed[1].child.labels
         ));
-        assert!(Arc::ptr_eq(
-            &first.placed[0].child.hull,
-            &first.placed[1].child.hull
-        ));
+        assert!(first.placed[0]
+            .child
+            .hull
+            .ptr_eq(&first.placed[1].child.hull));
 
         stored.add_rectangle((2, 0), [0, 0], [500, 500]);
         let mut second = Component::new("second");
