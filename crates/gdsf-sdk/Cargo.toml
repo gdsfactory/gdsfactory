@@ -26,6 +26,7 @@ serde_json = "1"
 gdsf-types = { path = "../gdsf-types", features = ["projection-trace"] }
 heed = "0.22"
 quickcheck = "1.1.0"
+postcard = "1"
 quickcheck_macros = "1.2.0"
 tempfile = "3"
 

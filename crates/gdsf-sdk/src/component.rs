@@ -19,7 +19,7 @@ use gdsf_types::{
 use crate::placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 use crate::SdkError;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub(crate) mod import;
 
@@ -44,17 +44,18 @@ pub struct Component {
     display: Option<String>,
     key: u64,
     elements: Vec<Element>,
-    ports: Vec<Port>,
+    ports: Arc<Vec<Port>>,
     /// The interface pins: named groups of ports,
-    /// recorded into the interface like the ports.
-    pins: Vec<Pin>,
+    /// recorded into the interface like the ports. A deferred stored circuit
+    /// fills them on first read.
+    pins: OnceLock<Vec<Pin>>,
     /// Derived metadata. It is written into the stored cell
     /// and read back with it, so a consumer can read a child's info.
     ///
     info: Info,
     placed: Vec<Placed>,
     dependencies: Vec<u64>,
-    reference: Option<Reference>,
+    reference: Option<Arc<Reference>>,
     revision: u64,
     /// The stored bounds of a component read from the store, until it is
     /// changed: its children are not loaded, so this is the only way to know.
@@ -76,6 +77,9 @@ pub struct Component {
     /// a `CircuitFile` still reports that circuit rather than the geometry it
     /// happened to draw.
     adopted: Option<Recorded>,
+    /// A stored recorded circuit whose encoded bytes are decoded on first
+    /// use, so a lookup hit does not pay for the circuit it never reads.
+    deferred_circuit: Option<DeferredCircuit>,
     /// Bare (undeclared) children this component places, by cell name, so
     /// `flatten`/`write`/publish resolve a child that is not a stored or staged
     /// cell (a component built in memory, not returned by a `@cell`).
@@ -90,6 +94,21 @@ pub struct Component {
     units: Units,
     /// Shared hull cache of stored cells, keyed by content key.
     hull_cache: Option<HullCache>,
+    /// Shared summaries of stored child cells, keyed by content key.
+    child_summary_cache: Option<ChildSummaryCache>,
+}
+
+/// Shared resolved summaries of stored child cells, by content key.
+pub type ChildSummaryCache = Arc<std::sync::Mutex<HashMap<u64, Arc<ChildSummary>>>>;
+
+/// The resolved summary of a child cell: the ports, bounds, text labels and
+/// convex hull a placed reference reads from it.
+#[derive(Clone, Debug)]
+pub struct ChildSummary {
+    ports: Arc<Vec<Port>>,
+    bbox: Bbox,
+    labels: Arc<Vec<InstanceLabel>>,
+    hull: Arc<Vec<[i32; 2]>>,
 }
 
 /// A placed reference: which element it is, what it places, and where.
@@ -162,27 +181,19 @@ struct Child {
     /// both placed, and the definition's leaf alone makes them collide.
     ///
     display_name: Option<String>,
-    ports: Vec<Port>,
+    ports: Arc<Vec<Port>>,
     bbox: Bbox,
     /// The convex hull of the child's geometry (issue #29), so a reference
     /// turned off the quarter turns is bounded by what it draws, not by its
     /// turned box. Empty when unknown: the turned box is used.
     ///
-    hull: Vec<[i32; 2]>,
+    hull: Arc<Vec<[i32; 2]>>,
     /// The child's text elements, for a recursive `get_labels`.
-    labels: Vec<(String, [i32; 2], i16, i16)>,
+    labels: Arc<Vec<InstanceLabel>>,
     /// The definition reference the child was realized from, if it has one:
     /// the instance's definition name and parameters in the recorded circuit.
     /// A raw or imported child has none, and is reported.
-    reference: Option<Reference>,
-}
-
-/// What a placed reference needs from its child after loading it.
-struct ChildSummary {
-    ports: Vec<Port>,
-    bbox: Bbox,
-    hull: Vec<[i32; 2]>,
-    labels: Vec<(String, [i32; 2], i16, i16)>,
+    reference: Option<Arc<Reference>>,
 }
 
 /// A handle to a reference placed in a [`Component`], returned by
@@ -395,31 +406,43 @@ impl Component {
     /// bounds are the cell's stored bounds.
     #[must_use]
     pub fn from_cell(cell: Cell) -> Self {
-        let (name, key) = match parse_cell_name(&cell.name) {
-            Some((name, key)) => (name.to_owned(), key.0),
-            None => (cell.name.clone(), 0),
+        let Cell {
+            name: cell_name,
+            elements,
+            ports,
+            info,
+            bbox,
+            ..
+        } = cell;
+        let (keep, key) = match parse_cell_name(&cell_name) {
+            Some((prefix, key)) => (prefix.len(), key.0),
+            None => (cell_name.len(), 0),
         };
+        let mut name = cell_name;
+        name.truncate(keep);
         let mut component = Self {
             name,
             display: None,
             key,
-            elements: cell.elements,
-            ports: cell.ports,
-            pins: Vec::new(),
-            info: cell.info,
+            elements,
+            ports: Arc::new(ports),
+            pins: OnceLock::new(),
+            info,
             placed: Vec::new(),
             dependencies: Vec::new(),
             reference: None,
             revision: 0,
-            stored_bbox: Some(cell.bbox),
+            stored_bbox: Some(bbox),
             connects: Vec::new(),
             cleared: Vec::new(),
             adopted: None,
+            deferred_circuit: None,
             in_memory: Arc::default(),
             imports: Vec::new(),
             origin: None,
             units: Units::default(),
             hull_cache: None,
+            child_summary_cache: None,
         };
         component.reconstruct_placed();
         component
@@ -476,10 +499,10 @@ impl Component {
                     // A re-read placement names the child by its cell name only;
                     // its settings-bearing display name is not in the element.
                     display_name: None,
-                    ports: Vec::new(),
+                    ports: Arc::new(Vec::new()),
                     bbox: Bbox::EMPTY,
-                    hull: Vec::new(),
-                    labels: Vec::new(),
+                    hull: Arc::new(Vec::new()),
+                    labels: Arc::new(Vec::new()),
                     reference: None,
                 },
                 placement,
@@ -528,24 +551,56 @@ impl Component {
         if self.placed.is_empty() {
             return;
         }
-        // A cell may be placed many times (an array or a repeated bend); load
-        // and summarize it once per call, then share the summary.
-        let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
+        let summary_cache = self.child_summary_cache.clone();
+        let hull_cache = self.hull_cache.clone();
+        let mut summaries: HashMap<String, Option<Arc<ChildSummary>>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            if !summaries.contains_key(&placed.child.cell_name) {
-                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
-                    hull: cell_hull(&cell),
-                    ports: cell.ports,
-                    bbox: cell.bbox,
-                    labels: element_labels(&cell.elements),
-                });
-                summaries.insert(placed.child.cell_name.clone(), summary);
-            }
-            if let Some(summary) = &summaries[&placed.child.cell_name] {
-                placed.child.hull.clone_from(&summary.hull);
-                placed.child.ports.clone_from(&summary.ports);
+            let summary = {
+                let cell_name = placed.child.cell_name.as_str();
+                if let Some(summary) = summaries.get(cell_name) {
+                    summary.clone()
+                } else {
+                    let key = parse_cell_name(cell_name)
+                        .map(|(_, key)| key.0)
+                        .filter(|key| *key != 0);
+                    let cached = key.and_then(|key| {
+                        summary_cache.as_ref().and_then(|cache| {
+                            cache
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .get(&key)
+                                .cloned()
+                        })
+                    });
+                    let summary = match cached {
+                        Some(summary) => Some(summary),
+                        None => load(cell_name).map(|cell| {
+                            let labels = Arc::new(element_labels(&cell.elements));
+                            let hull = cell_hull_shared(&cell, key, &hull_cache);
+                            let summary = Arc::new(ChildSummary {
+                                ports: Arc::new(cell.ports),
+                                bbox: cell.bbox,
+                                labels,
+                                hull,
+                            });
+                            if let (Some(key), Some(cache)) = (key, &summary_cache) {
+                                cache
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .insert(key, summary.clone());
+                            }
+                            summary
+                        }),
+                    };
+                    summaries.insert(cell_name.to_owned(), summary.clone());
+                    summary
+                }
+            };
+            if let Some(summary) = summary {
+                placed.child.ports = summary.ports.clone();
                 placed.child.bbox = summary.bbox;
-                placed.child.labels.clone_from(&summary.labels);
+                placed.child.labels = summary.labels.clone();
+                placed.child.hull = summary.hull.clone();
             }
         }
     }
@@ -613,7 +668,7 @@ impl Component {
             name: self.cell_name(),
             timestamps: [0; 12],
             elements,
-            ports: self.ports.clone(),
+            ports: self.ports.as_ref().clone(),
             info: self.info.clone(),
             bbox: self.bbox(),
         }
@@ -702,6 +757,7 @@ impl Component {
     /// geometry it drew. `names` maps each instance's definition id back to its
     /// qualified name.
     pub fn adopt_circuit(&mut self, module: Module, names: HashMap<DefinitionId, String>) {
+        self.deferred_circuit = None;
         self.adopted = Some(Recorded {
             module,
             names,
@@ -714,13 +770,47 @@ impl Component {
     /// so a component read from the store projects the circuit it recorded,
     /// including the `derived_from` its cell declared.
     pub fn adopt_recorded(&mut self, recorded: gdsf_types::RecordedCircuit) {
-        self.pins = recorded.module.interface.pins.clone();
+        self.pins = OnceLock::from(recorded.module.interface.pins.clone());
+        self.deferred_circuit = None;
         self.adopted = Some(Recorded {
             module: recorded.module,
             names: recorded.names.into_iter().collect(),
             report: CircuitReport::default(),
             derived_from: recorded.derived_from,
         });
+    }
+
+    /// Adopts a stored recorded circuit whose encoded field bytes are decoded
+    /// the first time the circuit or its pins are read.
+    pub fn adopt_recorded_deferred(&mut self, bytes: Vec<u8>) {
+        self.adopted = None;
+        self.pins = OnceLock::new();
+        self.deferred_circuit = Some(DeferredCircuit {
+            bytes,
+            decoded: OnceLock::new(),
+        });
+    }
+
+    /// The adopted circuit, decoding a deferred one once.
+    fn adopted_circuit(&self) -> Option<&Recorded> {
+        if let Some(adopted) = &self.adopted {
+            return Some(adopted);
+        }
+        self.deferred_circuit.as_ref().and_then(|deferred| {
+            deferred
+                .decoded
+                .get_or_init(|| {
+                    let circuit = gdsf_types::Artifact::decode_circuit(&deferred.bytes)
+                        .unwrap_or_else(|error| panic!("stored circuit is not decodable: {error}"));
+                    circuit.map(|recorded| Recorded {
+                        module: recorded.module,
+                        names: recorded.names.into_iter().collect(),
+                        report: CircuitReport::default(),
+                        derived_from: recorded.derived_from,
+                    })
+                })
+                .as_ref()
+        })
     }
 
     /// The circuit this component recorded, for staging with its artifact.
@@ -793,7 +883,7 @@ impl Component {
             .collect();
         Realization {
             interface: recorded.module.interface.clone(),
-            ports: self.ports.clone(),
+            ports: self.ports.as_ref().clone(),
             elements: self.elements.clone(),
             body: Some(recorded.module.body.clone()),
             dependencies,
@@ -812,7 +902,7 @@ impl Component {
             ..CircuitReport::default()
         };
         // A circuit this component was composed from is the projection: its instances and nets, not the geometry drawn.
-        if let Some(adopted) = &self.adopted {
+        if let Some(adopted) = self.adopted_circuit() {
             let mut report = adopted.report.clone();
             report.own_shapes = self
                 .elements
@@ -876,8 +966,8 @@ impl Component {
             });
         }
         let nets = self.close_nets(&mut report);
-        let mut interface = gdsf_types::interface_on_grid(&self.ports, self.units);
-        interface.pins = self.pins.clone();
+        let mut interface = gdsf_types::interface_on_grid(self.ports.as_slice(), self.units);
+        interface.pins = self.pins().to_vec();
         let mut module = Module {
             name: name.into(),
             interface,
@@ -1036,12 +1126,12 @@ impl Component {
     /// The definition reference this component was realized from, if any.
     #[must_use]
     pub fn reference(&self) -> Option<&Reference> {
-        self.reference.as_ref()
+        self.reference.as_deref()
     }
 
     /// Sets the definition reference this component was realized from.
     pub fn set_reference(&mut self, reference: Option<Reference>) {
-        self.reference = reference;
+        self.reference = reference.map(Arc::new);
     }
 
     /// The fingerprint of the factory revision that made it; 0 when none did.
@@ -1070,14 +1160,19 @@ impl Component {
     /// The ports, in the order they were added.
     #[must_use]
     pub fn ports(&self) -> &[Port] {
-        &self.ports
+        self.ports.as_slice()
     }
 
     /// The pins, in the order they were added.
     ///
     #[must_use]
     pub fn pins(&self) -> &[Pin] {
-        &self.pins
+        self.pins
+            .get_or_init(|| {
+                self.adopted_circuit()
+                    .map_or_else(Vec::new, |recorded| recorded.module.interface.pins.clone())
+            })
+            .as_slice()
     }
 
     /// The component's derived metadata.
@@ -1164,25 +1259,37 @@ impl Component {
         self.hull_cache = Some(cache);
     }
 
+    /// Shares the session's child-cell summary cache for immutable stored
+    /// hits.
+    pub fn set_child_summary_cache(&mut self, cache: ChildSummaryCache) {
+        self.child_summary_cache = Some(cache);
+    }
+
     /// The convex hull of the component's geometry, its references' placed
     /// (issue #29): what a parent turning it off the quarter turns bounds
     /// it by.
     #[must_use]
     pub fn hull(&self) -> Vec<[i32; 2]> {
+        self.hull_shared().as_ref().clone()
+    }
+
+    /// The hull shared with a placed reference's summary, from the shared
+    /// cache when present.
+    fn hull_shared(&self) -> Arc<Vec<[i32; 2]>> {
         if self.key != 0 && self.stored_bbox.is_some() {
             if let Some(cache) = &self.hull_cache {
                 let mut cache = cache
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some(hull) = cache.get(&self.key) {
-                    return hull.as_ref().clone();
+                    return hull.clone();
                 }
-                let hull = self.compute_hull();
-                cache.insert(self.key, Arc::new(hull.clone()));
+                let hull = Arc::new(self.compute_hull());
+                cache.insert(self.key, hull.clone());
                 return hull;
             }
         }
-        self.compute_hull()
+        Arc::new(self.compute_hull())
     }
 
     fn compute_hull(&self) -> Vec<[i32; 2]> {
@@ -1253,51 +1360,58 @@ impl Component {
     /// authored schematic need not correspond to the placed instances: do
     /// not reinterpret it as a layout recording.
     fn resume_recording(&mut self) {
-        let Some(recorded) = &self.adopted else {
-            return;
-        };
-        let module = &recorded.module;
-        let ids: HashMap<_, _> = self.instances().into_iter().collect();
-        if ids.len() != module.body.instances.len()
-            || ids.len() != self.placed.len()
-            || recorded.derived_from.is_some()
-        {
-            return;
-        }
-        let mut references = Vec::new();
-        for instance in &module.body.instances {
-            let (Some(&id), Some(factory)) = (
-                ids.get(&instance.name),
-                recorded.names.get(&instance.definition),
-            ) else {
+        let (references, links, pins) = {
+            let Some(recorded) = self.adopted_circuit() else {
                 return;
             };
-            references.push((id, Reference::new(factory.clone(), instance.params.clone())));
-        }
-        let mut links = Vec::new();
-        for net in &module.body.nets {
-            let mut first: Option<Remote> = None;
-            for terminal in &net.terminals {
-                let remote = match terminal {
-                    Terminal::Interface(name) => Remote::Interface(name.clone()),
-                    Terminal::Port { instance, port } => {
-                        let Some(&id) = ids.get(instance) else {
-                            return;
-                        };
-                        Remote::Instance(id, port.clone())
-                    }
-                    _ => return,
+            let module = &recorded.module;
+            let ids: HashMap<_, _> = self.instances().into_iter().collect();
+            if ids.len() != module.body.instances.len()
+                || ids.len() != self.placed.len()
+                || recorded.derived_from.is_some()
+            {
+                return;
+            }
+            let mut references = Vec::new();
+            for instance in &module.body.instances {
+                let (Some(&id), Some(factory)) = (
+                    ids.get(&instance.name),
+                    recorded.names.get(&instance.definition),
+                ) else {
+                    return;
                 };
-                if let Some(start) = &first {
-                    links.push((start.clone(), remote));
-                } else {
-                    first = Some(remote);
+                references.push((id, Reference::new(factory.clone(), instance.params.clone())));
+            }
+            let mut links = Vec::new();
+            for net in &module.body.nets {
+                let mut first: Option<Remote> = None;
+                for terminal in &net.terminals {
+                    let remote = match terminal {
+                        Terminal::Interface(name) => Remote::Interface(name.clone()),
+                        Terminal::Port { instance, port } => {
+                            let Some(&id) = ids.get(instance) else {
+                                return;
+                            };
+                            Remote::Instance(id, port.clone())
+                        }
+                        _ => return,
+                    };
+                    if let Some(start) = &first {
+                        links.push((start.clone(), remote));
+                    } else {
+                        first = Some(remote);
+                    }
                 }
             }
-        }
+            (references, links, module.interface.pins.clone())
+        };
         self.adopted = None;
+        self.deferred_circuit = None;
+        if self.pins.get().is_none() {
+            let _ = self.pins.set(pins);
+        }
         for (id, reference) in references {
-            self.placed[id.0].child.reference = Some(reference);
+            self.placed[id.0].child.reference = Some(Arc::new(reference));
         }
         // Closed nets do not distinguish routes from abutments. Preserve
         // recorded connectivity without assuming the two ends coincide.
@@ -1557,7 +1671,7 @@ impl Component {
         let angle = normalize_port_angle(angle);
         let name = name.into();
         self.relink_cleared(&name, position, angle);
-        self.ports.push(Port {
+        Arc::make_mut(&mut self.ports).push(Port {
             name,
             position,
             exact: None,
@@ -1572,7 +1686,10 @@ impl Component {
     /// Sets the physical domain of the port named `name`.
     /// Clears any stale legacy `info["port_type"]` when the domain changes.
     pub fn set_port_domain(&mut self, name: &str, domain: gdsf_types::PortDomain) {
-        if let Some(port) = self.ports.iter_mut().find(|port| port.name == name) {
+        if let Some(port) = Arc::make_mut(&mut self.ports)
+            .iter_mut()
+            .find(|port| port.name == name)
+        {
             port.set_domain(domain);
             self.changed();
         }
@@ -1581,7 +1698,10 @@ impl Component {
     /// gdsfactory's `port_type` for the port named `name`, through its
     /// domain and `info` ([`Port::set_port_type`]).
     pub fn set_port_type(&mut self, name: &str, port_type: &str) {
-        if let Some(port) = self.ports.iter_mut().find(|port| port.name == name) {
+        if let Some(port) = Arc::make_mut(&mut self.ports)
+            .iter_mut()
+            .find(|port| port.name == name)
+        {
             port.set_port_type(port_type);
             self.changed();
         }
@@ -1590,7 +1710,10 @@ impl Component {
     /// Replaces the `info` metadata of the port named `name`; not part of
     /// the content address.
     pub fn set_port_info(&mut self, name: &str, info: gdsf_types::Info) {
-        if let Some(port) = self.ports.iter_mut().find(|port| port.name == name) {
+        if let Some(port) = Arc::make_mut(&mut self.ports)
+            .iter_mut()
+            .find(|port| port.name == name)
+        {
             port.info = info;
             self.changed();
         }
@@ -1601,7 +1724,10 @@ impl Component {
     /// view, so the owner sets it.
     ///
     pub fn set_port_mirror(&mut self, name: &str, mirror: bool) {
-        if let Some(port) = self.ports.iter_mut().find(|port| port.name == name) {
+        if let Some(port) = Arc::make_mut(&mut self.ports)
+            .iter_mut()
+            .find(|port| port.name == name)
+        {
             port.mirror = mirror;
             self.changed();
         }
@@ -1625,7 +1751,7 @@ impl Component {
         let on_grid = position.iter().all(|value| is_on_grid(*value));
         let name = name.into();
         self.relink_cleared(&name, snapped, angle);
-        self.ports.push(Port {
+        Arc::make_mut(&mut self.ports).push(Port {
             name,
             position: snapped,
             exact: (!on_grid).then_some(position),
@@ -1749,7 +1875,7 @@ impl Component {
         for port in ports {
             let name = format!("{prefix}{}{suffix}", port.name);
             self.relink_cleared(&name, port.position, port.angle);
-            self.ports.push(Port {
+            Arc::make_mut(&mut self.ports).push(Port {
                 name,
                 ..port.clone()
             });
@@ -1794,7 +1920,7 @@ impl Component {
         if !cleared.is_empty() {
             self.cleared = cleared;
         }
-        self.ports.clear();
+        Arc::make_mut(&mut self.ports).clear();
     }
 
     /// Gives the port `name`, added at `position` facing `angle`, the links of
@@ -1854,8 +1980,9 @@ impl Component {
                 });
             }
         }
+        let _ = self.pins();
         for port in ports {
-            if let Some(pin) = self.pins.iter().find(|pin| pin.ports.contains(port)) {
+            if let Some(pin) = self.pins().iter().find(|pin| pin.ports.contains(port)) {
                 return Err(ComponentError::PinPortReused {
                     port: port.clone(),
                     pin: pin.name.clone(),
@@ -1863,10 +1990,13 @@ impl Component {
             }
         }
         self.changed();
-        self.pins.push(Pin {
-            name,
-            ports: ports.to_vec(),
-        });
+        self.pins
+            .get_mut()
+            .expect("pins initialized by the check above")
+            .push(Pin {
+                name,
+                ports: ports.to_vec(),
+            });
         Ok(())
     }
 
@@ -1893,7 +2023,7 @@ impl Component {
         self.changed();
         for (port, wire) in ports.iter().zip(&names) {
             self.relink_cleared(wire, port.position, port.angle);
-            self.ports.push(Port {
+            Arc::make_mut(&mut self.ports).push(Port {
                 name: wire.clone(),
                 ..port.clone()
             });
@@ -1942,7 +2072,7 @@ impl Component {
         }
         self.changed();
         self.elements.extend(result.elements);
-        self.ports.extend(result.ports);
+        Arc::make_mut(&mut self.ports).extend(result.ports);
         Ok(())
     }
 
@@ -2112,11 +2242,11 @@ impl Component {
                     .or_else(|| child.display_name().map(str::to_owned)),
                 ports: child.ports.clone(),
                 bbox: child.bbox(),
-                hull: child.hull(),
-                labels: element_labels(&child.elements),
+                hull: child.hull_shared(),
+                labels: Arc::new(element_labels(&child.elements)),
                 reference: imported
-                    .map(|(_, reference)| reference)
-                    .or_else(|| child.reference().cloned()),
+                    .map(|(_, reference)| Arc::new(reference))
+                    .or_else(|| child.reference.clone()),
             },
             placement,
             array,
@@ -2255,7 +2385,7 @@ impl Component {
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
             ports.reserve(placed.child.ports.len());
-            for port in &placed.child.ports {
+            for port in placed.child.ports.iter() {
                 ports.push(placement.try_port(port)?);
             }
         }
@@ -2289,7 +2419,7 @@ impl Component {
         let mut labels = Vec::new();
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
-            for (string, origin, layer, texttype) in &placed.child.labels {
+            for (string, origin, layer, texttype) in placed.child.labels.iter() {
                 let point = placement.apply([f64::from(origin[0]), f64::from(origin[1])]);
                 labels.push((
                     string.clone(),
@@ -2646,6 +2776,13 @@ fn same_direction(a: f64, b: f64) -> bool {
 /// a circuit file.
 ///
 #[derive(Clone, Debug)]
+struct DeferredCircuit {
+    /// The encoded `Option<RecordedCircuit>` field of an artifact.
+    bytes: Vec<u8>,
+    decoded: OnceLock<Option<Recorded>>,
+}
+
+#[derive(Clone, Debug)]
 struct Recorded {
     module: Module,
     names: HashMap<DefinitionId, String>,
@@ -2947,6 +3084,36 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
+/// A stored cell's hull, shared through the session cache when it holds no
+/// references (a cell with references still reports an empty hull).
+fn cell_hull_shared(
+    cell: &Cell,
+    key: Option<u64>,
+    cache: &Option<Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>>,
+) -> Arc<Vec<[i32; 2]>> {
+    if cell
+        .elements
+        .iter()
+        .any(|element| matches!(element, Element::Sref(_) | Element::Aref(_)))
+    {
+        return Arc::new(Vec::new());
+    }
+    if let (Some(key), Some(cache)) = (key, cache) {
+        let mut cache = cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(hull) = cache.get(&key) {
+            return hull.clone();
+        }
+        let hull = Arc::new(cell_hull(cell));
+        if !hull.is_empty() {
+            cache.insert(key, hull.clone());
+        }
+        return hull;
+    }
+    Arc::new(cell_hull(cell))
+}
+
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
     points.sort_unstable();
@@ -3180,10 +3347,10 @@ impl Component {
             child: Child {
                 cell_name: sname.to_owned(),
                 display_name: None,
-                ports: cell.ports.clone(),
+                ports: Arc::new(cell.ports.clone()),
                 bbox,
-                hull: cell_hull(cell),
-                labels: element_labels(&cell.elements),
+                hull: Arc::new(cell_hull(cell)),
+                labels: Arc::new(element_labels(&cell.elements)),
                 reference: None,
             },
             placement,
@@ -4156,7 +4323,45 @@ mod tests {
         let mut reread = Component::from_cell(exact.to_cell());
         reread.resolve_instances(|name| (name == tile_name).then(|| tile_cell.clone()));
         assert!(!reread.placed[0].child.hull.is_empty());
-        assert_eq!(reread.placed[0].child.hull, tile.hull());
+        assert_eq!(reread.placed[0].child.hull.as_ref(), &tile.hull());
+    }
+
+    #[test]
+    fn resolve_instances_reuses_cached_child_summaries() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        tile.add_port("o1", [0, 0], 0.0, profile());
+        let mut parent = Component::new("parent");
+        parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent.add_ref(&tile, [2000, 0], 0.0, false, 1.0);
+        let tile_name = tile.cell_name();
+        let tile_cell = tile.to_cell();
+        let cache: ChildSummaryCache = Default::default();
+
+        let mut loaded = Component::from_cell(parent.to_cell());
+        loaded.set_child_summary_cache(cache.clone());
+        let mut loads = 0;
+        loaded.resolve_instances(|name| {
+            loads += 1;
+            (name == tile_name).then(|| tile_cell.clone())
+        });
+        assert_eq!(loads, 1);
+        let hull = loaded.placed[0].child.hull.clone();
+
+        let mut second = Component::from_cell(parent.to_cell());
+        second.set_child_summary_cache(cache);
+        let mut loads = 0;
+        second.resolve_instances(|name| {
+            loads += 1;
+            (name == tile_name).then(|| tile_cell.clone())
+        });
+        assert_eq!(loads, 0, "a keyed child cell's summary is reused");
+        assert_eq!(second.placed[0].child.bbox, tile.bbox());
+        assert_eq!(second.placed[0].child.ports.len(), 1);
+        assert_eq!(second.placed[1].child.ports.len(), 1);
+        assert_eq!(second.placed[0].child.hull, hull);
+        assert!(!second.placed[0].child.hull.is_empty());
     }
 
     #[test]
@@ -4935,6 +5140,194 @@ mod tests {
                 && loaded.instance_bbox(id).ok() == live.instance_bbox(id).ok()
         }) && loaded.hull() == live.hull()
             && loaded.bbox() == live.bbox()
+    }
+    /// Adopting a deferred circuit produces the same pins, module and circuit
+    /// as adopting the decoded value directly, including an absent circuit.
+    #[quickcheck]
+    fn qc_deferred_recorded_circuit_matches_direct_adoption(
+        rects: Vec<(i16, i16, i16, i16)>,
+        ports: Vec<(i16, i16, u8)>,
+        with_pin: bool,
+        with_instance: bool,
+        with_connect: bool,
+        circuit_present: bool,
+    ) -> bool {
+        let mut source = Component::new("demo.base");
+        for &(layer, datatype, x, y) in rects.iter().take(3) {
+            let (x, y) = (x % 1000, y % 1000);
+            source.add_rectangle(
+                (layer, datatype),
+                [i32::from(x), i32::from(y)],
+                [i32::from(x + 100), i32::from(y + 50)],
+            );
+        }
+        let mut names = Vec::new();
+        for (index, &(x, y, quarter)) in ports.iter().take(4).enumerate() {
+            let name = format!("o{index}");
+            source.add_port(
+                name.clone(),
+                [i32::from(x % 1000), i32::from(y % 1000)],
+                90.0 * f64::from(quarter % 4),
+                profile(),
+            );
+            names.push(name);
+        }
+        if names.is_empty() {
+            source.add_port("o0", [0, 0], 0.0, profile());
+            names.push("o0".to_owned());
+        }
+        if with_pin && source.add_pin("p", &names[..1]).is_err() {
+            return false;
+        }
+        let mut instance = None;
+        if with_instance {
+            let mut child = Component::new("demo.child");
+            child.set_key(9);
+            child.add_rectangle((1, 0), [0, 0], [100, 50]);
+            child.add_port("o1", [0, 0], 0.0, profile());
+            instance = Some(source.add_ref(&child, [0, 0], 0.0, false, 1.0));
+        }
+        if with_connect {
+            if let Some(id) = instance {
+                source.record_connect(id, "o1", Remote::Interface(names[0].clone()));
+            }
+        }
+        let recorded = source.recorded_circuit();
+        let payload = circuit_present.then(|| recorded.clone());
+        let bytes = postcard::to_allocvec(&payload).unwrap();
+        let mut direct = Component::new("demo.base");
+        let mut deferred = Component::new("demo.base");
+        if let Some(recorded) = payload {
+            direct.adopt_recorded(recorded);
+        }
+        deferred.adopt_recorded_deferred(bytes);
+        if direct.pins() != deferred.pins() {
+            return false;
+        }
+        if direct.pins() != deferred.pins() {
+            return false;
+        }
+        if direct.module("demo") != deferred.module("demo") {
+            return false;
+        }
+        if direct.recorded_circuit() != deferred.recorded_circuit() {
+            return false;
+        }
+        if direct.circuit("demo") != deferred.circuit("demo") {
+            return false;
+        }
+        let direct_copy = direct.detached_copy();
+        let deferred_copy = deferred.detached_copy();
+        deferred_copy.pins() == direct_copy.pins()
+            && deferred_copy.pins() == direct.pins()
+            && deferred_copy.module("demo") == direct_copy.module("demo")
+    }
+
+    /// Resolving through a shared child-summary cache returns the same child
+    /// summaries as resolving without one, and a second read loads no keyed
+    /// child cell again.
+    #[quickcheck]
+    fn qc_shared_child_summary_cache_matches_uncached(
+        children: Vec<(i16, i16, i16, i16)>,
+        refs: Vec<(u8, i16, i16, u8)>,
+    ) -> bool {
+        let specs: Vec<_> = children.into_iter().take(3).collect();
+        let specs = if specs.is_empty() {
+            vec![(0, 0, 100, 50)]
+        } else {
+            specs
+        };
+        let tiles: Vec<Component> = specs
+            .iter()
+            .enumerate()
+            .map(|(index, &(layer, datatype, x, y))| {
+                let mut tile = Component::new(format!("tile{index}"));
+                tile.set_key(index as u64 + 1);
+                let (x, y) = (x % 1000, y % 1000);
+                tile.add_rectangle(
+                    (layer, datatype),
+                    [i32::from(x), i32::from(y)],
+                    [i32::from(x + 100), i32::from(y + 50)],
+                );
+                tile.add_port("o1", [i32::from(x), i32::from(y)], 0.0, profile());
+                tile.add_label((layer, datatype), [i32::from(x), i32::from(y)], "t");
+                tile
+            })
+            .collect();
+        let refs: Vec<_> = {
+            let refs: Vec<_> = refs.into_iter().take(6).collect();
+            if refs.is_empty() {
+                vec![(0, 0, 0, 0)]
+            } else {
+                refs
+            }
+        };
+        let mut live = Component::new("parent");
+        let mut ids = Vec::new();
+        for &(index, x, y, flags) in &refs {
+            let tile = &tiles[usize::from(index) % tiles.len()];
+            let mirror = flags & 1 != 0;
+            let array = flags & 2 != 0;
+            let exact = flags & 4 != 0;
+            let angle = 90.0 * f64::from((flags >> 3) & 3);
+            let id = if exact {
+                live.add_ref_exact(
+                    tile,
+                    Placement {
+                        origin: [f64::from(x % 1000), f64::from(y % 1000)],
+                        angle,
+                        mirror,
+                        mag: 1.0,
+                    },
+                )
+            } else if array {
+                live.add_ref_array(
+                    tile,
+                    [i32::from(x % 1000), i32::from(y % 1000)],
+                    angle,
+                    mirror,
+                    1.0,
+                    2,
+                    1,
+                    500.0,
+                    0.0,
+                )
+            } else {
+                live.add_ref(
+                    tile,
+                    [i32::from(x % 1000), i32::from(y % 1000)],
+                    angle,
+                    mirror,
+                    1.0,
+                )
+            };
+            ids.push(id);
+        }
+        let cells: HashMap<String, Cell> = tiles
+            .iter()
+            .map(|tile| (tile.cell_name(), tile.to_cell()))
+            .collect();
+        let cache: ChildSummaryCache = Default::default();
+        let mut first = Component::from_cell(live.to_cell());
+        first.set_child_summary_cache(cache.clone());
+        first.resolve_instances(|name| cells.get(name).cloned());
+        let mut second = Component::from_cell(live.to_cell());
+        second.set_child_summary_cache(cache);
+        let mut loads = 0;
+        second.resolve_instances(|name| {
+            loads += 1;
+            cells.get(name).cloned()
+        });
+        loads == 0
+            && ids.iter().all(|&id| {
+                first.instance_ports(id).ok() == live.instance_ports(id).ok()
+                    && second.instance_ports(id).ok() == live.instance_ports(id).ok()
+                    && first.instance_labels(id).ok() == live.instance_labels(id).ok()
+                    && second.instance_labels(id).ok() == live.instance_labels(id).ok()
+                    && first.instance_bbox(id).ok() == live.instance_bbox(id).ok()
+                    && second.instance_bbox(id).ok() == live.instance_bbox(id).ok()
+            })
+            && second.hull() == live.hull()
     }
 }
 

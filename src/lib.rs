@@ -33,7 +33,7 @@ use gdsf_sdk::gdsf_types::{
 use gdsf_sdk::{
     gdsf_picyml, gdsf_project, gdsf_render, gdsf_scan, gdsf_scene, gdsf_schematic_adapters,
 };
-use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
+use gdsf_sdk::{Build, Current, HeadHit, HitCircuit, Output, Project, StageInputs};
 
 /// The spec `declare` receives per parameter: name, type, whether it has a
 /// default at all, the default value, and numeric bounds. The `has_default`
@@ -6115,6 +6115,9 @@ struct Session {
     path: String,
     /// Computed hulls of immutable stored cells, shared by lookup hits.
     hull_cache: gdsf_sdk::HullCache,
+    /// Resolved child-cell summaries of immutable stored cells, shared by
+    /// lookup hits.
+    child_summaries: gdsf_sdk::ChildSummaryCache,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6150,6 +6153,7 @@ impl Session {
             units,
             path: path.to_owned(),
             hull_cache: Default::default(),
+            child_summaries: Default::default(),
         }
     }
 
@@ -6220,6 +6224,14 @@ impl Session {
     /// A cell by name: the build's staged cells first, then the store — a
     /// process reads its own unpublished writes.
     fn load_cell(&self, name: &str) -> Option<Cell> {
+        self.load_cell_using(name, || {
+            self.project.session().ok()?.cell(name).ok().flatten()
+        })
+    }
+
+    /// [`Session::load_cell`] with the store lookup supplied by the caller, so
+    /// a lookup can reuse one read session for all its children.
+    fn load_cell_using(&self, name: &str, stored: impl FnOnce() -> Option<Cell>) -> Option<Cell> {
         if let Some((_, key)) = gdsf_sdk::gdsf_types::parse_cell_name(name) {
             let building = self.building();
             if let Some(cell) = building
@@ -6243,7 +6255,7 @@ impl Session {
         {
             return Some(cell);
         }
-        self.project.session().ok()?.cell(name).ok()?
+        stored()
     }
 
     /// The circuit a stored or staged realization carries, if any.
@@ -6427,9 +6439,46 @@ impl Session {
         }
     }
 
+    /// [`Session::display_name`] over a session already open.
+    fn display_name_in(
+        &self,
+        session: &gdsf_sdk::Session<'_>,
+        key: u64,
+    ) -> PyResult<Option<String>> {
+        if let Some(name) = self
+            .display_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&key)
+        {
+            return Ok(Some(name.clone()));
+        }
+        let name = session
+            .display_name(gdsf_sdk::gdsf_types::CellKey(key))
+            .map_err(to_py)?;
+        // A **staged** (unpublished) artifact is not in the store yet, so the
+        // store cannot name it — but a child built inside another build needs its
+        // settings-bearing name there and then: without it two children of one
+        // factory at the same place derive one instance name and the netlist
+        // keeps one of them (the internal deferred-decisions log entry 19).
+        //
+        let name = match name {
+            Some(name) => Some(name),
+            None => self.staged_display_name(key)?,
+        };
+        if let Some(name) = &name {
+            self.display_names
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(key, name.clone());
+        }
+        Ok(name)
+    }
+
     /// The gdsfactory name for a realization whose artifact is already in hand.
     fn display_name_for(
         &self,
+        session: &gdsf_sdk::Session<'_>,
         key: u64,
         factory: DefinitionId,
         params: &Params,
@@ -6445,7 +6494,6 @@ impl Session {
         let name = match declared_display_name(factory, params) {
             Some(name) => Some(name),
             None => {
-                let session = self.project.session().map_err(to_py)?;
                 let name = session.display_name(CellKey(key)).map_err(to_py)?;
                 match name {
                     Some(name) => Some(name),
@@ -6468,11 +6516,22 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         context: u64,
-    ) -> PyResult<Option<Hit>> {
+    ) -> PyResult<Option<HeadHit>> {
         let session = self.session_for(name, code_hash, context)?;
+        self.lookup_hit_in(&session, name, params)
+    }
+
+    /// [`Session::lookup_hit`] over a session already open, so the caller can
+    /// reuse it for child cells and display names.
+    fn lookup_hit_in(
+        &self,
+        session: &gdsf_sdk::Session<'_>,
+        name: &str,
+        params: Vec<(String, ParamInput)>,
+    ) -> PyResult<Option<HeadHit>> {
         let building = self.building();
         session
-            .lookup(&building.build, definition_id(name), &params_from(params))
+            .lookup_head(&building.build, definition_id(name), &params_from(params))
             .map_err(to_py)
     }
 
@@ -7084,17 +7143,17 @@ impl Session {
         params: Vec<(String, ParamInput)>,
         context: u64,
     ) -> PyResult<Option<Component>> {
-        let Some(hit) = self.lookup_hit(name, code_hash, params, context)? else {
+        let session = self.session_for(name, code_hash, context)?;
+        let Some(hit) = self.lookup_hit_in(&session, name, params)? else {
             return Ok(None);
         };
         let id = hit.id;
         let Some(cell) = hit.cell else {
             return Ok(None);
         };
-        let mut artifact = hit.artifact;
-        let circuit = artifact.circuit.take();
-        let factory = artifact.factory;
-        let settings = artifact.params;
+        let factory = hit.artifact.factory;
+        let settings = hit.artifact.params;
+        let circuit = hit.circuit;
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
         component.inner.set_units(self.units);
@@ -7104,22 +7163,29 @@ impl Session {
         component.inner.set_hull_cache(self.hull_cache.clone());
         component
             .inner
+            .set_child_summary_cache(self.child_summaries.clone());
+        component
+            .inner
             .set_reference(Some(Reference::new(name, settings.clone())));
         component.settings = settings;
         component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
-        if let Ok(Some(display)) = self.display_name_for(id.0, factory, &component.settings) {
+        if let Ok(Some(display)) =
+            self.display_name_for(&session, id.0, factory, &component.settings)
+        {
             component.inner.set_display_name(Some(display));
         }
-        if let Some(circuit) = circuit {
+        match circuit {
             // A store read projects the recorded circuit, never re-runs the
-            // factory.
-            component.inner.adopt_recorded(circuit);
+            // factory; its bytes are decoded only if the circuit is read.
+            Some(HitCircuit::Encoded(bytes)) => component.inner.adopt_recorded_deferred(bytes),
+            Some(HitCircuit::Decoded(Some(recorded))) => component.inner.adopt_recorded(recorded),
+            _ => {}
         }
-        component
-            .inner
-            .resolve_instances(|child| self.load_cell(child));
+        component.inner.resolve_instances(|child| {
+            self.load_cell_using(child, || session.cell(child).ok().flatten())
+        });
         // A reconstructed child carries its `<name>$<key>` cell name but not the
         // settings-bearing name the store computes from its artifact, and a
         // child without one derives an instance name from its bare leaf: a
@@ -7129,7 +7195,7 @@ impl Session {
         //
         component.inner.resolve_display_names(|child| {
             gdsf_sdk::gdsf_types::parse_cell_name(child)
-                .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
+                .and_then(|(_, key)| self.display_name_in(&session, key.0).ok().flatten())
         });
         Ok(Some(component))
     }
@@ -7174,7 +7240,7 @@ impl Session {
         context: u64,
     ) -> PyResult<Option<(Py<PyAny>, u64)>> {
         match self.lookup_hit(name, code_hash, params, context)? {
-            Some(Hit {
+            Some(HeadHit {
                 id,
                 artifact:
                     Artifact {
@@ -7436,6 +7502,9 @@ impl Session {
         component.technology = technology;
         component.inner.set_units(self.units);
         component.inner.set_hull_cache(self.hull_cache.clone());
+        component
+            .inner
+            .set_child_summary_cache(self.child_summaries.clone());
         component.store_path = Some(self.path.clone());
         if let Some(circuit) = self.load_circuit_for(name) {
             component.inner.adopt_recorded(circuit);
@@ -7472,26 +7541,7 @@ impl Session {
             return Ok(Some(name.clone()));
         }
         let session = self.project.session().map_err(to_py)?;
-        let name = session
-            .display_name(gdsf_sdk::gdsf_types::CellKey(key))
-            .map_err(to_py)?;
-        // A **staged** (unpublished) artifact is not in the store yet, so the
-        // store cannot name it — but a child built inside another build needs its
-        // settings-bearing name there and then: without it two children of one
-        // factory at the same place derive one instance name and the netlist
-        // keeps one of them (the internal deferred-decisions log entry 19).
-        //
-        let name = match name {
-            Some(name) => Some(name),
-            None => self.staged_display_name(key)?,
-        };
-        if let Some(name) = &name {
-            self.display_names
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(key, name.clone());
-        }
-        Ok(name)
+        self.display_name_in(&session, key)
     }
 
     /// The name a **staged** (unpublished) artifact carries once published: the

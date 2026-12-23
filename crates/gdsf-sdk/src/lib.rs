@@ -61,8 +61,8 @@ pub mod python;
 pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
-    cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
+    cell_has_off_grid_srefs, Bound, ChildSummary, ChildSummaryCache, CircuitReport, Component,
+    ComponentError, ConnectIntent, ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 
@@ -516,6 +516,31 @@ pub struct Hit {
     pub id: CellKey,
     /// The artifact.
     pub artifact: Artifact,
+    /// A cell artifact's cell.
+    pub cell: Option<Cell>,
+}
+
+/// The recorded circuit of a [`HeadHit`].
+#[derive(Clone, Debug)]
+pub enum HitCircuit {
+    /// The encoded circuit field of a store artifact, decoded when adopted.
+    Encoded(Vec<u8>),
+    /// The circuit of an artifact already in memory (a staged one).
+    Decoded(Option<gdsf_types::RecordedCircuit>),
+}
+
+/// A lookup hit whose artifact was decoded without its recorded circuit, so
+/// a caller that does not need the circuit (or adopts it lazily) skips the
+/// decode. `artifact.circuit` is always `None`; the circuit is in `circuit`.
+#[derive(Clone, Debug)]
+pub struct HeadHit {
+    /// The artifact's id.
+    pub id: CellKey,
+    /// The artifact without its recorded circuit.
+    pub artifact: Artifact,
+    /// The recorded circuit, still encoded from the store or decoded from a
+    /// staged artifact.
+    pub circuit: Option<HitCircuit>,
     /// A cell artifact's cell.
     pub cell: Option<Cell>,
 }
@@ -1561,7 +1586,7 @@ impl Session<'_> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     pub fn display_name(&self, key: CellKey) -> Result<Option<String>, SdkError> {
-        let Some(artifact) = self.artifact(key)? else {
+        let Some(artifact) = self.inner.artifact_without_circuit(key)? else {
             return Ok(None);
         };
         let Some(meta) = self.definition(artifact.factory)? else {
@@ -1753,7 +1778,7 @@ impl Session<'_> {
             .inner
             .candidates(factory, call_key(factory, self.current.context, &canonical))?
         {
-            let Some(artifact) = self.inner.artifact(id)? else {
+            let Some(artifact) = self.inner.artifact_without_circuit(id)? else {
                 continue;
             };
             for (input, fingerprint) in artifact.inputs {
@@ -1782,6 +1807,23 @@ impl Session<'_> {
         params: &Params,
     ) -> Result<Option<Hit>, SdkError> {
         self.resolver().find(build, factory, params, true)
+    }
+
+    /// Like [`Session::lookup`], but decodes a hit's artifact without its
+    /// recorded circuit; the circuit is encoded and decoded on demand by the
+    /// adopting [`Component`]. Used on the Python hit path, where most
+    /// lookups never read the circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SdkError::Db`] on a decode or environment failure.
+    pub fn lookup_head(
+        &self,
+        build: &Build,
+        factory: DefinitionId,
+        params: &Params,
+    ) -> Result<Option<HeadHit>, SdkError> {
+        self.resolver().find_head(build, factory, params, true)
     }
 
     /// Looks up stored geometry using only the cell factory's declared
@@ -3730,6 +3772,7 @@ trait Reads {
         fingerprint: CodeHash,
     ) -> Result<Option<DefinitionMeta>, DbError>;
     fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError>;
+    fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError>;
     fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError>;
     fn candidates(&self, factory: DefinitionId, call: CellKey) -> Result<Vec<CellKey>, DbError>;
     fn cell(&self, name: &str) -> Result<Option<StoredCell>, DbError>;
@@ -3758,6 +3801,9 @@ macro_rules! impl_reads {
             }
             fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
                 <$ty>::artifact(self, id)
+            }
+            fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+                <$ty>::artifact_head(self, id)
             }
             fn artifact_exists(&self, id: CellKey) -> Result<bool, DbError> {
                 <$ty>::artifact_exists(self, id)
@@ -4021,6 +4067,96 @@ impl<R: Reads> Resolver<'_, R> {
         Ok(None)
     }
 
+    /// Like [`Resolver::resolve_canonical`], but validates the artifact
+    /// without decoding its recorded circuit, returning the circuit bytes.
+    fn resolve_canonical_head(
+        &self,
+        factory: DefinitionId,
+        canonical: &Params,
+    ) -> Result<Option<(CellKey, Artifact, Vec<u8>)>, SdkError> {
+        let candidates = self
+            .reads
+            .candidates(factory, call_key(factory, self.current.context, canonical))?;
+        for id in candidates.into_iter().rev() {
+            if let Some((artifact, tail)) = self.reads.artifact_head(id)? {
+                if self.is_current(&artifact)? {
+                    return Ok(Some((id, artifact, tail)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// [`Session::lookup_head`], decoding the artifact without its circuit
+    /// and reading a hit's cell only when `with_cell`.
+    fn find_head(
+        &self,
+        build: &Build,
+        factory: DefinitionId,
+        params: &Params,
+        with_cell: bool,
+    ) -> Result<Option<HeadHit>, SdkError> {
+        let canonical = self.canonical_params(factory, params)?;
+        let call = call_key(factory, self.current.context, &canonical);
+        for staged in build.candidates(factory, call) {
+            if self.is_current(&staged.artifact)? {
+                let mut artifact = staged.artifact.clone();
+                let circuit = artifact.circuit.take();
+                return Ok(Some(HeadHit {
+                    id: staged.id,
+                    artifact,
+                    circuit: Some(HitCircuit::Decoded(circuit)),
+                    cell: if with_cell { staged.cell.clone() } else { None },
+                }));
+            }
+        }
+        let Some((id, artifact, tail)) = self.resolve_canonical_head(factory, &canonical)? else {
+            return Ok(None);
+        };
+        let cell = match artifact.payload {
+            Payload::Cell if with_cell => {
+                let Some(record) = self.reads.factory(factory)? else {
+                    return Ok(None);
+                };
+                match self
+                    .reads
+                    .cell(&cell_name(&record.name, id))?
+                    .map(|stored| stored.cell)
+                {
+                    Some(cell) => Some(cell),
+                    None => return Ok(None),
+                }
+            }
+            _ => None,
+        };
+        Ok(Some(HeadHit {
+            id,
+            artifact,
+            circuit: Some(HitCircuit::Encoded(tail)),
+            cell,
+        }))
+    }
+
+    /// The id of a current hit without decoding the artifact's circuit or
+    /// reading its cell; for callers that only consume the id.
+    fn find_id(
+        &self,
+        build: &Build,
+        factory: DefinitionId,
+        params: &Params,
+    ) -> Result<Option<CellKey>, SdkError> {
+        let canonical = self.canonical_params(factory, params)?;
+        let call = call_key(factory, self.current.context, &canonical);
+        for staged in build.candidates(factory, call) {
+            if self.is_current(&staged.artifact)? {
+                return Ok(Some(staged.id));
+            }
+        }
+        Ok(self
+            .resolve_canonical_head(factory, &canonical)?
+            .map(|(id, _, _)| id))
+    }
+
     /// [`Session::lookup`], reading a hit's cell only when `with_cell`.
     fn find(
         &self,
@@ -4149,8 +4285,8 @@ impl<R: Reads> Resolver<'_, R> {
                 continue;
             }
             let factory = definition_id(&reference.definition);
-            if let Some(hit) = self.find(build, factory, &reference.params, false)? {
-                consumed.insert(hit.id);
+            if let Some(id) = self.find_id(build, factory, &reference.params)? {
+                consumed.insert(id);
             } else if let Some(fingerprint) = self.fingerprint(factory)? {
                 extra.push((factory, fingerprint));
             }

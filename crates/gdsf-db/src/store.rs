@@ -838,6 +838,26 @@ impl Session<'_> {
         read_artifact(&*self.view, id)
     }
 
+    /// An artifact without its recorded circuit, plus the unparsed circuit
+    /// bytes: for a reader that validates or inspects provenance without
+    /// decoding the circuit payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+        read_artifact_head(&*self.view, id)
+    }
+
+    /// An artifact's fields without decoding or copying its recorded circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_without_circuit(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
+        read_artifact_without_circuit(&*self.view, id)
+    }
+
     /// Whether an artifact `id` is stored, without decoding it.
     ///
     /// # Errors
@@ -1197,6 +1217,26 @@ impl WriteTxn<'_> {
     /// Returns [`DbError`] on a decode or environment failure.
     pub fn artifact(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
         read_artifact(&*self.view, id)
+    }
+
+    /// An artifact without its recorded circuit, plus the unparsed circuit
+    /// bytes, read inside the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_head(&self, id: CellKey) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+        read_artifact_head(&*self.view, id)
+    }
+
+    /// An artifact's fields without decoding or copying its recorded circuit,
+    /// read inside the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError`] on a decode or environment failure.
+    pub fn artifact_without_circuit(&self, id: CellKey) -> Result<Option<Artifact>, DbError> {
+        read_artifact_without_circuit(&*self.view, id)
     }
 
     /// Whether an artifact `id` is stored, without decoding it.
@@ -1929,6 +1969,34 @@ fn read_artifact(view: &dyn ReadView, id: CellKey) -> Result<Option<Artifact>, D
     }
 }
 
+fn decode_artifact_head(bytes: &[u8]) -> Result<(Artifact, &[u8]), DbError> {
+    Artifact::decode_without_circuit(bytes)
+        .map_err(|error| DbError::Encode(EncodeError::Definition(error)))
+}
+
+fn read_artifact_head(
+    view: &dyn ReadView,
+    id: CellKey,
+) -> Result<Option<(Artifact, Vec<u8>)>, DbError> {
+    match view.get(Table::Artifacts, &id.0.to_be_bytes())? {
+        Some(bytes) => {
+            let (artifact, tail) = decode_artifact_head(&bytes)?;
+            Ok(Some((artifact, tail.to_vec())))
+        }
+        None => Ok(None),
+    }
+}
+
+fn read_artifact_without_circuit(
+    view: &dyn ReadView,
+    id: CellKey,
+) -> Result<Option<Artifact>, DbError> {
+    match view.get(Table::Artifacts, &id.0.to_be_bytes())? {
+        Some(bytes) => Ok(Some(decode_artifact_head(&bytes)?.0)),
+        None => Ok(None),
+    }
+}
+
 /// A check record's key: the checked artifact, the kind, then the fingerprint,
 /// so one artifact's checks scan in kind then hash order.
 fn check_key(checked: CellKey, kind: CheckKind, input_hash: &[u8; 32]) -> [u8; 41] {
@@ -2041,6 +2109,7 @@ fn read_revision_row(view: &dyn ReadView) -> Result<u64, DbError> {
 mod tests {
     use super::*;
     use crate::backend::MemoryHost;
+    use quickcheck_macros::quickcheck;
     use std::sync::Arc;
 
     #[cfg(not(target_family = "wasm"))]
@@ -2236,6 +2305,108 @@ mod tests {
             let bytes = postcard::to_allocvec(&module).unwrap();
             let back: gdsf_types::Module = postcard::from_bytes(&bytes).unwrap();
             assert_eq!(back, module);
+        }
+    }
+
+    #[quickcheck]
+    fn qc_artifact_head_matches_the_full_artifact(
+        meta: (u64, u64, u64, String, Vec<u64>, Vec<(u64, u64)>),
+        rest: (
+            Vec<(String, Option<u64>)>,
+            Vec<(u64, u64)>,
+            Vec<String>,
+            bool,
+            bool,
+            Option<String>,
+            Vec<(u64, String)>,
+        ),
+    ) -> bool {
+        use gdsf_types::{
+            ContextId, FileInput, NameBinding, ParamValue, Params, Payload, RecordedCircuit,
+        };
+        let (factory, revision, context, param_key, consumed, inputs) = meta;
+        let (files, extra, bindings, payload_extra, has_circuit, circuit_name, circuit_names) =
+            rest;
+        let bounded = |text: String| -> String { text.chars().take(24).collect() };
+        let mut params = Params::new();
+        let key = bounded(param_key);
+        if !key.is_empty() {
+            params.set(key, ParamValue::Int(i64::try_from(factory % 1000).unwrap()));
+        }
+        let artifact = Artifact {
+            factory: DefinitionId(factory),
+            revision: CodeHash(revision),
+            context: ContextId(context),
+            params,
+            consumed: consumed.into_iter().take(4).map(CellKey).collect(),
+            inputs: inputs
+                .into_iter()
+                .take(4)
+                .map(|(f, h)| (DefinitionId(f), CodeHash(h)))
+                .collect(),
+            files: files
+                .into_iter()
+                .take(4)
+                .map(|(path, digest)| FileInput {
+                    path: bounded(path),
+                    digest,
+                })
+                .collect(),
+            extra: extra
+                .into_iter()
+                .take(4)
+                .map(|(f, h)| (DefinitionId(f), CodeHash(h)))
+                .collect(),
+            bindings: bindings
+                .into_iter()
+                .take(4)
+                .map(|name| NameBinding::QualifiedCell {
+                    name: bounded(name),
+                    present: true,
+                })
+                .collect(),
+            payload: if payload_extra {
+                Payload::Simulation {
+                    format: "demo.v1".to_owned(),
+                    bytes: vec![u8::try_from(factory % 256).unwrap(); 3],
+                }
+            } else {
+                Payload::Cell
+            },
+            circuit: has_circuit.then(|| RecordedCircuit {
+                module: gdsf_types::Module {
+                    name: bounded(circuit_name.unwrap_or_default()),
+                    ..gdsf_types::Module::default()
+                },
+                names: circuit_names
+                    .into_iter()
+                    .take(3)
+                    .map(|(id, name)| (DefinitionId(id), bounded(name)))
+                    .collect(),
+                derived_from: None,
+            }),
+        };
+        let store = Store::open_memory().unwrap();
+        let id = CellKey(factory.rotate_left(17) ^ revision ^ context);
+        {
+            let mut write = store.write().unwrap();
+            write.put_artifact(id, &artifact).unwrap();
+            write.commit().unwrap();
+        }
+        let read = store.read().unwrap();
+        let full = read.artifact(id).unwrap();
+        let head = read.artifact_head(id).unwrap();
+        let without = read.artifact_without_circuit(id).unwrap();
+        let mut expected = artifact.clone();
+        expected.circuit = None;
+        match (full, head, without) {
+            (Some(full), Some((head, tail)), Some(without)) => {
+                full == artifact
+                    && head == expected
+                    && without == expected
+                    && Artifact::decode_circuit(&tail).ok() == Some(artifact.circuit)
+            }
+            _ => false,
         }
     }
 }
