@@ -567,6 +567,7 @@ def sweep(
             *points[0],
             port_orientation(start_angle + 180),
             cross_section,
+            mirror=cross_section.is_asymmetric(),
             port_type=port_type,
         )
         component.add_port(

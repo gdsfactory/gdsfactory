@@ -17,7 +17,7 @@ from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component, module_of
 from gdsfactory._gdsf import snap as _snap
 from gdsfactory._materializer import _resolve_materializer
-from gdsfactory._resolve import _as_cross_section, _rehydrate, extrude
+from gdsfactory._resolve import _as_cross_section, _rehydrate
 from gdsfactory._session import build
 
 if TYPE_CHECKING:
@@ -49,6 +49,11 @@ def _kind(config: Mapping[str, object]) -> _Kind:
     return cast(_Kind, kind)
 
 
+class _Frame(TypedDict):
+    angle: float
+    mirror: bool
+
+
 if TYPE_CHECKING:
     _RouteSpec = TypedDict(
         "_RouteSpec",
@@ -58,6 +63,7 @@ if TYPE_CHECKING:
             "points": Sequence[Sequence[float]],
             "from": NotRequired[gt.CrossSectionSpec],
             "to": NotRequired[gt.CrossSectionSpec],
+            "frames": NotRequired[tuple[_Frame | None, _Frame | None]],
         },
     )
 
@@ -397,7 +403,8 @@ def _plan_bends(
         only_90=True,
         off_grid=False,
         profile=radius_profile,
-        strict_radius=True,
+        strict=True,
+        reflection=mirror_route if asymmetric else None,
     )
     if plan.declined:
         raise ValueError("the bend radius does not fit the polyline")
@@ -427,6 +434,7 @@ def _materialize_config(
     points: np.ndarray | Sequence[tuple[float, float]],
     from_: gt.CrossSectionSpec | None = None,
     to: gt.CrossSectionSpec | None = None,
+    frames: tuple[_Frame | None, _Frame | None] = (None, None),
 ) -> None:
     """Turn one route's polyline into physical form on `component`.
 
@@ -439,7 +447,31 @@ def _materialize_config(
     """
     from gdsfactory._materializers import Spine
 
-    spine = Spine(points, from_, to if to is not None else from_)
+    def endpoint(
+        index: int, profile: gt.CrossSectionSpec | None
+    ) -> _gdsf.Port | gt.CrossSectionSpec | None:
+        frame = frames[index]
+        if frame is None:
+            return profile
+        x, y = points[index]
+        return _gdsf.Port(
+            center=(float(x), float(y)),
+            orientation=frame["angle"],
+            cross_section=_as_cross_section(profile),
+            mirror=frame["mirror"],
+        )
+
+    spine = Spine(
+        points, endpoint(0, from_), endpoint(-1, to if to is not None else from_)
+    )
+    if (
+        frames[0] is not None
+        and frames[1] is not None
+        and spine.uniform
+        and spine.start.cross_section.is_asymmetric()
+        and spine.start.mirror == spine.end.mirror
+    ):
+        raise ValueError("incompatible handedness at asymmetric route terminals")
     _materialize_config_spines(component, config, [spine])
 
 
@@ -458,7 +490,7 @@ def _materialize_config_spines(
     so a pass that reads across spines (a crossing) sees them all; a `polygons`
     kind sweeps each spine's own profile and links its two ends.
     """
-    from gdsfactory._materializers import link, require_placed
+    from gdsfactory._materializers import _sweep, require_placed
 
     kind = _kind(config)
     if "function" in kind:
@@ -484,10 +516,7 @@ def _materialize_config_spines(
         return
     if "polygons" in kind:
         for spine in spines:
-            extrude(
-                component, spine.start.cross_section, [(x, y) for x, y in spine.points]
-            )
-            link(component, spine.start, spine.end)
+            _sweep(component, spine)
         return
     raise ValueError(f"unknown materializer kind {kind!r}")
 
@@ -549,6 +578,7 @@ def materialize_routes(routes: Iterable[_RouteSpec]) -> dict[str, list[_Placemen
                 [(x, y) for x, y in spec["points"]],
                 from_=spec.get("from"),
                 to=spec.get("to"),
+                frames=spec.get("frames", (None, None)),
             )
             # A declared materializer's own shapes (one that sweeps polygons
             # into the route instead of placing cells, as an electrical metal
