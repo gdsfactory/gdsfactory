@@ -8529,19 +8529,9 @@ fn resolve_layer(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<(i16, i16
     current::resolve_layer_spec(py, value)
 }
 
-/// A cross-section's port reference: a `CrossSection`, or a name the PDK
-/// resolves.
 /// A flattened copy of `inner`: references baked in and dropped. Uses the open
 /// store when there is one, else the component's remembered cells (like
 /// `Component.flatten`).
-fn flatten_copy(
-    py: Python<'_>,
-    inner: &gdsf_sdk::Component,
-    merge: bool,
-) -> PyResult<gdsf_sdk::Component> {
-    flatten_copy_in(py, inner, merge, None)
-}
-
 fn flatten_copy_in(
     py: Python<'_>,
     inner: &gdsf_sdk::Component,
