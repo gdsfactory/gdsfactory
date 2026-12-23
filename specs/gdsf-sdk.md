@@ -231,7 +231,8 @@ units.
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward
   direction `(angle + 180°) % 360`, complementing the mirror bit for an
-  asymmetric profile after inheritance and overrides). The exported port
+  asymmetric profile after inheritance and overrides). Inheritance uses
+  the source's effective mirror, including its layout reflection. The exported port
   retains its outward angle and mirror bit. Sources must agree on the value,
   label, handedness and effective domain; different origins and disagreeing
   info entries are dropped. Explicit factory bindings resolve to a realized

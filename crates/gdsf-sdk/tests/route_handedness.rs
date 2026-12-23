@@ -151,8 +151,13 @@ fn reverse(edge: &mut GraphEdge) {
 
 #[test]
 fn placed_interface_turns_inward_only_for_routing() {
-    for flipped in [false, true] {
-        let (project, mut module) = fixture(flipped);
+    for (native, reflection) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (project, mut module) = fixture(native);
+        module.body.instances[0].layout.as_mut().unwrap().strans = Some(gdsf_types::Strans {
+            reflection,
+            ..Default::default()
+        });
+        let flipped = native ^ reflection;
         let input = Terminal::Interface("in".into());
         module
             .interface
