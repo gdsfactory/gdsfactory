@@ -4,6 +4,7 @@ import warnings
 
 import gdsfactory as gf
 import numpy as np
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -110,6 +111,16 @@ def test_warn_if_not_on_grid_is_silent_on_grid_values() -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         gf.snap.warn_if_not_on_grid(0.57)
+
+
+def test_is_on_grid_matches_assert_on_grid() -> None:
+    for value in (0.35, 0.57, [0.35, 0.57], 1.0 + 4e-7, 1.0004, float("nan")):
+        if gf.snap.is_on_grid(value):
+            gf.snap.assert_on_grid(value)
+        else:
+            with pytest.raises(ValueError):
+                gf.snap.assert_on_grid(value)
+    assert not gf.snap.is_on_grid(1.0 + 4e-7)
 
 
 def test_snap_to_grid_rounding() -> None:

@@ -122,7 +122,7 @@ def is_on_grid(
         ```
     """
     x_grid = snap_to_grid(x, grid_factor=grid_factor, nm=nm)
-    return bool(np.allclose(x_grid, np.round(x, 6), rtol=0))
+    return bool(np.allclose(x_grid, x, rtol=0))
 
 
 @mirrors("gdsfactory.snap.assert_on_grid")
