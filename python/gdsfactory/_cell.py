@@ -313,8 +313,8 @@ def cell(
     code_hash, code_state = _declare_code(func, source_file)
     concrete, check = _compile_checks(signature, name, factory=True)
     param_specs = _param_specs(concrete)
-    parameter_types = {spec[0]: spec[1] for spec in param_specs}
-    parameter_defaults = {spec[0]: spec[3] for spec in param_specs}
+    param_types = {spec[0]: spec[1] for spec in param_specs}
+    param_defaults = {spec[0]: spec[3] for spec in param_specs}
     rehydrate_skip = {
         spec[0] for spec in param_specs if spec[1] in ("map", "sequence", "any")
     }
@@ -356,42 +356,36 @@ def cell(
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
         if not args and not kwargs and default_arguments is not None:
-            arguments = default_arguments.copy()
+            bound = inspect.BoundArguments(signature, default_arguments.copy())
         else:
             bound = signature.bind(*args, **kwargs)
             bound.apply_defaults()
-            arguments = bound.arguments
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
         try:
             # Lazy defaults run under the same context as the body and
             # contribute their realized values to the parent's parameters.
-            for parameter, value in list(arguments.items()):
+            for parameter, value in bound.arguments.items():
                 if isinstance(value, _Default):
-                    arguments[parameter] = value.resolve()
-            # A reference parameter may arrive as a boundary-form dict (from
-            # `realize`), so turn it back into its object before calling.
-            for parameter, value in list(arguments.items()):
+                    value = value.resolve()
+                    bound.arguments[parameter] = value
                 # Structured and unconstrained arguments are literal Python data.
                 # Serialized arguments are decoded at the realization boundary.
                 if parameter in rehydrate_skip:
                     continue
-                # Rehydration rebuilds plain sequences, erasing DBU tags before
-                # the parameter encoder can reject them.
                 if isinstance(value, (list, tuple, dict)):
+                    # The boundary form (e.g. from `realize`) becomes an object
+                    # again; check DBU tags first because rebuilt sequences lose them.
                     _check_sequence_units(value, recursive=True)
-                    arguments[parameter] = _rehydrate(value)
+                    bound.arguments[parameter] = _rehydrate(value)
             if check is not None:
-                check(arguments)
+                check(bound.arguments)
             _canonical_arguments(
-                arguments,
-                param_specs,
-                types=parameter_types,
-                defaults=parameter_defaults,
+                bound, param_specs, types=param_types, defaults=param_defaults
             )
-            _refuse_stale_arguments(arguments, name)
-            params, sources = _call_params(arguments)
+            _refuse_stale_arguments(bound, name)
+            params, sources = _call_params(bound)
             session = _store()
             _ensure_declared(session)
             # The build's context, not the declaring module's: nothing escapes the
@@ -418,7 +412,7 @@ def cell(
             def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
-                component = func(**arguments)
+                component = func(**bound.arguments)
                 if not isinstance(component, Component):
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"

@@ -44,7 +44,7 @@ def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
 
 
 def _canonical_arguments(
-    bound: inspect.BoundArguments | dict[str, object],
+    bound: inspect.BoundArguments,
     param_specs: Sequence[tuple[str, str, bool, object]],
     *,
     types: dict[str, str] | None = None,
@@ -53,12 +53,11 @@ def _canonical_arguments(
     """Give the body the values its call key names:
     `10.0` for a float parameter given `10`, `10` for an int one given
     `10.0`, as the store canonicalizes them."""
-    arguments = bound if isinstance(bound, dict) else bound.arguments
     if types is None:
         types = {spec[0]: spec[1] for spec in param_specs}
     if defaults is None:
         defaults = {spec[0]: spec[3] for spec in param_specs}
-    for name, value in arguments.items():
+    for name, value in bound.arguments.items():
         if (
             isinstance(value, int)
             and not isinstance(value, bool)
@@ -78,7 +77,7 @@ def _canonical_arguments(
                     f"{name} is a tuple parameter, e.g. (0.1, 0.2); got {type(value).__name__}"
                 )
             if value is None:
-                arguments[name] = None
+                bound.arguments[name] = None
                 continue
             default = defaults.get(name)
             if isinstance(default, tuple) and len(default) == len(value):
@@ -90,44 +89,41 @@ def _canonical_arguments(
                     else item
                     for item, want in zip(value, default)
                 )
-            arguments[name] = value
+            bound.arguments[name] = value
         elif kind == "map":
             if value is not None and not isinstance(value, dict):
                 raise TypeError(
                     f"{name} is a mapping parameter; got {type(value).__name__}"
                 )
         elif kind == "float" and isinstance(value, int) and not isinstance(value, bool):
-            arguments[name] = float(value)
+            bound.arguments[name] = float(value)
         elif (
             kind == "int"
             and isinstance(value, float)
             and value.is_integer()
             and abs(value) < 9.0e15
         ):
-            arguments[name] = int(value)
+            bound.arguments[name] = int(value)
 
 
-def _refuse_stale_arguments(
-    bound: inspect.BoundArguments | dict[str, object], name: str
-) -> None:
+def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     """Refuse an argument made by a revision of its factory that this process
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
-    arguments = bound if isinstance(bound, dict) else bound.arguments
-    for parameter, value in arguments.items():
-        if type(value) in _SCALAR_TYPES:
-            continue
-        _check_argument(value, name, parameter)
+    for parameter, value in bound.arguments.items():
+        if type(value) not in _SCALAR_TYPES:
+            _check_argument(value, name, parameter)
 
 
 def _check_argument(value: object, name: str, parameter: str) -> None:
+    if type(value) in _SCALAR_TYPES:
+        return
     reference = getattr(value, "reference", None)
     if reference is None:
         # Match _param: literal maps contain values, not reference envelopes.
         if isinstance(value, (list, tuple, dict)):
             for item in value.values() if isinstance(value, dict) else value:
-                if type(item) not in _SCALAR_TYPES:
-                    _check_argument(item, name, parameter)
+                _check_argument(item, name, parameter)
         return
     revision = getattr(value, "revision", 0)
     if not revision:
@@ -326,15 +322,11 @@ def _cell_builder(func: Callable) -> tuple[str, Callable | None]:
 
 
 def _call_params(
-    bound: inspect.BoundArguments | dict[str, object],
+    bound: inspect.BoundArguments,
 ) -> tuple[list[tuple[str, object]], list[tuple[str, int]] | None]:
     """Encode one call and collect its callback sources for the build frame."""
-    arguments = bound if isinstance(bound, dict) else bound.arguments
     sources: dict[str, int] = {}
-    params = [
-        (key, value if type(value) in _SCALAR_TYPES else _param(value, sources))
-        for key, value in arguments.items()
-    ]
+    params = [(key, _param(value, sources)) for key, value in bound.arguments.items()]
     return params, list(sources.items()) if sources else None
 
 

@@ -35,7 +35,7 @@ def test_default_call_leaves_the_default_template_unchanged() -> None:
     first = line()
     second = line()
     assert first.key == second.key
-    explicit = line(points=[1.0, 2.0])
+    explicit = line(points=[1.0, 2.0])  # ty: ignore[invalid-argument-type]
     assert list(explicit.info["points"]) == [1.0, 2.0]
     assert line().key == first.key
     assert list(first.info["points"]) == [1, 2]
@@ -49,7 +49,7 @@ def test_required_parameter_still_falls_back_to_signature_binding() -> None:
         return c
 
     with pytest.raises(TypeError, match="missing a required argument: 'width'"):
-        sized()
+        sized()  # ty: ignore[missing-argument]
     assert sized(width=3.0).key == sized(3).key
 
 
@@ -57,9 +57,7 @@ def test_repeated_references_resolve_every_instance() -> None:
     @gf.cell
     def leaf(length: float = 2.0) -> gf.Component:
         c = gf.Component()
-        c.add_polygon(
-            [(0, 0), (length, 0), (length, 1), (0, 1)], layer=(1, 0)
-        )
+        c.add_polygon([(0, 0), (length, 0), (length, 1), (0, 1)], layer=(1, 0))
         c.add_port("o1", center=(0, 0), width=1, orientation=180, layer=(1, 0))
         return c
 
