@@ -913,8 +913,9 @@ by index, not layer or tuple equality. Both use the same micron tuples as
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.
 The free `extrude(component, cross_section, points, ports=("o1", "o2"),
-extra_ports={…}, simplify={…})` pyfunction sweeps a profile along a polyline of
-micron points, adding one polygon per band; `cross_section` is any
+extra_ports={…}, simplify={…}, angles=None, exact=None)` pyfunction sweeps a
+profile along a polyline of micron points, adding one polygon per band; `exact`
+defaults to the unrounded input points; `cross_section` is any
 `CrossSectionSpec` — a name, a factory, a profile, gdsfactory's dict spec or the
 boundary-form reference dict of a realized cell — and is resolved through
 `get_cross_section` before the Rust binding (which takes a `CrossSection`) sees
@@ -2162,8 +2163,26 @@ driver records each route from geometry instead: coincident ports among the
 placed cells and the spine's ends, each spine taking the placed cells whose
 ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
-`gf.routing` is a
-submodule of separate files, under gdsfactory's names: `_trans`,
+
+`gf.routing` exposes **planners** that compute paths without placing geometry.
+The materializer-facing namespace is `gf.routing.plan`: each `plan_*` returns a
+`gf.Spine` (or a list of `Spine`s) ready for `gf.route`. `plan_spine` wraps
+`route_spine`; `plan_manhattan` and `plan_loopback` wrap the `route_*`
+backbones; `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`,
+`plan_V` and `plan_manhattan_shape` wrap the `path_*` helpers; `plan_astar`
+wraps `route_astar_waypoints` and connects its grid waypoints to the ports;
+`plan_dubins` wraps `dubins_path`, turning each arc into tangent-line corners
+(split at quarter turns) for an all-angle bend materializer at the same radius;
+`plan_bundle` returns one `Spine` per route from `route_bundle`'s planner.
+The underlying legacy helpers remain public where they are: `route_spine` (also
+`gf.route_spine`), `route_manhattan` and `route_loopback` return point arrays
+in microns; `path_straight`, `path_L`, `path_U`, `path_J`, `path_C`, `path_Z`,
+`path_V` and `path_manhattan` return a `Path` whose `.points` can be passed to
+`gf.Spine`; `route_astar_waypoints` returns grid waypoints; `dubins_path`
+returns segment instructions rather than vertices. These are re-exports of the
+same functions available in the individual modules.
+
+`gf.routing` is a submodule of separate files, under gdsfactory's names: `_trans`,
 `_smart` (internal helpers), `route_manhattan`, `route_single`, `route_bundle`,
 `route_loopback`, `route_quad`, `route_ports_to_side`, `fanout2x2`,
 `route_fiber_array`, `add_fiber_array`, `add_fiber_single` — each mirroring
@@ -2591,7 +2610,9 @@ start continues the bands on the same side.
 
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
-`register_cross_section`, which gdsfactory 9.51 does not read either.
+`register_cross_section`, which gdsfactory 9.51 does not read either. On a
+closed path (endpoints within 1e-6 DBU) `gf.path.extrude` raises `ValueError` unless `width_function` and
+`offset_function` give the same band offsets at the first and last sample.
 
 `from_yaml` and `cell_from_yaml` give each composed instance its netlist name
 and then call `label_instance_function(component=, instance_name=,

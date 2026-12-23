@@ -450,10 +450,30 @@ pub fn extrude(
     // degrees. An edge offset along that normal folds over itself, so offset the
     // unrounded vertices.
     let exact = exact.filter(|exact| !exact.is_empty() && exact.len() == path.len());
-    let points: Vec<[f64; 2]> = match exact {
+    let mut points: Vec<[f64; 2]> = match exact {
         Some(exact) => retained.iter().map(|&i| exact[i]).collect(),
         None => grid.iter().map(|p| p.map(f64::from)).collect(),
     };
+    // An out-and-back between just two grid vertices is one open strip.
+    // Its return heading and segment must not affect the far face or insets.
+    let closed = is_closed(&points);
+    let retraced = closed && grid.iter().all(|p| p == &grid[0] || p == &grid[1]);
+    let (angles, exact) = if retraced {
+        retained.truncate(2);
+        points.truncate(2);
+        (None, None)
+    } else {
+        (angles, exact)
+    };
+    if closed
+        && !retraced
+        && band_offsets.iter().any(|(_, near, far)| {
+            let last = path.len() - 1;
+            (near[0] - near[last]).abs() > 1e-6 || (far[0] - far[last]).abs() > 1e-6
+        })
+    {
+        return Extrusion::default();
+    }
     let mut clipped = Vec::new();
     for &(index, start, end) in insets {
         if start == 0.0 && end == 0.0 {
@@ -730,8 +750,14 @@ fn band_end(
     )
 }
 
-/// Drops consecutive duplicate points (and, if the path repeats its start,
-/// that too); a degenerate path becomes empty.
+/// Allow floating-point noise from a full turn, but do not join distinct
+/// endpoints just because they round to the same grid vertex.
+fn is_closed(points: &[[f64; 2]]) -> bool {
+    let n = points.len();
+    n > 2 && (points[0][0] - points[n - 1][0]).hypot(points[0][1] - points[n - 1][1]) <= 1e-6
+}
+
+/// Drop consecutive duplicates only: the closing segment belongs to the sweep.
 fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 2]> {
     let mut out: Vec<[i32; 2]> = Vec::with_capacity(path.len());
     for (i, point) in path.iter().enumerate() {
@@ -742,12 +768,7 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
             }
         }
     }
-    if out.len() >= 2 && out.first() == out.last() {
-        out.pop();
-        if let Some(indices) = retained {
-            indices.pop();
-        }
-    } else if out.len() >= 2 {
+    if out.len() >= 2 {
         // Prefer the last sample of a run at the far face, so that
         // neither of the two endpoint widths can be lost.
         if let Some(indices) = retained {
@@ -781,9 +802,17 @@ fn offset_polyline_varying(
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
     let unit = crate::transform::cos_sin;
-    for (index, point) in points.iter().enumerate() {
+    let closed = is_closed(points);
+    let count = if closed { n - 1 } else { n };
+    for (index, point) in points[..count].iter().enumerate() {
         let p = *point;
-        let prev = if index > 0 { dirs[index - 1] } else { None };
+        let prev = if index > 0 {
+            dirs[index - 1]
+        } else if closed {
+            dirs[n - 2]
+        } else {
+            None
+        };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
             (None, Some(dir)) => shift(p, facing.0.map_or(dir, unit), d(index)),
@@ -791,6 +820,9 @@ fn offset_polyline_varying(
             (Some(a), Some(b)) => miter(p, a, b, d(index)),
             (None, None) => p,
         });
+    }
+    if closed {
+        out.push(out[0]);
     }
     out
 }
