@@ -1348,10 +1348,11 @@ impl Component {
     ///
     /// A child is a shared, immutable realization, so it is **copied**, never
     /// edited: only this component's references move, and a cell another
-    /// component also places is untouched. One copy is made per distinct child,
-    /// so a diamond cannot leave two references to one child disagreeing. Each
-    /// copy is addressed by its own content, so it is a new cell — the old one
-    /// stays in the store — and the copy is remembered, so a later flatten
+    /// component also places is untouched. One copy is made per distinct child
+    /// in this component, so a diamond cannot leave two references here
+    /// disagreeing; a child the operation leaves unchanged keeps its reference.
+    /// Each copy is addressed by its own content, so it is a new cell — the old
+    /// one stays in the store — and the copy is remembered, so a later flatten
     /// resolves it.
     ///
     ///
@@ -1365,6 +1366,15 @@ impl Component {
     ) -> Result<(), SdkError> {
         let mut placed = std::mem::take(&mut self.placed);
         let mut memo: HashMap<String, String> = HashMap::new();
+        let mut summaries: HashMap<
+            String,
+            (
+                Vec<Port>,
+                Bbox,
+                Vec<[i32; 2]>,
+                Vec<(String, [i32; 2], i16, i16)>,
+            ),
+        > = HashMap::new();
         for reference in placed.iter_mut().filter(|reference| !reference.removed) {
             let element = reference.element;
             let sname = match self.elements.get(element) {
@@ -1375,23 +1385,52 @@ impl Component {
             let new_name = match memo.get(&sname) {
                 Some(name) => name.clone(),
                 None => {
-                    let mut child = Component::from_cell(resolve(&sname)?);
+                    let original = resolve(&sname)?;
+                    let mut child = Component::from_cell(original.clone());
                     child.layer_op_recursive(resolve, apply)?;
                     apply(&mut child);
+                    summaries.insert(
+                        sname.clone(),
+                        (
+                            child.ports.clone(),
+                            child.bbox(),
+                            child.hull(),
+                            element_labels(&child.elements),
+                        ),
+                    );
                     let cell = child.to_cell();
-                    let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
-                        cell.name.clone()
+                    let name = if crate::same_content(&cell, &original) {
+                        sname.clone()
                     } else {
-                        crate::content_addressed_name(&cell)
+                        let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
+                            cell.name.clone()
+                        } else {
+                            crate::content_addressed_name(&cell)
+                        };
+                        // The child's own copies would go with it.
+                        let copies = Arc::make_mut(&mut self.in_memory);
+                        copies.extend(
+                            child
+                                .in_memory()
+                                .iter()
+                                .map(|(name, cell)| (name.clone(), cell.clone())),
+                        );
+                        copies.insert(name.clone(), cell);
+                        name
                     };
-                    Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
-                    memo.insert(sname, name.clone());
+                    memo.insert(sname.clone(), name.clone());
                     name
                 }
             };
             // The reference is both the element's `sname` and the recorded
             // child — what `instance_cell_name`, `Instance.cell` and
             // `instance_ports` read — so the two move together.
+            if let Some((ports, bbox, hull, labels)) = summaries.get(&sname) {
+                reference.child.ports.clone_from(ports);
+                reference.child.bbox = *bbox;
+                reference.child.hull.clone_from(hull);
+                reference.child.labels.clone_from(labels);
+            }
             reference.child.cell_name = new_name.clone();
             match self.elements.get_mut(element) {
                 Some(Element::Sref(sref)) => sref.sname = new_name,
