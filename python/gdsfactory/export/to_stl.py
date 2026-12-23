@@ -122,15 +122,16 @@ def to_stl(
     flat.flatten()
     wrote = False
     for level in layer_stack.layers.values():
-        spec = level.layer
+        # A derived level (e.g. `core` = WG minus the etches) is read through the
+        # real layer it derives from, as `to_3d` does.
+        spec = getattr(level, "derived_layer", None) or level.layer
         if hasattr(spec, "layer"):
             spec = spec.layer
         try:
-            # A name (what `get_layer_stack` holds) is resolved through the PDK,
-            # as `to_3d` does; a derived layer is not a spec and is skipped.
+            # A name (what `get_layer_stack` holds) is resolved through the PDK.
             layer_tuple = get_layer_tuple(spec)
         except TypeError:
-            continue  # a derived layer: its geometry needs the region API
+            continue  # a derived level that names no real layer
         if layer_tuple in exclude:
             continue
         if level.zmin is None or not flat.polygon_contours(layer_tuple):
