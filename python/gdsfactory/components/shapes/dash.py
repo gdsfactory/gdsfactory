@@ -26,7 +26,8 @@ def dash(
         width_end: width at the tips.
         length: total length of the straight body section.
         taper_length: length of each tapered transition.
-        tip_length: length of each rounded tip beyond the taper.
+        tip_length: length of each rounded tip beyond the taper, capped where a
+            longer control handle would make the tip Bezier cross itself.
         n_bezier_points: points per Bezier curve segment.
         layer: layer spec.
 
