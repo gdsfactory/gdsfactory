@@ -39,6 +39,24 @@ pub use gdsf_project;
 pub use gdsf_qr;
 pub use gdsf_render;
 pub use gdsf_scan;
+
+/// The pseudo-factory that stands for this executable's compiled code.
+pub const BUILTIN_BUILD: &str = "gdsf.builtin.build";
+
+/// This build's identity as a revision of [`BUILTIN_BUILD`]: a hash of the
+/// sources and build configuration it was compiled from (`build.rs`). Every
+/// artifact records it among its inputs, so a result is current only in the
+/// build that made it, whatever the version string says, and two builds
+/// sharing a store keep separate results.
+pub(crate) fn build_identity() -> (DefinitionId, CodeHash) {
+    static IDENTITY: std::sync::OnceLock<(DefinitionId, CodeHash)> = std::sync::OnceLock::new();
+    *IDENTITY.get_or_init(|| {
+        let id = u64::from_str_radix(env!("GDSF_BUILD_ID"), 16)
+            .expect("GDSF_BUILD_ID must be 16 hexadecimal digits");
+        (definition_id(BUILTIN_BUILD), CodeHash(id))
+    })
+}
+
 pub use gdsf_scene;
 pub use gdsf_schematic_adapters;
 pub use gdsf_types::{self, Element, ElementKind, Port};
@@ -3829,14 +3847,18 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn fingerprint(&self, factory: DefinitionId) -> Result<Option<CodeHash>, SdkError> {
-        if let Some(fingerprint) = self.current.revisions.get(&factory) {
-            return Ok(Some(*fingerprint));
+        // The build and the decoder belong to this executable, whatever a
+        // caller declared under their names.
+        let (build_factory, build_revision) = build_identity();
+        if factory == build_factory {
+            return Ok(Some(build_revision));
         }
-        // Even a file measurement that publishes no imported structures
-        // depends on the decoder in this executable.
         let (decoder, revision) = component::import::decoder();
         if factory == decoder {
             return Ok(Some(revision));
+        }
+        if let Some(fingerprint) = self.current.revisions.get(&factory) {
+            return Ok(Some(*fingerprint));
         }
         if !self.current.fallback_to_latest {
             return Ok(None);
@@ -3931,6 +3953,16 @@ impl<R: Reads> Resolver<'_, R> {
         // Older measurement-only builds recorded the bytes but no decoder.
         // A matching file digest alone cannot validate their port values.
         if !artifact.files.is_empty() && !artifact.inputs.contains(&component::import::decoder()) {
+            return Ok(false);
+        }
+        // Results stored before builds were recorded carry no build input and
+        // cannot be shown to come from this one.
+        let (build_factory, _) = build_identity();
+        if !artifact
+            .inputs
+            .iter()
+            .any(|(input, _)| *input == build_factory)
+        {
             return Ok(false);
         }
         for (factory, fingerprint) in &artifact.inputs {
@@ -4099,6 +4131,7 @@ impl<R: Reads> Resolver<'_, R> {
         if !files.is_empty() {
             extra.push(component::import::decoder());
         }
+        extra.push(build_identity());
         // Containers preserve the reference's call, not its realized revision.
         // A consumer can measure a nested argument without placing it.
         fn collect_references<'a>(value: &'a ParamValue, out: &mut Vec<&'a Reference>) {

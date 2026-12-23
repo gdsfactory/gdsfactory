@@ -7762,6 +7762,9 @@ impl Session {
             return Ok(None);
         };
         let name = |id: DefinitionId| -> PyResult<String> {
+            if id == gdsf_sdk::gdsf_types::definition_id(gdsf_sdk::BUILTIN_BUILD) {
+                return Ok(gdsf_sdk::BUILTIN_BUILD.to_owned());
+            }
             Ok(session
                 .factories()
                 .map_err(to_py)?

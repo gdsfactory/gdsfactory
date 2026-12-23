@@ -295,30 +295,37 @@ fn a_realization_records_its_provenance() {
         dependencies: vec![],
         context: gdsf_types::ContextId(0),
     };
-    let key = provenance.cell_key();
-
     let mut txn = project.transaction().unwrap();
     txn.put_definition(&meta).unwrap();
     // A realization is written as one group: the cell, the provenance and the
     // dependency record together.
-    txn.realize(
-        provenance.definition,
-        provenance.code_hash,
-        &provenance.params,
-        &Cell {
-            id: CellId::new(0),
-            name: String::new(),
-            timestamps: [0; 12],
-            elements: Vec::new(),
-            ports: Vec::new(),
-            info: Default::default(),
-            bbox: Bbox::EMPTY,
-        },
-    )
-    .unwrap();
+    let key = txn
+        .realize(
+            provenance.definition,
+            provenance.code_hash,
+            &provenance.params,
+            &Cell {
+                id: CellId::new(0),
+                name: String::new(),
+                timestamps: [0; 12],
+                elements: Vec::new(),
+                ports: Vec::new(),
+                info: Default::default(),
+                bbox: Bbox::EMPTY,
+            },
+        )
+        .unwrap();
     txn.commit().unwrap();
 
     let session = project.session().unwrap();
+    // The build that made it is the one extra dependency.
+    let stored = session.artifact(key).unwrap().unwrap().provenance();
+    assert_eq!(stored.dependencies.len(), 1);
+    let provenance = Provenance {
+        dependencies: stored.dependencies,
+        ..provenance
+    };
+    assert_eq!(provenance.cell_key(), key);
     assert_eq!(
         session.realization(definition, key).unwrap(),
         Some(provenance.clone())
@@ -563,8 +570,19 @@ fn an_artifact_records_what_it_consumed_and_its_inputs() {
     let mut consumed = vec![child, profile];
     consumed.sort_unstable();
     assert_eq!(artifact.consumed, consumed);
+    let mut inputs = artifact.inputs.clone();
+    // The build that made it is recorded too.
+    let build = definition_id("gdsf.builtin.build");
     assert_eq!(
-        artifact.inputs,
+        inputs
+            .iter()
+            .filter(|(factory, _)| *factory == build)
+            .count(),
+        1
+    );
+    inputs.retain(|(factory, _)| *factory != build);
+    assert_eq!(
+        inputs,
         vec![
             (parent, CodeHash(7)),
             (definition_id("demo.mmi"), CodeHash(8)),

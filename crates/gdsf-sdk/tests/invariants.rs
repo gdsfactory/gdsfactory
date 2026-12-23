@@ -1249,3 +1249,146 @@ fn an_import_in_other_units_is_refused_once_the_store_holds_cells() {
         .import_gds(&other)
         .expect("an empty store takes the file's units");
 }
+
+/// A result is current only in the build that made it: another build's results
+/// and results stored before builds were recorded are not reused, and are
+/// left in place for the build that made them.
+#[test]
+fn results_of_another_build_are_not_current() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p");
+    let build_factory = definition_id("gdsf.builtin.build");
+    let (meta, id, artifact) = {
+        let project = Project::open(&path).unwrap();
+        let meta = define(&project, "demo.leaf", 1);
+        let id = build(&project, &meta, &Params::new(), empty_cell());
+        let artifact = project.session().unwrap().artifact(id).unwrap().unwrap();
+        (meta, id, artifact)
+    };
+    assert!(artifact
+        .inputs
+        .iter()
+        .any(|(factory, _)| *factory == build_factory));
+    assert!(artifact
+        .extra
+        .iter()
+        .any(|(factory, _)| *factory == build_factory));
+
+    let hit = || {
+        let project = Project::open(&path).unwrap();
+        let session = project.session().unwrap();
+        session
+            .lookup(&Build::new(), meta.id, &Params::new())
+            .unwrap()
+            .map(|hit| hit.id)
+    };
+    assert_eq!(hit(), Some(id));
+
+    let mut other = artifact.clone();
+    for (factory, revision) in other.inputs.iter_mut().chain(other.extra.iter_mut()) {
+        if *factory == build_factory {
+            *revision = CodeHash(revision.0.wrapping_add(1));
+        }
+    }
+    assert_ne!(other.id(), id, "the build is part of the artifact id");
+    let mut legacy = artifact.clone();
+    legacy
+        .inputs
+        .retain(|(factory, _)| *factory != build_factory);
+    legacy
+        .extra
+        .retain(|(factory, _)| *factory != build_factory);
+    assert_ne!(legacy.id(), id);
+
+    let call = gdsf_types::call_key(meta.id, ContextId(0), &Params::new());
+    for stored in [&other, &legacy] {
+        let stored_id = stored.id();
+        raw(&path, |txn| {
+            txn.put_artifact(stored_id, stored).unwrap();
+            txn.add_candidate(meta.id, call, stored_id).unwrap();
+        });
+        let project = Project::open(&path).unwrap();
+        let session = project.session().unwrap();
+        assert!(!session.is_current(stored).unwrap());
+        // The newer candidate belongs to another build (or predates build
+        // identity), so lookup falls back to the current candidate.
+        assert_eq!(
+            session
+                .lookup(&Build::new(), meta.id, &Params::new())
+                .unwrap()
+                .map(|hit| hit.id),
+            Some(id)
+        );
+    }
+}
+
+/// Imported cells are compiled results too: their artifact carries the build
+/// identity, and a result without it is not current.
+#[test]
+fn imported_cells_record_the_build_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p");
+    let bytes = {
+        let project = Project::open(&path).unwrap();
+        let mut seed = empty_cell();
+        seed.name = "seed".to_owned();
+        let mut txn = project.transaction().unwrap();
+        txn.save_cell(&seed).unwrap();
+        txn.commit().unwrap();
+        project.export_gds().unwrap()
+    };
+    let build_factory = definition_id("gdsf.builtin.build");
+    let library = gdsf_types::ingest(&bytes).unwrap();
+    let components =
+        gdsf_sdk::Component::from_imported_library(&library, 0x5eed, true, false).unwrap();
+    let mut build = Build::new();
+    components[0].stage_imports(&mut build);
+    let import_factory = definition_id(gdsf_types::definition::BUILTIN_IMPORT_CELL);
+    let artifact = &build
+        .staged()
+        .iter()
+        .find(|staged| staged.artifact.factory == import_factory)
+        .expect("the imported cell is an artifact")
+        .artifact;
+    assert!(artifact
+        .inputs
+        .iter()
+        .any(|(factory, _)| *factory == build_factory));
+    assert!(artifact
+        .extra
+        .iter()
+        .any(|(factory, _)| *factory == build_factory));
+    let project = Project::open(&path).unwrap();
+    let session = project.session().unwrap();
+    assert!(session.is_current(artifact).unwrap());
+    let mut legacy = artifact.clone();
+    legacy
+        .inputs
+        .retain(|(factory, _)| *factory != build_factory);
+    legacy
+        .extra
+        .retain(|(factory, _)| *factory != build_factory);
+    assert!(!session.is_current(&legacy).unwrap());
+}
+
+/// A declared factory cannot shadow the executable's build identity.
+#[test]
+fn declared_revision_cannot_shadow_build_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p");
+    let project = Project::open(&path).unwrap();
+    let meta = define(&project, "demo.leaf", 1);
+    let id = build(&project, &meta, &Params::new(), empty_cell());
+    let mut revisions = Revisions::new();
+    revisions.insert(meta.id, meta.code_hash);
+    revisions.insert(definition_id("gdsf.builtin.build"), CodeHash(0xdead_beef));
+    project.set_current(Current::declared(revisions));
+    let session = project.session().unwrap();
+    assert_eq!(
+        session
+            .lookup(&Build::new(), meta.id, &Params::new())
+            .unwrap()
+            .map(|hit| hit.id),
+        Some(id)
+    );
+}

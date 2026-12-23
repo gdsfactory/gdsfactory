@@ -696,6 +696,27 @@ cell artifact whose cell is missing is no hit. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 
+**Build identity**: a factory's fingerprint covers its source, not the compiled
+code that runs it, so every staged artifact, including an imported cell,
+records the pseudo-factory `gdsf.builtin.build` among its `extra` inputs (and
+so in `inputs` and its id). Its revision is a hash `gdsf-sdk`'s `build.rs`
+takes over the Rust sources and embedded assets of the workspace (`src/`,
+each crate's files outside `tests`, `benches` and `examples`, `Cargo.toml`s,
+root `build.rs`, `Cargo.lock` and toolchain/config files) mixed with the build
+configuration Cargo exposes (`PROFILE`, `OPT_LEVEL`, `DEBUG`, `TARGET`,
+`CARGO_CFG_*`, `CARGO_FEATURE_*`, `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and
+the rustc version), so two builds of one version string differ when their code
+or those settings do. Features enabled only on a dependency are not visible to
+this build script. Every session answers `fingerprint(gdsf.builtin.build)` with
+its own executable's value, as it does for the layout decoder, whatever it
+declared, so the SDK, the Python extension and the `gdsf` tools of one build
+agree on what is current. An artifact made by another build, or stored before
+builds were recorded, has the wrong or no build input and is not current.
+Builds sharing a store do not overwrite each other: their artifacts have
+different ids, are served each to its own build, and stay until
+`Project::cleanup` removes them. The store format version and the code
+fingerprints do not change.
+
 `stage_with_inputs` also flattens the short factory name choices in
 `StageInputs.bindings` with those of consumed artifacts. When the host supplies
 `Current.factory_scope`, staged and stored candidates must still select every

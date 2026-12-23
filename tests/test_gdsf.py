@@ -1447,7 +1447,14 @@ def test_a_result_records_what_it_consumed_and_a_hit_runs_nothing() -> None:
     assert revision == pair.code_hash
     child = leaf(n=3).key
     assert consumed == [child], "both placements consume the one leaf artifact"
-    assert sorted(inputs) == sorted(
+    # The compiled build that made it is the one more input.
+    build_inputs = [
+        (name, code) for name, code in inputs if name == "gdsf.builtin.build"
+    ]
+    assert len(build_inputs) == 1
+    assert build_inputs[0][1] != 0
+    named = [(name, code) for name, code in inputs if name != "gdsf.builtin.build"]
+    assert sorted(named) == sorted(
         [(pair.cell_name, pair.code_hash), (leaf.cell_name, leaf.code_hash)]
     )
 

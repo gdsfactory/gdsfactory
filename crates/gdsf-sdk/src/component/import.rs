@@ -11,7 +11,7 @@ use gdsf_types::{
 };
 
 use super::Component;
-use crate::{placed_names, Build, SdkError, Staged};
+use crate::{build_identity, placed_names, Build, SdkError, Staged};
 
 /// The decoder's revision, independent of the caller's process.
 pub(crate) const REVISION: CodeHash = CodeHash(5);
@@ -89,15 +89,18 @@ impl ImportedLayout {
             let mut params = Params::new();
             params.set("source", ParamValue::Str(source.clone()));
             params.set("name", ParamValue::Str(original.name.clone()));
+            let (build_factory, build_revision) = build_identity();
+            let mut inputs = vec![(meta.id, meta.code_hash), (build_factory, build_revision)];
+            inputs.sort_unstable();
             let artifact = Artifact {
                 factory: meta.id,
                 revision: meta.code_hash,
                 context: ContextId(0),
                 params,
                 consumed: consumed.into_iter().collect(),
-                inputs: vec![(meta.id, meta.code_hash)],
+                inputs,
                 files: Vec::new(),
-                extra: Vec::new(),
+                extra: vec![(build_factory, build_revision)],
                 bindings: Vec::new(),
                 payload: Payload::Cell,
                 circuit: None,

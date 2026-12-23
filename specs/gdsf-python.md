@@ -1224,6 +1224,12 @@ code state, not store state.
 `tests/test_gdsf.py` checks the scanner's golden fixture against the same
 values.
 
+A module's fingerprint says nothing about the compiled extension. A stored
+result is therefore also current against the build of the extension that made
+it (`gdsf-sdk`, "Build identity"): after installing another build, the first
+call of each factory and each import runs again and stores its result next to
+the old one's, and the fingerprints above are unchanged.
+
 `gf.build()` is a context manager that wraps any number of top-level factory
 calls in one build: everything they stage is published in a single write
 transaction when the block ends, also when it raises. The demo's `scripts/build.py`
