@@ -31,7 +31,8 @@ use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Ve
 /// and preserves it. With `merged_semantics` enabled (the default), queries
 /// and geometry operations use the merged envelope; with it disabled they use
 /// the raw polygons directly and overlapping area is counted more than once.
-/// The merged form is cached until the next mutation.
+/// The merged form is cached until the next mutation. `bounding_box` is the
+/// exception: it always unions the raw inserted polygons without merging.
 #[derive(Clone, Copy, Debug)]
 struct RegionMetrics {
     signed_area2: i128,
@@ -146,7 +147,8 @@ impl Region {
     /// polygons are stored as given, `each()` returns them in order, and
     /// queries resolve them on demand when `merged_semantics` is enabled.
     pub fn from_raw(polygons: Vec<Polygon>) -> Self {
-        let merged_state = polygons.len() <= 1;
+        // A raw invalid polygon still needs resolving, even when it is alone.
+        let merged_state = polygons.len() <= 1 && polygons.iter().all(polygon_is_valid_fast);
         Self {
             polygons,
             merged_cache: OnceLock::new(),
@@ -160,12 +162,14 @@ impl Region {
         }
     }
 
-    /// Appends a raw polygon. The region becomes unmerged unless it was empty.
+    /// Appends a raw polygon. The region becomes unmerged unless it was empty
+    /// and the polygon is valid.
     pub fn insert(&mut self, polygon: Polygon) {
         let was_empty = self.polygons.is_empty();
+        let valid = polygon_is_valid_fast(&polygon);
         self.polygons.push(polygon);
         self.invalidate();
-        self.merged_state = was_empty;
+        self.merged_state = was_empty && valid;
     }
 
     /// Removes every polygon.
@@ -419,10 +423,12 @@ impl Region {
         self.metrics().perimeter
     }
 
-    /// The smallest box containing every effective component; empty for an
-    /// empty region.
+    /// The smallest box containing every polygon as inserted, read without
+    /// merging them; empty for an empty region.
     pub fn bounding_box(&self) -> Bbox {
-        self.metrics().bbox
+        self.polygons.iter().fold(Bbox::EMPTY, |bbox, polygon| {
+            bbox.union(polygon.bounding_box())
+        })
     }
 
     /// Classifies a point against the whole region.
@@ -623,6 +629,17 @@ fn polygon_is_valid_fast(polygon: &Polygon) -> bool {
     polygon.is_valid()
 }
 
+/// Resolves one invalid polygon: its outer contour with NonZero fill, then
+/// its explicit holes subtracted as exclusions rather than wound contours.
+fn resolve_invalid_polygon(polygon: &Polygon) -> Vec<Polygon> {
+    let outer = boolean::fill_walks(std::slice::from_ref(&polygon.outer), FillRule::NonZero);
+    if polygon.holes.is_empty() {
+        return outer;
+    }
+    let holes: Vec<Polygon> = polygon.holes.iter().cloned().map(Polygon::from).collect();
+    boolean::boolean(&outer, &holes, BooleanRule::Difference, FillRule::NonZero)
+}
+
 fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
     if polygons.iter().all(polygon_is_valid_fast) {
         let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
@@ -641,12 +658,12 @@ fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
     let mut resolved = Vec::with_capacity(polygons.len());
     for polygon in polygons {
         if polygon_is_valid_fast(polygon) {
-            resolved.extend(polygon.normalized());
-        } else {
-            let mut walks = vec![polygon.outer.clone()];
-            walks.extend(polygon.holes.iter().cloned());
-            resolved.extend(boolean::fill_walks(&walks, FillRule::NonZero));
+            if let Some(normalized) = polygon.normalized() {
+                resolved.push(normalized);
+                continue;
+            }
         }
+        resolved.extend(resolve_invalid_polygon(polygon));
     }
     let merged = union_all(resolved);
     if min_coherence {
@@ -1496,6 +1513,64 @@ mod tests {
 
         let region = Region::new(vec![notched, cover]).unwrap();
         assert_region_invariants(&region);
+    }
+
+    #[test]
+    fn bounding_box_does_not_merge() {
+        let region = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(5, -3, 20, 4)),
+        ]);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, -3), v(20, 10)));
+        assert!(region.merged_cache.get().is_none());
+    }
+
+    #[test]
+    fn bounding_box_is_raw_for_a_zero_area_retraced_contour() {
+        let retraced = Polygon::from(Contour(vec![
+            v(0, 0),
+            v(10, 0),
+            v(0, 10),
+            v(10, 0),
+            v(0, 0),
+        ]));
+        let mut region = Region::from_raw(vec![retraced]);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, 0), v(10, 10)));
+        assert!(region.merged_cache.get().is_none());
+        assert_close(region.area(), 0.0);
+        region.set_merged_semantics(false);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, 0), v(10, 10)));
+    }
+
+    #[test]
+    fn single_self_crossing_polygon_resolves_on_merge() {
+        let bow_tie = Polygon::from(Contour(vec![v(0, 0), v(10, 0), v(0, 10), v(10, 10)]));
+        let mut region = Region::from_raw(vec![bow_tie.clone()]);
+        assert!(!region.is_merged());
+        assert!(!region.each()[0].is_valid());
+        let merged = region.merged();
+        assert!(merged.is_merged());
+        assert_close(merged.area(), 50.0);
+        assert_eq!(merged.each()[0].outer.0.len(), 6);
+        region.merge();
+        assert!(region.is_merged());
+        assert_close(region.area(), 50.0);
+        let mut inserted = Region::empty();
+        inserted.insert(bow_tie);
+        assert!(!inserted.is_merged());
+        assert_close(inserted.merged().area(), 50.0);
+    }
+
+    #[test]
+    fn self_crossing_polygon_subtracts_its_holes() {
+        let outer = Contour(vec![v(0, 0), v(10, 0), v(0, 10), v(10, 10)]);
+        let hole = Contour(vec![v(4, 7), v(4, 9), v(6, 9), v(6, 7)]);
+        let polygon = Polygon::new(outer, vec![hole]);
+        let merged = Region::from_raw(vec![polygon]).merged();
+        assert_close(merged.area(), 46.0);
     }
 
     #[test]

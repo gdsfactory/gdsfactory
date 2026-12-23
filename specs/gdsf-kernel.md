@@ -176,9 +176,12 @@ envelope lazily. It mirrors KLayout's two views: `each()` returns the stored
 raw polygons (a raw `insert` appends without validating or merging), while
 queries and geometry operations use the merged components when
 `merged_semantics` is enabled (the default) and the raw polygons when it is
-disabled. `components()` always returns the merged components, whose contours
-are simple and normalized with pairwise-disjoint interiors. `merge()` replaces
-the stored polygons with the merged form; `merged()` returns a merged copy.
+disabled. `bounding_box()` is the exception: it always unions the inserted raw
+polygons and does not merge. `components()` always returns the merged
+components, whose contours are simple and normalized with pairwise-disjoint
+interiors. `merge()` replaces the stored polygons with the merged form;
+`merged()` returns a merged copy. A single raw invalid polygon is not treated
+as already merged; `merge()` and `merged()` resolve it.
 The resolved region's component order follows the overlay output and is not a
 stability guarantee; callers that need an order should impose one themselves.
 
@@ -200,7 +203,8 @@ union uses a balanced fold to limit peak memory on dense layouts.
 `into_polygons`, `each`, `each_merged`, `len`/`count`, `is_empty`,
 `is_merged`, `merged_semantics`/`set_merged_semantics`, `merge`, `merged`,
 `iter`, `signed_area2`, `area`, `area_in`, `perimeter`, `bounding_box`,
-`point_in_region` and `contains`. Point classification is boundary-first across
+`point_in_region` and `contains`. `bounding_box` is the raw box over the
+inserted polygons and does not merge. Point classification is boundary-first across
 all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
 a polygon or polygon vector, `Default`, `Clone` and `Debug`.
 
@@ -316,8 +320,8 @@ polygons (row 0 at the bottom).
 Raw invalid (self-intersecting) polygons are preserved by `each()` and
 resolved with NonZero winding fill on merge, matching KLayout's non-empty
 merged area. Each one is resolved on its own before the union, so its
-direction never cancels a neighbour. `strange_polygon_check` reports the negatively wound (relative to
-the stored contour) self-intersection lobes.
+direction never cancels a neighbour. `strange_polygon_check` reports the
+negatively wound (relative to the stored contour) self-intersection lobes.
 
 Anisotropic sizing is performed in coordinates normalized by `(|dx|, |dy|)`
 and scaled back, which gives KLayout's edge shift vector; offset lines are
