@@ -194,6 +194,15 @@ join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
 `not_with`, `xor_with`). Relations use exact overlay area for interior overlap
 and exact segment predicates for boundary contact.
 
+`interacting`, `not_interacting`, their count-range forms and `split_interacting`
+decide each pair of polygons only near the other polygon (`region::shape`). The
+shared box of the two polygons is the window: only vertices, edges and holes
+whose boxes meet it are probed, edges of large polygons through a box tree, and
+holes outside it are dropped before the overlay area test. Geometry outside
+the window cannot change the answer, so the result is the same as testing the
+whole polygons. A polygon with many holes or edges costs the part of it near
+the other polygon, not all of it.
+
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
 normalize. `build()` passes the accumulated polygons to `Region::new`.
