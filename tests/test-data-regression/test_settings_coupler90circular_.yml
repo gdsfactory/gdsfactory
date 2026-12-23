@@ -1,8 +1,7 @@
 info: {}
-name: coupler90circular_G0p2__1a29287b
+name: coupler90circular_G0p2__0fbbc0b5
 settings:
   cross_section: strip
-  cross_section_bend: strip
   gap: 0.2
   length_straight: 0
   radius: 10

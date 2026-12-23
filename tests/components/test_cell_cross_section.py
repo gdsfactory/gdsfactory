@@ -12,6 +12,8 @@ CELLS: list[tuple[str, dict[str, object]]] = [
     ("coupler_bent_half", {}),
     ("coupler_bent", {}),
     ("coupler_straight_asymmetric", {}),
+    ("coupler90", {}),
+    ("coupler90circular", {}),
     ("coupler_full", {}),
     ("dbr_cell", {}),
     ("dbr", {"n": 3}),
@@ -176,3 +178,10 @@ def test_a_dict_cross_section_spec_is_resolved(name: str) -> None:
     resolved = getattr(gf.c, name)(cross_section=spec, **kwargs)
     assert resolved.area(SI) == pytest.approx(named.area(SI))
     assert resolved.area(SLAB) == pytest.approx(named.area(SLAB))
+
+
+@pytest.mark.parametrize("cell", ["coupler90", "coupler90circular"])
+def test_coupler90_bend_profile_can_differ(cell: str) -> None:
+    c = gf.get_component(cell, cross_section="nitride", cross_section_bend="strip")
+    assert c.area("WG") > 0
+    assert c.area("WGN") > 0
