@@ -25,12 +25,12 @@ use std::path::Path;
 use gdsf_db::{DbError, InsertPolicy, Store};
 use gdsf_types::{
     builtin_materializer, builtin_profile, call_key, cell_name, definition_id, extrude,
-    flatten_inputs, parse_cell_name, to_gds, unify_route_profile, Artifact, ArtifactDeps, Bbox,
-    Cell, CellId, CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord,
-    CrossSection, CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta,
-    FactoryRecord, FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamType,
-    ParamValue, Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal,
-    Transform, Units,
+    parse_cell_name, to_gds, unify_route_profile, Artifact, ArtifactDeps, Bbox, Cell, CellId,
+    CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord, CrossSection,
+    CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta, FactoryRecord,
+    FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamType, ParamValue,
+    Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal, Transform,
+    Units,
 };
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
@@ -4561,25 +4561,25 @@ impl<R: Reads> Resolver<'_, R> {
         extra.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
         extra.dedup();
         let mut bindings: BTreeSet<_> = bindings.iter().cloned().collect();
-        let mut children: Vec<Vec<(DefinitionId, CodeHash)>> = vec![extra.clone()];
         // A cached parent skips the entire subtree. It must therefore
         // validate even a file read several calls below it.
         let mut files: BTreeSet<_> = files.iter().cloned().collect();
+        let mut inputs: Vec<(DefinitionId, CodeHash)> = Vec::with_capacity(extra.len() + 1);
+        inputs.push((meta.id, meta.code_hash));
+        inputs.extend_from_slice(&extra);
         for id in &consumed {
             if let Some(staged) = build.get(*id) {
                 files.extend(staged.artifact.files.iter().cloned());
                 bindings.extend(staged.artifact.bindings.iter().cloned());
-                children.push(staged.artifact.inputs.clone());
+                inputs.extend_from_slice(&staged.artifact.inputs);
             } else if let Some(deps) = self.reads.artifact_deps(*id)? {
                 files.extend(deps.files);
                 bindings.extend(deps.bindings);
-                children.push(deps.inputs);
+                inputs.extend_from_slice(&deps.inputs);
             }
         }
-        let inputs = flatten_inputs(
-            (meta.id, meta.code_hash),
-            children.iter().map(Vec::as_slice),
-        );
+        inputs.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
+        inputs.dedup();
         let (payload, cell, circuit) = match output {
             Output::Cell(cell) => (Payload::Cell, Some(cell), None),
             Output::Realized(cell, circuit) => (Payload::Cell, Some(cell), Some(circuit)),
@@ -4987,12 +4987,15 @@ impl Transaction<'_> {
             self.ensure_revision(meta)?;
         }
         let mut new = 0;
+        let empty_memory = std::collections::HashMap::new();
+        let mut placed = BTreeSet::new();
+        let mut seen = std::collections::HashSet::new();
         for staged in &build.staged {
             // What it consumed and what it places must still be held — a
             // cleanup may have run since it was staged — or nothing of the
             // build is published. Earlier staged artifacts are already written here.
             for consumed in &staged.artifact.consumed {
-                if !self.inner.artifact_exists(*consumed)? {
+                if build.get(*consumed).is_none() && !self.inner.artifact_exists(*consumed)? {
                     return Err(SdkError::ForeignReference(format!(
                         "artifact {:016x}",
                         consumed.0
@@ -5003,18 +5006,13 @@ impl Transaction<'_> {
                 // Every placed cell is held, and what it reaches through plain
                 // cells is still what was consumed: a plain cell replaced since
                 // staging may now place another artifact.
+                placed.clear();
+                seen.clear();
                 let resolver = Resolver {
                     reads: &self.inner,
                     current: &self.current,
                 };
-                let mut placed = BTreeSet::new();
-                resolver.placed_artifacts(
-                    build,
-                    &std::collections::HashMap::new(),
-                    cell,
-                    &mut placed,
-                    &mut std::collections::HashSet::new(),
-                )?;
+                resolver.placed_artifacts(build, &empty_memory, cell, &mut placed, &mut seen)?;
                 if let Some(other) = placed
                     .iter()
                     .find(|key| !staged.artifact.consumed.contains(key))

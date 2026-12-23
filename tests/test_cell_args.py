@@ -243,6 +243,49 @@ def test_off_grid_port_stays_exact_in_native_gds_metadata(
     assert gf.import_gds(gdspath).ports["o1"].center == (0.0004, 0.5)
 
 
+def test_settings_extract_nested_parameter_values() -> None:
+    component = gf.Component()
+    component._set_settings(
+        [
+            ("none", None),
+            ("flag", True),
+            ("count", 2),
+            ("ratio", 1.5),
+            ("name", "x"),
+            ("items", [(0, 0), (1, 1)]),
+            ("mapping", {"b": 2, "a": [1, 2]}),
+            ("payload", b"\x01\x02"),
+            (
+                "ref",
+                {
+                    "kind": "cross_section",
+                    "definition": "demo.xs",
+                    "params": {"width": 0.5},
+                },
+            ),
+        ]
+    )
+    assert component.settings.model_dump() == {
+        "none": None,
+        "flag": True,
+        "count": 2,
+        "ratio": 1.5,
+        "name": "x",
+        "items": ((0, 0), (1, 1)),
+        "mapping": {"a": (1, 2), "b": 2},
+        "payload": (1, 2),
+        "ref": {
+            "kind": "cross_section",
+            "definition": "demo.xs",
+            "params": {"width": 0.5},
+        },
+    }
+    with pytest.raises(TypeError):
+        component._set_settings([("mapping", {1: "x"})])
+    with pytest.raises(TypeError):
+        component._set_settings([("values", {1})])
+
+
 def test_zero_argument_call_keeps_canonical_settings_and_hits() -> None:
     @gf.cell
     def defaults(

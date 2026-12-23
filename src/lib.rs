@@ -6438,10 +6438,8 @@ impl Session {
                 }
                 txn.put_context(gdsf_sdk::gdsf_types::ContextId(context.id), &context.record)?;
             }
-            for (name, cell) in &pending_cells {
-                let mut cell = cell.clone();
-                cell.name = name.clone();
-                txn.save_cell(&cell)?;
+            for (_, cell) in &pending_cells {
+                txn.save_cell(cell)?;
             }
             txn.publish(build)?;
             txn.commit()
@@ -6511,7 +6509,13 @@ impl Session {
     ) -> PyResult<gdsf_sdk::Session<'_>> {
         let current = self.project.current();
         let id = definition_id(name);
-        let mut own = (*current).clone();
+        let mut own = Current {
+            factory_scope: Some(current::factory_scope()?),
+            revisions: current.revisions.clone(),
+            fallback_to_latest: current.fallback_to_latest,
+            schemas: current.schemas.clone(),
+            context: ContextId(context),
+        };
         if current.revisions.get(&id) != Some(&CodeHash(code_hash)) {
             std::sync::Arc::make_mut(&mut own.revisions).insert(id, CodeHash(code_hash));
             if let Ok(meta) = Self::declared_meta(name, code_hash) {
@@ -6520,9 +6524,6 @@ impl Session {
         }
         // The context is the implicit argument of every call this session
         // resolves: a flavor's cells never see another's.
-        //
-        own.context = ContextId(context);
-        own.factory_scope = Some(current::factory_scope()?);
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
@@ -7069,11 +7070,16 @@ impl Session {
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
-        let mut current = self.project.current();
-        if current.context != ContextId(context) {
-            std::sync::Arc::make_mut(&mut current).context = ContextId(context);
-        }
-        let session = self.project.session_with(current).map_err(to_py)?;
+        let current = self.project.current();
+        let session = if current.context == ContextId(context) {
+            self.project.session_with(current).map_err(to_py)?
+        } else {
+            let mut own = (*current).clone();
+            own.context = ContextId(context);
+            self.project
+                .session_with(std::sync::Arc::new(own))
+                .map_err(to_py)?
+        };
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
@@ -8532,25 +8538,109 @@ enum Consumed {
 }
 
 /// A parameter value accepted from Python.
-#[derive(FromPyObject)]
 enum ParamInput {
     /// Python `None`: the unset value, accepted for any parameter.
     ///
-    None(#[pyo3(from_py_with = extract_param_none)] ()),
+    None(()),
     Bool(bool),
     Int(i64),
     Float(f64),
     Str(String),
-    Reference(#[pyo3(from_py_with = extract_param_reference)] ReferenceInput),
-    // `from_py_with`, not the derived extractor, so the introspection metadata
-    // for this recursive variant does not cycle through `Vec<ParamInput>`.
-    //
-    // `Dict` is declared **before** `Sequence` because a `dict` is iterable:
-    // without it the derived extractor would walk a dict's keys and record them
-    // as a sequence, losing the values (the internal deferred-decisions log entry 18).
-    //
-    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
-    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+    Reference(ReferenceInput),
+    // `Dict` must be tried before `Sequence` because a `dict` is iterable:
+    // treating it as a sequence would walk its keys and lose the values (the
+    // internal deferred-decisions log entry 18).
+    Dict(Vec<(String, ParamInput)>),
+    Sequence(Vec<ParamInput>),
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for ParamInput {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = {
+        use pyo3::{type_hint_identifier, type_hint_union};
+        type_hint_union!(
+            type_hint_identifier!("_typeshed", "Incomplete"),
+            type_hint_identifier!("builtins", "bool"),
+            type_hint_identifier!("builtins", "int"),
+            type_hint_identifier!("builtins", "float"),
+            type_hint_identifier!("builtins", "str")
+        )
+    };
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+        let value = value.to_owned();
+        if value.is_none() {
+            return Ok(ParamInput::None(()));
+        }
+        if value.is_exact_instance_of::<PyBool>() {
+            return Ok(ParamInput::Bool(value.extract::<bool>()?));
+        }
+        if value.is_instance_of::<PyInt>() {
+            if let Ok(int) = value.extract::<i64>() {
+                return Ok(ParamInput::Int(int));
+            }
+            if let Ok(float) = value.extract::<f64>() {
+                return Ok(ParamInput::Float(float));
+            }
+        }
+        if value.is_instance_of::<PyFloat>() {
+            return Ok(ParamInput::Float(value.extract::<f64>()?));
+        }
+        if value.is_instance_of::<PyString>() {
+            if let Ok(string) = value.extract::<String>() {
+                return Ok(ParamInput::Str(string));
+            }
+        }
+        if value.is_exact_instance_of::<PyDict>() {
+            return extract_param_dict_or_reference(&value);
+        }
+        if value.is_exact_instance_of::<PyList>()
+            || value.is_exact_instance_of::<PyTuple>()
+            || value.is_exact_instance_of::<PyBytes>()
+        {
+            return Ok(ParamInput::Sequence(extract_param_sequence(&value)?));
+        }
+        // Less common Python types (numpy scalars, array-likes, objects with a
+        // factory reference) keep the derived variant order.
+        if let Ok(boolean) = value.extract::<bool>() {
+            return Ok(ParamInput::Bool(boolean));
+        }
+        if let Ok(int) = value.extract::<i64>() {
+            return Ok(ParamInput::Int(int));
+        }
+        if let Ok(float) = value.extract::<f64>() {
+            return Ok(ParamInput::Float(float));
+        }
+        if let Ok(string) = value.extract::<String>() {
+            return Ok(ParamInput::Str(string));
+        }
+        if let Ok(reference) = extract_param_reference(&value) {
+            return Ok(ParamInput::Reference(reference));
+        }
+        if value.is_instance_of::<PyDict>() {
+            return extract_param_dict_or_reference(&value);
+        }
+        Ok(ParamInput::Sequence(extract_param_sequence(&value)?))
+    }
+}
+
+fn extract_param_dict_or_reference(value: &Bound<'_, PyAny>) -> PyResult<ParamInput> {
+    use pyo3::types::PyDict;
+    let dict = value.cast::<PyDict>()?;
+    if let Some(kind) = dict.get_item("kind")? {
+        if kind
+            .extract::<String>()
+            .is_ok_and(|kind| matches!(kind.as_str(), "cell" | "cross_section"))
+        {
+            if let Ok(reference) = value.extract::<ReferenceInput>() {
+                return Ok(ParamInput::Reference(reference));
+            }
+        }
+    }
+    Ok(ParamInput::Dict(extract_param_dict(value)?))
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with
@@ -8771,6 +8861,31 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
 
 /// Extracts a sequence parameter recursively, for `ParamInput::Sequence`.
 fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>> {
+    use pyo3::types::{PyBytes, PyList, PyTuple};
+    if value.is_exact_instance_of::<PyList>() {
+        let list = value.cast::<PyList>()?;
+        let mut out = Vec::with_capacity(list.len());
+        for item in list.iter() {
+            out.push(item.extract()?);
+        }
+        return Ok(out);
+    }
+    if value.is_exact_instance_of::<PyTuple>() {
+        let tuple = value.cast::<PyTuple>()?;
+        let mut out = Vec::with_capacity(tuple.len());
+        for item in tuple.iter() {
+            out.push(item.extract()?);
+        }
+        return Ok(out);
+    }
+    if value.is_exact_instance_of::<PyBytes>() {
+        let bytes = value.cast::<PyBytes>()?;
+        return Ok(bytes
+            .as_bytes()
+            .iter()
+            .map(|byte| ParamInput::Int(i64::from(*byte)))
+            .collect());
+    }
     // A mapping has its own variant, and a set has no order: iterating either
     // here would record something the caller never wrote (its keys, or an
     // arbitrary order), and a parameter is part of a content address.
@@ -8787,22 +8902,6 @@ fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>>
         ));
     }
     value.try_iter()?.map(|item| item?.extract()).collect()
-}
-
-/// Extracts Python `None`, for `ParamInput::None`.
-///
-fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    if value.is_none() {
-        Ok(())
-    } else {
-        Err(PyTypeError::new_err(format!(
-            "expected None, got {}",
-            value
-                .get_type()
-                .name()
-                .map_or_else(|_| "?".to_owned(), |n| n.to_string())
-        )))
-    }
 }
 
 /// Resolve a layer name through the PDK, or take a literal (layer, datatype).

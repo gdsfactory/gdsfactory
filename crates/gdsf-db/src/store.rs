@@ -1392,15 +1392,15 @@ impl WriteTxn<'_> {
     /// [`DbError::VersionConflict`] when the policy is not satisfied, or a
     /// [`DbError`] on an environment failure.
     pub fn put_cell(&mut self, cell: &Cell, policy: InsertPolicy) -> Result<u64, DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Cells, cell.name.as_bytes())?
-            .map(|value| value.into_owned());
-        let existing_version = existing.as_deref().map(split).transpose()?.map(|(v, _)| v);
-        let old_refs = match existing.as_deref() {
-            Some(value) => forward_refs(&decode_cell(CellId::new(0), split(value)?.1)?),
-            None => BTreeSet::new(),
-        };
+        let (existing_version, old_refs) =
+            match self.view.get(Table::Cells, cell.name.as_bytes())? {
+                Some(value) => {
+                    let (version, data) = split(&value)?;
+                    let old = forward_refs(&decode_cell(CellId::new(0), data)?);
+                    (Some(version), old)
+                }
+                None => (None, BTreeSet::new()),
+            };
 
         let new_version = match policy {
             InsertPolicy::Insert => {
@@ -1423,12 +1423,16 @@ impl WriteTxn<'_> {
             InsertPolicy::Force => existing_version.map_or(1, |version| version + 1),
         };
 
-        let new_refs = forward_refs(cell);
-        for child in old_refs.difference(&new_refs) {
-            self.remove_parent(child, &cell.name)?;
+        let new_refs = forward_ref_names(cell);
+        for child in &old_refs {
+            if !new_refs.contains(child.as_str()) {
+                self.remove_parent(child, &cell.name)?;
+            }
         }
-        for child in new_refs.difference(&old_refs) {
-            self.add_parent(child, &cell.name)?;
+        for child in &new_refs {
+            if !old_refs.contains(*child) {
+                self.add_parent(child, &cell.name)?;
+            }
         }
 
         let encoded = encode_cell(cell);
@@ -1835,38 +1839,27 @@ impl WriteTxn<'_> {
     }
 
     fn add_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Parents, child.as_bytes())?
-            .map(|value| value.into_owned());
-        let mut set = existing.as_deref().map(decode_names).unwrap_or_default();
+        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
+            Some(bytes) => decode_names(&bytes),
+            None => BTreeSet::new(),
+        };
         set.insert(parent.to_owned());
-        self.put(
-            Table::Parents,
-            child.as_bytes(),
-            encode_names(&set).as_slice(),
-        )?;
+        let encoded = encode_names(&set);
+        self.put(Table::Parents, child.as_bytes(), &encoded)?;
         Ok(())
     }
 
     fn remove_parent(&mut self, child: &str, parent: &str) -> Result<(), DbError> {
-        let existing: Option<Vec<u8>> = self
-            .view
-            .get(Table::Parents, child.as_bytes())?
-            .map(|value| value.into_owned());
-        let Some(bytes) = existing else {
-            return Ok(());
+        let mut set = match self.view.get(Table::Parents, child.as_bytes())? {
+            Some(bytes) => decode_names(&bytes),
+            None => return Ok(()),
         };
-        let mut set = decode_names(&bytes);
         set.remove(parent);
         if set.is_empty() {
             self.delete(Table::Parents, child.as_bytes())?;
         } else {
-            self.put(
-                Table::Parents,
-                child.as_bytes(),
-                encode_names(&set).as_slice(),
-            )?;
+            let encoded = encode_names(&set);
+            self.put(Table::Parents, child.as_bytes(), &encoded)?;
         }
         Ok(())
     }
@@ -2105,11 +2098,18 @@ fn split(value: &[u8]) -> Result<(u64, &[u8]), DbError> {
 }
 
 fn forward_refs(cell: &Cell) -> BTreeSet<String> {
+    forward_ref_names(cell)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn forward_ref_names(cell: &Cell) -> BTreeSet<&str> {
     cell.elements
         .iter()
         .filter_map(|element| match element {
-            Element::Sref(sref) => Some(sref.sname.clone()),
-            Element::Aref(aref) => Some(aref.sname.clone()),
+            Element::Sref(sref) => Some(sref.sname.as_str()),
+            Element::Aref(aref) => Some(aref.sname.as_str()),
             _ => None,
         })
         .collect()

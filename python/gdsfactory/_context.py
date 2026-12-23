@@ -61,6 +61,10 @@ def _factory_origin() -> str:
     technology the generic store may serve several distinct project modules;
     use the outermost module, not the SDK helper currently executing.
     """
+    entered = _BUILD.get()
+    if entered is not None:
+        library = entered[2].owner
+        return library if library != "gdsfactory" else entered[1] or ""
     library = current_library()
     return library if library != "gdsfactory" else current_module() or ""
 
