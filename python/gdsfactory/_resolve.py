@@ -16,14 +16,14 @@ import sys
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
 
-import numpy.typing as npt
-
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component
 from gdsfactory._gdsf import extrude as _rust_extrude
 from gdsfactory._session import _store
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
+
     import gdsfactory.typings as gt
 
 
@@ -66,7 +66,15 @@ def _resolve_cross_section_name(name: str, prefix: str | None = None) -> str:
     or otherwise ranked in the build context; a name
     nothing matches comes back unchanged, for the caller's library fallback.
 
+    Importing the cross-section package alone declares no presets. Load the one
+    matching export before resolving so the SDK candidate is present, as it
+    was when the presets were imported eagerly.
     """
+    if "." not in name:
+        from gdsfactory import cross_section
+
+        if name in cross_section._EXPORTS:
+            getattr(cross_section, name)
     return _gdsf.resolve_cross_section_name(name, prefix)
 
 
@@ -250,9 +258,17 @@ def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
     return get_cross_section(value)
 
 
+def _legacy_bands(*args: object) -> object:
+    """Import the cross-section reducer on the first legacy `CrossSection`."""
+    from gdsfactory.cross_section.utils import _legacy_bands as reduce
+
+    return reduce(*args)
+
+
 # Free Port construction can receive the same PDK shorthands as add_port.
 _gdsf.set_cell_resolver(_resolve_cell_name)
 _gdsf.set_profile_resolver(_as_cross_section)
+_gdsf.set_legacy_cross_section(_legacy_bands)
 
 
 def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:

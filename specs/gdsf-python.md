@@ -49,14 +49,16 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   mirrors gdsfactory's
   `__init__`: every public name of `gdsfactory/__init__.py` is bound here,
   re-exported from its mirror module, so `gf.Component`, `gf.CONF`,
-  `gf.Technology`, `gf.kf`, … sit where gdsfactory's do. The only
+  `gf.Technology`, `gf.kf`, … sit where gdsfactory's do. The mirror names and
+  modules are resolved lazily through `__getattr__` on first access, and the
+  library umbrellas (`gf.components`, `gf.component_functions`,
+  `gf.cross_section`) use the same PEP 562 indirection. The only
   exceptions are `components`, `component_functions`, `containers` and the
   `c = components` alias: they are not re-exported at the root, but their
   modules are mirrored and checked like any other tree, and the library lives in
   the SDK.
-  `gf.components` re-exports **lazily** (PEP 562): importing it
-  binds no category, and `gf.c.<name>` (or `gf.components.<name>`) imports only
-  the category that declares it. Its `__all__` unpacks the same export and
+  Importing `gf.components` binds no category, and `gf.c.<name>` (or
+  `gf.components.<name>`) imports only the category that declares it. Its `__all__` unpacks the same export and
   category tables used by `__getattr__` and `__dir__`, so enumeration
   (`get_cells([gf.components])`, a project scan, `gdsf-mirror surface`) still
   sees the whole library; a bare built-in name resolved by

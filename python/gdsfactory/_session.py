@@ -15,7 +15,6 @@ import contextlib
 import importlib.machinery
 import os
 import sys
-import tempfile
 import typing
 
 if typing.TYPE_CHECKING:
@@ -40,6 +39,8 @@ def _default_store_path() -> str:
     directory) it falls back to a temporary store, which is never shared.
 
     """
+    import tempfile
+
     root = _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
     if root is not None:
         from gdsfactory._context import default_library
@@ -306,6 +307,8 @@ def _bind_build_store(owner: str, root: str | None, *, force: bool) -> None:
         target = _default_store_path()
     else:
         # A notebook outside a project still needs independent owner stores.
+        import tempfile
+
         target = _gdsf.library_store_dir(tempfile.gettempdir(), owner)
     if current is not None and (
         current.path == target

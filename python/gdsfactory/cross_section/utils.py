@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from inspect import signature
 from types import ModuleType
 from typing import TYPE_CHECKING, Annotated, ParamSpec, Protocol
@@ -62,6 +62,14 @@ MAIN_SECTION_NAME_REMOVED = (
 )
 
 
+def _load_library() -> None:
+    """Import the preset modules so their `@xsection` factories are registered."""
+    import importlib
+
+    for module in ("heater", "pn_junction", "presets"):
+        importlib.import_module(f"gdsfactory.cross_section.{module}")
+
+
 class _RegisteredCrossSections(Mapping):
     """The profile factories `@xsection` registered, as gdsfactory9's `cross_sections`.
 
@@ -76,15 +84,25 @@ class _RegisteredCrossSections(Mapping):
     """
 
     def _names(self) -> list[str]:
+        _load_library()
         return sorted(_gdsf.factory_names("xsection"))
 
     def __getitem__(self, key: str) -> CrossSectionFactory:
+        from gdsfactory._resolve import _resolve_cross_section_name
+
         try:
-            qualified = _gdsf.resolve_cross_section_name(key)
+            qualified = _resolve_cross_section_name(key)
         except ValueError as error:
             raise KeyError(str(error)) from error
         factory = _gdsf.factory(qualified, "xsection")
-        if factory is None and "." not in key:
+        if factory is None:
+            _load_library()
+            try:
+                qualified = _resolve_cross_section_name(key)
+            except ValueError as error:
+                raise KeyError(str(error)) from error
+            factory = _gdsf.factory(qualified, "xsection")
+        if factory is None:
             # A public preset can be a re-export under a different name.
             # Admit only registered factories, not arbitrary module attributes.
             from gdsfactory.cross_section import presets
@@ -117,6 +135,7 @@ def _library_cross_sections() -> dict[str, CrossSectionFactory]:
     """gdsfactory10's generic profile factories by leaf name, as gdsfactory9's generic
     PDK `cross_sections` dict: the `gdsfactory.cross_section` presets, plus
     gdsfactory9's `metal_routing` alias of `metal3`."""
+    _load_library()
     library = {
         name.rpartition(".")[2]: cross_sections[name]
         for name in cross_sections
@@ -567,6 +586,13 @@ def is_cross_section(
     )
 
 
+def _module_items(module: ModuleType) -> Iterable[tuple[str, object]]:
+    names = getattr(module, "__all__", None)
+    if names is not None and "__getattr__" in vars(module):
+        return ((name, getattr(module, name)) for name in names)
+    return vars(module).items()
+
+
 @mirrors("gdsfactory.cross_section.utils.get_cross_sections")
 def get_cross_sections(
     modules: Sequence[ModuleType] | ModuleType,
@@ -593,7 +619,7 @@ def get_cross_sections(
     return {
         name: obj
         for module in modules
-        for name, obj in vars(module).items()
+        for name, obj in _module_items(module)
         if is_cross_section(name, obj, verbose)
     }
 

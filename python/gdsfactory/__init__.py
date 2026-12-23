@@ -34,23 +34,10 @@ from functools import partial  # gdsfactory's `gf.partial`
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from . import components as components
-
-    c = components
-
-    _STORE_PATH: str
-    _PROJECT_ROOT: str | None
-    _generation: int
-
 # The import hook goes in first, so every project module loaded after it records
 # the source it ran.
 from . import _fingerprints as _fingerprints
 from . import _gdsf as _gdsf
-from . import _model as _model
-from ._model import model, models
-from ._expr import expr
-from ._validate import validate
 from ._gdsf import (
     builtin_cross_section as _builtin_cross_section,  # noqa: F401
     Component,
@@ -89,80 +76,13 @@ from ._version import __version__ as __version__
 # Load the submodule before binding the public function, so importing
 # get_ref_shapes later cannot replace gf.boolean with the module.
 from .boolean import boolean
-
-# The gdsfactory surface this package mirrors: each name is
-# re-exported from its mirror module, so `gf.<name>` sits where gdsfactory's
-# does. `components`/`component_functions`/`c` are the SDK's own library now, resolved lazily by `__getattr__` below; only `samples/`
-# remains a declared exception.
-from . import (
-    add_pins,
-    add_ports,
-    config,
-    cross_section,
-    export,
-    functions,
-    gpdk,
-    labels,
-    path,
-    port,
-    read,
-    routing,
-    technology,
-    typings,
-    write_cells,
-)
-from . import kdb, kf
-from ._cell import cell_with_module_name, schematic_cell, vcell
+from . import config
+from . import kdb
 from .config import CONF as CONF
 from ._kcl import clear_cache
-from ._stub import stub_value as _stub_value  # noqa: F401
-from .add_padding import (
-    add_padding,
-    add_padding_container,
-    add_padding_to_size,
-    get_padding_points,
-)
-from .component import ComponentAllAngle, ComponentBase, container
-from .cross_section import (
-    AsymmetricCrossSection,
-    # gdsfactory 9's carriers, kept for compatibility.
-    ComponentAlongPath,
-    # Private: `CrossSectionSpec` lives at `gdsfactory.cross_section` /
-    # `gdsfactory.typings`, as it does in gdsfactory, and is not a top-level export.
-    CrossSectionSpec as _CrossSectionSpec,  # noqa: F401
-    Section,
-    SymmetricCrossSection,
-    get_cross_sections,
-)
 from .difftest import DiffResult, LayerDiff, classify, diff, difftest, report
-from .get_factories import get_cells
 from .grid import grid, grid_with_text
-from .kf import (
-    Constants,
-    DPin,
-    LayerEnum,
-    ProtoPin,
-    Schematic,
-)
-from .kf import DPin as Pin  # gdsfactory's `gf.Pin` is `gf.DPin`, one object
 from .pack import pack
-from .path import Path
-from .pdk import (
-    Technology,
-    get_technology,
-    get_cell,
-    get_constant,
-    get_cross_section,
-    get_layer,
-    get_layer_info,
-    get_layer_name,
-    get_layer_tuple,
-)
-from .read import import_gds, import_oas
-
-# The implementation lives in one-concern private modules, each importing only
-# the ones below it; the root binds their names.
-#
 from ._fingerprints import (
     _closure_text as _closure_text,
     _code_changes as _code_changes,
@@ -238,17 +158,6 @@ from ._session import (
     revision,
     store_path,
 )
-from ._params import (
-    _annotation_type as _annotation_type,
-    _ANNOTATIONS as _ANNOTATIONS,
-    _canonical_arguments as _canonical_arguments,
-    _Default as _Default,
-    _DEFAULT_TYPES as _DEFAULT_TYPES,
-    _param as _param,
-    _param_specs as _param_specs,
-    _refuse_stale_arguments as _refuse_stale_arguments,
-    _require_defaults as _require_defaults,
-)
 from ._resolve import (
     _as_cross_section as _as_cross_section,
     _cross_section_ref as _cross_section_ref,
@@ -262,40 +171,6 @@ from ._resolve import (
     _rust_extrude as _rust_extrude,
     extrude,
     get_component,
-)
-from ._cell import (
-    cell,
-)
-from ._xsection import (
-    xsection,
-)
-from ._materializer import (
-    _resolve_materializer as _resolve_materializer,
-    ConfiguredMaterializer as ConfiguredMaterializer,
-    materializer,
-)
-from ._routes import (
-    _accepts_radius as _accepts_radius,
-    _anchor as _anchor,
-    _bend_at as _bend_at,
-    _heading_angle as _heading_angle,
-    _leaves_horizontally as _leaves_horizontally,
-    _materialize_bends as _materialize_bends,
-    _materialize_config as _materialize_config,
-    _route_modules as _route_modules,
-    _same_profile as _same_profile,
-    _simplify_spine as _simplify_spine,
-    _unit as _unit,
-    materialize_routes,
-    route,
-    route_placements,
-    route_spine,
-)
-from ._realize import (
-    _accepted as _accepted,
-    cleanup,
-    compact,
-    realize,
 )
 from ._write import (
     _is_oasis_name as _is_oasis_name,
@@ -348,11 +223,245 @@ from ._component import (
     VirtualInstance as VirtualInstance,
 )
 from ._kcl import kcl
-from ._log import logger
 
-# `Region = kdb.Region` in gdsfactory; klayout is gone, so it is a removed
-# name below.
+if TYPE_CHECKING:
+    from . import components as components
 
+    c = components
+
+    _STORE_PATH: str
+    _PROJECT_ROOT: str | None
+    _generation: int
+
+if TYPE_CHECKING:
+    from .add_padding import (
+        add_padding,
+        add_padding_container,
+        add_padding_to_size,
+        get_padding_points,
+    )
+    from ._model import model, models
+    from ._expr import expr
+    from ._validate import validate
+    from .boolean import boolean
+    from ._cell import cell_with_module_name, schematic_cell, vcell
+    from ._stub import stub_value as _stub_value  # noqa: F401
+    from .component import ComponentAllAngle, ComponentBase, container
+    from .cross_section import (
+        AsymmetricCrossSection,
+        # gdsfactory 9's carriers, kept for compatibility.
+        ComponentAlongPath,
+        # Private: `CrossSectionSpec` lives at `gdsfactory.cross_section` /
+        # `gdsfactory.typings`, as it does in gdsfactory, and is not a top-level export.
+        CrossSectionSpec as _CrossSectionSpec,  # noqa: F401
+        Section,
+        SymmetricCrossSection,
+        get_cross_sections,
+    )
+    from .get_factories import get_cells
+    from .kf import (
+        Constants,
+        DPin,
+        LayerEnum,
+        ProtoPin,
+        Schematic,
+    )
+    from .kf import DPin as Pin  # gdsfactory's `gf.Pin` is `gf.DPin`, one object
+    from .path import Path
+    from .pdk import (
+        Technology,
+        get_technology,
+        get_cell,
+        get_constant,
+        get_cross_section,
+        get_layer,
+        get_layer_info,
+        get_layer_name,
+        get_layer_tuple,
+    )
+    from .read import import_gds, import_oas
+    from ._params import (
+        _annotation_type as _annotation_type,
+        _ANNOTATIONS as _ANNOTATIONS,
+        _canonical_arguments as _canonical_arguments,
+        _Default as _Default,
+        _DEFAULT_TYPES as _DEFAULT_TYPES,
+        _param as _param,
+        _param_specs as _param_specs,
+        _refuse_stale_arguments as _refuse_stale_arguments,
+        _require_defaults as _require_defaults,
+    )
+    from ._cell import (
+        cell,
+    )
+    from ._xsection import (
+        xsection,
+    )
+    from ._materializer import (
+        _resolve_materializer as _resolve_materializer,
+        ConfiguredMaterializer as ConfiguredMaterializer,
+        materializer,
+    )
+    from ._routes import (
+        _accepts_radius as _accepts_radius,
+        _anchor as _anchor,
+        _bend_at as _bend_at,
+        _heading_angle as _heading_angle,
+        _leaves_horizontally as _leaves_horizontally,
+        _materialize_bends as _materialize_bends,
+        _materialize_config as _materialize_config,
+        _route_modules as _route_modules,
+        _same_profile as _same_profile,
+        _simplify_spine as _simplify_spine,
+        _unit as _unit,
+        materialize_routes,
+        route,
+        route_placements,
+        route_spine,
+    )
+    from ._realize import (
+        _accepted as _accepted,
+        cleanup,
+        compact,
+        realize,
+    )
+    from ._materializers import (
+        bends_and_straights as _bends_and_straights,  # noqa: F401
+        Spine,
+    )
+    from ._log import logger
+    from . import _model as _model
+    from . import add_pins
+    from . import add_ports
+    from . import cross_section
+    from . import export
+    from . import functions
+    from . import gpdk
+    from . import labels
+    from . import path
+    from . import port
+    from . import read
+    from . import routing
+    from . import technology
+    from . import typings
+    from . import write_cells
+    from . import kf
+    from . import snap as snap
+
+#: Lazy modules, resolved through `__getattr__`.
+_MODULES = (
+    "_cell",
+    "_expr",
+    "_log",
+    "_materializer",
+    "_materializers",
+    "_model",
+    "_params",
+    "_realize",
+    "_routes",
+    "_stub",
+    "_validate",
+    "_xsection",
+    "add_pins",
+    "add_ports",
+    "component",
+    "cross_section",
+    "export",
+    "functions",
+    "get_factories",
+    "gpdk",
+    "kf",
+    "labels",
+    "path",
+    "pdk",
+    "port",
+    "read",
+    "routing",
+    "snap",
+    "technology",
+    "typings",
+    "write_cells",
+)
+
+#: Lazy re-exports, as `(module, attribute)` pairs.
+_EXPORTS = {
+    "AsymmetricCrossSection": ("gdsfactory.cross_section", "AsymmetricCrossSection"),
+    "ComponentAllAngle": ("gdsfactory.component", "ComponentAllAngle"),
+    "ComponentAlongPath": ("gdsfactory.cross_section", "ComponentAlongPath"),
+    "ComponentBase": ("gdsfactory.component", "ComponentBase"),
+    "ConfiguredMaterializer": ("gdsfactory._materializer", "ConfiguredMaterializer"),
+    "add_padding": ("gdsfactory.add_padding", "add_padding"),
+    "add_padding_container": ("gdsfactory.add_padding", "add_padding_container"),
+    "add_padding_to_size": ("gdsfactory.add_padding", "add_padding_to_size"),
+    "get_padding_points": ("gdsfactory.add_padding", "get_padding_points"),
+    "Spine": ("gdsfactory._materializers", "Spine"),
+    "_bends_and_straights": ("gdsfactory._materializers", "bends_and_straights"),
+    "Constants": ("gdsfactory.kf", "Constants"),
+    "DPin": ("gdsfactory.kf", "DPin"),
+    "LayerEnum": ("gdsfactory.kf", "LayerEnum"),
+    "Path": ("gdsfactory.path", "Path"),
+    "Pin": ("gdsfactory.kf", "DPin"),
+    "ProtoPin": ("gdsfactory.kf", "ProtoPin"),
+    "Schematic": ("gdsfactory.kf", "Schematic"),
+    "Section": ("gdsfactory.cross_section", "Section"),
+    "SymmetricCrossSection": ("gdsfactory.cross_section", "SymmetricCrossSection"),
+    "Technology": ("gdsfactory.pdk", "Technology"),
+    "_ANNOTATIONS": ("gdsfactory._params", "_ANNOTATIONS"),
+    "_CrossSectionSpec": ("gdsfactory.cross_section", "CrossSectionSpec"),
+    "_DEFAULT_TYPES": ("gdsfactory._params", "_DEFAULT_TYPES"),
+    "_Default": ("gdsfactory._params", "_Default"),
+    "_accepted": ("gdsfactory._realize", "_accepted"),
+    "_accepts_radius": ("gdsfactory._routes", "_accepts_radius"),
+    "_anchor": ("gdsfactory._routes", "_anchor"),
+    "_annotation_type": ("gdsfactory._params", "_annotation_type"),
+    "_bend_at": ("gdsfactory._routes", "_bend_at"),
+    "_canonical_arguments": ("gdsfactory._params", "_canonical_arguments"),
+    "_heading_angle": ("gdsfactory._routes", "_heading_angle"),
+    "_leaves_horizontally": ("gdsfactory._routes", "_leaves_horizontally"),
+    "_materialize_bends": ("gdsfactory._routes", "_materialize_bends"),
+    "_materialize_config": ("gdsfactory._routes", "_materialize_config"),
+    "_param": ("gdsfactory._params", "_param"),
+    "_param_specs": ("gdsfactory._params", "_param_specs"),
+    "_refuse_stale_arguments": ("gdsfactory._params", "_refuse_stale_arguments"),
+    "_require_defaults": ("gdsfactory._params", "_require_defaults"),
+    "_resolve_materializer": ("gdsfactory._materializer", "_resolve_materializer"),
+    "_route_modules": ("gdsfactory._routes", "_route_modules"),
+    "_same_profile": ("gdsfactory._routes", "_same_profile"),
+    "_simplify_spine": ("gdsfactory._routes", "_simplify_spine"),
+    "_stub_value": ("gdsfactory._stub", "stub_value"),
+    "_unit": ("gdsfactory._routes", "_unit"),
+    "cell": ("gdsfactory._cell", "cell"),
+    "cell_with_module_name": ("gdsfactory._cell", "cell_with_module_name"),
+    "cleanup": ("gdsfactory._realize", "cleanup"),
+    "compact": ("gdsfactory._realize", "compact"),
+    "container": ("gdsfactory.component", "container"),
+    "expr": ("gdsfactory._expr", "expr"),
+    "get_cell": ("gdsfactory.pdk", "get_cell"),
+    "get_cells": ("gdsfactory.get_factories", "get_cells"),
+    "get_constant": ("gdsfactory.pdk", "get_constant"),
+    "get_cross_section": ("gdsfactory.pdk", "get_cross_section"),
+    "get_cross_sections": ("gdsfactory.cross_section", "get_cross_sections"),
+    "get_layer": ("gdsfactory.pdk", "get_layer"),
+    "get_layer_info": ("gdsfactory.pdk", "get_layer_info"),
+    "get_layer_name": ("gdsfactory.pdk", "get_layer_name"),
+    "get_layer_tuple": ("gdsfactory.pdk", "get_layer_tuple"),
+    "get_technology": ("gdsfactory.pdk", "get_technology"),
+    "import_gds": ("gdsfactory.read", "import_gds"),
+    "import_oas": ("gdsfactory.read", "import_oas"),
+    "logger": ("gdsfactory._log", "logger"),
+    "materialize_routes": ("gdsfactory._routes", "materialize_routes"),
+    "materializer": ("gdsfactory._materializer", "materializer"),
+    "model": ("gdsfactory._model", "model"),
+    "models": ("gdsfactory._model", "models"),
+    "realize": ("gdsfactory._realize", "realize"),
+    "route": ("gdsfactory._routes", "route"),
+    "route_placements": ("gdsfactory._routes", "route_placements"),
+    "route_spine": ("gdsfactory._routes", "route_spine"),
+    "schematic_cell": ("gdsfactory._cell", "schematic_cell"),
+    "validate": ("gdsfactory._validate", "validate"),
+    "vcell": ("gdsfactory._cell", "vcell"),
+    "xsection": ("gdsfactory._xsection", "xsection"),
+}
 
 __all__ = [
     "Component",
@@ -475,14 +584,6 @@ __all__ = [
     "write_cells",
 ]
 
-
-# gdsfactory's `gf.snap` is the module, not a rounder; expose the mirror, and
-# keep the rounder as `_snap` above.
-from . import snap as snap
-
-# gdsfactory9's `gf.PATH` is its fixed paths; gdsfactory10 has none, so reaching it
-# raises `MigrationError` rather than handing back a stub. `gf.CONF` is the exception — a permissive compatibility namespace
-# imported above ([gdsfactory.config]).
 removed("gdsfactory", "Pdk", "declare TECH = gf.Technology(layers=...) instead")
 removed("gdsfactory", "get_active_pdk", "use gf.get_technology() inside a build")
 removed(
@@ -527,16 +628,26 @@ def __getattr__(name: str) -> ModuleType | str | int | None:
         from gdsfactory import _fingerprints
 
         return _fingerprints._generation
+    if name in _MODULES:
+        import importlib
+
+        module = importlib.import_module(f"gdsfactory.{name}")
+        globals()[name] = module
+        return module
+    target = _EXPORTS.get(name)
+    if target is not None:
+        import importlib
+
+        module_name, attribute = target
+        module = importlib.import_module(module_name)
+        value = getattr(module, attribute)
+        globals()[name] = value
+        return value
     return module_getattr(__name__, name)
 
 
-# The SDK's fallback bend-and-straight materializer, which `_materializers`
-# registers with the extension when it is imported.
-#
-from gdsfactory._materializers import bends_and_straights as _bends_and_straights  # noqa: F401
-from gdsfactory._materializers import Spine
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_MODULES) | set(__all__))
 
-# The build context is derived in `_context`; importing it hands the extension
-# its provider.
-#
+
 from gdsfactory import _context as _context
