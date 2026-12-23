@@ -35,10 +35,16 @@ def litho_ruler(
         through `scale`.
     """
     c = gf.Component("litho_ruler")
+    rectangle_factory = gf.get_cell(rectangle)
+    rectangles = {}
     pitch = spacing + width
     for n in range(num_marks):
-        mark = c << gf.get_cell(rectangle)(
-            size=(width, height * scale[n % len(scale)]), layer=layer
-        )
+        mark_height = height * scale[n % len(scale)]
+        bar = rectangles.get(mark_height)
+        if bar is None:
+            bar = rectangles[mark_height] = rectangle_factory(
+                size=(width, mark_height), layer=layer
+            )
+        mark = c << bar
         mark.movex((n - num_marks / 2) * pitch + spacing / 2.0)
     return c

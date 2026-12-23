@@ -210,7 +210,8 @@ def _die_frame_phix(
     if edge_coupler or grating_coupler:
         if edge_coupler:
             if with_loopback:
-                gca = gf.get_cell(edge_coupler_array_with_loopback)(
+                array_factory = gf.get_cell(edge_coupler_array_with_loopback)
+                gca = array_factory(
                     n=nfibers,
                     pitch=fiber_pitch,
                     edge_coupler=edge_coupler,
@@ -219,7 +220,7 @@ def _die_frame_phix(
                     text=text,
                     x_reflection=False,
                 )
-                gca_left = gf.get_cell(edge_coupler_array_with_loopback)(
+                gca_left = array_factory(
                     n=nfibers,
                     pitch=fiber_pitch,
                     edge_coupler=edge_coupler,
@@ -229,7 +230,8 @@ def _die_frame_phix(
                     x_reflection=True,
                 )
             else:
-                gca = gf.get_cell(edge_coupler_array)(
+                array_factory = gf.get_cell(edge_coupler_array)
+                gca = array_factory(
                     n=nfibers,
                     pitch=fiber_pitch,
                     edge_coupler=edge_coupler,
@@ -237,7 +239,7 @@ def _die_frame_phix(
                     text=text,
                     x_reflection=False,
                 )
-                gca_left = gf.get_cell(edge_coupler_array)(
+                gca_left = array_factory(
                     n=nfibers,
                     pitch=fiber_pitch,
                     edge_coupler=edge_coupler,
@@ -264,12 +266,7 @@ def _die_frame_phix(
                 cross_section=cross_section,
                 with_loopback=True,
             )
-            gca_left = gf.get_cell(grating_coupler_array)(
-                n=nfibers,
-                pitch=fiber_pitch,
-                cross_section=cross_section,
-                with_loopback=True,
-            )
+            gca_left = gca
             fiber_coupler_xoffset -= 750
             if with_left_fiber_coupler:
                 left = c << gca_left
@@ -309,17 +306,24 @@ def _die_frame_phix(
     electrical = []
     if not with_left_fiber_coupler:
         y0 = fp.ymax - 390 - pad_pitch_gsg / 2 + 50
-        for i in range(npads_rf):
-            ref = c << gf.get_component(pad_gsg)
-            ref.rotate(pad_rotation_rf)
-            ref.y = y0 - i * pad_pitch_gsg
-            ref.xmin = fp.xmin + xoffset_rf_pads
-            c.add_port(f"e{i}", port=ref[pad_port_name_rf])
-            electrical.append(f"e{i}")
+        if npads_rf:
+            gsg = (
+                pad_gsg
+                if isinstance(pad_gsg, gf.Component)
+                else gf.get_component(pad_gsg)
+            )
+            for i in range(npads_rf):
+                ref = c << gsg
+                ref.rotate(pad_rotation_rf)
+                ref.y = y0 - i * pad_pitch_gsg
+                ref.xmin = fp.xmin + xoffset_rf_pads
+                c.add_port(f"e{i}", port=ref[pad_port_name_rf])
+                electrical.append(f"e{i}")
 
     pad = pad if isinstance(pad, gf.Component) else gf.get_component(pad)
     x0_pads = -xs / 2 + pad_side_distance
     x0 = x0_pads
+    circle_component = None
 
     if fiducial_top_left:
         top_left_fid = c << gf.get_component(fiducial_top_left)
@@ -342,7 +346,9 @@ def _die_frame_phix(
         top_right_fid = c << gf.get_component(fiducial_top_right)
         top_right_fid.center = (ref.xmax + 555, ys / 2 - edge_to_pad_distance - 50)
     else:
-        top_right_fid = c << gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        if circle_component is None:
+            circle_component = gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        top_right_fid = c << circle_component
         top_right_fid.xmin = ref.xmax + 480
         top_right_fid.y = ys / 2 - edge_to_pad_distance - 50
 
@@ -350,7 +356,9 @@ def _die_frame_phix(
         bot_left_fid = c << gf.get_component(fiducial_bottom_left)
         bot_left_fid.center = (x0 - 150, -ys / 2 + edge_to_pad_distance + 50)
     else:
-        bot_left_fid = c << gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        if circle_component is None:
+            circle_component = gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        bot_left_fid = c << circle_component
         bot_left_fid.xmax = x0 - 75
         bot_left_fid.y = -ys / 2 + edge_to_pad_distance + 50
 
@@ -366,7 +374,9 @@ def _die_frame_phix(
         bot_right_fid = c << gf.get_component(fiducial_bottom_right)
         bot_right_fid.center = (ref.xmax + 555, -ys / 2 + edge_to_pad_distance + 75)
     else:
-        bot_right_fid = c << gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        if circle_component is None:
+            circle_component = gf.get_cell(circle)(layer=layer_fiducial, radius=75)
+        bot_right_fid = c << circle_component
         bot_right_fid.xmin = ref.xmax + 480
         bot_right_fid.ymin = -ys / 2 + edge_to_pad_distance
 

@@ -126,12 +126,14 @@ def add_fiber_array_optical_south_electrical_north(
         **kwargs,
     )
 
+    waveguide_layer = get_layer("WG")[0]
+
     def electrical(port: gf.Port) -> bool:
         # An electrical port is one of the electrical domain, or an unspecified
         # builtin rect that is not on the waveguide layer.
         if port.domain != "unspecified":
             return port.domain == "electrical"
-        return port.layer[0] != get_layer("WG")[0]
+        return port.layer[0] != waveguide_layer
 
     # gdsfactory9 resolves `None` to `gf.CONF.port_types_grating_couplers`; gdsfactory10 has
     # no global config, so the same default list is spelled here. A gdsfactory10

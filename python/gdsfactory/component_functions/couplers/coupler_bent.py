@@ -64,10 +64,12 @@ def coupler_bent_half(
     )
     c = gf.Component("coupler_bent_half")
     dy_outer, dy_inner = (width1 + gap) / 2, -(width2 + gap) / 2
+    outer_xs = strip(width=width1)
+    inner_xs = outer_xs if width2 == width1 else strip(width=width2)
     geometry.sweep(
         c,
         [(x, y + dy_outer) for x, y in outer],
-        strip(width=width1),
+        outer_xs,
         0,
         outer_end,
         ports=("o1", "o3"),
@@ -75,7 +77,7 @@ def coupler_bent_half(
     geometry.sweep(
         c,
         [(x, y + dy_inner) for x, y in inner],
-        strip(width=width2),
+        inner_xs,
         0,
         inner_end,
         ports=("o2", "o4"),

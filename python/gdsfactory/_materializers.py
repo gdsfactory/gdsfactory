@@ -72,6 +72,7 @@ from gdsfactory._routes import (
     _default_radius,
     _Placements,
     _plan_bends,
+    _PlanMemo,
 )
 
 if TYPE_CHECKING:
@@ -490,6 +491,26 @@ def _add_ref(
     return component.add_ref(cell, x=x, y=y, angle=angle, reflection=reflection)
 
 
+def _bend_frame(
+    bend: gf.Component, in_port: str, out_port: str
+) -> tuple[float, float, float, float, float]:
+    """The bend-local facts `_bend_transform` needs, read once per bend cell."""
+    pin, pout = bend.ports[in_port], bend.ports[out_port]
+    d_in, d_out = _direction(pin.angle), _direction(pout.angle)
+    local_corner = _intersection(
+        np.asarray(pin.center, float), d_in, np.asarray(pout.center, float), d_out
+    )
+    incoming = -d_in
+    local_turn = float(incoming[0] * d_out[1] - incoming[1] * d_out[0])
+    return (
+        pin.angle,
+        pout.angle,
+        float(local_corner[0]),
+        float(local_corner[1]),
+        local_turn,
+    )
+
+
 def _bend_transform(
     bend: gf.Component,
     in_port: str,
@@ -497,6 +518,7 @@ def _bend_transform(
     corner: np.ndarray,
     u: np.ndarray,
     v: np.ndarray,
+    frame: tuple[float, float, float, float, float] | None = None,
 ) -> tuple[float, float, float, bool]:
     """The transform ``(x, y, angle, reflection)`` that places ``bend`` so it
     turns from ``u`` to ``v`` at ``corner`` -- the whole placement maths,
@@ -506,15 +528,9 @@ def _bend_transform(
     x-axis first, then rotate, then translate** -- so the comments below build
     that transform in that same order.
     """
-    # The bend's two ports, in the bend's own local frame.
-    pin, pout = bend.ports[in_port], bend.ports[out_port]
-    d_in, d_out = _direction(pin.angle), _direction(pout.angle)
-
-    # STEP 1: where does *this* bend turn about, in its own frame?
-    # (See `_intersection`: extend the two port tangent lines to their meet.)
-    local_corner = _intersection(
-        np.asarray(pin.center, float), d_in, np.asarray(pout.center, float), d_out
-    )
+    if frame is None:
+        frame = _bend_frame(bend, in_port, out_port)
+    pin_angle, pout_angle, kx, ky, local_turn = frame
 
     # STEP 2: does the bend need mirroring for this corner?
     #
@@ -525,8 +541,6 @@ def _bend_transform(
     #
     # A port's *outward* facing is opposite the direction of travel into the
     # bend, so the bend's incoming travel is `-d_in`.
-    incoming = -d_in
-    local_turn = float(incoming[0] * d_out[1] - incoming[1] * d_out[0])
     global_turn = float(u[0] * v[1] - u[1] * v[0])
     # Different sign -> mirror the bend so its turn matches the spine's.
     reflection = (local_turn > 0) != (global_turn > 0)
@@ -537,11 +551,11 @@ def _bend_transform(
     # face *back along the incoming leg*, i.e. along `-u`, so the straight
     # before the corner can meet it head-on. Rotation adds to a port's angle,
     # so the needed angle is the difference.
-    pin_angle = pin.angle if not reflection else -pin.angle
-    theta = math.degrees(math.atan2(-u[1], -u[0])) - pin_angle
+    entry_angle = pin_angle if not reflection else -pin_angle
+    theta = math.degrees(math.atan2(-u[1], -u[0])) - entry_angle
 
-    # Matching the entry tangent alone cannot make a 45° bend turn 90°.
-    exit_angle = theta + (-pout.angle if reflection else pout.angle)
+    # Matching the entry tangent alone cannot make a 45 deg bend turn 90 deg.
+    exit_angle = theta + (-pout_angle if reflection else pout_angle)
     if math.dist(_direction(exit_angle), v) > 1e-6:
         raise ValueError("bend port headings do not match the spine turn")
 
@@ -551,7 +565,6 @@ def _bend_transform(
     # the spine's corner. `add_ref` mirrors then rotates that local point; once
     # we know where it ends up relative to the reference's origin, the
     # translation is simply the spine corner minus that offset.
-    kx, ky = (float(local_corner[0]), float(local_corner[1]))
     if reflection:
         ky = -ky  # mirror about x, matching add_ref's order
     r = math.radians(theta)
@@ -637,6 +650,11 @@ def _plan_corners(
         raise ValueError("spine has a zero-length segment")
     directions = segments / lengths[:, None]
     declined: set[int] = set()
+    frames: dict[
+        tuple[gf.Component, str, str], tuple[float, float, float, float, float]
+    ] = {}
+    radii: dict[gf.Component, float | None] = {}
+    radius_min = profile.radius_min if profile is not None else 0
     for i in range(1, len(points) - 1):
         corner = points[i]
         u, v = directions[i - 1], directions[i]
@@ -665,11 +683,13 @@ def _plan_corners(
         bend, in_port, out_port = bend_for(angle if cross > 0 else -angle)
         # A cached or pre-built bend may have been checked against a
         # different profile. Its tangent length is not its declared radius.
-        if profile is not None and profile.radius_min:
-            radius = _declared_radius(bend)
+        if radius_min:
+            if bend not in radii:
+                radii[bend] = _declared_radius(bend)
+            radius = radii[bend]
             if (
                 radius is not None
-                and radius < profile.radius_min
+                and radius < radius_min
                 and not bend.settings.get("allow_min_radius_violation", False)
             ):
                 if strict_radius:
@@ -678,7 +698,11 @@ def _plan_corners(
                     validate_radius(profile, radius)
                 declined.add(i)
                 continue
-        transform = _bend_transform(bend, in_port, out_port, corner, u, v)
+        frame_key = (bend, in_port, out_port)
+        cached_frame = frames.get(frame_key)
+        if cached_frame is None:
+            cached_frame = frames[frame_key] = _bend_frame(bend, in_port, out_port)
+        transform = _bend_transform(bend, in_port, out_port, corner, u, v, cached_frame)
         pin, pout = bend.ports[in_port], bend.ports[out_port]
         legs[i - 1].bend = bend, transform
         legs[i - 1].end = _transformed_center(pin.center, *transform, off_grid)
@@ -2181,6 +2205,17 @@ def _plan_runs(
         fixed_bend_right if fixed_bend_right is not None else factory(bend_right)
     )
     transition_factory = factory(transition)
+    default_straight = (
+        partial(gf.c.straight, cross_section=route_profile)
+        if route_profile is not None and straight_factory is None
+        else None
+    )
+    default_bend = (
+        partial(gf.c.bend_euler, cross_section=route_profile)
+        if route_profile is not None and bend_factory is None
+        else None
+    )
+    memo = _PlanMemo()
 
     def plan(spine: Spine) -> _Placements:
         # An explicit route profile can differ from the port it connects.
@@ -2188,8 +2223,12 @@ def _plan_runs(
         profile = route_profile if route_profile is not None else spine._radius_profile
         return _plan_bends(
             spine.points,
-            straight_factory or partial(gf.c.straight, cross_section=profile),
-            bend_factory or partial(gf.c.bend_euler, cross_section=profile),
+            straight_factory
+            or default_straight
+            or partial(gf.c.straight, cross_section=profile),
+            bend_factory
+            or default_bend
+            or partial(gf.c.bend_euler, cross_section=profile),
             _default_radius(profile, radius),
             radius_profile=profile,
             transition=transition_factory,
@@ -2197,6 +2236,7 @@ def _plan_runs(
             to=spine.end.cross_section,
             bend_right=bend_right_factory,
             start_mirror=bool(getattr(spine.start, "mirror", False)),
+            _memo=memo,
         )
 
     return [plan(spine) for spine in spines]

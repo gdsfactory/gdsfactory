@@ -133,13 +133,12 @@ def _pad_array(
         if centered_ports
         else {0.0: "e3", 90.0: "e2", 180.0: "e1", 270.0: "e4"}[port_orientation % 360]
     )
+    ports = reference.ports
+    single = columns == rows == 1
+    source_port = ports[source] if single else None
     for column in range(columns):
         for row in range(rows):
-            port = (
-                reference.ports[source]
-                if columns == rows == 1
-                else reference.ports[source, column, row]
-            )
+            port = source_port if single else ports[source, column, row]
             if centered_ports:
                 c.add_port(f"e{row + 1}{column + 1}", port=port, port_type="electrical")
             else:

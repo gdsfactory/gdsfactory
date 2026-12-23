@@ -6,8 +6,8 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.texts.text_rectangular_font import (
+    CHARACTERS,
     _pixels,
-    rectangular_font,
 )
 
 __all__ = ["text_rectangular", "text_rectangular_multi_layer"]
@@ -41,7 +41,7 @@ def text_rectangular(
         it on extra layers too.
     """
     advance = size * 6
-    characters = (font or rectangular_font)()
+    characters = CHARACTERS if font is None else font()
     squares = []
     x = y = 0.0
     for line in text.split("\n"):

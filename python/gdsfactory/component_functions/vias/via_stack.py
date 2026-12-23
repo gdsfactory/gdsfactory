@@ -119,11 +119,8 @@ def _add_layer_ports(
         c.add_pin("pad", names)
 
 
-def _via_geometry(
-    via_name: gt.ComponentSpecOrComponent,
-) -> tuple[float, float, float]:
+def _via_geometry(one: gf.Component) -> tuple[float, float, float]:
     """The `(xsize, ysize, enclosure)` a built via records, for a size check."""
-    one = gf.get_cell(via_name)()
     return one.info["xsize"], one.info["ysize"], one.info["enclosure"]
 
 
@@ -131,14 +128,14 @@ def _fill_stack_via(
     c: gf.Component,
     width: float,
     height: float,
-    via_name: gt.ComponentSpecOrComponent,
+    via_factory: gt.ComponentFactory,
+    one: gf.Component,
     slot_horizontal: bool,
     slot_vertical: bool,
 ) -> None:
     """Fill a `width` x `height` region with `via_name`, as gdsfactory9's
     `via_stack`: a grid of the via, or one slot per row/column when
     `slot_horizontal`/`slot_vertical` replaces each via with a stretched one."""
-    one = gf.get_cell(via_name)()
     w = one.info["xsize"]
     h = one.info["ysize"]
     enclosure = one.info["enclosure"]
@@ -149,7 +146,7 @@ def _fill_stack_via(
                 f"Enclosure cannot be satisfied in slot_horizontal mode: "
                 f"width={width}, enclosure={enclosure}"
             )
-        one = gf.get_cell(via_name)(size=(slot_width, h))
+        one = via_factory(size=(slot_width, h))
     elif slot_vertical:
         slot_height = height - 2 * enclosure
         if slot_height <= 0:
@@ -157,7 +154,7 @@ def _fill_stack_via(
                 f"Enclosure cannot be satisfied in slot_vertical mode: "
                 f"height={height}, enclosure={enclosure}"
             )
-        one = gf.get_cell(via_name)(size=(w, slot_height))
+        one = via_factory(size=(w, slot_height))
     _fill(c, width, height, one)
 
 
@@ -197,11 +194,15 @@ def _stack(
     # zero per layer, so an empty sequence still draws every layer.
     layer_offsets = list(layer_offsets) if layer_offsets else [0.0] * len(layers)
     _check_stack_lengths(len(layers), len(layer_offsets), len(vias))
+    resolved_vias: list[tuple[gt.ComponentFactory, gf.Component] | None] = []
     for via_name, offset in zip(vias, layer_offsets):
         if via_name is None:
+            resolved_vias.append(None)
             continue
         offset_x, offset_y = _offset_xy(offset)
-        w, h, enclosure = _via_geometry(via_name)
+        via_factory = gf.get_cell(via_name)
+        one = via_factory()
+        w, h, enclosure = _via_geometry(one)
         min_width, min_height = w + 2 * enclosure, h + 2 * enclosure
         width, height = size_x + 2 * offset_x, size_y + 2 * offset_y
         if correct_size and (min_width > width or min_height > height):
@@ -218,7 +219,9 @@ def _stack(
                 f"to fit a {(w, h)} um via with enclosure={enclosure}. "
                 f"Minimum required size is ({min_width}, {min_height})."
             )
+        resolved_vias.append((via_factory, one))
     c = gf.Component(name)
+    compass_factory = gf.get_cell(compass)
     layer_sizes = {}
     layer_refs = {}
     for layer, offset in zip(layers, layer_offsets):
@@ -226,18 +229,24 @@ def _stack(
         plate = (size_x + 2 * offset_x, size_y + 2 * offset_y)
         resolved = get_layer(layer)
         layer_sizes[resolved] = plate
-        layer_refs[resolved] = c << gf.get_cell(compass)(size=plate, layer=layer)
-    for via_name, offset in zip(vias, layer_offsets):
-        if via_name is not None:
-            offset_x, offset_y = _offset_xy(offset)
-            _fill_stack_via(
-                c,
-                size_x + 2 * offset_x,
-                size_y + 2 * offset_y,
-                via_name,
-                slot_horizontal,
-                slot_vertical,
-            )
+        layer_refs[resolved] = c << compass_factory(size=plate, layer=layer)
+    for via_name, offset, resolved in zip(
+        vias, layer_offsets, resolved_vias, strict=True
+    ):
+        if via_name is None:
+            continue
+        offset_x, offset_y = _offset_xy(offset)
+        assert resolved is not None
+        via_factory, one = resolved
+        _fill_stack_via(
+            c,
+            size_x + 2 * offset_x,
+            size_y + 2 * offset_y,
+            via_factory,
+            one,
+            slot_horizontal,
+            slot_vertical,
+        )
     _add_layer_ports(
         c,
         size_x,
@@ -565,13 +574,15 @@ def via_stack_heater_meander_doped(
     """
     size_x, size_y = size
     c = gf.Component("via_stack_heater_meander_doped")
+    compass_factory = gf.get_cell(compass)
     plates = [
-        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        c << compass_factory(size=(size_x, size_y), layer=layer)
         for layer in ("M1", "M2")
     ]
+    via_factory = gf.get_cell(via)
     v = dict(size=(0.1, 0.1), enclosure=0.1, pitch=0.2)
-    _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIAC"))
-    _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIA1"))
+    _fill(c, size_x, size_y, via_factory(**v, layer="VIAC"))
+    _fill(c, size_x, size_y, via_factory(**v, layer="VIA1"))
     c.add_ports(plates[-1].ports)
     c.add_pin("pad", ["e1", "e2", "e3", "e4"])
     c.info["xsize"], c.info["ysize"] = size_x, size_y
@@ -592,13 +603,15 @@ def via_stack_heater_ring_pn(
     """
     size_x, size_y = size
     c = gf.Component("via_stack_heater_ring_pn")
+    compass_factory = gf.get_cell(compass)
     plates = [
-        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        c << compass_factory(size=(size_x, size_y), layer=layer)
         for layer in ("M1", "M2", "M3")
     ]
+    via_factory = gf.get_cell(via)
     v = dict(size=(0.1, 0.1), enclosure=0.01, pitch=0.2)
-    _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIAC"))
-    _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIA1"))
+    _fill(c, size_x, size_y, via_factory(**v, layer="VIAC"))
+    _fill(c, size_x, size_y, via_factory(**v, layer="VIA1"))
     c.add_ports(plates[-1].ports)
     c.add_pin("pad", ["e1", "e2", "e3", "e4"])
     c.info["xsize"], c.info["ysize"] = size_x, size_y
@@ -619,17 +632,19 @@ def via_stack_slab_m1_horizontal(
     """
     size_x, size_y = size
     c = gf.Component("via_stack_slab_m1_horizontal")
+    compass_factory = gf.get_cell(compass)
     plates = [
-        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        c << compass_factory(size=(size_x, size_y), layer=layer)
         for layer in ("SLAB90", "M1")
     ]
+    via_factory = gf.get_cell(via)
     enclosure = 1.0
     for layer in ("VIAC", "VIA1"):
         _fill(
             c,
             size_x,
             size_y,
-            gf.get_cell(via)(
+            via_factory(
                 size=(size_x - 2 * enclosure, 0.7),
                 layer=layer,
                 enclosure=enclosure,

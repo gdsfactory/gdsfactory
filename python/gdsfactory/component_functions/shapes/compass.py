@@ -55,21 +55,15 @@ def compass(
             0: (size_x / 2 - port_inclusion, 0.0, size_y),
             270: (0.0, -size_y / 2 + port_inclusion, size_x),
         }
-        names = []
-        for name, angle in (("e1", 180), ("e2", 90), ("e3", 0), ("e4", 270)):
+        prefix = "o" if port_type == "optical" and auto_rename_ports else "e"
+        added = 0
+        for index, angle in enumerate((180, 90, 0, 270), start=1):
             if angle not in orientations and not (angle == 270 and -90 in orientations):
                 continue
+            added += 1
             x, y, width = sides[angle]
+            name = f"{prefix}{added if auto_rename_ports else index}"
             electrical_port(c, name, x, y, angle, width, lay, port_type)
-            names.append(name)
-        if auto_rename_ports:
-            from gdsfactory.component_functions._geometry import auto_rename_ports
-
-            auto_rename_ports(
-                c,
-                names if port_type == "optical" else [],
-                names if port_type != "optical" else [],
-            )
         electrical = [port.name for port in c.ports if port.port_type == "electrical"]
         if port_type == "electrical" and electrical:
             c.add_pin("pad", electrical)

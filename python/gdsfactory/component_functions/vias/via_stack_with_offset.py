@@ -53,6 +53,7 @@ def _offset_stack(
             stacklevel=3,
         )
     c = gf.Component(name)
+    compass_factory = gf.get_cell(compass)
     y0 = 0.0
     layer_ref = None
     centres = {}
@@ -73,7 +74,7 @@ def _offset_stack(
     ):
         width = layer_size[0] + 2 * size_offset
         height = layer_size[1] + 2 * size_offset
-        ref = c << gf.get_cell(compass)(size=(width, height), layer=layer)
+        ref = c << compass_factory(size=(width, height), layer=layer)
         ref.ymin = y0
         layer_ref = ref
         resolved = get_layer(layer)
@@ -82,7 +83,7 @@ def _offset_stack(
         layer_refs[resolved] = ref
         last_size = (width, height)
         if index > 0 and get_layer(layer) not in port_layers:
-            previous = c << gf.get_cell(compass)(
+            previous = c << compass_factory(
                 size=(width, height), layer=layers[index - 1]
             )
             previous.ymin = y0
@@ -96,7 +97,7 @@ def _offset_stack(
             )
             y0 += height
         y0 += offset
-    bottom = c << gf.get_cell(compass)(size=last_size, layer=layers[-2])
+    bottom = c << compass_factory(size=last_size, layer=layers[-2])
     bottom.ymin = layer_ref.ymin
     _add_layer_ports(
         c,

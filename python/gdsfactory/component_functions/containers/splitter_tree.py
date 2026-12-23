@@ -49,6 +49,8 @@ def splitter_tree(
 
     coupler = _as_component(coupler)
 
+    waveguide_layer = gf.get_layer("WG")[0]
+
     def by_orientation(orientation: float) -> list[gf.Port]:
         key = {
             0: lambda port: -port.y,
@@ -56,7 +58,6 @@ def splitter_tree(
             90: lambda port: port.x,
             270: lambda port: -port.x,
         }[orientation]
-        waveguide_layer = gf.get_layer("WG")[0]
         optical = (
             port
             for port in coupler.ports

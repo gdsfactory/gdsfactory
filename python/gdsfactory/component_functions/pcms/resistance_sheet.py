@@ -42,11 +42,12 @@ def resistance_sheet(
     c = gf.Component("resistance_sheet")
     pad = gf.get_cell(pad)(size=(pad_size[0], pad_size[1]))
     length = pad_pitch - pad_size[0]
-    bar = c << gf.get_cell(compass)(
+    compass_factory = gf.get_cell(compass)
+    bar = c << compass_factory(
         size=(length + layer_offsets[0], width + layer_offsets[0]), layer=layers[0]
     )
     for layer, offset in zip(layers[1:], layer_offsets[1:]):
-        c << gf.get_cell(compass)(
+        c << compass_factory(
             size=(length + 2 * offset, width + 2 * offset), layer=layer
         )
     pad1 = (c << pad).connect(

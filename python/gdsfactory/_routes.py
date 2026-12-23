@@ -217,11 +217,13 @@ def _straight_transform(
     direction: tuple[int, int],
     run: float,
     mirror: bool,
+    ports: list[_gdsf.Port] | None = None,
 ) -> tuple[float, float, float, bool]:
     """Align the ordered input port and check the far end before placement."""
     from gdsfactory._materializers import _transformed_center
 
-    ports = _route_ports(cell)
+    if ports is None:
+        ports = _route_ports(cell)
     if not ports:
         # An unported polygon run uses the materializer's implicit local
         # endpoints (0, 0) and (length, 0), with links made by the spine.
@@ -280,6 +282,17 @@ def _bend_at(bend: gt.ComponentFactory | Component, radius: float) -> Component:
 _Placements = list[tuple[Component, tuple[float, float, float, bool]]]
 
 
+class _PlanMemo:
+    """Built bends, straights and straight port facts shared across a batch."""
+
+    __slots__ = ("bends", "straight_ports", "straights")
+
+    def __init__(self) -> None:
+        self.bends: dict[tuple[object, float], tuple[Component, str, str]] = {}
+        self.straights: dict[tuple[object, float], Component] = {}
+        self.straight_ports: dict[Component, list[_gdsf.Port]] = {}
+
+
 def _materialize_bends(
     component: _gdsf.Component,
     points: np.ndarray | Sequence[tuple[float, float]],
@@ -320,6 +333,7 @@ def _plan_bends(
     bend_right: gt.ComponentFactory | Component | None = None,
     start_mirror: bool = False,
     radius_profile: _gdsf.CrossSection | None,
+    _memo: _PlanMemo | None = None,
 ) -> _Placements:
     """Plan `straight` / `bend` along an axis-aligned polyline.
 
@@ -371,6 +385,18 @@ def _plan_bends(
             "the bend/straight materializer needs a positive radius for a bend that has one"
         )
 
+    memo = _memo if _memo is not None else _PlanMemo()
+    bends = memo.bends
+    straights = memo.straights
+    straight_ports = memo.straight_ports
+
+    def straight_cell(run: float) -> Component:
+        key = (straight, run)
+        cached = straights.get(key)
+        if cached is None:
+            cached = straights[key] = straight(length=run)
+        return cached
+
     if not _same_profile(from_, to):
         if transition is None:
             raise ValueError(
@@ -388,10 +414,10 @@ def _plan_bends(
         second = _snap(abs(end[0] - middle[0]) + abs(end[1] - middle[1]))
         pieces: _Placements = []
         if first > 0:
-            pieces.append((straight(length=first), (*start, angle, mirror_route)))
+            pieces.append((straight_cell(first), (*start, angle, mirror_route)))
         pieces.append((transition(), (*middle, angle, mirror_route)))
         if second > 0:
-            pieces.append((straight(length=second), (*middle, angle, mirror_route)))
+            pieces.append((straight_cell(second), (*middle, angle, mirror_route)))
         return pieces
 
     from gdsfactory._materializers import _plan_corners
@@ -399,9 +425,13 @@ def _plan_bends(
     def bend_for(turn: float) -> tuple[Component, str, str]:
         effective_turn = -turn if mirror_route else turn
         spec = bend if effective_turn > 0 else (bend_right or bend)
-        cell = _bend_at(spec, radius)
-        pin, pout, _ = _bend_leg_reserve(cell)
-        return cell, pin, pout
+        key = (spec, radius)
+        cached = bends.get(key)
+        if cached is None:
+            cell = _bend_at(spec, radius)
+            pin, pout, _ = _bend_leg_reserve(cell)
+            cached = bends[key] = (cell, pin, pout)
+        return cached
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
         raise ValueError("expected a Manhattan quarter turn")
@@ -425,9 +455,12 @@ def _plan_bends(
         dx, dy = _snap(leg.end[0] - start[0]), _snap(leg.end[1] - start[1])
         run = _snap(abs(dx) + abs(dy))
         if run > 0:
-            cell = straight(length=run)
+            cell = straight_cell(run)
+            ports = straight_ports.get(cell)
+            if ports is None:
+                ports = straight_ports[cell] = _route_ports(cell)
             transform = _straight_transform(
-                cell, start, _unit((dx, dy)), run, mirror_route
+                cell, start, _unit((dx, dy)), run, mirror_route, ports
             )
             placements.append((cell, transform))
         if leg.bend is not None:

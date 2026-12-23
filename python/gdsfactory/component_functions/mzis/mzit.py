@@ -89,6 +89,15 @@ def mzit(
         raise ValueError(f"delta_length={delta_length} must be at least {4 * dy}")
     c = gf.Component("mzit")
 
+    profiles: dict[float, object] = {}
+    runs: dict[tuple[float, float], gf.Component] = {}
+
+    def strip_profile(width: float) -> object:
+        profile = profiles.get(width)
+        if profile is None:
+            profile = profiles[width] = strip(width=width)
+        return profile
+
     def tapered(width1: float, width2: float) -> gf.Instance:
         return c << gf.get_component(
             taper,
@@ -99,9 +108,13 @@ def mzit(
         )
 
     def run(width: float, run_length: float) -> gf.Instance:
-        return c << gf.get_component(
-            straight, length=run_length, cross_section=strip(width=width)
-        )
+        key = (width, run_length)
+        component = runs.get(key)
+        if component is None:
+            component = runs[key] = gf.get_component(
+                straight, length=run_length, cross_section=strip_profile(width)
+            )
+        return c << component
 
     cp2 = c << gf.get_component(
         coupler2,
@@ -112,7 +125,7 @@ def mzit(
     )
     # Inner arm, w1.
     t1 = tapered(w0, w1).connect("o1", cp2["o3"])
-    b1 = gf.get_component(bend90, cross_section=strip(width=w1))
+    b1 = gf.get_component(bend90, cross_section=strip_profile(w1))
     b1b = (c << b1).connect("o1", t1["o2"])
     b1t = (c << b1).connect("o1", b1b["o2"])
     t3b = tapered(w1, w2).connect("o1", b1t["o2"])
@@ -122,7 +135,7 @@ def mzit(
     t2 = tapered(w0, w2).connect("o1", cp2["o4"])
     dx = (delta_length - 2 * dy) / 2
     wg2b = run(w2, dx).connect("o1", t2["o2"])
-    b2 = gf.get_component(bend90, cross_section=strip(width=w2))
+    b2 = gf.get_component(bend90, cross_section=strip_profile(w2))
     b2b = (c << b2).connect("o1", wg2b["o2"])
     wg2y = run(w2, 2 * dy).connect("o1", b2b["o2"])
     b2t = (c << b2).connect("o1", wg2y["o2"])

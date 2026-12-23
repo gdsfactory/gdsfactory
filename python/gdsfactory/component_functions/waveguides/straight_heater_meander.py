@@ -72,6 +72,17 @@ def straight_heater_meander(
     c = gf.Component("straight_heater_meander")
     straight_length = 0.002 * math.floor((length / rows) / 0.002 + 0.5)
     radius = radius or 10.0
+    straight_factory = gf.get_cell(straight)
+    straight_components: dict[float, gf.Component] = {}
+
+    def straight_cell(length: float) -> gf.Component:
+        component = straight_components.get(length)
+        if component is None:
+            component = straight_components[length] = straight_factory(
+                length=length, cross_section=cross_section
+            )
+        return component
+
     ports = {}
 
     if straight_widths:
@@ -79,7 +90,7 @@ def straight_heater_meander(
         # cross-section at both ends.
         for row, straight_width in enumerate(straight_widths):
             section = gf.get_cross_section(cross_section, width=straight_width)
-            _straight = gf.get_cell(straight)(
+            _straight = straight_factory(
                 length=straight_length - 2 * taper_length,
                 cross_section=cross_section,
                 width=straight_width,
@@ -97,47 +108,37 @@ def straight_heater_meander(
             ports[f"o1_{row + 1}"] = straight_ref.ports["o1"]
             ports[f"o2_{row + 1}"] = straight_ref.ports["o2"]
     else:
+        row_straight = straight_cell(straight_length)
         for row in range(rows):
-            straight_ref = c << gf.get_cell(straight)(
-                length=straight_length, cross_section=cross_section
-            )
+            straight_ref = c << row_straight
             straight_ref.y = row * spacing
             ports[f"o1_{row + 1}"] = straight_ref["o1"]
             ports[f"o2_{row + 1}"] = straight_ref["o2"]
 
     for row in range(1, rows, 2):
         extra_length = 3 * (rows - row - 1) / 2 * radius
-        es1 = c << gf.get_cell(straight)(
-            length=extra_length, cross_section=cross_section
-        )
+        es_straight = straight_cell(extra_length)
+        es1 = c << es_straight
         es1.connect("o1", ports[f"o1_{row + 1}"])
-        es2 = c << gf.get_cell(straight)(
-            length=extra_length, cross_section=cross_section
-        )
+        es2 = c << es_straight
         es2.connect("o1", ports[f"o1_{row + 2}"])
         routing.route_single(
             c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section
         )
 
         extra_length = 3 * (row - 1) / 2 * radius
-        es1 = c << gf.get_cell(straight)(
-            length=extra_length, cross_section=cross_section
-        )
+        es_straight = straight_cell(extra_length)
+        es1 = c << es_straight
         es1.connect("o1", ports[f"o2_{row + 1}"])
-        es2 = c << gf.get_cell(straight)(
-            length=extra_length, cross_section=cross_section
-        )
+        es2 = c << es_straight
         es2.connect("o1", ports[f"o2_{row}"])
         routing.route_single(
             c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section
         )
 
-    straight1 = c << gf.get_cell(straight)(
-        length=extension_length, cross_section=cross_section
-    )
-    straight2 = c << gf.get_cell(straight)(
-        length=extension_length, cross_section=cross_section
-    )
+    extension = straight_cell(extension_length)
+    straight1 = c << extension
+    straight2 = c << extension
     straight1.connect("o2", ports["o1_1"])
     straight2.connect("o1", ports[f"o2_{rows}"])
     c.add_port("o1", port=straight1["o1"])

@@ -37,12 +37,22 @@ def litho_steps(
     )
     ref.rotate(90)
     ref.movex(-height / 10)
-    r1 = gf.get_cell(rectangle)(size=(line_spacing, height), layer=layer)
+    rectangle_factory = gf.get_cell(rectangle)
+    rectangles = {}
+
+    def bar(bar_width: float) -> gf.Component:
+        component = rectangles.get(bar_width)
+        if component is None:
+            component = rectangles[bar_width] = rectangle_factory(
+                size=(bar_width, height), layer=layer
+            )
+        return component
+
+    r1 = bar(line_spacing)
     (c << r1).movey(-height)
     count = 0.0
     for i in reversed(line_widths):
         count += line_spacing + i
-        r2 = gf.get_cell(rectangle)(size=(i, height), layer=layer)
         (c << r1).movex(count).movey(-height)
-        (c << r2).movex(count - i)
+        (c << bar(i)).movex(count - i)
     return c

@@ -154,6 +154,7 @@ def straight_heater_doped_rib(
     x0 = stack_size / 2 - xoffset_tip1
     via_stack_top = None
     via_stack_bot = None
+    stack = gf.get_cell(via_stack)(size=(via_stack_size[0], via_stack_size[1]))
     for i in range(nsections + 1):
         xi = x0 + length_section * i
         (c << via_stack_section).x = xi
@@ -161,7 +162,6 @@ def straight_heater_doped_rib(
         ref.x = xi
         ref.y = metal_size if i % 2 == 0 else -metal_size
         via_stacks.append(ref)
-        stack = gf.get_cell(via_stack)(size=(via_stack_size[0], via_stack_size[1]))
         via_stack_top = c << stack
         via_stack_top.x = xi
         via_stack_top.ymin = heater_gap + width / 2 + via_stack_gap
@@ -171,8 +171,9 @@ def straight_heater_doped_rib(
     via_stack_top.movex(xoffset_tip2)
     via_stack_bot.movex(xoffset_tip2)
     rail = length + metal_size
-    top_component = c << _sized(via_stack_metal, rail, metal_size)
-    bot_component = c << _sized(via_stack_metal, rail, metal_size)
+    rail_component = _sized(via_stack_metal, rail, metal_size)
+    top_component = c << rail_component
+    bot_component = c << rail_component
     bot_component.xmin = via_stacks[0].xmin
     top_component.xmin = via_stacks[0].xmin
     top_component.ymin = via_stacks[0].ymax
