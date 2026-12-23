@@ -524,7 +524,8 @@ enforces uniform width across a net's terminals and bus-named net (`Open` and
 `Ground` fit any width). `check_bus_nets(nets)` additionally checks that every
 `Terminal::Tap` targets an existing net with an in-bounds slice, that tap
 references are acyclic (a DAG), and that no two unrelated nets collide on the
-same blasted wire name. `bus_nets(nets)` expands
+same blasted wire name. `next_tap_slice(nets, bus, width)` suggests the next
+unused contiguous slice in the bus's own direction. `bus_nets(nets)` expands
 buses and explicit taps into scalar per-wire nets by union-find: wires pair by
 position (`a[0:7]` to `b[7:0]` joins `a[0]` to `b[7]`), explicit `Tap` edges
 join into the tapped bus's canonical wire net, and shared physical scalar ports

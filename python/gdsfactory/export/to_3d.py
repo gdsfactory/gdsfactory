@@ -9,9 +9,11 @@ etched through it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
@@ -51,6 +53,26 @@ def _layer_tuple(spec: gt.LayerSpec) -> tuple[int, int]:
     from gdsfactory import get_layer
 
     return tuple(get_layer(spec))
+
+
+def _prism(
+    polygon: Sequence[tuple[float, float]], zmin: float, height: float
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    points = np.asarray(polygon, dtype=float)
+    if len(points) >= 2 and np.allclose(points[0], points[-1]):
+        points = points[:-1]
+    n = len(points)
+    if n < 3:
+        return
+    top = np.column_stack((points, np.full(n, zmin + height)))
+    bottom = np.column_stack((points, np.full(n, zmin)))
+    for i in range(1, n - 1):
+        yield top[0], top[i], top[i + 1]
+        yield bottom[0], bottom[i + 1], bottom[i]
+    for i in range(n):
+        j = (i + 1) % n
+        yield bottom[i], bottom[j], top[j]
+        yield bottom[i], top[j], top[i]
 
 
 def _extrude_polygons(

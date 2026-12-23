@@ -556,6 +556,21 @@ pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
     Ok(())
 }
 
+/// Project before snapping only for a single-list consumer that needs
+/// fractional database units. Geometry operations use the contours directly.
+pub fn exact_walks(g: &Contours) -> Vec<Vec<[f64; 2]>> {
+    if g.hole_count() == 0 {
+        return vec![g.exterior().coordinates().collect()];
+    }
+    let mut walks = projection::exact(std::slice::from_ref(g));
+    for r in &mut walks {
+        if let Some(&p) = r.first() {
+            r.push(p)
+        }
+    }
+    walks
+}
+
 /// Only a point-list consumer should call this. Preserve plain walk order.
 pub fn walks(g: &Contours) -> Result<Vec<Ring>, &'static str> {
     if let Some(parts) = snapped_parts(g) {
@@ -647,6 +662,28 @@ fn positive(ring: &Ring) -> Ring {
 
 fn round(value: f64) -> i32 {
     value.round() as i32
+}
+
+fn open_ring_exact(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    if ring.len() > 1 && ring.first() == ring.last() {
+        ring[..ring.len() - 1].to_vec()
+    } else {
+        ring.to_vec()
+    }
+}
+
+fn positive_exact(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let ring = open_ring_exact(ring);
+    let mut twice = 0.0f64;
+    for index in 0..ring.len() {
+        let next = (index + 1) % ring.len();
+        twice += ring[index][0] * ring[next][1] - ring[next][0] * ring[index][1];
+    }
+    if twice < 0.0 {
+        ring.into_iter().rev().collect()
+    } else {
+        ring
+    }
 }
 
 #[cfg(test)]

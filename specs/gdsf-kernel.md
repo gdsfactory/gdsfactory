@@ -174,8 +174,8 @@ Flat region operations live in `region::ops`: `extents`/`extents_by`,
 `rectilinear`/`non_rectilinear`, `squares`/`non_squares` and their `split_`
 forms; `with_area` uses KLayout's floored integer polygon area, while `with_perimeter` uses nearest-integer perimeter), property filters (`with_area`, `with_perimeter`, `with_bbox_width`,
 `with_bbox_height`, `with_bbox_min`, `with_bbox_max`, `with_area_ratio`,
-`with_bbox_aspect_ratio`, `with_relative_height`, `with_holes`, and each
-`split_` form with its exact and `_range` variants), polygon selectors (`inside`, `outside`,
+`with_bbox_aspect_ratio`, `with_relative_height`, `with_holes` and each
+`_range` and `split_` form), polygon selectors (`inside`, `outside`,
 `overlapping`, `interacting`, `covering`, `members_of`, `in_`, their `not_`
 and `pull_` forms, count-range variants and `split_` pairs), in-place
 `select_` forms (in-place selection keeps the caller's `merged_semantics` and

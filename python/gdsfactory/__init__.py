@@ -251,6 +251,7 @@ from ._params import (
 )
 from ._resolve import (
     _as_cross_section as _as_cross_section,
+    _cross_section_ref as _cross_section_ref,
     _cross_section_reference as _cross_section_reference,
     _rehydrate as _rehydrate,
     _resolve_cell_name as _resolve_cell_name,
@@ -278,9 +279,12 @@ from ._routes import (
     _anchor as _anchor,
     _bend_at as _bend_at,
     _heading_angle as _heading_angle,
+    _leaves_horizontally as _leaves_horizontally,
+    _materialize_bends as _materialize_bends,
     _materialize_config as _materialize_config,
     _route_modules as _route_modules,
     _same_profile as _same_profile,
+    _simplify_spine as _simplify_spine,
     _unit as _unit,
     materialize_routes,
     route,

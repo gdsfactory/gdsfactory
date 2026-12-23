@@ -1,5 +1,7 @@
 """bends._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import math
+
 import numpy as np
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -16,6 +18,12 @@ def euler_end(
     """Where `bend_euler` with these parameters ends (its `o2`), for cells that
     place one and must know its far port without reading it."""
     return geometry.euler(radius, angle, p, with_arc_floorplan, npoints or None)[-1]
+
+
+def arc_end(radius: float = 10.0, angle: float = 90.0) -> tuple[float, float]:
+    """Where a circular bend ends: `(R sin a, R (1 - cos a))`."""
+    a = math.radians(angle)
+    return radius * math.sin(a), radius * (1 - math.cos(a))
 
 
 def find_min_curv_bezier_control_points(

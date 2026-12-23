@@ -25,6 +25,10 @@ MEANDER_X = (1, 10, 20, 30, 40, 50)
 MEANDER_W = (1, 5, 10, 5, 2, 1)
 
 
+def _meander_width(x: float) -> float:
+    return float(np.interp(x, MEANDER_X, MEANDER_W))
+
+
 def _snap_width(width: float) -> float:
     """A port width snapped to an even number of database units."""
     return round(width / 0.002) * 0.002

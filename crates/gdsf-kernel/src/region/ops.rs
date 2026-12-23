@@ -498,6 +498,14 @@ impl Region {
         self.with_property(|polygon| kla_area(polygon) == area)
     }
 
+    /// Filter by area range: `min <= area < max`, `None` for an open bound.
+    pub fn with_area_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
+        self.with_property(|polygon| {
+            let area = kla_area(polygon);
+            min.map_or(true, |m| area >= m) && max.map_or(true, |m| area < m)
+        })
+    }
+
     /// Exact-area split: `(matching, non_matching)`.
     pub fn split_with_area(&self, area: i128) -> (Region, Region) {
         self.split_property(|polygon| kla_area(polygon) == area)
@@ -514,6 +522,14 @@ impl Region {
     /// Filter by perimeter (rounded to an integer, as KLayout reports it).
     pub fn with_perimeter(&self, perimeter: i128) -> Region {
         self.with_property(|polygon| kla_perimeter(polygon) == perimeter)
+    }
+
+    /// Perimeter range split.
+    pub fn with_perimeter_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
+        self.with_property(|polygon| {
+            let p = kla_perimeter(polygon);
+            min.map_or(true, |m| p >= m) && max.map_or(true, |m| p < m)
+        })
     }
 
     /// Exact-perimeter split.
@@ -550,6 +566,18 @@ impl Region {
         self.with_property(|polygon| Self::bbox_dimension(polygon, which) == value)
     }
 
+    fn with_bbox_dimension_range(
+        &self,
+        which: Dimension,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> Region {
+        self.with_property(|polygon| {
+            let v = Self::bbox_dimension(polygon, which);
+            min.map_or(true, |m| v >= m) && max.map_or(true, |m| v < m)
+        })
+    }
+
     fn split_bbox_dimension(&self, which: Dimension, value: Scalar) -> (Region, Region) {
         self.split_property(|polygon| Self::bbox_dimension(polygon, which) == value)
     }
@@ -570,6 +598,10 @@ impl Region {
     pub fn with_bbox_width(&self, width: Scalar) -> Region {
         self.with_bbox_dimension(Dimension::Width, width)
     }
+    /// Filter by bounding-box width range.
+    pub fn with_bbox_width_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Width, min, max)
+    }
     /// Split by bounding-box width.
     pub fn split_with_bbox_width(&self, width: Scalar) -> (Region, Region) {
         self.split_bbox_dimension(Dimension::Width, width)
@@ -585,6 +617,10 @@ impl Region {
     /// Filter by bounding-box height.
     pub fn with_bbox_height(&self, height: Scalar) -> Region {
         self.with_bbox_dimension(Dimension::Height, height)
+    }
+    /// Filter by bounding-box height range.
+    pub fn with_bbox_height_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Height, min, max)
     }
     /// Split by bounding-box height.
     pub fn split_with_bbox_height(&self, height: Scalar) -> (Region, Region) {
@@ -602,6 +638,10 @@ impl Region {
     pub fn with_bbox_min(&self, dim: Scalar) -> Region {
         self.with_bbox_dimension(Dimension::Min, dim)
     }
+    /// Filter by smaller bounding-box dimension range.
+    pub fn with_bbox_min_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Min, min, max)
+    }
     /// Split by smaller bounding-box dimension.
     pub fn split_with_bbox_min(&self, dim: Scalar) -> (Region, Region) {
         self.split_bbox_dimension(Dimension::Min, dim)
@@ -617,6 +657,10 @@ impl Region {
     /// Filter by larger bounding-box dimension.
     pub fn with_bbox_max(&self, dim: Scalar) -> Region {
         self.with_bbox_dimension(Dimension::Max, dim)
+    }
+    /// Filter by larger bounding-box dimension range.
+    pub fn with_bbox_max_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Max, min, max)
     }
     /// Split by larger bounding-box dimension.
     pub fn split_with_bbox_max(&self, dim: Scalar) -> (Region, Region) {
@@ -667,6 +711,20 @@ impl Region {
     pub fn with_area_ratio(&self, ratio: f64) -> Region {
         self.with_property(|p| (Self::area_ratio(p) - ratio).abs() < f64::EPSILON)
     }
+    /// Filter by area ratio range.
+    pub fn with_area_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::area_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
     /// Split by area ratio.
     pub fn split_with_area_ratio(&self, ratio: f64) -> (Region, Region) {
         self.split_property(|p| (Self::area_ratio(p) - ratio).abs() < f64::EPSILON)
@@ -689,6 +747,19 @@ impl Region {
     pub fn with_bbox_aspect_ratio(&self, ratio: f64) -> Region {
         self.with_property(|p| (Self::bbox_aspect_ratio(p) - ratio).abs() < f64::EPSILON)
     }
+    pub fn with_bbox_aspect_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::bbox_aspect_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
     pub fn split_with_bbox_aspect_ratio(&self, ratio: f64) -> (Region, Region) {
         self.split_property(|p| (Self::bbox_aspect_ratio(p) - ratio).abs() < f64::EPSILON)
     }
@@ -708,6 +779,19 @@ impl Region {
 
     pub fn with_relative_height(&self, ratio: f64) -> Region {
         self.with_property(|p| (Self::relative_height(p) - ratio).abs() < f64::EPSILON)
+    }
+    pub fn with_relative_height_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::relative_height(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
     }
     pub fn split_with_relative_height(&self, ratio: f64) -> (Region, Region) {
         self.split_property(|p| (Self::relative_height(p) - ratio).abs() < f64::EPSILON)
@@ -729,6 +813,13 @@ impl Region {
     /// Filter by number of holes.
     pub fn with_holes(&self, holes: usize) -> Region {
         self.with_property(|p| p.holes.len() == holes)
+    }
+    /// Filter by number of holes range.
+    pub fn with_holes_range(&self, min: Option<usize>, max: Option<usize>) -> Region {
+        self.with_property(|p| {
+            let n = p.holes.len();
+            min.map_or(true, |m| n >= m) && max.map_or(true, |m| n < m)
+        })
     }
     /// Split by number of holes.
     pub fn split_with_holes(&self, holes: usize) -> (Region, Region) {
@@ -1375,6 +1466,21 @@ impl Region {
     pub fn move_to(&mut self, dx: Scalar, dy: Scalar) -> &mut Self {
         self.move_by(dx, dy)
     }
+
+    /// Whether a polygon is inside another polygon (helper for tests).
+    pub fn polygon_contains_polygon(a: &Polygon, b: &Polygon) -> bool {
+        polygon_inside(b, std::slice::from_ref(a))
+    }
+
+    /// Whether two polygons overlap (helper for tests).
+    pub fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
+        polygons_overlap(a, b)
+    }
+
+    /// Whether a polygon has a horizontal or vertical edge (helper).
+    pub fn is_rectilinear_polygon(polygon: &Polygon) -> bool {
+        is_rectilinear(polygon)
+    }
 }
 
 fn clip_segment_to_rect(edge: Edge, rect: Bbox) -> Option<((f64, f64), (f64, f64))> {
@@ -1500,6 +1606,7 @@ mod tests {
             rect(60, 0, 70, 10),
         ]);
         assert_eq!(region.with_area(100).count(), 2);
+        assert_eq!(region.with_area_range(Some(80), Some(150)).count(), 2);
         assert_eq!(region.split_with_area(100).1.count(), 1);
         assert_eq!(region.with_perimeter(40).count(), 2);
         assert_eq!(region.with_bbox_width(10).count(), 2);
@@ -1651,7 +1758,7 @@ mod extra_tests {
         let region = Region::from_shapes(vec![triangle]);
         assert_eq!(region.with_area(3).count(), 1);
         assert_eq!(region.with_area(4).count(), 0);
-        assert_eq!(region.split_with_area_range(Some(3), Some(4)).0.count(), 1);
-        assert_eq!(region.split_with_area_range(Some(4), Some(5)).0.count(), 0);
+        assert_eq!(region.with_area_range(Some(3), Some(4)).count(), 1);
+        assert_eq!(region.with_area_range(Some(4), Some(5)).count(), 0);
     }
 }

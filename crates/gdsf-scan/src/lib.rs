@@ -167,6 +167,60 @@ pub fn layer_map_module(root: &Path, directory: &Path) -> Option<String> {
     declaration_module(root, directory, "LayerMap")
 }
 
+/// The modules the package at `directory` imports, as dotted names resolved
+/// against `import_root` — the imports of its **tech-inheriting** part only: a
+/// file in a directory that declares a layer map belongs to that tech-owning
+/// library, not to the package's design code.
+///
+/// Reads only `directory`, so a build can ask which process a design package
+/// inherits without scanning the rest of the project or its environment.
+///
+#[must_use]
+pub fn package_imports(import_root: &Path, directory: &Path) -> Vec<String> {
+    let mut files: Vec<(std::path::PathBuf, Vec<String>)> = Vec::new();
+    let mut tech_dirs: Vec<std::path::PathBuf> = Vec::new();
+    let walk = walkdir::WalkDir::new(directory)
+        .into_iter()
+        .filter_entry(|entry| is_relevant(directory, entry.path()));
+    for entry in walk {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let path = entry.path();
+        if !entry.file_type().is_file()
+            || path.extension().and_then(std::ffi::OsStr::to_str) != Some("py")
+        {
+            continue;
+        }
+        let Ok(source) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        if analysis::declaration_in(&source, "LayerMap") {
+            if let Some(parent) = path.parent() {
+                tech_dirs.push(parent.to_path_buf());
+            }
+            continue;
+        }
+        let relative = path
+            .strip_prefix(import_root)
+            .unwrap_or(path)
+            .components()
+            .filter_map(|c| c.as_os_str().to_str())
+            .collect::<Vec<_>>()
+            .join("/");
+        let imports = analysis::named_imports(&relative, source.as_bytes());
+        files.push((path.to_path_buf(), imports));
+    }
+    let mut out: Vec<String> = files
+        .into_iter()
+        .filter(|(path, _)| !tech_dirs.iter().any(|dir| path.starts_with(dir)))
+        .flat_map(|(_, imports)| imports)
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::{analysis::declaration_in, layer_map_module};
