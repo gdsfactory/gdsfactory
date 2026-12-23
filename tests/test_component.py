@@ -106,6 +106,21 @@ def test_remove_layers() -> None:
     assert c.area((2, 0)) == 0, f"{c.area((2, 0))}"
 
 
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+def test_remove_layers_reaches_placed_cells_by_default() -> None:
+    child = gf.Component("child")
+    child.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(2, 0))
+    c = gf.Component()
+    c << child
+    c.add_polygon([(20, 0), (20, 10), (30, 10), (30, 0)], layer=(2, 0))
+
+    c.remove_layers([(2, 0)], recursive=False)
+    assert c.area((2, 0)) == 100
+    c.remove_layers([(2, 0)])
+    assert c.area((2, 0)) == 0
+    assert child.area((2, 0)) == 100
+
+
 def test_remove_layers_recursive_multiple_layers() -> None:
     child = gf.Component()
     child.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(1, 0))

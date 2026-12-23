@@ -330,7 +330,7 @@ converts microns to database units and back, and holds no geometry logic:
   its centreline; `paths()` still
   exposes the bare centreline. `flatten()` first to include referenced
   geometry; these back `gf.functions.get_layers`/`get_polygons`.
-- `extract(layers)`, `remove_layers(layers, recursive=False)`,
+- `extract(layers)`, `remove_layers(layers, recursive=True)`,
   `remap_layers(mapping, recursive=False)`, `copy_layers(mapping,
   recursive=False)` — gdsfactory's layer ops, over the component's own
   boundaries; a layer is a pair or a PDK name. `recursive` reaches into the
