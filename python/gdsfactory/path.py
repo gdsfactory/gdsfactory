@@ -650,9 +650,6 @@ def extrude(
         simplify=simplify,
         insets=insets,
         angles=(p.start_angle, p.end_angle),
-        # The inset walk uses the exact polyline: the grid-rounded one shifts a
-        # tangent enough to matter.
-        exact=p.points if insets else None,
         band_offsets=band_offsets,
         port_types=port_types or None,
     )

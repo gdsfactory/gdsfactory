@@ -2109,7 +2109,7 @@ impl Component {
             self.inner.add_polygon_exact((layer, datatype), &exact);
             return Ok(());
         }
-        let points = dbu_points(self.inner.units(), "polygon point", points)?;
+        let points = dbu_points(self.inner.units(), "polygon point", &points)?;
         check_outline(&points)?;
         self.inner.add_polygon((layer, datatype), &points);
         Ok(())
@@ -2126,7 +2126,7 @@ impl Component {
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let width = dbu_of(self.inner.units(), "path width", width)?;
-        let points = dbu_points(self.inner.units(), "path point", points)?;
+        let points = dbu_points(self.inner.units(), "path point", &points)?;
         self.inner.add_path((layer, datatype), width, &points);
         Ok(())
     }
@@ -5505,7 +5505,7 @@ fn band_um(units: Units, band: &Band) -> BandUm {
 fn dbu_points(
     units: Units,
     what: &str,
-    points: PyArrayLike2<'_, f64, AllowTypeChange>,
+    points: &PyArrayLike2<'_, f64, AllowTypeChange>,
 ) -> PyResult<Vec<[i32; 2]>> {
     let points = points.as_array();
     if points.ncols() != 2 {
@@ -5547,7 +5547,7 @@ fn extrude<'py>(
 ) -> PyResult<()> {
     component.require_editable()?;
     same_grid(component.inner.units(), cross_section.units)?;
-    let path = dbu_points(component.inner.units(), "extrusion point", points)?;
+    let path = dbu_points(component.inner.units(), "extrusion point", &points)?;
     let ports = ports
         .as_ref()
         .map(|(start, end)| (start.as_str(), end.as_str()));
@@ -5594,20 +5594,36 @@ fn extrude<'py>(
         })
         .transpose()?
         .unwrap_or_default();
-    // The inset walk compares against distances in database units, so the exact
-    // polyline is converted to them — as floats, keeping the sub-grid detail the
-    // walk needs.
-    let exact = exact
-        .map(|points| {
-            let dbu = 1.0 / component.inner.units().dbu_to_um(1);
-            points
-                .as_array()
-                .rows()
-                .into_iter()
-                .map(|row| [row[0] * dbu, row[1] * dbu])
-                .collect::<Vec<[f64; 2]>>()
-        })
-        .unwrap_or_default();
+    // The unrounded polyline in database units: the edges are offset from it,
+    // and the inset walk measures along it.
+    let dbu = 1.0 / component.inner.units().dbu_to_um(1);
+    let exact: Vec<[f64; 2]> = match exact.as_ref() {
+        Some(exact) if exact.as_array().ncols() != 2 => {
+            return Err(PyValueError::new_err("exact must have shape (N, 2)"));
+        }
+        Some(exact) => exact
+            .as_array()
+            .rows()
+            .into_iter()
+            .map(|row| -> PyResult<[f64; 2]> {
+                for value in [row[0], row[1]] {
+                    dbu_of(component.inner.units(), "extrusion point", value)?;
+                }
+                Ok([row[0] * dbu, row[1] * dbu])
+            })
+            .collect::<PyResult<Vec<_>>>()?,
+        None => points
+            .as_array()
+            .rows()
+            .into_iter()
+            .map(|row| [row[0] * dbu, row[1] * dbu])
+            .collect(),
+    };
+    if let Some((start, end)) = angles {
+        if !start.is_finite() || !end.is_finite() {
+            return Err(PyValueError::new_err("angles must be finite"));
+        }
+    }
     // A width/offset function gives every point its own band edges, in microns.
     let band_offsets: Vec<(usize, Vec<f64>, Vec<f64>)> = band_offsets
         .as_ref()
@@ -5652,7 +5668,7 @@ fn extrude<'py>(
             &simplify,
             &insets,
             angles,
-            (!exact.is_empty()).then_some(exact.as_slice()),
+            Some(exact.as_slice()),
             &band_offsets,
             Some(
                 endpoints
