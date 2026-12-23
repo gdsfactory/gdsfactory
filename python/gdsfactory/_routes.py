@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.machinery
 import importlib.util
+import inspect
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -117,6 +119,47 @@ def _default_radius(
     if cross_section is None:
         return 10.0
     return max(10.0, _as_cross_section(cross_section).radius_min)
+
+
+def _inspect_signature(factory: object) -> tuple[tuple[str, ...], bool] | None:
+    try:
+        parameters = inspect.signature(factory).parameters
+    except (TypeError, ValueError):
+        return None
+    return tuple(parameters), any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
+
+
+@functools.lru_cache(maxsize=256)
+def _cached_signature(factory: object) -> tuple[tuple[str, ...], bool] | None:
+    return _inspect_signature(factory)
+
+
+def _signature(factory: object) -> tuple[tuple[str, ...], bool] | None:
+    if not callable(factory):
+        return None
+    base = factory
+    while isinstance(base, functools.partial) and not base.args:
+        base = base.func
+    try:
+        return _cached_signature(base)
+    except TypeError:
+        return _inspect_signature(base)
+
+
+def _accepts_var_keyword(factory: object) -> bool:
+    """Whether `factory` accepts arbitrary keyword arguments, cached."""
+    signature = _signature(factory)
+    return signature is not None and signature[1]
+
+
+def _signature_parameters(factory: object) -> tuple[str, ...] | None:
+    """The parameter names `factory` accepts, cached: a cell factory's
+    signature does not change between calls."""
+    signature = _signature(factory)
+    return None if signature is None else signature[0]
 
 
 def _accepts_radius(bend: gt.ComponentFactory | Component) -> bool:

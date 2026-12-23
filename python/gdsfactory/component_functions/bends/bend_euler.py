@@ -1,5 +1,7 @@
 """bends.bend_euler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import numpy as np
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
@@ -42,6 +44,7 @@ def _bend_euler(
         ).points
     else:
         points = geometry.euler(radius, angle, p, with_arc_floorplan, npoints or None)
+    points = np.asarray(points, dtype=float)
     # A band beyond the profile's core group surfaces as `e1`/`e2`, … when
     # `bands` is set (gdsfactory's bend cells carry them; a ring heater reads
     # the heater band).

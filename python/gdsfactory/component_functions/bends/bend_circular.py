@@ -1,5 +1,7 @@
 """bends.bend_circular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import numpy as np
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
@@ -77,6 +79,7 @@ def _bend_circular(
         ).points
     else:
         points = geometry.arc(radius, angle, npoints or None)
+    points = np.asarray(points, dtype=float)
     geometry.sweep(c, points, cross_section, 0, angle, port_type=port_type)
     c.info["length"] = geometry.path_length(points)
     c.info["radius"] = float(radius)

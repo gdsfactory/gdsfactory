@@ -324,6 +324,8 @@ def nelder_mead(
         return float(func(np.asarray(vertex)))
 
     def sorted_order(values: list[float]) -> list[int]:
+        if len(values) <= 8:
+            return sorted(range(len(values)), key=values.__getitem__)
         return np.argsort(values).tolist()
 
     fsim = [evaluate(vertex) for vertex in sim]

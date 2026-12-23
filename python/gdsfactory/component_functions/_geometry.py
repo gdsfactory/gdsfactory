@@ -10,7 +10,6 @@ the routines in `_numerics`.
 """
 
 import math
-from collections import Counter
 from collections.abc import Callable, Sequence
 from functools import lru_cache
 from itertools import pairwise, repeat
@@ -28,7 +27,7 @@ from gdsfactory.component_functions import _numerics
 BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0
 # Below this many points, numpy's call overhead outweighs the loop.
-_VECTORIZE_MIN_POINTS = 64
+_VECTORIZE_MIN_POINTS = 24
 _EULER_MIN_POINTS = 48
 _DISTINCT_TOLERANCE = 1e-9
 
@@ -112,9 +111,7 @@ def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
         steps = np.diff(points, axis=0)
         if len(steps) < _VECTORIZE_MIN_POINTS:
             return sum(map(hypot, steps[:, 0].tolist(), steps[:, 1].tolist()))
-        # `sum` over the list keeps the left-to-right addition order of the
-        # scalar path while numpy evaluates the hypot calls.
-        return float(sum(np.hypot(steps[:, 0], steps[:, 1]).tolist()))
+        return float(np.hypot(steps[:, 0], steps[:, 1]).sum())
     return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
 
@@ -159,15 +156,15 @@ def _fresnel(t: float) -> tuple[float, float]:
 
 
 def _fresnel_array(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """`_fresnel` for every parameter in `t` at once, freezing each parameter's
-    sum once its own terms have converged like the scalar loop."""
+    """`_fresnel` for every parameter in `t` at once."""
     t2 = t * t
     t4 = t2 * t2
     power = t.copy()
     factorial = 1.0
     cos_sum = np.zeros_like(t)
     sin_sum = np.zeros_like(t)
-    active = np.ones(t.shape, dtype=bool)
+    if not t.size:
+        return cos_sum, sin_sum
     for n in range(40):
         if n > 0:
             power = power * t4
@@ -175,10 +172,11 @@ def _fresnel_array(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         cos_term = power / ((4 * n + 1) * factorial)
         sin_term = power * t2 / ((4 * n + 3) * factorial * (2 * n + 1))
         sign = -1.0 if n % 2 else 1.0
-        cos_sum = np.where(active, cos_sum + sign * cos_term, cos_sum)
-        sin_sum = np.where(active, sin_sum + sign * sin_term, sin_sum)
-        active &= ~((np.abs(cos_term) < 1e-18) & (np.abs(sin_term) < 1e-18))
-        if not active.any():
+        cos_sum += sign * cos_term
+        sin_sum += sign * sin_term
+        # Terms decay quickly for the bend angles; once the largest is below
+        # double precision every element is converged to the same tolerance.
+        if np.abs(cos_term).max() < 1e-18 and np.abs(sin_term).max() < 1e-18:
             break
     return cos_sum, sin_sum
 
@@ -394,6 +392,46 @@ def _offset_array(
     return result
 
 
+def _offset_polygon_array(
+    points: np.ndarray,
+    cos_mid: np.ndarray,
+    sin_mid: np.ndarray,
+    sin_half: np.ndarray,
+    low: float,
+    high: float,
+    start_angle: float,
+    end_angle: float,
+) -> np.ndarray:
+    """One band's closed polygon along an `(n, 2)` point array."""
+    count = len(points)
+    inverse = np.zeros_like(sin_half)
+    np.divide(1.0, sin_half, out=inverse, where=sin_half != 0)
+    offset_x = inverse * cos_mid
+    offset_y = inverse * sin_mid
+    x = points[:, 0]
+    y = points[:, 1]
+    polygon = np.empty((2 * count, 2), dtype=float)
+    polygon[:count, 0] = x - high * offset_x
+    polygon[:count, 1] = y - high * offset_y
+    polygon[count:, 0] = (x - low * offset_x)[::-1]
+    polygon[count:, 1] = (y - low * offset_y)[::-1]
+    start = math.radians(start_angle)
+    end = math.radians(end_angle)
+    start_sin, start_cos = math.sin(start), math.cos(start)
+    end_sin, end_cos = math.sin(end), math.cos(end)
+    first_x, first_y = points[0]
+    last_x, last_y = points[-1]
+    polygon[0, 0] = first_x + start_sin * high
+    polygon[0, 1] = first_y - start_cos * high
+    polygon[count - 1, 0] = last_x + end_sin * high
+    polygon[count - 1, 1] = last_y - end_cos * high
+    polygon[count, 0] = last_x + end_sin * low
+    polygon[count, 1] = last_y - end_cos * low
+    polygon[2 * count - 1, 0] = first_x + start_sin * low
+    polygon[2 * count - 1, 1] = first_y - start_cos * low
+    return polygon
+
+
 def _shoelace(polygon: np.ndarray) -> float:
     """Twice the signed area of `polygon` (the shoelace sum), for a zero-area
     test: an empty band must not be stored as a degenerate polygon."""
@@ -509,29 +547,44 @@ def _offset_axes_array(
     points: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """`_offset_axes` for an `(n, 2)` point array, returning arrays."""
-    pi = math.pi
-    two_pi = 2 * pi
-    raw = np.arctan2(points[1:, 1] - points[:-1, 1], points[1:, 0] - points[:-1, 0])
-    steps = np.diff(raw)
-    if steps.size and (steps.max() > pi or steps.min() < -pi):
-        wraps = (steps > pi).astype(np.int64) - (steps < -pi).astype(np.int64)
-        counts = np.cumsum(wraps)
-        headings = raw.copy()
-        headings[1:] = raw[1:] - counts * two_pi
-    else:
-        headings = raw
-    if not headings.size:
+    count = len(points)
+    if count < 2:
         empty = np.empty(0)
         return empty, empty, empty
-    padded = np.empty(headings.size + 2)
-    padded[0] = headings[0]
-    padded[1:-1] = headings
-    padded[-1] = headings[-1]
-    middle = (pi + padded[:-1] + padded[1:]) / 2
+    dx = points[1:, 0] - points[:-1, 0]
+    dy = points[1:, 1] - points[:-1, 1]
+    lengths = np.hypot(dx, dy)
+    if not (lengths > 0).all():
+        cos_mid, sin_mid, sin_half = _offset_axes(points)
+        return np.asarray(cos_mid), np.asarray(sin_mid), np.asarray(sin_half)
+    ux = dx / lengths
+    uy = dy / lengths
+    padded_x = np.empty(count + 1)
+    padded_y = np.empty(count + 1)
+    padded_x[0] = ux[0]
+    padded_x[1:count] = ux
+    padded_x[count] = ux[-1]
+    padded_y[0] = uy[0]
+    padded_y[1:count] = uy
+    padded_y[count] = uy[-1]
+    before_x = padded_x[:-1]
+    before_y = padded_y[:-1]
+    after_x = padded_x[1:]
+    after_y = padded_y[1:]
+    # The miter bisector points along the sum of the adjacent unit headings;
+    # sin_half is the cosine of half the turn, derived from their dot product.
+    sum_x = before_x + after_x
+    sum_y = before_y + after_y
+    norm = np.hypot(sum_x, sum_y)
+    bisector_x = np.zeros_like(sum_x)
+    bisector_y = np.zeros_like(sum_y)
+    np.divide(sum_x, norm, out=bisector_x, where=norm != 0)
+    np.divide(sum_y, norm, out=bisector_y, where=norm != 0)
+    dot = before_x * after_x + before_y * after_y
     return (
-        np.cos(middle),
-        np.sin(middle),
-        np.sin((pi + padded[:-1] - padded[1:]) / 2),
+        -bisector_y,
+        bisector_x,
+        np.sqrt(np.maximum(0.0, (1.0 + dot) * 0.5)),
     )
 
 
@@ -568,61 +621,56 @@ def sweep(
     use_array = len(points) >= _VECTORIZE_MIN_POINTS and not any(
         tolerances.get(index) for index in range(len(bands))
     )
-    curve_xy: np.ndarray | None = None
-    curve: list[tuple[float, float]] = []
     if use_array:
         curve_xy = _distinct_or_points(np.asarray(points, dtype=float))
         if curve_xy is None:
             curve = _distinct(points)
-            if len(curve) >= _VECTORIZE_MIN_POINTS:
-                curve_xy = np.asarray(curve, dtype=float)
+            curve_xy = (
+                np.asarray(curve, dtype=float)
+                if len(curve) >= _VECTORIZE_MIN_POINTS
+                else None
+            )
+        else:
+            curve = None
     else:
         curve = _distinct(points)
-
-    if curve_xy is not None:
-        curve_len = len(curve_xy)
-        xy = curve_xy
-        cos_mid_arr, sin_mid_arr, sin_half_arr = _offset_axes_array(xy)
-
-        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
-            return _offset_array(
-                xy,
-                cos_mid_arr,
-                sin_mid_arr,
-                sin_half_arr,
-                offset,
-                start_angle,
-                end_angle,
-            )
-    else:
-        curve_len = len(curve)
-        cos_mid_seq, sin_mid_seq, sin_half_seq = _offset_axes(curve)
-
-        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
-            return _offset(
-                curve,
-                cos_mid_seq,
-                sin_mid_seq,
-                sin_half_seq,
-                offset,
-                start_angle,
-                end_angle,
-            )
-
+        curve_xy = None
+    curve_len = len(curve_xy) if curve_xy is not None else len(curve)
     if curve_len < 2:
         bands = []
+    if curve_xy is not None:
+        axes = _offset_axes_array(curve_xy)
+    else:
+        axes = _offset_axes(curve)
+    cos_mid, sin_mid, sin_half = axes
     for index, (layer, low, high) in enumerate(bands):
         if high <= low:
             continue
         tolerance = tolerances.get(index)
-        right = offset_curve(high)
-        left = offset_curve(low)
-        if tolerance:
-            right = gf.simplify(right, tolerance)
-            left = gf.simplify(left, tolerance)
-        # `gdsfactory.simplify` returns an array, so concatenate rather than `+`
-        # (numpy's `+` would add the two edges element-wise).
-        polygon = np.concatenate([right, left[::-1]])
+        if curve_xy is not None:
+            polygon = _offset_polygon_array(
+                curve_xy,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                low,
+                high,
+                start_angle,
+                end_angle,
+            )
+        else:
+            right = _offset(
+                curve, cos_mid, sin_mid, sin_half, high, start_angle, end_angle
+            )
+            left = _offset(
+                curve, cos_mid, sin_mid, sin_half, low, start_angle, end_angle
+            )
+            if tolerance:
+                right = gf.simplify(right, tolerance)
+                left = gf.simplify(left, tolerance)
+            # `gdsfactory.simplify` returns an array, so concatenate rather than `+`
+            # (numpy's `+` would add the two edges element-wise).
+            polygon = np.concatenate([right, left[::-1]])
         # A path that collapsed to a line — a 2-point bend whose euler returns
         # duplicate points, so every heading is the same and the end offsets
         # square to the ends — draws a zero-area sliver here, while
@@ -650,7 +698,26 @@ def sweep(
         )
     for index, (first, last) in ((extra_ports or {}) if curve_len >= 2 else {}).items():
         layer, low, high = bands[index]
-        band = offset_curve((low + high) / 2)
+        if curve_xy is not None:
+            band = _offset_array(
+                curve_xy,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                (low + high) / 2,
+                start_angle,
+                end_angle,
+            )
+        else:
+            band = _offset(
+                curve,
+                cos_mid,
+                sin_mid,
+                sin_half,
+                (low + high) / 2,
+                start_angle,
+                end_angle,
+            )
         start, finish = band[0], band[-1]
         profile = band_aperture(layer, low, high)
         component.add_port(first, *start, port_orientation(start_angle + 180), profile)
@@ -708,13 +775,9 @@ def sweep_chunks(
         for layer, low, high in bands:
             if high <= low:
                 continue
-            right = _offset_array(
-                piece, c_mid, s_mid, s_half, high, start_angle, end_angle
+            polygon = _offset_polygon_array(
+                piece, c_mid, s_mid, s_half, low, high, start_angle, end_angle
             )
-            left = _offset_array(
-                piece, c_mid, s_mid, s_half, low, start_angle, end_angle
-            )
-            polygon = np.concatenate([right, left[::-1]])
             if abs(_shoelace(polygon)) <= 1e-9:
                 continue
             component.add_polygon(polygon, layer)
@@ -903,7 +966,7 @@ def add_clockwise(
 def rename_clockwise_key(port: gf.Port) -> tuple[int, float, float]:
     """kfactory's `rename_clockwise` sort key for a port."""
     internal = int(round(port.orientation / 90.0)) % 4
-    a = {2: 0, 1: 1, 0: 2}.get(internal, 3)
+    a = (2, 1, 0, 3)[internal]
     dir_1 = 1 if a < 2 else -1
     dir_2 = -1 if internal < 2 else 1
     key_1 = dir_1 * (port.x if a % 2 else port.y)
@@ -935,21 +998,23 @@ def auto_rename_ports(
     create a pin named for the old port that points at the renamed one, as
     gdsfactory9's pins keep their pre-rename names."""
     ports = list(component.ports)
+    entries = [(index, port, port.name) for index, port in enumerate(ports)]
     renamed = {}
     for names, prefix in ((optical, "o"), (electrical, "e")):
         subset = [
-            (index, port) for index, port in enumerate(ports) if port.name in names
+            (rename_clockwise_key(port), index)
+            for index, port, name in entries
+            if name in names
         ]
-        for order, (index, _) in enumerate(
-            sorted(subset, key=lambda item: rename_clockwise_key(item[1])), start=1
-        ):
+        for order, (_, index) in enumerate(sorted(subset), start=1):
             renamed[index] = f"{prefix}{order}"
     component.clear_ports()
     by_name = {}
-    for index, port in enumerate(ports):
-        name = renamed.get(index, port.name)
-        by_name[port.name] = name
-        component.add_port(name, port=port)
+    add_port = component.add_port
+    for index, port, old_name in entries:
+        name = renamed.get(index, old_name)
+        by_name[old_name] = name
+        add_port(name, port=port)
     return by_name
 
 
@@ -1033,14 +1098,14 @@ def sequence(
     `<symbol><n>` (`A1`, `A2`, …), so `c.insts[name]` reads it back. `o1` is
     the first in port, `o2` the last out port; with `add_ports` False neither
     is added, for a cell that names its own ports."""
-    named = Counter()
+    named: dict[str, int] = {}
 
     symbol = sequence[0] if "!" not in sequence[0] else sequence[:2]
     index = 2 if "!" in sequence[0] else 1
     name, do_flip = _parse_component_name(symbol)
     component, port_in, prev_out = symbols[name]
     previous = c.add_ref(component, name=f"{symbol}{index}")
-    named.update({name: 1})
+    named[name] = 1
     if do_flip:
         previous = _flip_ref(previous, port_in)
     previous.rotate(start_orientation)
@@ -1062,8 +1127,9 @@ def sequence(
             do_flip = False
         index += 1
         component, port_in, next_out = symbols[s]
-        named.update({s: 1})
-        ref = c.add_ref(component, name=f"{s}{named[s]}")
+        count = named.get(s, 0) + 1
+        named[s] = count
+        ref = c.add_ref(component, name=f"{s}{count}")
         if do_flip:
             ref = _flip_ref(ref, port_in)
         ref.connect(port_in, previous[prev_out])

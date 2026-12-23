@@ -1,5 +1,8 @@
 """superconductors.optimal_step: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import cmath
+import math
+
 import numpy as np
 
 import gdsfactory as gf
@@ -43,16 +46,16 @@ def optimal_step(
 
     def step_points(eta: float, width: complex, a: complex) -> tuple[float, float]:
         gamma = (a**2 + width**2) / (a**2 - width**2)
-        w = np.exp(1j * eta)
+        w = cmath.exp(1j * eta)
         zeta = (
             4j
-            / np.pi
+            / math.pi
             * (
-                width * np.arctan(np.sqrt((w - gamma) / (gamma + 1)))
-                + a * np.arctan(np.sqrt((gamma - 1) / (w - gamma)))
+                width * cmath.atan(cmath.sqrt((w - gamma) / (gamma + 1)))
+                + a * cmath.atan(cmath.sqrt((gamma - 1) / (w - gamma)))
             )
         )
-        return np.real(zeta), np.imag(zeta)
+        return zeta.real, zeta.imag
 
     def invert_step_point(
         x_desired: float = -10,

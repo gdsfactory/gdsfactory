@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, TypedDict, Unpack
 import gdsfactory as gf
 from gdsfactory._migration import MirrorTypeDivergence, mirrors
 from gdsfactory._resolve import _rehydrate
+from gdsfactory._routes import _accepts_var_keyword, _signature_parameters
 
 from ._smart import _Box
 from .route_bundle import get_min_spacing
@@ -65,22 +66,17 @@ def _resolve_bend(
     """Resolve a bend spec (name, callable/partial, dict, or Component) to a Component."""
     if isinstance(bend, gf.Component):
         return bend
-    import inspect
 
     factory = _factory(bend, "bend_euler")
     if isinstance(factory, gf.Component):
         return factory
-    try:
-        parameters = inspect.signature(factory).parameters
-    except (TypeError, ValueError):
-        parameters = {}
-    accepts_kwargs = any(
-        p.kind == inspect.Parameter.VAR_KEYWORD for p in parameters.values()
-    )
+    parameters = _signature_parameters(factory) or ()
     bend_kwargs: _BendOptions = {}
     if radius is not None and _takes_radius(factory):
         bend_kwargs["radius"] = radius
-    if cross_section is not None and (accepts_kwargs or "cross_section" in parameters):
+    if cross_section is not None and (
+        _accepts_var_keyword(factory) or "cross_section" in parameters
+    ):
         bend_kwargs["cross_section"] = cross_section
     return gf.get_component(factory, **bend_kwargs)
 

@@ -24,7 +24,12 @@ def _ellipse_arc(
     angle_step: float = 0.5,
 ) -> np.ndarray:
     theta = np.arange(theta_min, theta_max + angle_step, angle_step) * np.pi / 180
-    return _snap(np.column_stack((a * np.cos(theta) + x0, b * np.sin(theta))))
+    cos_theta = np.cos(theta)
+    sin_theta = np.sin(theta)
+    points = np.empty((cos_theta.size, 2))
+    points[:, 0] = a * cos_theta + x0
+    points[:, 1] = b * sin_theta
+    return _snap(points)
 
 
 def _snap_angle(a: float) -> int:
@@ -48,35 +53,43 @@ def _extrude_path(
 ) -> np.ndarray:
     """gdsfactory9's `extrude_path`: a polygon `width` wide along `points`,
     with optional spikes at its ends, on the 1 nm grid."""
-    rolled = np.roll(points, -1, 0)
-    angles = np.arctan2(rolled[:, 1] - points[:, 1], rolled[:, 0] - points[:, 0])
-    degrees = angles * 180 / np.pi
-    start = degrees[0] + 180
+    count = len(points)
+    deltas = np.diff(points, axis=0, append=points[:1])
+    angles = np.arctan2(deltas[:, 1], deltas[:, 0])
+    degrees = angles * (180.0 / np.pi)
+    start = degrees[0] + 180.0
     end = degrees[-2]
     if with_manhattan_facing_angles:
         start, end = _snap_angle(start), _snap_angle(end)
     a2 = angles * 0.5
     a1 = np.roll(a2, 1)
-    a2[-1] = end * np.pi / 180 - a2[-2]
-    a1[0] = start * np.pi / 180 - a1[1]
+    a2[-1] = end * (np.pi / 180.0) - a2[-2]
+    a1[0] = start * (np.pi / 180.0) - a1[1]
     a_plus = a2 + a1
     cos_a_min = np.cos(a2 - a1)
-    offsets = np.column_stack(
-        (-np.sin(a_plus) / cos_a_min, np.cos(a_plus) / cos_a_min)
-    ) * (0.5 * width)
-    back = np.flipud(points - offsets)
+    scale = 0.5 * width
+    offsets = np.empty((count, 2))
+    offsets[:, 0] = -np.sin(a_plus) / cos_a_min * scale
+    offsets[:, 1] = np.cos(a_plus) / cos_a_min * scale
+    forward = points + offsets
+    backward = (points - offsets)[::-1]
     if spike_length:
-        a_start, a_end = start * np.pi / 180, end * np.pi / 180
-        start_spike = points[0] + spike_length * np.array(
-            [[np.cos(a_start), np.sin(a_start)]]
-        )
-        end_spike = points[-1] + spike_length * np.array(
-            [[np.cos(a_end), np.sin(a_end)]]
-        )
-        pts = np.vstack((start_spike, points + offsets, end_spike, back))
+        a_start, a_end = start * (np.pi / 180.0), end * (np.pi / 180.0)
+        pts = np.empty((2 * count + 2, 2))
+        pts[0, 0] = points[0, 0] + spike_length * np.cos(a_start)
+        pts[0, 1] = points[0, 1] + spike_length * np.sin(a_start)
+        pts[1 : count + 1] = forward
+        pts[count + 1, 0] = points[-1, 0] + spike_length * np.cos(a_end)
+        pts[count + 1, 1] = points[-1, 1] + spike_length * np.sin(a_end)
+        pts[count + 2 :] = backward
     else:
-        pts = np.vstack((points + offsets, back))
-    return np.round(pts / 1e-3) * 1e-3
+        pts = np.empty((2 * count, 2))
+        pts[:count] = forward
+        pts[count:] = backward
+    pts /= 1e-3
+    np.round(pts, out=pts)
+    pts *= 1e-3
+    return pts
 
 
 def _tooth(

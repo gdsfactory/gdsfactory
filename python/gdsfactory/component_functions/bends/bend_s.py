@@ -57,7 +57,7 @@ def bend_s(
         return c
     c = gf.Component("bend_s")
     control = ((0, 0), (size_x / 2, 0), (size_x / 2, size_y), (size_x, size_y))
-    points = geometry.bezier(control, npoints)
+    points = np.asarray(geometry.bezier(control, npoints), dtype=float)
     start_angle = math.degrees(
         math.atan2(control[1][1] - control[0][1], control[1][0] - control[0][0])
     )
@@ -68,8 +68,6 @@ def bend_s(
     c.info["length"] = round(geometry.path_length(points), 3)
     # gdsfactory carries the Bezier's minimum bend radius (snapped to grid)
     # and its end angles in `info`.
-    import numpy as np
-
     from gdsfactory.functions import curvature
     from gdsfactory.snap import snap_to_grid
 
@@ -273,6 +271,7 @@ def bezier(
     """
     cross_section = resolve_profile(cross_section, width=width, default="strip")
     points = geometry.bezier(control_points, npoints)
+    points_array = np.asarray(points, dtype=float)
     if start_angle is None:
         start = math.degrees(
             math.atan2(
@@ -295,8 +294,6 @@ def bezier(
             end = _quarter(end)
     else:
         end = end_angle
-    import numpy as np
-
     from gdsfactory.functions import curvature
     from gdsfactory.snap import snap_to_grid
 
@@ -306,7 +303,7 @@ def bezier(
         # the width function by **arc length**, `Path.extrude` by point index,
         # so hand it a function that reads the arc-length fraction of the point
         # it is evaluated on.
-        path_points = np.asarray(points, dtype=np.float64)
+        path_points = points_array
         lengths = np.concatenate(
             ([0.0], np.cumsum(np.linalg.norm(np.diff(path_points, axis=0), axis=1)))
         )
@@ -333,12 +330,12 @@ def bezier(
         c.factory_name = "bezier"
     else:
         c = gf.Component("bezier")
-        geometry.sweep(c, points, cross_section, start, end)
-    c.info["length"] = round(geometry.path_length(points), 3)
+        geometry.sweep(c, points_array, cross_section, start, end)
+    c.info["length"] = round(geometry.path_length(points_array), 3)
     # gdsfactory carries the Bezier's minimum bend radius (snapped to grid); the
     # error type only decides how a radius below the profile's is reported.
     t = np.linspace(0, 1, len(points))
-    curv = curvature(points, t)
+    curv = curvature(points_array, t)
     peak = float(np.max(np.abs(curv))) if len(curv) else 0.0
     min_bend_radius = (
         float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))

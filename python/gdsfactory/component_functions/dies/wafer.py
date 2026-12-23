@@ -31,11 +31,17 @@ def wafer(
     c = gf.Component("wafer")
     xspacing = xspacing or gf.get_component(reticle).xsize
     yspacing = yspacing or gf.get_component(reticle).ysize
+    get_component = gf.get_component
+    reticle_factory = gf.get_cell(reticle) if isinstance(reticle, str) else None
     i = 1
     for col in range(len(cols)):
         for row in range(cols[col]):
             die_name = f"{col + 1}_{row + 1}" if die_name_col_row else str(i)
-            ref = c << gf.get_component(reticle, die_name=die_name)
+            ref = c << (
+                reticle_factory(die_name=die_name)
+                if reticle_factory is not None
+                else get_component(reticle, die_name=die_name)
+            )
             ref.movex((row - cols[col] / 2) * xspacing)
             ref.movey(col * yspacing)
             i += 1

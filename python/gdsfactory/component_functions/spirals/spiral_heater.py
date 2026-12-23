@@ -17,6 +17,73 @@ __all__ = [
 ]
 
 
+def _racetrack_component(
+    straight_length: float,
+    min_radius: float | None,
+    spacings: Sequence[float],
+    straight: gt.ComponentSpecOrComponent,
+    bend: gt.ComponentSpecOrComponent,
+    bend_s: gt.ComponentSpecOrComponent,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    cross_section_s: gf.cross_section.CrossSectionSpec | None,
+    extra_90_deg_bend: bool,
+    allow_min_radius_violation: bool,
+    *,
+    bends: Sequence[gf.Component] | None = None,
+    extra_bend: gf.Component | None = None,
+) -> gf.Component:
+    """Build the racetrack geometry, optionally reusing prebuilt bends."""
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("spiral_racetrack")
+    _bend_s = gf.get_component(
+        bend_s,
+        size=(straight_length, -min_radius * 2 + spacings[0]),
+        cross_section=cross_section_s or cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
+    bend_s_ref = c << _bend_s
+    c.info["length"] = _bend_s.info["length"]
+    if bends is None:
+        bends = [
+            gf.get_component(
+                bend,
+                angle=180.0,
+                radius=min_radius + sum(spacings[:i]),
+                cross_section=cross_section,
+                allow_min_radius_violation=allow_min_radius_violation,
+            )
+            for i in range(len(spacings))
+        ]
+    _straight = gf.get_component(
+        straight, length=straight_length, cross_section=cross_section
+    )
+    ports = []
+    for port in bend_s_ref.ports:
+        for _bend in bends:
+            bend_ref = (c << _bend).connect("o1", port)
+            straight_ref = (c << _straight).connect("o1", bend_ref["o2"])
+            port = straight_ref["o2"]
+            c.info["length"] += _bend.info["length"] + _straight.info["length"]
+        ports.append(port)
+    c.add_port("o1", port=ports[0])
+    if extra_90_deg_bend:
+        if extra_bend is None:
+            extra_bend = gf.get_component(
+                bend,
+                angle=90.0,
+                radius=min_radius + sum(spacings),
+                cross_section=cross_section,
+                allow_min_radius_violation=allow_min_radius_violation,
+            )
+        bend_ref = c << extra_bend
+        bend_ref.connect("o1", ports[1])
+        c.info["length"] += extra_bend.info["length"]
+        c.add_port("o2", port=bend_ref["o2"])
+    else:
+        c.add_port("o2", port=ports[1])
+    return c
+
+
 def spiral_racetrack(
     straight_length: float = 20.0,
     min_radius: float | None = 10.0,
@@ -48,55 +115,18 @@ def spiral_racetrack(
         bends and `straight`s, one per spacing. `extra_90_deg_bend` adds a 90-degree
         bend at the second output so it faces down.
     """
-    cross_section = gf.get_cross_section(cross_section)
-    if min_radius is None:
-        min_radius = cross_section.radius_min
-    c = gf.Component("spiral_racetrack")
-    _bend_s = gf.get_component(
+    return _racetrack_component(
+        straight_length,
+        min_radius,
+        spacings,
+        straight,
+        bend,
         bend_s,
-        size=(straight_length, -min_radius * 2 + spacings[0]),
-        cross_section=cross_section_s or cross_section,
-        allow_min_radius_violation=allow_min_radius_violation,
+        cross_section,
+        cross_section_s,
+        extra_90_deg_bend,
+        allow_min_radius_violation,
     )
-    bend_s_ref = c << _bend_s
-    c.info["length"] = _bend_s.info["length"]
-    bends = [
-        gf.get_component(
-            bend,
-            angle=180.0,
-            radius=min_radius + sum(spacings[:i]),
-            cross_section=cross_section,
-            allow_min_radius_violation=allow_min_radius_violation,
-        )
-        for i in range(len(spacings))
-    ]
-    _straight = gf.get_component(
-        straight, length=straight_length, cross_section=cross_section
-    )
-    ports = []
-    for port in bend_s_ref.ports:
-        for _bend in bends:
-            bend_ref = (c << _bend).connect("o1", port)
-            straight_ref = (c << _straight).connect("o1", bend_ref["o2"])
-            port = straight_ref["o2"]
-            c.info["length"] += _bend.info["length"] + _straight.info["length"]
-        ports.append(port)
-    c.add_port("o1", port=ports[0])
-    if extra_90_deg_bend:
-        _extra_bend = gf.get_component(
-            bend,
-            angle=90.0,
-            radius=min_radius + sum(spacings),
-            cross_section=cross_section,
-            allow_min_radius_violation=allow_min_radius_violation,
-        )
-        bend_ref = c << _extra_bend
-        bend_ref.connect("o1", ports[1])
-        c.info["length"] += _extra_bend.info["length"]
-        c.add_port("o2", port=bend_ref["o2"])
-    else:
-        c.add_port("o2", port=ports[1])
-    return c
 
 
 def _electrical_straight(
@@ -364,19 +394,61 @@ def _req_straight_len(
     ty = abs(ports[0].y - ports[1].y)
     bend_length = _bend.info["length"]
     spiral_cell = gf.get_cell(spiral_racetrack)
+    # The built-in spiral can be measured from its geometry directly, without
+    # staging a throwaway artifact per trial length or rebuilding its bends.
+    builtin = (
+        getattr(spiral_cell, "cell_name", None)
+        == "gdsfactory.components.spirals.spiral_heater.spiral_racetrack"
+    )
+    bends: Sequence[gf.Component] | None = None
+    extra_bend: gf.Component | None = None
+    if builtin:
+        bends = [
+            gf.get_component(
+                bend,
+                angle=180.0,
+                radius=min_radius + sum(spacings[:i]),
+                cross_section=cross_section,
+                allow_min_radius_violation=False,
+            )
+            for i in range(len(spacings))
+        ]
+        extra_bend = gf.get_component(
+            bend,
+            angle=90.0,
+            radius=min_radius + sum(spacings),
+            cross_section=cross_section,
+            allow_min_radius_violation=False,
+        )
 
     def _measure(straight_length: float) -> tuple[float, float, float]:
-        _spiral = spiral_cell(
-            min_radius=min_radius,
-            straight_length=straight_length,
-            spacings=spacings,
-            straight=straight,
-            bend=bend,
-            bend_s=bend_s,
-            cross_section=cross_section,
-            cross_section_s=cross_section_s_bend,
-            extra_90_deg_bend=True,
-        )
+        if builtin:
+            _spiral = _racetrack_component(
+                straight_length=straight_length,
+                min_radius=min_radius,
+                spacings=spacings,
+                straight=straight,
+                bend=bend,
+                bend_s=bend_s,
+                cross_section=cross_section,
+                cross_section_s=cross_section_s_bend,
+                extra_90_deg_bend=True,
+                allow_min_radius_violation=False,
+                bends=bends,
+                extra_bend=extra_bend,
+            )
+        else:
+            _spiral = spiral_cell(
+                min_radius=min_radius,
+                straight_length=straight_length,
+                spacings=spacings,
+                straight=straight,
+                bend=bend,
+                bend_s=bend_s,
+                cross_section=cross_section,
+                cross_section_s=cross_section_s_bend,
+                extra_90_deg_bend=True,
+            )
         o1 = _spiral.ports["o1"]
         o2 = _spiral.ports["o2"]
         if o1.x > o2.x:
