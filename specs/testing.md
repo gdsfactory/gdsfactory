@@ -19,20 +19,25 @@ shim backed by the Actions cache (served from Blacksmith's colocated cache on
 Blacksmith runners); neither requires repository secrets or AWS OIDC.
 Post-merge pushes to `main` run on Blacksmith flex scheduling
 (`;scheduling=flex`), while pull requests, merge groups, manual dispatches and
-release calls run on standard runners. Pre-commit runs separately. Every job
+release calls run on standard runners. Prek runs separately. Every job
 in these workflows runs on Blacksmith, including the required `correctness`
-gate, `pre-commit`, the docs archive and deploy jobs, and the release control
+gate, `prek`, the docs archive and deploy jobs, and the release control
 jobs. The only GitHub-hosted leg is the `x86_64-apple-darwin` wheel smoke
 test, which needs `macos-15-intel`; Blacksmith's macOS runners are Apple
 Silicon only.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
-Pre-commit checks file integrity, merge conflicts, private keys, Python debug
+Prek checks file integrity, merge conflicts, private keys, Python debug
 statements, structured files, whitespace, spelling in prose, workflow syntax
 (including the Blacksmith runner labels) and workspace Rust formatting.
 Circuit templates are not plain YAML before Jinja processing.
 
-Pre-commit runs `ruff check` and `ruff format` on Python files, type stubs and
+Hooks run in priority groups. Read-only checks and linters share the first
+group and run in parallel. Hooks that rewrite files each have their own
+priority, ordered as notebook stripping, Python formatting, end-of-file fixing
+and trailing-whitespace cleanup.
+
+Prek runs `ruff check` and `ruff format` on Python files, type stubs and
 notebooks. Both exclude `vendor/` and `python/gdsfactory/_gdsf/` so that the
 committed extension stub matches its generator. Ruff checks syntax, Pyflakes,
 import order, unused `noqa` directives and function annotations, including tests
@@ -49,7 +54,7 @@ diagnostics rather than exempting whole files or rules. When fixing one, run
 `uv run --locked ty check --update-baseline` and review the diff for removals;
 do not refresh the baseline to accept new errors.
 
-The final `correctness` check requires both matrices, pre-commit and the
+The final `correctness` check requires both matrices, prek and the
 documentation check. A failed, cancelled or skipped prerequisite fails the
 gate. The docs check regenerates the guide, checks for drift, builds the site
 in strict mode without staging the browser wheel and runs notebooks and

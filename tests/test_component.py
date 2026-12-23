@@ -106,6 +106,21 @@ def test_remove_layers() -> None:
     assert c.area((2, 0)) == 0, f"{c.area((2, 0))}"
 
 
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+def test_remove_layers_reaches_placed_cells_by_default() -> None:
+    child = gf.Component("child")
+    child.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(2, 0))
+    c = gf.Component()
+    c << child
+    c.add_polygon([(20, 0), (20, 10), (30, 10), (30, 0)], layer=(2, 0))
+
+    c.remove_layers([(2, 0)], recursive=False)
+    assert c.area((2, 0)) == 100
+    c.remove_layers([(2, 0)])
+    assert c.area((2, 0)) == 0
+    assert child.area((2, 0)) == 100
+
+
 def test_remove_layers_recursive_multiple_layers() -> None:
     child = gf.Component()
     child.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(1, 0))
@@ -125,6 +140,74 @@ def test_remove_layers_recursive_multiple_layers() -> None:
     assert c.area((3, 0)) == 0, f"{c.area((3, 0))}"
     c.delete()
     child.delete()
+
+
+@gf.cell
+def _two_layer_leaf() -> gf.Component:
+    c = gf.Component()
+    for layer in ((1, 0), (2, 0)):
+        c.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=layer)
+    return c
+
+
+@gf.cell
+def _two_layer_middle() -> gf.Component:
+    inner = gf.Component("inner")
+    inner << _two_layer_leaf()
+    c = gf.Component()
+    c << inner
+    return c
+
+
+@gf.cell
+def _edited_in_depth(op: str) -> gf.Component:
+    c = gf.Component()
+    c << _two_layer_middle()
+    if op == "remove":
+        c.remove_layers([(2, 0)], recursive=True)
+    elif op == "remap":
+        c.remap_layers({(2, 0): (3, 0)}, recursive=True)
+    else:
+        c.copy_layers({(2, 0): (3, 0)}, recursive=True)
+    return c
+
+
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+@pytest.mark.parametrize(
+    ("op", "areas"),
+    [("remove", (100, 0, 0)), ("remap", (100, 0, 100)), ("copy", (100, 100, 100))],
+)
+def test_a_recursive_layer_edit_reaches_nested_cells(
+    tmp_path: pathlib.Path, op: str, areas: tuple[int, int, int]
+) -> None:
+    path = _edited_in_depth(op).write_gds(tmp_path / "edited.gds")
+    written = gf.Component.read(path)
+    assert tuple(written.area((layer, 0)) for layer in (1, 2, 3)) == areas
+    assert _two_layer_middle().area((2, 0)) == 100
+
+
+def test_a_recursive_layer_edit_refreshes_child_bounds() -> None:
+    child = gf.Component("bounded_child")
+    child.add_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], layer=(2, 0))
+    child.add_polygon([(0, 0), (2, 0), (2, 2), (0, 2)], layer=(1, 0))
+    c = gf.Component()
+    ref = c << child
+    assert c.bbox == ((0, 0), (10, 10))
+    c.remove_layers([(2, 0)], recursive=True)
+    assert c.bbox == ((0, 0), (2, 2))
+    assert ref.bbox == ((0, 0), (2, 2))
+
+
+@pytest.mark.filterwarnings("ignore::gdsfactory.GdsfDivergenceWarning")
+def test_a_recursive_layer_edit_keeps_unchanged_children() -> None:
+    child = gf.Component("unchanged_child")
+    child.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
+    c = gf.Component()
+    ref = c << child
+    before = ref.cell.name
+    c.remove_layers([(99, 0)], recursive=True)
+    assert ref.cell.name == before
+    assert c.area((1, 0)) == 1
 
 
 def test_ensure_tuple_of_tuples() -> None:

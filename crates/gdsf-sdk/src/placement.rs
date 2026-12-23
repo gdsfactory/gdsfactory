@@ -8,6 +8,7 @@
 //! position leaves the builder (a port, the stored reference).
 
 use crate::ComponentError;
+use gdsf_types::transform::cos_sin;
 use gdsf_types::{Bbox, Port, Profile, Strans};
 
 /// A reference's transform: `p' = R(angle) · M(mirror) · p · mag + origin`.
@@ -37,22 +38,6 @@ fn normalized(angle: f64) -> f64 {
         0.0
     } else {
         angle
-    }
-}
-
-/// `(cos, sin)` of `angle` degrees, exact at multiples of 90°.
-fn cos_sin(angle: f64) -> (f64, f64) {
-    let quarter = normalized(angle) / 90.0;
-    if (quarter - quarter.round()).abs() < 1e-12 {
-        match quarter.round() as i64 % 4 {
-            0 => (1.0, 0.0),
-            1 => (0.0, 1.0),
-            2 => (-1.0, 0.0),
-            _ => (0.0, -1.0),
-        }
-    } else {
-        let radians = angle.to_radians();
-        (radians.cos(), radians.sin())
     }
 }
 

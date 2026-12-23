@@ -162,14 +162,15 @@ and it is the counterpart of the exports above:
   explicit `component.add_port("name", center=(x, y), orientation=angle, …)`
   with its literal (including grid, tolerances and optional origin),
   factory cross-section or explicit inheritance from its
-  partner port, routed to using `component.ports["name"]` and the
+  partner port, routed to using `component.ports["name"].inward()` and the
   inward `(x, y, (angle + 180) % 360)` spine anchor; for a promoted interface
   port, `component.add_port("name", port=<ref>["port"])`, anchored on the
   instance port its net joins, the same rule `compose_circuit` uses.
 - **routes** — one `gf.route(component, gf.Spine(gf.route_spine(<from>, <to>,
   […], free=…), <from end>, <to end>), <config>)` per layout route: the spine's ends are the ports the route joins, and a junction end is
-  `<profile port>.cross_section`, a virtual port with the net's profile (not
-  the profile port itself, which sits elsewhere). `<config>` is the referenced
+  a virtual port with the net's profile. A straight-through junction uses
+  `gf.Port` at the local point and access angle with the distant terminal's
+  mirror bit; an unmatched arm uses the profile shorthand. `<config>` is the referenced
   materializer's **configured realization** — `.configure(**params)` on a
   declared `@gf.materializer` function — or is omitted for the
   built-in fallback's profile sweep.

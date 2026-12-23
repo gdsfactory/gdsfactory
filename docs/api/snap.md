@@ -10,7 +10,7 @@
 def assert_on_2x_grid(x: float) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:161`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L161)*
+*Source: [`python/gdsfactory/snap.py:160`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L160)*
 
 Raise unless a length is on the 2x grid, as gdsfactory9's.
 
@@ -32,7 +32,7 @@ gf.snap.assert_on_2x_grid(1.002)
 def assert_on_grid(x: Value, nm: float | None = None, grid_factor: int = 1) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:129`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L129)*
+*Source: [`python/gdsfactory/snap.py:128`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L128)*
 
 Raise unless a length is on the grid, as `gf.snap.assert_on_grid`.
 
@@ -103,7 +103,7 @@ gf.snap.snap_to_grid2x(1.0014)
 def warn_if_not_on_grid(x: Value) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:183`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L183)*
+*Source: [`python/gdsfactory/snap.py:182`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L182)*
 
 Warn if a length is off the grid, as gdsfactory9's.
 

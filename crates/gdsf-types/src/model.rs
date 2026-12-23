@@ -527,6 +527,17 @@ pub struct Port {
 pub const PORT_TYPE_INFO_KEY: &str = "port_type";
 
 impl Port {
+    /// View a placed interface from inside the circuit. Reversing the
+    /// heading also reverses which side of it carries an asymmetric band.
+    #[must_use]
+    pub fn into_inward(mut self) -> Self {
+        self.angle = (self.angle + 180.0).rem_euclid(360.0);
+        if self.cross_section.value().is_asymmetric() {
+            self.mirror = !self.mirror;
+        }
+        self
+    }
+
     /// gdsfactory's `port_type`, read through the domain:
     /// `info["port_type"]` when one is set, else the domain's name
     /// (`"optical"`, `"electrical"` or `"unspecified"`).

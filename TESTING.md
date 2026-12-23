@@ -22,7 +22,7 @@ comparisons with the pinned v9.51.0 implementation.
 
 | Command | What it runs | Notes |
 | --- | --- | --- |
-| `uv run --locked ruff check` | Python lint, import order and function annotations (no `Any` outside stubs) | Also enforced by pre-commit alongside `ruff format` |
+| `uv run --locked ruff check` | Python lint, import order and function annotations (no `Any` outside stubs) | Also enforced by prek alongside `ruff format` |
 | `uv run --locked ty check` | Python type checking, including notebooks and the extension stub | CI checks for new diagnostics against [`ty-baseline.json`](ty-baseline.json); see [testing policy](specs/testing.md) |
 | `just test` | Rust workspace (`cargo test --workspace`) + Python SDK tests (`tests/`) | Rebuilds `gdsfactory` before running pytest; pass pytest args after `just test` |
 | `just test-ported` | Remaining v9 compatibility cases (`ported/tests/`) | Deterministic and offline (excludes gdsfactory9 parity fuzzing); filter with `-k <cell>` |

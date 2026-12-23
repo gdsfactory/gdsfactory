@@ -1,19 +1,16 @@
 # Asymmetric cross-sections and routing
 
-An asymmetric profile has bands that are not centred on the core. gdsfactory10 models
-it as **one** cross-section type with absolute band bounds
-, and it now routes:
-manual `connect` and the ordinary bend/straight materializer both keep the
-cladding on one side through every turn.
+An asymmetric profile has bands that are not centred on the core. We'll use
+one such profile in gdsfactory10, first placing each piece with `connect()`
+and then routing an S **backwards** between two fixed straights. In both
+cases we'll check that the off-centre band stays continuous.
 
 ```gdsf
 import tempfile
-from functools import partial
 from pathlib import Path
 
 import gdsfactory as gf
-import numpy as np
-from gdsfactory._materializers import Spine, place_bends_at_corners, place_straights
+from gdsfactory._materializers import place_bends_at_corners, place_straights
 
 root = next(
     (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
@@ -29,7 +26,8 @@ gf.open_store(str(store))
 
 ## The profile
 
-Declare it as a `@gf.xsection` factory -- registered, so a port can name it.
+Declare a reusable `@gf.xsection` factory. The first band is centred on the
+core; the second runs along just one edge.
 
 ```gdsf
 import gdsfactory as gf
@@ -49,37 +47,29 @@ print("asymmetric: ", xs.is_asymmetric())
 gf.plot(gf.path.straight(length=20, npoints=2).extrude(xs), width=680, height=150)
 ```
 
-## A port names its cross-section
+## A port carries the profile and a direction
 
-A port stores a **reference** to a cross-section factory, not a copy of the
-profile. A
-registered `@gf.xsection` can be named, so the port reports the full bands; an
-ad-hoc `gf.CrossSection` cannot and falls back to the built-in core profile
-(`rect`).
+Both a registered factory and an ad-hoc `gf.CrossSection` give the port
+its full bands. The two ends of a bend have the same bands but opposite
+`mirror` flags: they look out of different ends of the same strip.
 
 ```gdsf
-registered = gf.components.bend_euler(radius=5, angle=90, cross_section=xs)
-print(
-    "registered:",
-    registered.ports["o1"].cross_section.name,
-    registered.ports["o1"].cross_section.bands(),
-)
-
 adhoc = gf.CrossSection("adhoc", [((1, 0), -0.25, 0.25), ((2, 0), 0.25, 0.75)])
-print(
-    "adhoc:     ",
-    gf.components.bend_euler(radius=5, angle=90, cross_section=adhoc)
-    .ports["o1"]
-    .cross_section.bands(),
-)
+for label, profile in (("registered", xs), ("ad hoc", adhoc)):
+    bend = gf.components.bend_euler(radius=5, angle=90, cross_section=profile)
+    for name in ("o1", "o2"):
+        port = bend[name]
+        print(label, name, port.cross_section.bands(), "mirror:", port.mirror)
+        assert port.cross_section.bands() == profile.bands()
 ```
 
 ## Route it by hand
 
-Build the route forward: place a straight, `connect` the next piece to its end,
-and repeat. The connection is kfactory #1101's -- it folds in the **destination**
-port's mirror -- so the band stays on one side. Merging the result gives a
-single band polygon.
+Build forward, connecting each fresh `o1` to the previous `o2`. The default
+keeps the moving reference's reflection. Here the flags are already opposite,
+so no flip is needed. `mirror=True` would toggle the reflection and leave
+equal flags. For the same asymmetric profile, `connect()` rejects that join
+with a handedness `ValueError` before moving the reference.
 
 ```gdsf
 import gdsfactory as gf
@@ -89,7 +79,10 @@ def merged(component: "gf.Component") -> "dict[tuple[int, int], int]":
     flat = gf.Component("flat")
     flat << component
     flat.flatten(merge=True)
-    return {layer: len(polygons) for layer, polygons in flat.get_polygons().items()}
+    return {
+        layer: len(polygons)
+        for layer, polygons in flat.get_polygons(by="tuple").items()
+    }
 
 
 c = gf.Component("manual")
@@ -103,42 +96,49 @@ b2.connect("o1", s2["o2"])
 s3 = c << gf.components.straight(length=10, cross_section=xs)
 s3.connect("o1", b2["o2"])
 
-print("merged polygons:", merged(c), "  # one core, one band -> continuous")
+counts = merged(c)
+print("merged polygons:", counts)
+assert counts == {(1, 0): 1, (2, 0): 1}
 gf.plot(c, width=680, height=360)
 ```
 
 ## Or let the materializer place it
 
-The bend pass reflects a single-handed bend to fit a corner, which flips an
-off-centre band. Give it both handed cells -- `bend_euler(angle=-90)` for a
-right turn -- and it never reflects. `place_bends_at_corners` with both handed bends
-does exactly that, so the ordinary composition keeps an S's cladding on one
-side.
+Route an S from the **right** pad back to the left. Give the spine the placed
+ports, not just `xs`. The starting `o1` is mirrored, so the materializer
+reflects the new straights **and** bends. Reflection swaps a bend's turn:
+for a left turn it picks the right bend before reflecting it, and vice versa.
+Supply both signed bends so the pass can make both turns.
 
 ```gdsf
 routed = gf.Component("materialized")
-spine = Spine(np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 15.0], [60.0, 15.0]]), xs, xs)
+pad = gf.c.straight(length=10, cross_section=xs)
+left, right = routed << pad, routed << pad
+right.move((70, 15))
+start, end = right["o1"], left["o2"]
+spine = gf.Spine([start.center, (40, 15), (40, 0), end.center], start, end)
 runs = place_bends_at_corners(
     routed,
     spine,
     gf.c.bend_euler(radius=5.0, angle=90.0, cross_section=xs),
     gf.c.bend_euler(radius=5.0, angle=-90.0, cross_section=xs),
 )
-leftover = place_straights(routed, runs, partial(gf.c.straight, cross_section=xs))
+leftover = place_straights(routed, runs, gf.c.straight)
 assert not leftover, leftover
 
-print("merged polygons:", merged(routed), "  # one core, one band -> continuous")
+pieces = list(routed.insts)[2:]  # Exclude the fixed pads.
+print("Start mirror:", start.mirror, "  Reflections:", [r.mirrored for r in pieces])
+assert len(pieces) == 5 and all(r.mirrored for r in pieces)
+counts = merged(routed)
+print("merged polygons:", counts)
+assert counts == {(1, 0): 1, (2, 0): 1}
 gf.plot(routed, width=680, height=320)
 ```
 
-## What made it work
+## What made it work?
 
-- **A backend fix.** `connect_instance` dropped the destination port's mirror
-  and kept the moving port's; kfactory #1101 does the opposite, and that flip
-  was stepping the band at every joint. It now keeps the destination's
-.
-- **Handed cells, not a mirror.** The bend pass takes the signed turn, so
-  passing both handed bends to `place_bends_at_corners` places them directly and the
-  generic placer's reflection never flips the band.
-
-**Related:**
+Each join puts the same band on opposite sides **as seen from the two
+facing ports**. With [`connect()`](asymmetric_connect.md) you choose
+whether to flip a moving piece. With [Solution C](asymmetric_routing_eli5.md)
+the materializer reads the starting port and orients the new pieces together.
+It leaves both pads and the cross-section alone.

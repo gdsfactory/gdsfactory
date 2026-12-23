@@ -103,12 +103,14 @@ def _factory(
         return functools.partial(target, **settings)
 
     if isinstance(spec, functools.partial):
-        # A **partially applied** factory — a router's straight or bend
-        # specialized on the route's own profile — is that factory: the
-        # keywords travel as the reference's parameters and are bound again by
-        # `_resolve_pcell`.
-        #
-        return spec
+        # Live partials bypass reference encoding, so resolve an SDK
+        # implementation to its public wrapper here, just as `_param` does.
+        name, builder = _cell_builder(spec.func)
+        if builder is None:
+            raise ValueError(f"no cell factory named {name!r}")
+        if builder is spec.func:
+            return spec
+        return functools.partial(builder, *spec.args, **spec.keywords)
     if isinstance(spec, gf.Component):
         return spec
     if isinstance(spec, dict):
@@ -199,6 +201,10 @@ def _default_cells(
     def specialized(
         spec: gt.ComponentSpecOrComponent | None, fallback: str
     ) -> gt.ComponentFactory | gf.Component:
+        if isinstance(spec, functools.partial) and spec.args:
+            raise TypeError(
+                "partial factory and callback arguments must be bound by keyword"
+            )
         factory = _factory(spec, fallback)
         if not callable(factory):
             return factory
@@ -276,9 +282,8 @@ def _require_bend_radius(
     A bend below the profile's `radius_min` raises unless it is built with
     `allow_min_radius_violation=True`. The check runs here, in
     the router, and not only in the bend's body: a cached bend is returned
-    without running its body, and the bends a route places are
-    materialized from references, so the router checks the radius its bends
-    are built at against the route's own profile.
+    without running its body, so the router checks the radius its bends are
+    built at against the route's own profile.
     """
     import functools
 
@@ -702,8 +707,8 @@ def route_single_electrical(
     A mitered polygon swept along the backbone, matching
     kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.
     The first designated core of `cross_section` supplies `layer` and `width` when they are
-    not given; `layer` is a resolved `(layer, datatype)` pair. Returns the routed
-    `Spine`.
+    not given, and `cross_section` then defaults to "metal_routing"; `layer` is a
+    resolved `(layer, datatype)` pair. Returns the routed `Spine`.
 
     Args:
         component: The cell to place the route in.
@@ -731,6 +736,8 @@ def route_single_electrical(
         c.plot()
         ```
     """
+    if cross_section is None and (layer is None or width is None):
+        cross_section = "metal_routing"
     if cross_section is not None:
         xs = gf.get_cross_section(cross_section)
         if layer is None:
@@ -738,7 +745,7 @@ def route_single_electrical(
         if width is None:
             width = xs.width
     spine = _electrical_spine(
-        port1, port2, width, start_straight_length, end_straight_length
+        port1, port2, width, start_straight_length or 0.0, end_straight_length or 0.0
     )
     gf.extrude(component, gf.rect(layer, width), spine, ports=None)
     component.record_route_connect(port1, port2)
