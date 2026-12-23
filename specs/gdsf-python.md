@@ -2155,8 +2155,10 @@ routing would change subsequent short-name lookups.
 The rectangular wire routers `route_single_electrical` and
 `route_bundle_electrical` take the profile layer and width from its first
 designated core, not a leading auxiliary band. Explicit single-wire layer
-and width and bundle width overrides take precedence. They extrude without
-ports so existing component terminals, links and mirrors stay in place.
+and width and bundle width overrides take precedence. `route_single_electrical`
+without a `cross_section` reads a missing layer or width from `metal_routing`,
+and reads a `None` straight length as zero. They extrude without ports so
+existing component terminals, links and mirrors stay in place.
 
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
