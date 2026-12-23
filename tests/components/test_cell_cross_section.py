@@ -1,5 +1,7 @@
 """Cells draw the cross-section they are given: every band, on its own layers."""
 
+from functools import partial
+
 import gdsfactory as gf
 import pytest
 
@@ -98,6 +100,21 @@ def test_ports_keep_the_slab() -> None:
     assert c["o2"].width == pytest.approx(0.7)
     assert c["o1"].width == pytest.approx(1.0)
     assert len(c.ports) == 4
+
+
+@pytest.mark.parametrize("factory_first", [False, True])
+def test_dbr_cell_replays_bound_cladding_settings(factory_first: bool) -> None:
+    factory = partial(
+        gf.cross_section.strip, cladding_layers=(SLAB,), cladding_offsets=(1.0,)
+    )
+    value = factory()
+    # Distinct lengths force a cache miss for each representation first.
+    length = 1 if factory_first else 2
+    for spec in (factory, value) if factory_first else (value, factory):
+        c = gf.c.dbr_cell(w1=0.4, w2=1, l1=length, l2=2, cross_section=spec)
+        assert c.area(SLAB) == pytest.approx(2.4 * length + 3 * 2)
+        assert c["o1"].cross_section.auxiliary_bands == [(SLAB, -1.2, 1.2)]
+        assert c["o2"].cross_section.auxiliary_bands == [(SLAB, -1.5, 1.5)]
 
 
 def test_fixed_profile_spanning_band_follows_the_core() -> None:

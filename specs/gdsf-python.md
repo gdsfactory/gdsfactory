@@ -1293,9 +1293,13 @@ a profile without a width parameter instead keeps its auxiliary bands and
 changes only the core width. The all-angle variant keeps the requested
 profile and treats its default zero width as no override.
 
-Built-in cells that draw guides of their own widths take the profile they are
-given at each width with the same rule (`tapers._helpers.at_width`), and draw
-every band of it, so a rib keeps its slab and a nitride cell draws no silicon.
+Built-in cells that vary the guide width internally draw every band of the
+profile at each width (`tapers._helpers.at_width`), so a rib keeps its slab
+and a nitride cell draws no silicon. A width-aware factory receives its
+bound settings whether passed as a callable or as its recorded result.
+Unlike a straight's explicit width override, these cells resize a literal
+profile like a linear taper: bands spanning the spine follow the core width
+change and side bands stay fixed.
 That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
 `coupler_straight_asymmetric`, `coupler_full`, `dbr`, `dbr_cell`, `dbr_tapered`,
 `mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
