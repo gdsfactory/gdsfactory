@@ -454,18 +454,6 @@ pub fn extrude(
         Some(exact) => retained.iter().map(|&i| exact[i]).collect(),
         None => grid.iter().map(|p| p.map(f64::from)).collect(),
     };
-    // Without a heading from the caller, an on-grid path keeps the grid's own:
-    // unrounded coordinates would add floating-point noise to it.
-    let heading = |a: [i32; 2], b: [i32; 2]| {
-        let [dx, dy] = [0, 1].map(|i| f64::from(b[i]) - f64::from(a[i]));
-        dy.atan2(dx).to_degrees()
-    };
-    let headings = angles.unwrap_or_else(|| {
-        (
-            heading(grid[0], grid[1]),
-            heading(grid[grid.len() - 2], grid[grid.len() - 1]),
-        )
-    });
     let mut clipped = Vec::new();
     for &(index, start, end) in insets {
         if start == 0.0 && end == 0.0 {
@@ -487,11 +475,11 @@ pub fn extrude(
         if let Some((_, spine, start, end)) = clipped.iter().find(|entry| entry.0 == band) {
             (
                 spine.as_slice(),
-                (*start == 0.0).then_some(headings.0),
-                (*end == 0.0).then_some(headings.1),
+                angles.filter(|_| *start == 0.0).map(|a| a.0),
+                angles.filter(|_| *end == 0.0).map(|a| a.1),
             )
         } else {
-            (points.as_slice(), Some(headings.0), Some(headings.1))
+            (points.as_slice(), angles.map(|a| a.0), angles.map(|a| a.1))
         }
     };
     let mut elements = Vec::new();
@@ -499,7 +487,10 @@ pub fn extrude(
         if band.width() <= 0 {
             continue;
         }
-        let (points, _, _) = path_for(index);
+        let (points, start, end) = path_for(index);
+        // The end faces lie on the ports. The first and last segments of a
+        // sampled curve are turned from its heading by half a step.
+        let facing = (start, end);
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
@@ -512,8 +503,8 @@ pub fn extrude(
                 vec![f64::from(band.min); points.len()],
             ),
         };
-        let mut far = offset_polyline_varying(points, &far_at);
-        let mut near = offset_polyline_varying(points, &near_at);
+        let mut far = offset_polyline_varying(points, &far_at, facing);
+        let mut near = offset_polyline_varying(points, &near_at, facing);
         let tolerance = simplify
             .iter()
             .find(|(band, _)| *band == index)
@@ -713,7 +704,7 @@ fn rounded(point: [f64; 2]) -> [i32; 2] {
 
 /// Position and outward heading on one band's own path. The caller's
 /// analytic heading survives at an untouched end. An auxiliary band sits
-/// on the face of the swept polygon, perpendicular to the end segment.
+/// on the face of the swept polygon, perpendicular to the same heading.
 fn band_end(
     points: &[[f64; 2]],
     from_end: bool,
@@ -726,10 +717,11 @@ fn band_end(
     let dy = points[i + 1][1] - points[i][1];
     let len = dx.hypot(dy);
     let base = points[if from_end { last } else { 0 }];
-    let position = if offset == 0.0 || len == 0.0 {
+    let position = if offset == 0.0 || (angle.is_none() && len == 0.0) {
         base
     } else {
-        shift(base, (dx / len, dy / len), offset)
+        let dir = angle.map_or_else(|| (dx / len, dy / len), crate::transform::cos_sin);
+        shift(base, dir, offset)
     };
     let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
     (
@@ -771,7 +763,11 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
 /// The result stays in database units as `f64`, so a caller can simplify
 /// before rounding.
 ///
-fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
+fn offset_polyline_varying(
+    points: &[[f64; 2]],
+    offsets: &[f64],
+    facing: (Option<f64>, Option<f64>),
+) -> Vec<[f64; 2]> {
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
@@ -784,13 +780,14 @@ fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]
         let len = dx.hypot(dy);
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
+    let unit = crate::transform::cos_sin;
     for (index, point) in points.iter().enumerate() {
         let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
-            (None, Some(dir)) => shift(p, dir, d(index)),
-            (Some(dir), None) => shift(p, dir, d(index)),
+            (None, Some(dir)) => shift(p, facing.0.map_or(dir, unit), d(index)),
+            (Some(dir), None) => shift(p, facing.1.map_or(dir, unit), d(index)),
             (Some(a), Some(b)) => miter(p, a, b, d(index)),
             (None, None) => p,
         });
