@@ -2114,62 +2114,6 @@ impl Session<'_> {
         Ok(out)
     }
 
-    /// A materializer factory's current realizations: one entry per parameter
-    /// set the store holds for the factory's current revision. A
-    /// route references the factory **at** parameters, so resolving a route's
-    /// materializer needs the whole set, not just the declared defaults.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SdkError::Db`] on a decode or environment failure.
-    pub fn materializer_realizations(
-        &self,
-        definition: DefinitionId,
-    ) -> Result<Vec<(CellKey, Params, Materializer)>, SdkError> {
-        let mut out: Vec<(CellKey, Params, Materializer)> = Vec::new();
-        for (key, artifact) in self.factory_artifacts(definition)? {
-            if !self.is_current(&artifact)? {
-                continue;
-            }
-            let Payload::Materializer(config) = artifact.payload else {
-                continue;
-            };
-            if out.iter().any(|(_, params, _)| *params == artifact.params) {
-                continue;
-            }
-            out.push((key, artifact.params, config));
-        }
-        Ok(out)
-    }
-
-    /// Every materializer factory's realizations, ordered by factory name and
-    /// then parameters. The realization at the declared defaults is
-    /// the one [`Sdk::materializer`] resolves.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SdkError::Db`] on a decode or environment failure.
-    pub fn materializer_realizations_all(
-        &self,
-    ) -> Result<Vec<(String, Params, Materializer)>, SdkError> {
-        let mut out = Vec::new();
-        for factory in self.factories()? {
-            if factory.kind != DefinitionKind::Materializer {
-                continue;
-            }
-            for (_, params, config) in
-                self.materializer_realizations(definition_id(&factory.name))?
-            {
-                out.push((factory.name.clone(), params, config));
-            }
-        }
-        out.sort_by(|a, b| {
-            a.0.cmp(&b.0)
-                .then_with(|| a.1.summary().cmp(&b.1.summary()))
-        });
-        Ok(out)
-    }
-
     fn factory_artifacts(
         &self,
         factory: DefinitionId,
