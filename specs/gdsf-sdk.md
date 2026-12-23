@@ -358,9 +358,10 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   cell with their exact origin on the `Sref`: cache hits
   return the same instances, off-grid state and recorded circuit as fresh
   builds. `write_gds` and the SDK's GDS/OASIS export paths flatten every
-  off-grid placement, exact ones included (GDS cannot hold such a transform
-  without double-rounding), baking both root components and any referenced
-  stored child cells that carry exact off-grid `Sref`s. Staging drops the
+  off-grid placement or array step, exact Srefs included (GDS cannot hold an
+  off-grid transform without double-rounding, and OASIS rejects an array corner
+  that is not a whole number of steps), baking both root components and any
+  referenced child cells that carry one. Staging drops the
   exact points of a component that was not off grid
   (`drop_exact_unless_off_grid`), so an on-grid cell stores nothing extra.
   Limits: only geometry that reaches `add_polygon_exact` keeps exact points

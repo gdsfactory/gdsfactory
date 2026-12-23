@@ -1614,9 +1614,11 @@ impl Component {
     ///
     #[must_use]
     pub fn has_settled_off_grid_placements(&self) -> bool {
-        self.placed
-            .iter()
-            .any(|placed| !placed.removed && !placed.exact && !placed.placement.is_grid())
+        self.placed.iter().any(|placed| {
+            !placed.removed
+                && !placed.exact
+                && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+        })
     }
 
     /// Whether a live reference is placed by a transform that is not a grid
@@ -1628,9 +1630,9 @@ impl Component {
     ///
     #[must_use]
     pub fn has_off_grid_placements(&self) -> bool {
-        self.placed
-            .iter()
-            .any(|placed| !placed.removed && !placed.placement.is_grid())
+        self.placed.iter().any(|placed| {
+            !placed.removed && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+        })
     }
 
     /// Drops the exact points of every boundary unless this component is off
@@ -3176,7 +3178,9 @@ impl Component {
             .iter()
             .enumerate()
             .filter(|(_, placed)| {
-                !placed.removed && !placed.placement.is_grid() && !(keep_exact && placed.exact)
+                !placed.removed
+                    && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+                    && !(keep_exact && placed.exact)
             })
             .map(|(index, _)| InstanceId(index))
             .collect();
@@ -3187,12 +3191,38 @@ impl Component {
     }
 }
 
-/// Whether `cell` carries any `Sref` whose placement is not on the database
-/// grid (an exact off-grid reference persisted in the store).
+/// Whether an array's local pitches place every copy on the grid.
+fn array_is_grid(array: &Array) -> bool {
+    (array.columns <= 1 || is_on_grid(array.column_pitch))
+        && (array.rows <= 1 || is_on_grid(array.row_pitch))
+}
+
+/// Whether an array reference's transform, origin and steps are on the grid.
+fn aref_is_grid(aref: &Aref) -> bool {
+    if !Placement::from_strans(aref.strans.as_ref(), aref.origin()).is_grid() {
+        return false;
+    }
+    let xy = aref.xy.as_chunks::<2>().0;
+    if xy.len() != 3 {
+        return true;
+    }
+    let columns = i64::from(aref.colrow.0.max(1));
+    let rows = i64::from(aref.colrow.1.max(1));
+    let origin = [i64::from(xy[0][0]), i64::from(xy[0][1])];
+    let whole = |corner: [i32; 2], count: i64| {
+        (i64::from(corner[0]) - origin[0]) % count == 0
+            && (i64::from(corner[1]) - origin[1]) % count == 0
+    };
+    whole(xy[1], columns) && whole(xy[2], rows)
+}
+
+/// Whether `cell` carries any reference or array whose placement or array
+/// steps are not on the database grid.
 #[must_use]
-pub fn cell_has_off_grid_srefs(cell: &Cell) -> bool {
+pub fn cell_has_off_grid_placements(cell: &Cell) -> bool {
     cell.elements.iter().any(|element| match element {
         Element::Sref(sref) => !Placement::from_sref(sref).is_grid(),
+        Element::Aref(aref) => !aref_is_grid(aref),
         _ => false,
     })
 }
@@ -4084,7 +4114,7 @@ mod tests {
         mid.set_key(8);
         mid.add_ref_exact(&tile, Placement::translation([0.3, 0.0]));
         let mid_cell = mid.to_cell();
-        assert!(cell_has_off_grid_srefs(&mid_cell));
+        assert!(cell_has_off_grid_placements(&mid_cell));
 
         // Reconstructing from the stored cell preserves `exact` and the exact origin.
         let reread = Component::from_cell(mid_cell.clone());
@@ -4106,6 +4136,32 @@ mod tests {
         })
         .unwrap();
         assert_eq!(boundary_xs(&top), vec![0, 1001]);
+    }
+
+    #[test]
+    fn an_array_with_fractional_steps_is_off_grid() {
+        let mut cell = Component::new("holder").to_cell();
+        cell.elements.push(Element::Aref(Aref {
+            elflags: None,
+            plex: None,
+            sname: "unit".into(),
+            target: None,
+            strans: None,
+            colrow: (3, 2),
+            xy: vec![0, 0, 100, 0, 0, 100],
+            props: Vec::new(),
+        }));
+        assert!(cell_has_off_grid_placements(&cell));
+        let mut unit = Component::new("unit");
+        unit.add_rectangle((1, 0), [0, 0], [10, 10]);
+        let unit_cell = unit.to_cell();
+        let mut comp = Component::from_cell(cell);
+        comp.flatten_to_grid(false, &mut |_| Ok(unit_cell.clone()))
+            .unwrap();
+        assert!(comp
+            .elements()
+            .iter()
+            .all(|element| !matches!(element, Element::Aref(_))));
     }
 
     #[test]
