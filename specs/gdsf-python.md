@@ -365,12 +365,14 @@ converts microns to database units and back, and holds no geometry logic:
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
-  excludes: the
-  region is read through a flattened **copy** (the placed children count and no
-  referenced cell is touched), the grid is anchored at the component's
-  lower-left corner with a step of the cell's bbox plus `x_space`/`y_space` (a
-  cell is placed only where its bbox fits wholly inside the region), and a run
-  of positions becomes one array reference. `fill_regions`/`exclude_regions`
+  excludes. The region is read through a flattened **copy** of the boundaries
+  and paths on just the fill and exclude layers. Placed children count, no
+  referenced cell is touched, and a cell with none of those layers below it is
+  resolved once and skipped. The grid stays anchored at the lower-left corner
+  of the **original component's** bbox, not the filtered copy's, with a step of
+  the fill cell's bbox plus `x_space`/`y_space`. A cell is placed only where
+  its bbox fits wholly inside the region, and a run of positions becomes one
+  array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
 - `fix_spacing` fills only opposing edge spans closer than the grid-rounded

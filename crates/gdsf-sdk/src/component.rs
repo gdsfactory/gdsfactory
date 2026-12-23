@@ -2976,9 +2976,29 @@ impl Component {
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
         merge: bool,
     ) -> Result<(), SdkError> {
+        self.flatten_layers_with(resolve, merge, None)
+    }
+
+    /// [`Component::flatten_with`] restricted to `layers`: with `Some`, only
+    /// the boundaries and paths on those `(layer, datatype)` pairs are baked
+    /// and every other element is dropped, and a referenced cell whose subtree
+    /// has none of them is resolved once and skipped. What is kept is placed
+    /// exactly as the full flatten places it, so a reader of those layers sees
+    /// the same region. `None` keeps everything.
+    ///
+    /// # Errors
+    ///
+    /// Propagates `resolve`'s error (a reference that cannot be resolved).
+    pub fn flatten_layers_with(
+        &mut self,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+        merge: bool,
+        layers: Option<&[(i16, i16)]>,
+    ) -> Result<(), SdkError> {
+        let mut filter = LayerFilter::new(layers);
         let mut elements: Vec<Element> = Vec::new();
         for element in &self.elements {
-            if !matches!(element, Element::Sref(_) | Element::Aref(_)) {
+            if !matches!(element, Element::Sref(_) | Element::Aref(_)) && filter.keeps(element) {
                 elements.push(element.clone());
             }
         }
@@ -2991,10 +3011,13 @@ impl Component {
                 Some(Element::Aref(aref)) => aref.sname.clone(),
                 _ => continue,
             };
-            let cell = resolve(&target)?;
+            if !filter.reaches(&target, resolve)? {
+                continue;
+            }
+            let cell = filter.load(&target, resolve)?;
             for (x, y) in reference.array.offsets() {
                 let placement = reference.placement.compose(&Placement::translation([x, y]));
-                bake_cell(&cell, &placement, resolve, &mut elements)?;
+                bake_cell(&cell, &placement, resolve, &mut filter, &mut elements)?;
             }
         }
         self.changed();
@@ -3049,10 +3072,11 @@ impl Component {
             }
         }
         let mut baked: Vec<Element> = Vec::new();
+        let mut filter = LayerFilter::new(None);
         for (x, y) in array.offsets() {
             let placed = placement.compose(&Placement::translation([x, y]));
             if levels == 0 {
-                bake_cell(&cell, &placed, resolve, &mut baked)?;
+                bake_cell(&cell, &placed, resolve, &mut filter, &mut baked)?;
             } else {
                 self.insert_cell(&cell, &placed, levels, resolve, &mut baked)?;
             }
@@ -3074,6 +3098,7 @@ impl Component {
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
         baked: &mut Vec<Element>,
     ) -> Result<(), SdkError> {
+        let mut filter = LayerFilter::new(None);
         for element in &cell.elements {
             match element {
                 Element::Sref(sref) => {
@@ -3096,7 +3121,13 @@ impl Component {
                 Element::Aref(aref) => {
                     let child = resolve(&aref.sname)?;
                     for copy in array_placements(aref) {
-                        bake_cell(&child, &placement.compose(&copy), resolve, baked)?;
+                        bake_cell(
+                            &child,
+                            &placement.compose(&copy),
+                            resolve,
+                            &mut filter,
+                            baked,
+                        )?;
                     }
                 }
                 other => baked.push(transform_element(other, placement)),
@@ -3248,11 +3279,12 @@ fn bake_cell(
     cell: &Cell,
     placement: &Placement,
     resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    filter: &mut LayerFilter,
     elements: &mut Vec<Element>,
 ) -> Result<(), SdkError> {
     if !placement.is_grid() {
         let mut local: Vec<Element> = Vec::new();
-        bake_cell_raw(cell, &Placement::IDENTITY, resolve, &mut local)?;
+        bake_cell_raw(cell, &Placement::IDENTITY, resolve, filter, &mut local)?;
         gdsf_types::boolean::merge_elements_exact(&mut local, None);
         elements.extend(
             local
@@ -3261,7 +3293,7 @@ fn bake_cell(
         );
         return Ok(());
     }
-    bake_cell_raw(cell, placement, resolve, elements)
+    bake_cell_raw(cell, placement, resolve, filter, elements)
 }
 
 /// The placement of every copy in an array reference, column by column.
@@ -3284,25 +3316,134 @@ fn bake_cell_raw(
     cell: &Cell,
     placement: &Placement,
     resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    filter: &mut LayerFilter,
     elements: &mut Vec<Element>,
 ) -> Result<(), SdkError> {
     for element in &cell.elements {
         match element {
             Element::Sref(sref) => {
-                let child = resolve(&sref.sname)?;
+                if !filter.reaches(&sref.sname, resolve)? {
+                    continue;
+                }
+                let child = filter.load(&sref.sname, resolve)?;
                 let inner = Placement::from_sref(sref);
-                bake_cell(&child, &placement.compose(&inner), resolve, elements)?;
+                bake_cell(
+                    &child,
+                    &placement.compose(&inner),
+                    resolve,
+                    filter,
+                    elements,
+                )?;
             }
             Element::Aref(aref) => {
-                let child = resolve(&aref.sname)?;
+                if !filter.reaches(&aref.sname, resolve)? {
+                    continue;
+                }
+                let child = filter.load(&aref.sname, resolve)?;
                 for copy in array_placements(aref) {
-                    bake_cell(&child, &placement.compose(&copy), resolve, elements)?;
+                    bake_cell(&child, &placement.compose(&copy), resolve, filter, elements)?;
                 }
             }
-            other => elements.push(transform_element(other, placement)),
+            other => {
+                if filter.keeps(other) {
+                    elements.push(transform_element(other, placement));
+                }
+            }
         }
     }
     Ok(())
+}
+
+/// A cell loaded for baking: a kept cell comes from the filter's cache, and
+/// an unfiltered bake resolves its child directly.
+enum Loaded {
+    Cached(Arc<Cell>),
+    Owned(Cell),
+}
+
+impl std::ops::Deref for Loaded {
+    type Target = Cell;
+
+    fn deref(&self) -> &Cell {
+        match self {
+            Self::Cached(cell) => cell,
+            Self::Owned(cell) => cell,
+        }
+    }
+}
+
+/// Which elements a flatten bakes: all of them, or only the boundaries and
+/// paths on a set of layers. It remembers per cell name whether the subtree
+/// holds any and caches the kept cells, so each cell is resolved once.
+struct LayerFilter<'a> {
+    layers: Option<&'a [(i16, i16)]>,
+    reached: HashMap<String, bool>,
+    cells: HashMap<String, Arc<Cell>>,
+}
+
+impl<'a> LayerFilter<'a> {
+    fn new(layers: Option<&'a [(i16, i16)]>) -> Self {
+        Self {
+            layers,
+            reached: HashMap::new(),
+            cells: HashMap::new(),
+        }
+    }
+
+    fn keeps(&self, element: &Element) -> bool {
+        let Some(layers) = self.layers else {
+            return true;
+        };
+        match element {
+            Element::Boundary(b) => layers.contains(&(b.layer, b.datatype)),
+            Element::Path(p) => layers.contains(&(p.layer, p.datatype)),
+            _ => false,
+        }
+    }
+
+    /// Whether the cell `name` or anything below it has an element to keep.
+    fn reaches(
+        &mut self,
+        name: &str,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<bool, SdkError> {
+        if self.layers.is_none() {
+            return Ok(true);
+        }
+        if let Some(&known) = self.reached.get(name) {
+            return Ok(known);
+        }
+        let cell = resolve(name)?;
+        let mut found = false;
+        for element in &cell.elements {
+            let hit = match element {
+                Element::Sref(sref) => self.reaches(&sref.sname, resolve)?,
+                Element::Aref(aref) => self.reaches(&aref.sname, resolve)?,
+                other => self.keeps(other),
+            };
+            if hit {
+                found = true;
+                break;
+            }
+        }
+        if found {
+            self.cells.insert(name.to_owned(), Arc::new(cell));
+        }
+        self.reached.insert(name.to_owned(), found);
+        Ok(found)
+    }
+
+    /// The cell `name`, from the cache when a filtered flatten kept it.
+    fn load(
+        &mut self,
+        name: &str,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<Loaded, SdkError> {
+        if let Some(cell) = self.cells.get(name) {
+            return Ok(Loaded::Cached(Arc::clone(cell)));
+        }
+        Ok(Loaded::Owned(resolve(name)?))
+    }
 }
 
 /// `element` placed by `placement`, its coordinates on the grid.
@@ -4514,6 +4655,7 @@ mod tests {
     fn a_turned_array_bakes_in_the_parent_frame() {
         let mut unit = Component::new("unit");
         unit.add_rectangle((1, 0), [0, 0], [3000, 1000]);
+        unit.add_rectangle((1, 1), [0, 0], [100, 100]);
         let unit_cell = unit.to_cell();
         for (angle, mirror) in [(90.0, false), (180.0, true), (270.0, true)] {
             let mut holder = Component::new("holder");
@@ -4523,24 +4665,31 @@ mod tests {
             expected
                 .flatten_with(&mut |_| Ok(unit_cell.clone()), true)
                 .unwrap();
-            let mut top = Component::new("top");
-            top.add_ref(&holder, [0, 0], 0.0, false, 1.0);
-            top.flatten_with(
-                &mut |name| {
-                    if name.starts_with("holder") {
-                        Ok(holder_cell.clone())
-                    } else {
-                        Ok(unit_cell.clone())
-                    }
-                },
-                true,
-            )
-            .unwrap();
-            assert_eq!(
-                crate::boolean::polygons_on(&top, (1, 0)),
-                crate::boolean::polygons_on(&expected, (1, 0)),
-                "at {angle} degrees, mirror {mirror}"
-            );
+            for layers in [None, Some(&[(1, 0)][..])] {
+                let mut top = Component::new("top");
+                top.add_ref(&holder, [0, 0], 0.0, false, 1.0);
+                top.flatten_layers_with(
+                    &mut |name| {
+                        if name.starts_with("holder") {
+                            Ok(holder_cell.clone())
+                        } else {
+                            Ok(unit_cell.clone())
+                        }
+                    },
+                    true,
+                    layers,
+                )
+                .unwrap();
+                assert_eq!(
+                    crate::boolean::polygons_on(&top, (1, 0)),
+                    crate::boolean::polygons_on(&expected, (1, 0)),
+                    "at {angle} degrees, mirror {mirror}, layers {layers:?}"
+                );
+                assert_eq!(
+                    crate::boolean::polygons_on(&top, (1, 1)).is_empty(),
+                    layers.is_some()
+                );
+            }
         }
     }
 
@@ -4578,6 +4727,81 @@ mod tests {
             .flatten_with(&mut |_target| Ok(cell.clone()), true)
             .expect("flatten");
         assert_eq!(parent.element_count(), 1, "the merge welds the seam");
+    }
+
+    #[test]
+    fn flatten_layers_matches_the_full_flatten_and_skips_unused_cells() {
+        let mut keep = Component::new("keep");
+        keep.add_rectangle((1, 0), [0, 0], [10, 5]);
+        keep.add_rectangle((9, 0), [0, 0], [3, 3]);
+        keep.add_path((1, 0), 2, &[[0, 0], [4, 0]]);
+        let mut bulk = Component::new("bulk");
+        bulk.add_rectangle((9, 0), [0, 0], [10, 10]);
+        let mut mid = Component::new("mid");
+        mid.add_ref_array(&keep, [3, 0], 90.0, false, 1.0, 2, 2, 20.0, 20.0);
+        mid.add_ref(&bulk, [0, 40], 0.0, false, 1.0);
+        let mut top = Component::new("top");
+        top.add_ref_array(&mid, [0, 0], 30.0, false, 1.0, 3, 2, 40.0, 60.0);
+        top.add_ref_array(&bulk, [0, 200], 0.0, false, 1.0, 5, 5, 20.0, 20.0);
+        top.add_rectangle((9, 0), [0, 0], [4, 4]);
+
+        let cells: HashMap<String, Cell> = [&keep, &bulk, &mid]
+            .into_iter()
+            .map(|c| (c.name().to_owned(), c.to_cell()))
+            .collect();
+        let resolve = |name: &str| -> Result<Cell, SdkError> {
+            Ok(cells[name.split('@').next().unwrap()].clone())
+        };
+        let mut resolved: Vec<String> = Vec::new();
+        let mut full = top.clone();
+        full.flatten_with(&mut |name| resolve(name), true).unwrap();
+        let mut only = top.clone();
+        only.flatten_layers_with(
+            &mut |name| {
+                resolved.push(name.to_owned());
+                resolve(name)
+            },
+            true,
+            Some(&[(1, 0)]),
+        )
+        .unwrap();
+        assert_eq!(
+            crate::boolean::polygons_on(&only, (1, 0)),
+            crate::boolean::polygons_on(&full, (1, 0))
+        );
+        assert!(only.elements().iter().all(|e| match e {
+            Element::Boundary(b) => (b.layer, b.datatype) == (1, 0),
+            Element::Path(p) => (p.layer, p.datatype) == (1, 0),
+            _ => false,
+        }));
+        let mut seen = resolved.clone();
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), resolved.len(), "resolved once: {resolved:?}");
+        assert_eq!(
+            resolved
+                .iter()
+                .filter(|name| name.starts_with("bulk"))
+                .count(),
+            1,
+            "a cell with no kept layer is resolved once and skipped"
+        );
+
+        let mut raw = top.clone();
+        raw.flatten_with(&mut |name| resolve(name), false).unwrap();
+        let mut raw_only = top.clone();
+        raw_only
+            .flatten_layers_with(&mut |name| resolve(name), false, Some(&[(1, 0)]))
+            .unwrap();
+        assert_eq!(
+            crate::boolean::polygons_on(&raw_only, (1, 0)),
+            crate::boolean::polygons_on(&raw, (1, 0))
+        );
+        let mut empty = top.clone();
+        empty
+            .flatten_layers_with(&mut |name| resolve(name), true, Some(&[]))
+            .unwrap();
+        assert_eq!(empty.element_count(), 0);
     }
 
     /// A leaf with two facing ports and a definition reference, for the
