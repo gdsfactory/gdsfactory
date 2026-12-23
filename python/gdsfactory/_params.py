@@ -488,9 +488,12 @@ def _factory_signature(
     func: Callable[..., object], qualified: str
 ) -> inspect.Signature:
     """Bind only inputs the store can name, before looking up a realization."""
-    signature = _fast_signature(func) if type(func) is FunctionType else None
-    if signature is None:
-        signature = inspect.signature(func)
+    fast = _fast_signature(func) if type(func) is FunctionType else None
+    if fast is not None and not any(
+        isinstance(annotation, str) for annotation in func.__annotations__.values()
+    ):
+        return fast
+    signature = fast if fast is not None else inspect.signature(func)
     namespace: dict[str, object] | None = None
     resolved = []
     changed = False

@@ -80,3 +80,56 @@ def test_a_deleted_project_file_still_refuses_a_stale_wrapper(
     finally:
         sys.path.remove(str(tmp_path))
         sys.modules.pop("gone_cell", None)
+
+
+def test_mirrors_fast_signature_scan_matches_warnings() -> None:
+    import warnings
+
+    from gdsfactory._migration import GdsfDivergenceWarning, mirrors
+
+    @mirrors(
+        "gdsfactory.test.fast_scan",
+        alternative={"width": "widths"},
+        removed={"legacy": "the store owns it"},
+        adds=("widths", "flag"),
+    )
+    def factory(
+        width: float = 1.0,
+        /,
+        *,
+        widths: float = 2.0,
+        flag: bool = False,
+    ) -> tuple[float, float, bool]:
+        return width, widths, flag
+
+    assert factory(3.0, widths=4.0, flag=True) == (3.0, 4.0, True)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        assert factory(3.0, legacy=1, widths=4.0) == (3.0, 4.0, False)
+    assert [type(item.message) for item in caught] == [GdsfDivergenceWarning]
+    assert "legacy" in str(caught[0].message)
+
+    try:
+
+        @mirrors("gdsfactory.test.wrapped")
+        def wrapped(**kwargs: object) -> None:
+            raise AssertionError(kwargs)
+    except TypeError as error:
+        assert "**kwargs" in str(error)
+    else:
+        raise AssertionError("mirrors must reject **kwargs")
+
+
+def test_mirrors_wrapped_callable_uses_signature_path() -> None:
+    import functools
+
+    from gdsfactory._migration import mirrors
+
+    def plain(value: int = 1) -> int:
+        return value
+
+    @functools.wraps(plain)
+    def wrapped(*args: object, **kwargs: object) -> int:
+        return plain(*args, **kwargs)
+
+    assert mirrors("gdsfactory.test.plain")(wrapped)(4) == 4

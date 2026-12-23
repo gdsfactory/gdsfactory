@@ -299,8 +299,8 @@ def cell(
     """
     # Positional-only, as gdsfactory's `_func`: the decorated function.
     func = cast(FunctionType, _func)
-    tags = tuple(sorted({str(tag) for tag in tags or ()}))
-    post_process = tuple(post_process or ())
+    tags = tuple(sorted({str(tag) for tag in tags})) if tags else ()
+    post_process = tuple(post_process) if post_process else ()
     ports_definition = (
         None if ports is None else {side: list(names) for side, names in ports.items()}
     )
@@ -332,7 +332,7 @@ def cell(
         source_line = 0
 
     source_decl = (_relative_source(source_file), source_line) if source_file else None
-    param_types = {spec[0]: spec[1] for spec in param_specs}
+    param_types: dict[str, str] | None = None
     argument_plan = _argument_plan(signature, param_specs)
     fast_params, fast_arguments = _fast_default_call(argument_plan, check)
     default_arguments = (
@@ -357,6 +357,7 @@ def cell(
 
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
+        nonlocal param_types
         _refuse_if_stale(wrapper, func, name)
         if not args and not kwargs and fast_params is not None:
             params = fast_params
@@ -383,6 +384,8 @@ def cell(
                 arguments = bound.arguments
                 # Lazy defaults run under the same context as the body and
                 # contribute their realized values to the parent's parameters.
+                if param_types is None:
+                    param_types = {spec[0]: spec[1] for spec in param_specs}
                 needs_stale = False
                 types_get = param_types.get
                 for parameter, value in arguments.items():

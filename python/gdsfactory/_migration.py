@@ -41,6 +41,7 @@ import inspect
 import typing
 import warnings
 from dataclasses import dataclass
+from types import FunctionType
 from typing import Callable, Iterable, Mapping
 
 __all__ = [
@@ -145,19 +146,41 @@ def mirrors(
     additions = set(adds)
 
     def decorate(function: Callable[..., _Result]) -> Callable[..., _Result]:
-        parameters = list(inspect.signature(function).parameters.values())
-        if any(p.kind is p.VAR_KEYWORD for p in parameters):
+        if (
+            type(function) is FunctionType
+            and "__signature__" not in function.__dict__
+            and "__wrapped__" not in function.__dict__
+        ):
+            code = function.__code__
+            flags = code.co_flags
+            names = code.co_varnames
+            positional = names[: code.co_argcount]
+            accepted = set(positional)
+            keyword_start = code.co_argcount
+            accepted.update(
+                names[keyword_start : keyword_start + code.co_kwonlyargcount]
+            )
+            if flags & inspect.CO_VARARGS:
+                accepted.add(names[keyword_start + code.co_kwonlyargcount])
+            keyword_arguments = bool(flags & inspect.CO_VARKEYWORDS)
+            positional_refused = [
+                (idx, name) for idx, name in enumerate(positional) if name in refused
+            ]
+        else:
+            parameters = list(inspect.signature(function).parameters.values())
+            keyword_arguments = any(p.kind is p.VAR_KEYWORD for p in parameters)
+            accepted = {p.name for p in parameters}
+            positional_refused = [
+                (idx, p.name)
+                for idx, p in enumerate(parameters)
+                if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+                and p.name in refused
+            ]
+        if keyword_arguments:
             raise TypeError(
                 f"{function.__qualname__} mirrors {gdsfactory_path} and takes **kwargs; "
                 "name the keywords it accepts"
             )
-        accepted = {p.name for p in parameters}
-        positional_refused = [
-            (idx, p.name)
-            for idx, p in enumerate(parameters)
-            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
-            and p.name in refused
-        ]
 
         @functools.wraps(function)
         def wrapper(*args: object, **kwargs: object) -> _Result:
