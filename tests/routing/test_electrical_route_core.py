@@ -90,3 +90,31 @@ def test_auto_taper_on_the_layer_path_tapers_on_the_route_layer() -> None:
     tapers = [inst for inst in c.insts if inst.cell.name.startswith("taper")]
     assert len(tapers) == 2
     assert all(inst.cell.area((49, 0)) > 0 for inst in tapers)
+
+
+def _route_pads(**kwargs: object) -> tuple[object, object, float, float, float]:
+    c = gf.Component()
+    p1 = c << gf.components.pad()
+    p2 = c << gf.components.pad()
+    p2.move((200, 150))
+    route = gf.routing.route_single_electrical(
+        c, p1.ports["e3"], p2.ports["e1"], **kwargs
+    )
+    return route.layer, route.width, route.length, c.area((49, 0)), c.area((72, 1))
+
+
+def test_single_wire_defaults_to_metal_routing() -> None:
+    expected = _route_pads(cross_section="metal_routing")
+    assert _route_pads() == expected
+    assert _route_pads(layer=(49, 0)) == expected
+
+
+def test_single_wire_none_straight_lengths_are_zero() -> None:
+    assert _route_pads(start_straight_length=None, end_straight_length=None) == (
+        _route_pads(start_straight_length=0.0, end_straight_length=0.0)
+    )
+
+
+def test_single_wire_width_alone_uses_metal_routing_layer() -> None:
+    layer, width, *_ = _route_pads(width=5)
+    assert (layer, width) == ((49, 0), 5)

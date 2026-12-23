@@ -103,6 +103,16 @@ tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
 `HolesIntersect`, or `HoleInsideHole`, and implements `Display` and
 `std::error::Error`. `Polygon::is_valid(&self) -> bool` is the predicate form.
 
+Validation does not compare every pair of edges or holes. Candidate pairs of
+edges (within a ring, and between a hole and the outer contour or another
+hole) and of holes come from a packed bounding-box tree (`geometry::index`),
+so the pair search costs O((E + H) log (E + H) + K), where K counts pairs of
+overlapping boxes. Each hole also scans the outer contour once for point
+location, and a nesting check scans a ring's edges. Pairs whose boxes are
+disjoint cannot touch or nest, so the
+set of errors and the first one reported are the same as in a pairwise check.
+Rings shorter than 32 edges are still compared pairwise.
+
 ## Point location
 
 `Polygon::point_in_polygon(&self, Vec2) -> PointLocation` returns `Inside`,
@@ -184,6 +194,18 @@ other region state flags), translation (`move_by`/`moved_by`), grid snapping
 join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
 `not_with`, `xor_with`). Relations use exact overlay area for interior overlap
 and exact segment predicates for boundary contact.
+
+`interacting`, `not_interacting`, their count-range forms and `split_interacting`
+decide each pair of polygons only near the other polygon (`region::shape`). The
+shared box of the two polygons is the window: only vertices, edges and holes
+whose boxes meet it are probed, edges of large polygons through a box tree, and
+holes outside it are dropped before the overlay area test. Geometry outside
+the window cannot change the answer, so the result is the same as testing the
+whole polygons. Candidate edges and holes are probed only near the window;
+point location still scans the outer ring. The polygons of the other region
+are indexed by their boxes once per call, so each polygon is tested only
+against those whose boxes meet its own. The result keeps the order of the
+polygons of the receiving region.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
