@@ -1490,6 +1490,34 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
         assert!(session.route_materialization(&changed).unwrap().is_none());
     }
     drop(session);
+    // Reversing just the samples would move the offset band to the other
+    // side. The two endpoint frames restore its original physical location.
+    let frame = |x, mirror| gdsf_sdk::EndpointFrame {
+        position: [x, 0],
+        exact: None,
+        angle: if mirror { 180.0 } else { 0.0 },
+        mirror,
+        domain: PortDomain::Optical,
+    };
+    let mut reversed = request.clone();
+    reversed.spines = vec![vec![[100, 0], [0, 0]]];
+    reversed.frames = vec![[Some(frame(100, true)), Some(frame(0, false))]];
+    project
+        .store_route_materialization(&reversed, vec![])
+        .unwrap();
+    let stored = project
+        .session()
+        .unwrap()
+        .route_materialization(&reversed)
+        .unwrap()
+        .unwrap();
+    let bbox = stored.cell.unwrap().bbox;
+    assert_eq!((bbox.min[1], bbox.max[1]), (-20, 5));
+    reversed.frames[0][1] = Some(frame(0, true));
+    assert!(project
+        .store_route_materialization(&reversed, vec![])
+        .is_err());
+
     let mut txn = project.transaction().unwrap();
     txn.forget_artifact(key).unwrap();
     txn.commit().unwrap();

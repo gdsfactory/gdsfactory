@@ -173,6 +173,15 @@ impl CrossSection {
             .all(|&(layer, datatype, min, max)| bands.contains(&(layer, datatype, -max, -min)))
     }
 
+    /// Whether two facing ports must have opposite effective mirror bits.
+    /// Only identical asymmetric apertures constrain handedness. Different
+    /// auxiliary stacks can still join by their cores; names and bend rules
+    /// are not part of the aperture. This does not check core compatibility.
+    #[must_use]
+    pub fn requires_opposite_mirrors(&self, other: &Self) -> bool {
+        self.bands == other.bands && self.core_bands == other.core_bands && self.is_asymmetric()
+    }
+
     /// The core group's bands as `(layer, datatype, width)` in database units:
     /// the one rule two ports' profiles must agree on to join.    ///
     #[must_use]
@@ -478,8 +487,8 @@ pub fn extrude(
         if let Some((_, spine, start, end)) = clipped.iter().find(|entry| entry.0 == band) {
             (
                 spine.as_slice(),
-                (*start == 0.0).then(|| angles.map_or(headings.0, |a| a.0)),
-                (*end == 0.0).then(|| angles.map_or(headings.1, |a| a.1)),
+                (*start == 0.0).then_some(headings.0),
+                (*end == 0.0).then_some(headings.1),
             )
         } else {
             (points.as_slice(), Some(headings.0), Some(headings.1))
@@ -911,6 +920,19 @@ mod tests {
         assert_eq!(extended[0], [-1., 0.]);
         assert_eq!(extended[1], [10., 0.]);
         assert_eq!(rounded(extended[2]), [21, 11]);
+    }
+
+    #[test]
+    fn only_matching_asymmetric_apertures_constrain_mirrors() {
+        let core = Band::new(1, 0, -10, 10);
+        let bands = vec![core, Band::new(2, 0, 15, 25)];
+        let bare = CrossSection::new("bare", vec![core]);
+        let a = CrossSection::new("a", bands.clone());
+        let b = CrossSection::new("b", bands).with_radius_min(100);
+        assert!(a.requires_opposite_mirrors(&b));
+        assert!(!a.requires_opposite_mirrors(&b.with_core_bands([1])));
+        assert!(!a.requires_opposite_mirrors(&bare));
+        assert!(!bare.requires_opposite_mirrors(&bare));
     }
 
     #[test]

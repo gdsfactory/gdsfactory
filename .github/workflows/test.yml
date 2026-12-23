@@ -188,7 +188,7 @@ jobs:
           report_type: test_results
           directory: reports
 
-  pre-commit:
+  prek:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
@@ -196,14 +196,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: pre-commit/action@v3.0.1
+      - uses: j178/prek-action@v3.1.3
         with:
-          extra_args: --all-files
+          extra-args: --all-files
 
-  # The stable required check covers every test matrix, docs and pre-commit.
+  # The stable required check covers every test matrix, docs and prek.
   correctness:
     if: ${{ always() }}
-    needs: [rust, python, pre-commit, docs-check]
+    needs: [rust, python, prek, docs-check]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
@@ -212,9 +212,9 @@ jobs:
           RUST_RESULT: ${{ needs.rust.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
           DOCS_RESULT: ${{ needs.docs-check.result }}
-          PRE_COMMIT_RESULT: ${{ needs.pre-commit.result }}
+          PREK_RESULT: ${{ needs.prek.result }}
         run: |
           test "$RUST_RESULT" = success
           test "$PYTHON_RESULT" = success
-          test "$PRE_COMMIT_RESULT" = success
+          test "$PREK_RESULT" = success
           test "$DOCS_RESULT" = success
