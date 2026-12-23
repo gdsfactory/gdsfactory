@@ -293,6 +293,14 @@ def test_mirror() -> None:
         path.points, np.array([(-i, 0) for i in range(10)], dtype=np.float64)
     )
 
+    # the default line is the y axis, as in gdsfactory9
+    path = gf.path.arc(radius=10, angle=90)
+    points = path.points * (-1, 1)
+    path.mirror()
+    np.testing.assert_allclose(path.points, points, atol=1e-9)
+    ports = path.extrude("strip").ports
+    assert (ports["o1"].orientation, ports["o2"].orientation) == (0, 90)
+
     path = Path([(i, 0) for i in range(10)])
     path.mirror((0, 0), (1, 0))
     np.testing.assert_array_almost_equal(
