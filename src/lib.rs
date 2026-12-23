@@ -6013,11 +6013,7 @@ fn declared_display_name(factory: DefinitionId, params: &Params) -> Option<Strin
     let meta = declared.get(&factory)?;
     let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
     Some(gdsf_sdk::gdsf_types::export::parameterized_name(
-        &meta.name,
-        params,
-        &order,
-        None,
-        None,
+        &meta.name, params, &order, None, None,
     ))
 }
 
@@ -6118,9 +6114,7 @@ struct Session {
     /// The store's directory, as opened.
     path: String,
     /// Computed hulls of immutable stored cells, shared by lookup hits.
-    hull_cache: std::sync::Arc<
-        std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<Vec<[i32; 2]>>>>,
-    >,
+    hull_cache: gdsf_sdk::HullCache,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6452,9 +6446,7 @@ impl Session {
             Some(name) => Some(name),
             None => {
                 let session = self.project.session().map_err(to_py)?;
-                let name = session
-                    .display_name(CellKey(key))
-                    .map_err(to_py)?;
+                let name = session.display_name(CellKey(key)).map_err(to_py)?;
                 match name {
                     Some(name) => Some(name),
                     None => self.staged_display_name(key)?,
@@ -7109,9 +7101,7 @@ impl Session {
         let tech = Python::attach(|py| current::component_technology(py, None))?;
         component.technology = Some(std::sync::Arc::new(tech));
         component.inner.set_key(id.0);
-        component
-            .inner
-            .set_hull_cache(self.hull_cache.clone());
+        component.inner.set_hull_cache(self.hull_cache.clone());
         component
             .inner
             .set_reference(Some(Reference::new(name, settings.clone())));

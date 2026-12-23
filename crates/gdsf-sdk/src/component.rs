@@ -29,6 +29,9 @@ pub type LayerMapping = ((i16, i16), (i16, i16));
 /// A placed label: its text, origin, layer and text type.
 pub type InstanceLabel = (String, [i32; 2], i16, i16);
 
+/// Computed hulls of stored cells, shared across lookup hits and keyed by content key.
+pub type HullCache = Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>;
+
 /// A cell under construction: its shapes, ports and references to child
 /// components, plus the identity it is stored under.
 #[derive(Clone, Debug, Default)]
@@ -86,7 +89,7 @@ pub struct Component {
     ///
     units: Units,
     /// Shared hull cache of stored cells, keyed by content key.
-    hull_cache: Option<Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>>,
+    hull_cache: Option<HullCache>,
 }
 
 /// A placed reference: which element it is, what it places, and where.
@@ -172,6 +175,14 @@ struct Child {
     /// the instance's definition name and parameters in the recorded circuit.
     /// A raw or imported child has none, and is reported.
     reference: Option<Reference>,
+}
+
+/// What a placed reference needs from its child after loading it.
+struct ChildSummary {
+    ports: Vec<Port>,
+    bbox: Bbox,
+    hull: Vec<[i32; 2]>,
+    labels: Vec<(String, [i32; 2], i16, i16)>,
 }
 
 /// A handle to a reference placed in a [`Component`], returned by
@@ -496,6 +507,7 @@ impl Component {
         if self.placed.is_empty() {
             return;
         }
+        // Repeated references to one cell share its name; ask once per name.
         let mut resolved: HashMap<String, Option<String>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
             if placed.child.display_name.is_some() {
@@ -516,28 +528,24 @@ impl Component {
         if self.placed.is_empty() {
             return;
         }
-        type Summary = (
-            Vec<Port>,
-            Bbox,
-            Vec<(String, [i32; 2], i16, i16)>,
-            Vec<[i32; 2]>,
-        );
-        let mut summaries: HashMap<String, Option<Summary>> = HashMap::new();
+        // A cell may be placed many times (an array or a repeated bend); load
+        // and summarize it once per call, then share the summary.
+        let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            let cell_name = placed.child.cell_name.clone();
-            if !summaries.contains_key(&cell_name) {
-                let summary = load(&cell_name).map(|cell| {
-                    let labels = element_labels(&cell.elements);
-                    let hull = cell_hull(&cell);
-                    (cell.ports, cell.bbox, labels, hull)
+            if !summaries.contains_key(&placed.child.cell_name) {
+                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
+                    hull: cell_hull(&cell),
+                    ports: cell.ports,
+                    bbox: cell.bbox,
+                    labels: element_labels(&cell.elements),
                 });
-                summaries.insert(cell_name.clone(), summary);
+                summaries.insert(placed.child.cell_name.clone(), summary);
             }
-            if let Some(Some((ports, bbox, labels, hull))) = summaries.get(&cell_name) {
-                placed.child.ports = ports.clone();
-                placed.child.bbox = *bbox;
-                placed.child.labels = labels.clone();
-                placed.child.hull = hull.clone();
+            if let Some(summary) = &summaries[&placed.child.cell_name] {
+                placed.child.hull.clone_from(&summary.hull);
+                placed.child.ports.clone_from(&summary.ports);
+                placed.child.bbox = summary.bbox;
+                placed.child.labels.clone_from(&summary.labels);
             }
         }
     }
@@ -1152,10 +1160,7 @@ impl Component {
     }
 
     /// Shares the session's hull cache for immutable stored hits.
-    pub fn set_hull_cache(
-        &mut self,
-        cache: Arc<std::sync::Mutex<HashMap<u64, Arc<Vec<[i32; 2]>>>>>,
-    ) {
+    pub fn set_hull_cache(&mut self, cache: HullCache) {
         self.hull_cache = Some(cache);
     }
 
@@ -1987,7 +1992,7 @@ impl Component {
             column_pitch,
             row_pitch,
         };
-        self.place(child, placement, array, false)
+        self.place(child, placement, array)
     }
 
     /// Places `child` by `placement`, kept as given (issue
@@ -2006,7 +2011,6 @@ impl Component {
                 column_pitch: 0.0,
                 row_pitch: 0.0,
             },
-            false,
         )
     }
 
@@ -2014,17 +2018,8 @@ impl Component {
     /// transform, and makes the component off grid when it is off grid.
     ///
     pub fn add_ref_exact(&mut self, child: &Component, placement: Placement) -> InstanceId {
-        let id = self.place(
-            child,
-            placement,
-            Array {
-                columns: 1,
-                rows: 1,
-                column_pitch: 0.0,
-                row_pitch: 0.0,
-            },
-            true,
-        );
+        let id = self.add_ref_placed(child, placement);
+        self.placed[id.0].exact = true;
         let elem = self.placed[id.0].element;
         if let Some(Element::Sref(sref)) = self.elements.get_mut(elem) {
             sref.exact = Some(self.placed[id.0].placement.origin);
@@ -2034,13 +2029,7 @@ impl Component {
 
     /// Adds `child` placed by `placement` and repeated by `array`, appending
     /// the reference element and the `Placed` entry.
-    fn place(
-        &mut self,
-        child: &Component,
-        placement: Placement,
-        array: Array,
-        exact: bool,
-    ) -> InstanceId {
+    fn place(&mut self, child: &Component, placement: Placement, array: Array) -> InstanceId {
         self.changed();
         let element = self.elements.len();
         let origin = placement.grid_origin();
@@ -2132,7 +2121,7 @@ impl Component {
             placement,
             array,
             removed: false,
-            exact,
+            exact: false,
         });
         InstanceId(self.placed.len() - 1)
     }
@@ -3444,6 +3433,7 @@ fn array_xy(placement: &Placement, array: &Array) -> Vec<i32> {
 mod tests {
     use super::*;
     use gdsf_types::InfoValue;
+    use quickcheck_macros::quickcheck;
 
     fn profile() -> gdsf_types::Profile {
         gdsf_types::Profile::rectangle(1, 0, 500)
@@ -4154,7 +4144,7 @@ mod tests {
             loaded_names.push(name.to_owned());
             (name == tile_name).then(|| tile_cell.clone())
         });
-        assert_eq!(loaded_names, [tile_name.clone()]);
+        assert_eq!(loaded_names.as_slice(), std::slice::from_ref(&tile_name));
         assert_eq!(loaded.placed[0].child.ports.len(), 1);
         assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
         assert!(!loaded.placed[0].child.hull.is_empty());
@@ -4826,6 +4816,125 @@ mod tests {
         assert_eq!(component.pins().len(), 1);
         component.add_pin("q", &["o2".to_owned()]).unwrap();
         assert_eq!(component.pins().len(), 2);
+    }
+    /// Resolving a re-read component must restore every child summary the
+    /// live references carry, loading each distinct child cell once.
+    #[quickcheck]
+    fn qc_resolve_instances_matches_live_child_summaries(
+        children: Vec<(i16, i16, i16, i16, i16, i16)>,
+        refs: Vec<(u8, i16, i16, u8)>,
+    ) -> bool {
+        let specs: Vec<_> = children.into_iter().take(3).collect();
+        let specs = if specs.is_empty() {
+            vec![(1, 0, 0, 0, 500, 300)]
+        } else {
+            specs
+        };
+        let mut tiles = Vec::new();
+        for (index, &(layer, datatype, x0, y0, x1, y1)) in specs.iter().enumerate() {
+            let x0 = x0 % 1000;
+            let y0 = y0 % 1000;
+            let x1 = x0 + 1 + i16::try_from(x1.unsigned_abs() % 500).unwrap();
+            let y1 = y0 + 1 + i16::try_from(y1.unsigned_abs() % 500).unwrap();
+            let mut tile = Component::new(format!("tile{index}"));
+            tile.set_key(index as u64 + 1);
+            tile.add_rectangle(
+                (layer, datatype),
+                [i32::from(x0), i32::from(y0)],
+                [i32::from(x1), i32::from(y1)],
+            );
+            tile.add_port("o1", [i32::from(x0), i32::from(y0)], 0.0, profile());
+            tile.add_port("o2", [i32::from(x1), i32::from(y1)], 90.0, profile());
+            tile.add_label(
+                (layer, datatype),
+                [i32::from(x0), i32::from(y0)],
+                &format!("t{index}"),
+            );
+            tiles.push(tile);
+        }
+        let refs: Vec<_> = {
+            let refs: Vec<_> = refs.into_iter().take(6).collect();
+            if refs.is_empty() {
+                vec![(0, 0, 0, 0)]
+            } else {
+                refs
+            }
+        };
+        let mut live = Component::new("parent");
+        let mut ids = Vec::new();
+        for &(index, x, y, flags) in &refs {
+            let tile = &tiles[usize::from(index) % tiles.len()];
+            let exact = flags & 1 != 0;
+            let mirror = flags & 2 != 0;
+            let array = flags & 4 != 0;
+            let angle = if exact && flags & 8 != 0 {
+                45.0
+            } else {
+                90.0 * f64::from((flags >> 4) % 4)
+            };
+            let origin = [
+                f64::from(x % 5000) + if exact && flags & 64 != 0 { 0.25 } else { 0.0 },
+                f64::from(y % 5000),
+            ];
+            let id = if exact {
+                live.add_ref_exact(
+                    tile,
+                    Placement {
+                        origin,
+                        angle,
+                        mirror,
+                        mag: 1.0,
+                    },
+                )
+            } else if array {
+                live.add_ref_array(
+                    tile,
+                    [i32::from(x % 5000), i32::from(y % 5000)],
+                    angle,
+                    mirror,
+                    1.0,
+                    2,
+                    1,
+                    1000.0,
+                    0.0,
+                )
+            } else {
+                live.add_ref(
+                    tile,
+                    [i32::from(x % 5000), i32::from(y % 5000)],
+                    angle,
+                    mirror,
+                    1.0,
+                )
+            };
+            ids.push(id);
+        }
+        let cells: HashMap<String, Cell> = tiles
+            .iter()
+            .map(|tile| (tile.cell_name(), tile.to_cell()))
+            .collect();
+        let mut loaded = Component::from_cell(live.to_cell());
+        let mut calls: HashMap<String, usize> = HashMap::new();
+        loaded.resolve_instances(|name| {
+            *calls.entry(name.to_owned()).or_default() += 1;
+            cells.get(name).cloned()
+        });
+        let distinct: std::collections::HashSet<_> = refs
+            .iter()
+            .map(|&(index, _, _, _)| tiles[usize::from(index) % tiles.len()].cell_name())
+            .collect();
+        if calls.len() != distinct.len()
+            || calls.values().any(|&count| count != 1)
+            || calls.keys().any(|name| !distinct.contains(name.as_str()))
+        {
+            return false;
+        }
+        ids.iter().all(|&id| {
+            loaded.instance_ports(id).ok() == live.instance_ports(id).ok()
+                && loaded.instance_labels(id).ok() == live.instance_labels(id).ok()
+                && loaded.instance_bbox(id).ok() == live.instance_bbox(id).ok()
+        }) && loaded.hull() == live.hull()
+            && loaded.bbox() == live.bbox()
     }
 }
 

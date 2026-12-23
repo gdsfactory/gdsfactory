@@ -25,6 +25,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+_SCALAR_TYPES = frozenset({type(None), bool, int, float, str})
+
+
 def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
     # A stored sequence cannot distinguish DBU coordinates from ordinary
     # integer microns. Never reuse one shape's artifact for the other.
@@ -43,6 +46,7 @@ def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
 def _canonical_arguments(
     bound: inspect.BoundArguments,
     param_specs: Sequence[tuple[str, str, bool, object]],
+    *,
     types: dict[str, str] | None = None,
     defaults: dict[str, object] | None = None,
 ) -> None:
@@ -54,13 +58,14 @@ def _canonical_arguments(
     if defaults is None:
         defaults = {spec[0]: spec[3] for spec in param_specs}
     for name, value in bound.arguments.items():
-        if type(value) is int or (
-            isinstance(value, int) and not isinstance(value, bool)
+        if (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and not -(2**63) <= value < 2**63
         ):
-            if not -(2**63) <= value < 2**63:
-                raise OverflowError(
-                    f"{name}={value} does not fit a 64-bit integer parameter"
-                )
+            raise OverflowError(
+                f"{name}={value} does not fit a 64-bit integer parameter"
+            )
         kind = types.get(name)
         if kind == "sequence":
             # Check before tuple conversion can strip the DBU tag.
@@ -106,12 +111,12 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
     for parameter, value in bound.arguments.items():
-        if value is not None and type(value) not in (int, float, str, bool):
+        if type(value) not in _SCALAR_TYPES:
             _check_argument(value, name, parameter)
 
 
 def _check_argument(value: object, name: str, parameter: str) -> None:
-    if value is None or type(value) in (int, float, str, bool):
+    if type(value) in _SCALAR_TYPES:
         return
     reference = getattr(value, "reference", None)
     if reference is None:
@@ -339,7 +344,7 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
-    if value is None or type(value) in (int, float, str, bool):
+    if type(value) in _SCALAR_TYPES:
         return value
     reference = getattr(value, "reference", None)
     if isinstance(value, CrossSection) and (

@@ -264,10 +264,10 @@ def test_zero_argument_call_keeps_canonical_settings_and_hits() -> None:
     }
 
 
-def test_zero_argument_fast_path_still_checks_parameter_kinds() -> None:
+def test_precomputed_parameter_types_still_validate() -> None:
     @gf.cell
     def sequence_param(values: tuple[float, ...] = (1, 2)) -> gf.Component:
         return gf.Component()
 
     with pytest.raises(TypeError, match="is a tuple parameter"):
-        sequence_param(3)
+        sequence_param(3)  # ty: ignore[invalid-argument-type]

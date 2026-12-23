@@ -62,7 +62,7 @@ pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
     cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, InstanceId, Remote,
+    ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 
@@ -3894,13 +3894,8 @@ impl<R: Reads> Resolver<'_, R> {
         }
         let names: Vec<String> = out
             .iter()
-            .filter_map(|(name, value)| {
-                matches!(
-                    value,
-                    ParamValue::Cell(_) | ParamValue::CrossSection(_)
-                )
-                .then(|| name.to_owned())
-            })
+            .filter(|(_, value)| matches!(value, ParamValue::Cell(_) | ParamValue::CrossSection(_)))
+            .map(|(name, _)| name.to_owned())
             .collect();
         if names.is_empty() {
             return Ok(out);
@@ -4246,9 +4241,7 @@ impl<R: Reads> Resolver<'_, R> {
                         .as_ref()
                         .is_some_and(|cell| &cell.name == target)
                 });
-                if staged
-                    || (self.reads.artifact_exists(key)? && self.reads.cell_exists(target)?)
-                {
+                if staged || (self.reads.artifact_exists(key)? && self.reads.cell_exists(target)?) {
                     consumed.insert(key);
                     continue;
                 }

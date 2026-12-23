@@ -9,6 +9,7 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 import warnings
@@ -86,13 +87,6 @@ class _CellOptions(TypedDict, total=False):
 
 
 _Factory = Callable[..., Component]
-
-
-class _BoundArguments:
-    __slots__ = ("arguments",)
-
-    def __init__(self, arguments: dict[str, object]) -> None:
-        self.arguments = arguments
 
 
 class _LazyCellWithModuleName:
@@ -355,7 +349,7 @@ def cell(
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
         if not args and not kwargs and default_arguments is not None:
-            bound = _BoundArguments(dict(default_arguments))
+            bound = inspect.BoundArguments(signature, default_arguments.copy())
         else:
             bound = signature.bind(*args, **kwargs)
             bound.apply_defaults()
@@ -373,16 +367,16 @@ def cell(
                 # Serialized arguments are decoded at the realization boundary.
                 if param_types.get(parameter) in ("map", "sequence", "any"):
                     continue
-                if value is None or type(value) in (int, float, str, bool):
-                    continue
-                # Rehydration rebuilds plain sequences, erasing DBU tags before
-                # the parameter encoder can reject them.
                 if isinstance(value, (list, tuple, dict)):
+                    # The boundary form (e.g. from `realize`) becomes an object
+                    # again; check DBU tags first because rebuilt sequences lose them.
                     _check_sequence_units(value, recursive=True)
-                bound.arguments[parameter] = _rehydrate(value)
+                    bound.arguments[parameter] = _rehydrate(value)
             if check is not None:
                 check(bound.arguments)
-            _canonical_arguments(bound, param_specs, param_types, param_defaults)
+            _canonical_arguments(
+                bound, param_specs, types=param_types, defaults=param_defaults
+            )
             _refuse_stale_arguments(bound, name)
             params, sources = _call_params(bound)
             session = _store()
