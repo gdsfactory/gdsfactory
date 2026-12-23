@@ -187,7 +187,80 @@ pub struct RecordedCircuit {
     pub derived_from: Option<Reference>,
 }
 
+/// The artifact fields that precede its `circuit` in the postcard encoding.
+/// Kept in field order so a prefix decode stops before the circuit payload.
+#[derive(serde::Deserialize)]
+struct ArtifactHead {
+    factory: DefinitionId,
+    revision: CodeHash,
+    context: ContextId,
+    params: Params,
+    consumed: Vec<CellKey>,
+    inputs: Vec<(DefinitionId, CodeHash)>,
+    files: Vec<FileInput>,
+    extra: Vec<(DefinitionId, CodeHash)>,
+    bindings: Vec<NameBinding>,
+    payload: Payload,
+}
+
+/// The leading fields of an encoded artifact, through its parameters.
+#[derive(serde::Deserialize)]
+struct ArtifactIdentity {
+    factory: DefinitionId,
+    _revision: CodeHash,
+    _context: ContextId,
+    params: Params,
+}
+
 impl Artifact {
+    /// Decodes an encoded artifact up to its recorded circuit, returning the
+    /// artifact with `circuit: None` and the undecoded circuit bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the prefix is not a valid artifact.
+    pub fn decode_without_circuit(bytes: &[u8]) -> Result<(Self, &[u8]), String> {
+        let (head, tail) =
+            postcard::take_from_bytes::<ArtifactHead>(bytes).map_err(|error| error.to_string())?;
+        Ok((
+            Artifact {
+                factory: head.factory,
+                revision: head.revision,
+                context: head.context,
+                params: head.params,
+                consumed: head.consumed,
+                inputs: head.inputs,
+                files: head.files,
+                extra: head.extra,
+                bindings: head.bindings,
+                payload: head.payload,
+                circuit: None,
+            },
+            tail,
+        ))
+    }
+
+    /// The factory and parameters of an encoded artifact, without decoding the
+    /// remaining fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the prefix is not a valid artifact.
+    pub fn decode_identity(bytes: &[u8]) -> Result<(DefinitionId, Params), String> {
+        let (identity, _) = postcard::take_from_bytes::<ArtifactIdentity>(bytes)
+            .map_err(|error| error.to_string())?;
+        Ok((identity.factory, identity.params))
+    }
+
+    /// Decodes the circuit field left by [`Artifact::decode_without_circuit`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the decoder message when the bytes are not a recorded circuit.
+    pub fn decode_circuit(bytes: &[u8]) -> Result<Option<RecordedCircuit>, String> {
+        postcard::from_bytes::<Option<RecordedCircuit>>(bytes).map_err(|error| error.to_string())
+    }
+
     /// The artifact's id: the content address of its provenance.
     #[must_use]
     pub fn id(&self) -> CellKey {
@@ -274,6 +347,7 @@ pub fn flatten_inputs<'a>(
 mod tests {
     use super::*;
     use crate::definition::ParamValue;
+    use quickcheck_macros::quickcheck;
 
     fn artifact(inputs: Vec<(DefinitionId, CodeHash)>) -> Artifact {
         let mut params = Params::new();
@@ -371,5 +445,157 @@ mod tests {
                 (DefinitionId(3), CodeHash(1)),
             ]
         );
+    }
+    #[test]
+    fn an_artifact_decodes_without_its_recorded_circuit() {
+        let mut a = artifact(vec![(DefinitionId(1), CodeHash(7))]);
+        a.circuit = Some(RecordedCircuit {
+            module: Module {
+                name: "demo.pad".into(),
+                ..Module::default()
+            },
+            names: BTreeMap::from([(DefinitionId(2), "demo.strip".into())]),
+            derived_from: None,
+        });
+        let encoded = postcard::to_allocvec(&a).unwrap();
+        let (head, tail) = Artifact::decode_without_circuit(&encoded).unwrap();
+        let mut expected = a.clone();
+        expected.circuit = None;
+        assert_eq!(head, expected);
+        assert_eq!(
+            Artifact::decode_identity(&encoded).unwrap(),
+            (a.factory, a.params.clone())
+        );
+        assert_eq!(Artifact::decode_circuit(tail).unwrap(), a.circuit);
+        assert!(
+            Artifact::decode_identity(tail).is_err(),
+            "only the full artifact starts with the identity fields"
+        );
+
+        let mut plain = artifact(Vec::new());
+        plain.circuit = None;
+        let encoded = postcard::to_allocvec(&plain).unwrap();
+        let (head, tail) = Artifact::decode_without_circuit(&encoded).unwrap();
+        assert_eq!(head, plain);
+        assert_eq!(Artifact::decode_circuit(tail).unwrap(), None);
+    }
+
+    fn bounded(text: String) -> String {
+        text.chars().take(24).collect()
+    }
+
+    /// The identity and head prefix decodes both match the full postcard
+    /// artifact, and the tail restores the circuit field.
+    #[quickcheck]
+    fn qc_artifact_head_identity_and_circuit_round_trip(
+        meta: (u64, u64, u64, String, i64, i16, Vec<u64>, Vec<(u64, u64)>),
+        rest: (
+            Vec<(String, Option<u64>)>,
+            Vec<(u64, u64)>,
+            Vec<String>,
+            bool,
+            Option<String>,
+            Vec<(u64, String)>,
+            Option<String>,
+        ),
+    ) -> bool {
+        let (
+            factory,
+            revision,
+            context,
+            param_key,
+            param_int,
+            param_float_quarters,
+            consumed,
+            inputs,
+        ) = meta;
+        let (files, extra, bindings, payload_extra, circuit_name, circuit_names, derived_from) =
+            rest;
+        let mut params = Params::new();
+        let key = bounded(param_key);
+        if !key.is_empty() {
+            params.set(
+                key,
+                ParamValue::Sequence(vec![
+                    ParamValue::Int(param_int),
+                    ParamValue::Float(f64::from(param_float_quarters) / 4.0),
+                    ParamValue::Str(bounded(format!("v{}", param_int))),
+                ]),
+            );
+        }
+        let artifact = Artifact {
+            factory: DefinitionId(factory),
+            revision: CodeHash(revision),
+            context: ContextId(context),
+            params,
+            consumed: consumed.into_iter().take(4).map(CellKey).collect(),
+            inputs: inputs
+                .into_iter()
+                .take(4)
+                .map(|(f, h)| (DefinitionId(f), CodeHash(h)))
+                .collect(),
+            files: files
+                .into_iter()
+                .take(4)
+                .map(|(path, digest)| FileInput {
+                    path: bounded(path),
+                    digest,
+                })
+                .collect(),
+            extra: extra
+                .into_iter()
+                .take(4)
+                .map(|(f, h)| (DefinitionId(f), CodeHash(h)))
+                .collect(),
+            bindings: bindings
+                .into_iter()
+                .take(4)
+                .enumerate()
+                .map(|(index, name)| NameBinding::QualifiedCell {
+                    name: bounded(name),
+                    present: index % 2 == 0,
+                })
+                .collect(),
+            payload: if payload_extra {
+                Payload::Simulation {
+                    format: "demo.v1".to_owned(),
+                    bytes: vec![u8::try_from(factory % 256).unwrap(); 4],
+                }
+            } else {
+                Payload::Cell
+            },
+            circuit: circuit_name.map(|name| RecordedCircuit {
+                module: Module {
+                    name: bounded(name),
+                    ..Module::default()
+                },
+                names: circuit_names
+                    .into_iter()
+                    .take(3)
+                    .map(|(id, name)| (DefinitionId(id), bounded(name)))
+                    .collect(),
+                derived_from: derived_from.map(|name| Reference::new(bounded(name), Params::new())),
+            }),
+        };
+        let encoded = postcard::to_allocvec(&artifact).unwrap();
+        let Ok((head, tail)) = Artifact::decode_without_circuit(&encoded) else {
+            return false;
+        };
+        let Ok((identity_factory, identity_params)) = Artifact::decode_identity(&encoded) else {
+            return false;
+        };
+        let mut expected = artifact.clone();
+        expected.circuit = None;
+        let Ok(circuit) = Artifact::decode_circuit(tail) else {
+            return false;
+        };
+        let Ok(back) = postcard::from_bytes::<Artifact>(&encoded) else {
+            return false;
+        };
+        head == expected
+            && identity_factory == artifact.factory
+            && identity_params == artifact.params
+            && circuit == artifact.circuit
+            && back == artifact
     }
 }

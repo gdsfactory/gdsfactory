@@ -393,10 +393,17 @@ def cell(
                 # and nothing is written.
                 if _observed:
                     _recheck_observed(session)
-                loaded = session.lookup(name, code_hash, params, context)
-                if loaded is None and _observe(
-                    session, name, params, source_file, context
-                ):
+                if source_file:
+                    loaded, unknowns = session.lookup_with_unknowns(
+                        name, code_hash, params, context
+                    )
+                    ok = loaded is None and _observe(
+                        session, name, params, source_file, context, unknowns
+                    )
+                else:
+                    loaded = session.lookup(name, code_hash, params, context)
+                    ok = False
+                if ok:
                     loaded = session.lookup(name, code_hash, params, context)
                 return None if loaded is None else (loaded, loaded.key)
 

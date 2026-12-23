@@ -374,7 +374,11 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   placements, arrays and dependency keys — so `instances()`/`instance(name)`
   work on it; the child's ports and bounds need the store, so
   `Component::resolve_instances(load)` fills them (and `Session::component(name)`
-  does both), while a name alone never needs the store.
+  does both), while a name alone never needs the store. Resolved child
+  summaries are shared through an optional `InstanceSummaryCache` keyed by the
+  child's content key. A component read from a store hit adopts its recorded
+  circuit lazily (`adopt_recorded_deferred`) and decodes it and its pins on
+  first read.
 - **Transform operations** (`move_instance`, `rotate_instance`, …) follow
   gdsfactory's instance (kfactory's `DInstance` in the pinned
   `v9.51.0`), quirks included, and each composes a transform on the left,
@@ -457,7 +461,8 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   projection is then that circuit's instances and nets, not the geometry it
   drew. `recorded_circuit()` is the storable form of that projection
   (`RecordedCircuit`: the `Module` plus the definition-name map), and
-  `adopt_recorded` restores it on a store read. `Session::stage`
+  `adopt_recorded` restores it on a store read; `adopt_recorded_deferred`
+  takes the circuit's encoded bytes and decodes them only when read. `Session::stage`
   takes it with the cell as `Output::Realized(cell, recorded_circuit)`, so the
   artifact carries the circuit and a loaded realization projects it without a
   re-run; `Output::Cell` is the same without a circuit (a route cell, a raw
@@ -659,7 +664,11 @@ of a call is a **candidate** under its call key.
 candidate, newest first, whose recorded inputs are all the session's current
 fingerprints. It writes nothing. `lookup(build, …)` asks the build's staged
 artifacts first (newest first), then the store, and returns a `Hit { id, artifact, cell }`; a
-cell artifact whose cell is missing is no hit. So a new revision leaves old
+cell artifact whose cell is missing is no hit. `lookup_head(build, …)` and
+`lookup_head_at(build, factory, call)` return a `HeadHit` whose artifact omits
+the recorded circuit, which arrives as `HitCircuit` encoded from the store or
+already decoded from a staged artifact; `unknown_inputs_at(factory, call)` is
+`unknown_inputs` with the call key already computed. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 

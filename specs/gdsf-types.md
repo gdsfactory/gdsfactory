@@ -465,7 +465,9 @@ declarations produce. A
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
   rebuild and ignored by `id()`, so a store
   read projects it without re-running the factory; `None` for a non-cell payload
-  or a cell that recorded nothing actionable.
+  or a cell that recorded nothing actionable. `decode_without_circuit` decodes
+  the artifact up to that field and returns its remaining bytes, `decode_circuit`
+  decodes those bytes, and `decode_identity` reads only the factory and params.
   `id()` is `content_key(factory, revision, context, params, consumed)` (the order of
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so

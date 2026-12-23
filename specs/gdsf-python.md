@@ -1011,7 +1011,9 @@ stored artifact with an input this process did not declare is not current.
   artifact id), `lookup_cross_section(name, code_hash, params)` →
   `(CrossSection, id) | None`, `lookup_materializer(name, code_hash, params)` →
   `(config, id) | None` — the build's staged artifacts first, then the store;
-  nothing is written.
+  nothing is written. `lookup_with_unknowns(name, code_hash, params)` is
+  `lookup` that on a miss also returns the unknown inputs of the same call,
+  reusing its session and call key.
 - `stage(name, code_hash, params, component, consumed)`,
   `stage_cross_section(name, code_hash, params, cross_section, consumed)`,
   `stage_materializer(name, code_hash, params, config, consumed)` — stage a declared

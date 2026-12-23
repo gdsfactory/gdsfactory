@@ -125,6 +125,7 @@ def _observe(
     params: list[tuple[str, object]],
     source_file: str | None,
     context: int,
+    unknowns: list[tuple[str, int, str | None]] | None = None,
 ) -> bool:
     """Observe the input revisions of `name`'s stored candidates that this
     process has not declared — a factory its body imports lazily, say — by
@@ -133,7 +134,9 @@ def _observe(
     if not source_file:
         return False
     observed = False
-    for factory, fingerprint, source in session.unknown_inputs(name, params, context):
+    if unknowns is None:
+        unknowns = session.unknown_inputs(name, params, context)
+    for factory, fingerprint, source in unknowns:
         if not source:
             continue
         path = _input_source(factory)

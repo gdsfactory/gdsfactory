@@ -126,7 +126,9 @@ Table shape:
   with its provenance, including short-name selections, misses, exact cell lookups and PDK-scoped profile bindings,
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
-  `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells
+  `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). A reader may
+  decode the artifact without its circuit (`Store::artifact_head`) or only its
+  factory and params (`Store::artifact_identity`). Imported cells
   have none. `context` is the process it was built in. Format 63 resets
   artifacts built without dependencies from structured parameter values;
   their input lists cannot certify a hit after a nested factory changes.
