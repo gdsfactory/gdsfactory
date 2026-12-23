@@ -21,6 +21,7 @@ see plots and measurements.
 | [Manhattan routing](manhattan.ipynb) | Composing spine passes over a catalogue of Manhattan spines (`spine_catalogue.json`) |
 | [Non-Manhattan routing](nonmanhattan.ipynb) | All-angle bends, tapers, S-bends and off-grid non-Manhattan materialization |
 | [Asymmetric routing](asymmetric_routing.ipynb) | Asymmetric cross-sections and keeping off-centre bands continuous through turns |
+| [Why does a stripe jump when I draw backwards?](asymmetric_routing_eli5.ipynb) | Two pads, one corner, and two ways to keep an offset stripe connected when reversing a route |
 | [Electrical routing](electrical.ipynb) | Single-layer electrical polygon sweeps and bounded slope tapers on spines |
 | [Off-grid](offgrid.ipynb) | Off-grid references, ports and `flatten_to_grid` behaviour |
 | [All-angle layout](all_angle.ipynb) | Tutorial: the four calls that keep all-angle geometry exact, when references bake across grandparent, parent and child, and an all-angle bundle measured crack-free |
