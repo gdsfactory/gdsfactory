@@ -9250,6 +9250,19 @@ fn module_fingerprint(
     }
 }
 
+/// Opens a fingerprint validation scope for this thread: module fingerprints
+/// taken until `end_validation_scope` share one validation of the disk.
+#[pyfunction]
+fn begin_validation_scope() {
+    gdsf_sdk::code::begin_validation_scope();
+}
+
+/// Closes a fingerprint validation scope opened by `begin_validation_scope`.
+#[pyfunction]
+fn end_validation_scope() {
+    gdsf_sdk::code::end_validation_scope();
+}
+
 /// The files of `file`'s closure as last fingerprinted, `(absolute path,
 /// digest)` in path order, or `None`.
 #[pyfunction]
@@ -9933,6 +9946,8 @@ mod _gdsf {
     #[pymodule_export]
     use super::_snap_width;
     #[pymodule_export]
+    use super::begin_validation_scope;
+    #[pymodule_export]
     use super::boolean;
     #[pymodule_export]
     use super::builtin_cross_section;
@@ -9950,6 +9965,8 @@ mod _gdsf {
     use super::dbu;
     #[pymodule_export]
     use super::declaration_module;
+    #[pymodule_export]
+    use super::end_validation_scope;
     #[pymodule_export]
     use super::extrude;
     #[pymodule_export]

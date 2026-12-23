@@ -180,21 +180,27 @@ def _exec_module(
     the import returns, so the factory calls a module makes at import time
     (its default arguments, such as `cross_section=strip()`) commit once
     rather than one commit each. An import a body makes while a build runs
-    joins that build, and a failing import still publishes what completed."""
+    joins that build, and a failing import still publishes what completed.
+    Every source module import is also a validation scope, so the declarations
+    of a module and the modules it imports validate their shared files once."""
     session = _gdsf.current_session()
     path = os.path.abspath(self.get_filename(module.__name__))
-    if session is None or not _project_file(path):
-        return _source_exec_module(self, module)
-    depth = getattr(_local, "import_depth", 0)
-    _local.import_depth = depth + 1
-    if depth == 0:
-        session.enter()
+    _gdsf.begin_validation_scope()
     try:
-        return _source_exec_module(self, module)
-    finally:
-        _local.import_depth = depth
+        if session is None or not _project_file(path):
+            return _source_exec_module(self, module)
+        depth = getattr(_local, "import_depth", 0)
+        _local.import_depth = depth + 1
         if depth == 0:
-            session.exit()
+            session.enter()
+        try:
+            return _source_exec_module(self, module)
+        finally:
+            _local.import_depth = depth
+            if depth == 0:
+                session.exit()
+    finally:
+        _gdsf.end_validation_scope()
 
 
 importlib.machinery.SourceFileLoader.exec_module = _exec_module

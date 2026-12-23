@@ -3266,6 +3266,28 @@ def test_a_new_module_shadowing_an_import_moves_the_fingerprint() -> None:
     assert gf._fingerprint(cells) != before, "no cache reset needed"
 
 
+def test_a_validation_scope_validates_once_until_it_ends() -> None:
+    """A validation scope keeps the file stamps read at its start: a change
+    made inside it is seen after the scope closes."""
+    root = tempfile.mkdtemp()
+    with open(os.path.join(root, "pyproject.toml"), "w") as handle:
+        handle.write('[project]\nname = "scoped"\nversion = "0.0.0"\n')
+    with open(os.path.join(root, "helpers.py"), "w") as handle:
+        handle.write("W = 1\n")
+    cells = os.path.join(root, "cells.py")
+    with open(cells, "w") as handle:
+        handle.write("from helpers import W\nX = W\n")
+    gf._gdsf.begin_validation_scope()
+    try:
+        before = gf._fingerprint(cells)
+        with open(os.path.join(root, "helpers.py"), "w") as handle:
+            handle.write("W = 22\n")
+        assert gf._fingerprint(cells) == before, "the scope keeps the validated closure"
+    finally:
+        gf._gdsf.end_validation_scope()
+    assert gf._fingerprint(cells) != before, "ending the scope reads the disk again"
+
+
 def test_an_observation_is_withdrawn_when_its_source_changes() -> None:
     """A revision observed from a file stops vouching for stored results once
     the file changes, in the same process."""

@@ -736,6 +736,15 @@ pub struct ScanCache {
     /// reach an unchanged dependency. Kept per scope (root, pyproject flag) so
     /// lookup needs no key allocation.
     closures: Vec<ClosureScope>,
+    /// The open validation scope, if any.
+    scope: Option<ValidationScope>,
+}
+
+/// One thread's open validation scope and its nesting depth.
+#[derive(Debug)]
+struct ValidationScope {
+    owner: std::thread::ThreadId,
+    depth: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -890,6 +899,54 @@ fn refresh_dir(cached: &mut CachedDir, directory: &Path, generation: u64) {
 }
 
 impl ScanCache {
+    /// Keeps the walk generation fixed for [`Self::disk_closure_cached`] calls
+    /// on this thread until [`Self::end_validation_scope`], so files and
+    /// directories validated by one call are not stamped again by the next.
+    /// Callers group work that takes the disk as one snapshot, such as a module
+    /// import; a change made inside the scope is seen once it ends. A scope
+    /// open on another thread does not batch this one.
+    pub fn begin_validation_scope(&mut self) {
+        let owner = std::thread::current().id();
+        match &mut self.scope {
+            Some(scope) if scope.owner == owner => scope.depth += 1,
+            Some(_) => {}
+            None => {
+                self.next_generation();
+                self.scope = Some(ValidationScope { owner, depth: 1 });
+            }
+        }
+    }
+
+    /// Closes a scope opened by [`Self::begin_validation_scope`] on this
+    /// thread. The outermost close releases the generation so the next call
+    /// validates the disk again.
+    pub fn end_validation_scope(&mut self) {
+        let owner = std::thread::current().id();
+        if let Some(scope) = &mut self.scope {
+            if scope.owner == owner {
+                scope.depth = scope.depth.saturating_sub(1);
+                if scope.depth == 0 {
+                    self.scope = None;
+                    self.next_generation();
+                }
+            }
+        }
+    }
+
+    /// The generation whose file and directory stamps are valid for this
+    /// thread's open validation scope, if one is open.
+    pub fn validation_scope_generation(&self) -> Option<u64> {
+        let owner = std::thread::current().id();
+        self.scope
+            .as_ref()
+            .filter(|scope| scope.owner == owner)
+            .map(|_| self.generation)
+    }
+
+    fn next_generation(&mut self) {
+        self.generation = self.generation.wrapping_add(1).max(1);
+    }
+
     /// The cached closure of `relative` under `root` when every module in it
     /// keeps its stamp and every vouch directory its relevant names; `None`
     /// otherwise (the entry is dropped so an edited subgraph is walked again).
@@ -1750,7 +1807,9 @@ pub fn disk_closure(root: &Path, start: &str, pyproject: bool) -> Option<DiskClo
 }
 
 /// [`disk_closure`], reading through `cache`. A closure whose directories
-/// moved while it was read (a module appeared or went) is read again.
+/// moved while it was read (a module appeared or went) is read again. Inside a
+/// validation scope ([`ScanCache::begin_validation_scope`]) the first call
+/// stamps the disk and later calls reuse those stamps.
 #[must_use]
 pub fn disk_closure_cached(
     cache: &mut ScanCache,
@@ -1758,14 +1817,18 @@ pub fn disk_closure_cached(
     start: &str,
     pyproject: bool,
 ) -> Option<DiskClosure> {
+    if cache.validation_scope_generation().is_none() {
+        cache.next_generation();
+    }
     loop {
-        // One generation per iteration (starting at 1; 0 is reserved for
+        // One generation per attempt (starting at 1; 0 is reserved for
         // `analysis()` outside a walk): the directory and file stamps are read
-        // once each, and the next iteration reads them again, so a directory
-        // that moved while we walked is seen and the walk converges.
-        cache.generation = cache.generation.wrapping_add(1).max(1);
+        // once each, and the next attempt reads them again, so a directory
+        // that moved while we walked is seen and the walk converges. The first
+        // attempt in a validation scope keeps the scope's generation.
         let walked = walk(&mut OnDisk { cache, root }, start, pyproject)?;
         if !walked.vouching.values().all(vouch_is_current) {
+            cache.next_generation();
             continue;
         }
         // Every module the walk kept was read into the cache.
@@ -2518,6 +2581,7 @@ mod tests {
             Some("pkg/width/__init__.py")
         );
     }
+
     #[quickcheck]
     fn qc_cached_closure_matches_fresh_closure(edges: Vec<(u8, u8)>, start: u8) -> bool {
         let count = 4usize;
@@ -2551,5 +2615,74 @@ mod tests {
         let first = disk_closure_cached(&mut cache, &root, &start, true);
         let second = disk_closure_cached(&mut cache, &root, &start, true);
         first == expected && second == expected
+    }
+
+    #[test]
+    fn a_validation_scope_validates_once_until_it_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cells.py"), "from helpers import W\nX = W\n").unwrap();
+        let mut cache = ScanCache::default();
+        cache.begin_validation_scope();
+        let before = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 22\n").unwrap();
+        let during = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_eq!(
+            before.fingerprint, during.fingerprint,
+            "a scope keeps the validated closure until it ends"
+        );
+        cache.end_validation_scope();
+        let after = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_ne!(before.fingerprint, after.fingerprint);
+        std::fs::write(root.join("helpers.py"), "W = 333\n").unwrap();
+        let later = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_ne!(after.fingerprint, later.fingerprint);
+    }
+
+    #[test]
+    fn nested_validation_scopes_share_a_generation_until_the_outermost_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cells.py"), "from helpers import W\nX = W\n").unwrap();
+        let mut cache = ScanCache::default();
+        cache.begin_validation_scope();
+        cache.begin_validation_scope();
+        let before = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 22\n").unwrap();
+        cache.end_validation_scope();
+        let during = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_eq!(before.fingerprint, during.fingerprint);
+        cache.end_validation_scope();
+        let after = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        assert_ne!(before.fingerprint, after.fingerprint);
+    }
+
+    #[test]
+    fn a_validation_scope_does_not_batch_another_thread() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cells.py"), "from helpers import W\nX = W\n").unwrap();
+        let mut cache = ScanCache::default();
+        cache.begin_validation_scope();
+        let before = disk_closure_cached(&mut cache, &root, "cells.py", true).unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 22\n").unwrap();
+        let changed = std::thread::scope(|threads| {
+            let root = &root;
+            threads
+                .spawn(move || {
+                    disk_closure_cached(&mut cache, root, "cells.py", true)
+                        .unwrap()
+                        .fingerprint
+                })
+                .join()
+                .unwrap()
+        });
+        assert_ne!(before.fingerprint, changed);
     }
 }

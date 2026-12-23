@@ -283,7 +283,14 @@ so new code can be written in the module's own terms:
   - transitive closures by root, pyproject flag and starting module, with the
     module stamps and vouching directories they contain. A walk reaching an
     unchanged cached module reuses its closure; an edited module or a moved
-    vouch directory drops the entry and walks it again.
+    vouch directory drops the entry and walks it again;
+  - a validation scope (`begin_validation_scope` / `end_validation_scope`).
+    While one is open on its thread, `disk_closure_cached` calls share the
+    walk generation and the file and directory stamps of the scope's first
+    call, so modules sharing a closure validate it once instead of stamping
+    every shared file again. A change made inside the scope is seen once it
+    ends, or by a lookup on another thread. Nested scopes share the outermost
+    scope.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a
@@ -310,7 +317,9 @@ so new code can be written in the module's own terms:
   - that `disk_closure` gives the in-memory fingerprint, closure and digests,
     skips hidden and missing files, and ignores a byte-order mark;
   - that cached symbol resolutions follow edits to the re-exporting module and
-    notice a new package shadowing a re-exported symbol.
+    notice a new package shadowing a re-exported symbol;
+  - that a validation scope keeps the validated closure until it ends, nested
+    scopes share one generation, and another thread does not reuse the scope.
 - The `analysis` unit tests check that one parse gives definitions and
   imports, and that a syntax error keeps what parses but names no imports.
 - The `bindings` unit tests check aliases, relative imports, assignments,

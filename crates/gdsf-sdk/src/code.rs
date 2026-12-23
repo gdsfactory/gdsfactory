@@ -27,6 +27,9 @@ pub enum Fingerprint {
 struct Entry {
     root: PathBuf,
     closure: DiskClosure,
+    /// The validation scope generation that last validated this closure, or 0
+    /// outside a scope.
+    validated_generation: u64,
 }
 
 #[derive(Default)]
@@ -44,15 +47,37 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
     f(state.get_or_insert_with(State::default))
 }
 
+/// Opens a validation scope for module fingerprints on this thread (see
+/// [`ScanCache::begin_validation_scope`]): closures validated until the
+/// matching [`end_validation_scope`] share one check of the disk.
+pub fn begin_validation_scope() {
+    with_state(|state| state.cache.begin_validation_scope());
+}
+
+/// Closes a validation scope opened by [`begin_validation_scope`].
+pub fn end_validation_scope() {
+    with_state(|state| state.cache.end_validation_scope());
+}
+
 /// The fingerprint of the module at `file` (absolute): from the process's
 /// cache while its closure is current, else computed against its root — the
 /// nearest `pyproject.toml` ([`fingerprint::pyproject_root`]), else
-/// `import_root`.
+/// `import_root`. Inside a validation scope an entry validated once keeps its
+/// fingerprint until the scope ends.
 #[must_use]
 pub fn module_fingerprint(file: &Path, import_root: Option<&Path>) -> Fingerprint {
     with_state(|state| {
-        if let Some(entry) = state.entries.get(file) {
+        let scope_generation = state.cache.validation_scope_generation();
+        if let Some(entry) = state.entries.get_mut(file) {
+            if let Some(generation) = scope_generation {
+                if entry.validated_generation == generation {
+                    return Fingerprint::Of(entry.closure.fingerprint);
+                }
+            }
             if entry.closure.is_current(&entry.root) {
+                if let Some(generation) = scope_generation {
+                    entry.validated_generation = generation;
+                }
                 return Fingerprint::Of(entry.closure.fingerprint);
             }
         }
@@ -76,9 +101,15 @@ pub fn module_fingerprint(file: &Path, import_root: Option<&Path>) -> Fingerprin
         match fingerprint::disk_closure_cached(&mut state.cache, &root, &relative, pyproject) {
             Some(closure) => {
                 let print = closure.fingerprint;
-                state
-                    .entries
-                    .insert(file.to_owned(), Entry { root, closure });
+                let validated_generation = state.cache.validation_scope_generation().unwrap_or(0);
+                state.entries.insert(
+                    file.to_owned(),
+                    Entry {
+                        root,
+                        closure,
+                        validated_generation,
+                    },
+                );
                 Fingerprint::Of(print)
             }
             None => Fingerprint::NotAModule,
@@ -127,8 +158,69 @@ pub fn forget() {
 mod tests {
     use super::*;
 
+    // The code cache and its validation scope are process-wide, so these tests
+    // must not race each other.
+    static STATE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn a_validation_scope_validates_a_module_once_until_it_ends() {
+        let _guard = STATE_TEST
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cells.py"), "from helpers import W\nX = W\n").unwrap();
+        let cells = root.join("cells.py");
+        begin_validation_scope();
+        let Fingerprint::Of(before) = module_fingerprint(&cells, None) else {
+            panic!("a module under a pyproject.toml");
+        };
+        std::fs::write(root.join("helpers.py"), "W = 22\n").unwrap();
+        assert_eq!(
+            module_fingerprint(&cells, None),
+            Fingerprint::Of(before),
+            "a scope keeps the validated closure until it ends"
+        );
+        end_validation_scope();
+        assert_ne!(
+            module_fingerprint(&cells, None),
+            Fingerprint::Of(before),
+            "the next lookup after the scope reads the disk again"
+        );
+    }
+
+    #[test]
+    fn forgetting_inside_a_validation_scope_is_safe() {
+        let _guard = STATE_TEST
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("pyproject.toml"), "").unwrap();
+        std::fs::write(root.join("helpers.py"), "W = 1\n").unwrap();
+        std::fs::write(root.join("cells.py"), "from helpers import W\nX = W\n").unwrap();
+        let cells = root.join("cells.py");
+        begin_validation_scope();
+        let Fingerprint::Of(before) = module_fingerprint(&cells, None) else {
+            panic!("a module under a pyproject.toml");
+        };
+        forget();
+        std::fs::write(root.join("helpers.py"), "W = 22\n").unwrap();
+        assert_ne!(module_fingerprint(&cells, None), Fingerprint::Of(before));
+        end_validation_scope();
+        assert!(
+            matches!(module_fingerprint(&cells, None), Fingerprint::Of(_)),
+            "ending a scope after forget is harmless"
+        );
+    }
+
     #[test]
     fn a_fingerprint_follows_its_closure_and_its_root() {
+        let _guard = STATE_TEST
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         std::fs::write(root.join("pyproject.toml"), "").unwrap();

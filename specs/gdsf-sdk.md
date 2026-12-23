@@ -938,6 +938,11 @@ Python SDK's declarations, over `gdsf-scan`:
   time); otherwise it is computed against the nearest `pyproject.toml`
   (`gdsf_scan::fingerprint::pyproject_root`), else `import_root`, through a
   process-wide `ScanCache`.
+- `begin_validation_scope()` / `end_validation_scope()` — open and close a
+  validation scope on the current thread (see `gdsf_scan::fingerprint`).
+  Inside a scope, a module fingerprint whose closure was validated in that
+  scope is returned without stamping the closure again; the next lookup after
+  the scope ends reads the disk again. `forget()` drops an open scope safely.
 - `closure_digests(file)` — the closure's files as last fingerprinted,
   absolute, with their digests.
 - `pyproject_root(file)`, and `forget()`, which drops every fingerprint and

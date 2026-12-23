@@ -1194,7 +1194,12 @@ itself, or its nearest existing ancestor); `_fingerprint` asks it
 (`_gdsf.module_fingerprint`) and it is recomputed when one of those files or
 directories changes (a new package shadowing a module moves its directory), so
 `importlib.reload` after an edit sees the edit, and touching a file without
-changing it recomputes the same value. Non-project installed files
+changing it recomputes the same value. A module import is a validation scope
+(`_gdsf.begin_validation_scope` / `end_validation_scope`): the declarations of
+a module and the modules it imports reuse the file and directory stamps read
+when the import started, so their shared closure is validated once rather
+than once per declaration; the scope ends when the import returns, and the
+next fingerprint reads the disk again. Non-project installed files
 (`site-packages`/`dist-packages`, standard library, where `_project_file` is
 false) fingerprint within their own top-level package and skip
 per-call closure snapshots in `_declare_code`, while still catching explicit
@@ -1558,8 +1563,11 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    `SourceFileLoader.get_code` for `.py` files outside the interpreter's own
    libraries and installed packages (`_project_file`): CPython loads the
    module as usual, its `.pyc` included, and the hook records the hash of the
-   source bytes. It also replaces `SourceFileLoader.exec_module` for those
-   files: the outermost project-module import on a thread opens a build
+   source bytes. It also replaces `SourceFileLoader.exec_module`: every
+   source module import on a thread is a fingerprint validation scope, so the
+   declarations a module and the modules it imports make share one validation
+   of their common closure. For those files (project modules), the outermost
+   project-module import on a thread also opens a build
    (`Session.enter`) and publishes it when the import returns
    (`Session.exit`), an import a body makes while a build runs joins that
    build, and a failing import still publishes what completed. A module whose
