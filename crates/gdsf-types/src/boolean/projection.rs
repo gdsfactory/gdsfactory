@@ -4,7 +4,7 @@
 
 mod rectangles;
 
-use super::{positive, positive_exact, round, Ring};
+use super::{positive, round, Ring};
 use crate::{Contour, Contours};
 
 type Walk<T> = Vec<[T; 2]>;
@@ -15,16 +15,6 @@ pub(super) fn grid(region: &[Contours]) -> Vec<Ring> {
 
 pub(super) fn checked_grid(region: &[Contours]) -> Result<Vec<Ring>, &'static str> {
     project(region, |r| r.points().to_vec(), round, link_holes)
-}
-
-pub(super) fn exact(region: &[Contours]) -> Vec<Walk<f64>> {
-    project(
-        region,
-        |r| r.coordinates().collect(),
-        std::convert::identity,
-        |shell, holes| link_holes_exact(shell, holes),
-    )
-    .expect("cannot represent polygon as exact walks")
 }
 
 fn project<T: Copy + Into<f64> + PartialEq>(
@@ -221,82 +211,6 @@ fn negative(ring: &Ring) -> Ring {
     reversed
 }
 
-fn negative_exact(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    let mut reversed = positive_exact(ring);
-    reversed.reverse();
-    reversed
-}
-
-fn link_holes_exact(exterior: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Option<Vec<[f64; 2]>> {
-    let mut contour = positive_exact(exterior);
-    if holes.len() > 1 {
-        if let Some(linked) = rectangles::link(&contour, holes) {
-            return Some(linked);
-        }
-    }
-    if contour.len() < 3 {
-        return None;
-    }
-    let cmp_pt = |a: &[f64; 2], b: &[f64; 2]| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]));
-    let mut holes: Vec<Vec<[f64; 2]>> = holes.iter().map(|h| negative_exact(h)).collect();
-    holes.sort_by(|a, b| {
-        let ma = a.iter().min_by(|x, y| cmp_pt(x, y));
-        let mb = b.iter().min_by(|x, y| cmp_pt(x, y));
-        match (ma, mb) {
-            (Some(pa), Some(pb)) => cmp_pt(pa, pb),
-            _ => std::cmp::Ordering::Equal,
-        }
-    });
-
-    for hole in holes {
-        let (min_index, &hole_min) = hole
-            .iter()
-            .enumerate()
-            .min_by(|(_, a), (_, b)| cmp_pt(a, b))?;
-        let n = contour.len();
-        let mut closest: Option<usize> = None;
-        let mut xnew = 0.0f64;
-        for index in 0..n {
-            let prev = contour[(index + n - 1) % n];
-            let next = contour[index];
-            let (py, ny) = (prev[1], next[1]);
-            let hy = hole_min[1];
-            if (ny <= hy && hy < py) || (py < hy && hy <= ny) {
-                let x = next[0] + (prev[0] - next[0]) * (hy - ny) / (py - ny);
-                if (closest.is_none() || x > xnew) && x <= hole_min[0] {
-                    xnew = x;
-                    closest = Some(index);
-                }
-            } else if py == hy
-                && ny == hy
-                && ((next[0] <= hole_min[0] && hole_min[0] <= prev[0])
-                    || (prev[0] <= hole_min[0] && hole_min[0] <= next[0]))
-            {
-                xnew = hole_min[0];
-                closest = Some(index);
-                break;
-            }
-        }
-        let index = closest?;
-        let p_closest = contour[(index + n - 1) % n];
-        let p_new = [xnew, hole_min[1]];
-        let rotated: Vec<[f64; 2]> = hole[min_index..]
-            .iter()
-            .chain(hole[..min_index].iter())
-            .copied()
-            .collect();
-        let mut insert: Vec<[f64; 2]> = Vec::with_capacity(rotated.len() + 3);
-        if p_new != p_closest {
-            insert.push(p_new);
-        }
-        insert.extend_from_slice(&rotated);
-        insert.push(hole_min);
-        insert.push(p_new);
-        contour.splice(index..index, insert);
-    }
-    Some(contour)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,14 +271,5 @@ mod tests {
             vec![[6, 6], [6, 4], [4, 4], [4, 6]],
         ];
         assert_eq!(grid(&input), expected);
-        let expected_exact: Vec<Vec<_>> = expected
-            .iter()
-            .map(|ring| {
-                ring.iter()
-                    .map(|&[x, y]| [f64::from(x) + 0.25, f64::from(y) - 0.125])
-                    .collect()
-            })
-            .collect();
-        assert_eq!(exact(&input), expected_exact);
     }
 }

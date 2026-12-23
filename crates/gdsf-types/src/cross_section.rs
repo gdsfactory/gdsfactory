@@ -204,19 +204,6 @@ impl CrossSection {
         layers.dedup();
         layers
     }
-
-    /// The core group's transverse extent: `(min, max)` over its bands.
-    #[must_use]
-    pub fn core_extent(&self) -> Option<(i32, i32)> {
-        let mut bands = self
-            .core_bands
-            .iter()
-            .filter_map(|&index| self.bands.get(index));
-        let first = bands.next()?;
-        Some(bands.fold((first.min, first.max), |(lo, hi), band| {
-            (lo.min(band.min), hi.max(band.max))
-        }))
-    }
 }
 
 /// The single profile a route sweeps, from the physical endpoint profiles.
