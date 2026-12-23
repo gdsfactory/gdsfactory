@@ -279,7 +279,11 @@ so new code can be written in the module's own terms:
   - candidate probes shared across modules resolving the same names, keyed
     by root, package scope and candidate, remembering the directories whose
     listings they read, so a module appearing or disappearing invalidates
-    the probe.
+    the probe;
+  - transitive closures by root, pyproject flag and starting module, with the
+    module stamps and vouching directories they contain. A walk reaching an
+    unchanged cached module reuses its closure; an edited module or a moved
+    vouch directory drops the entry and walks it again.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a
