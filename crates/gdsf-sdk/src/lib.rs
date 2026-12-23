@@ -2604,6 +2604,7 @@ impl Session<'_> {
                             .and_then(|i| i.layout.as_ref())
                             .and_then(|layout| layout.strans)
                         {
+                            next.mirror ^= transform.reflection;
                             placement::magnify_aperture(&mut next.cross_section, transform.mag)?;
                         }
                         if let Some(previous) = &mut candidate {

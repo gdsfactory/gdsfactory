@@ -771,7 +771,11 @@ two ports' profiles must agree on to be **realized** as one route — and
 `core_layers()` is that same core group projected onto identity, its
 `(layer, datatype)` pairs as an order-independent, deduplicated set. The two
 are one source: identity (same medium, width-free) gates a schematic **link**,
-realization (layer and width) keeps a route strict. The free
+realization (layer and width) keeps a route strict. Independently,
+`a.requires_opposite_mirrors(b)` tells a caller whether facing ports must
+have opposite effective mirror bits: only identical asymmetric apertures
+(bands and core indices, independent of labels and bend rules) require it.
+This permits checking known handedness before a placement exists. The free
 `unify_route_profile(profiles, lenient)` is the one place a route's endpoints
 collapse to a single sweep: it returns the shared profile when they are
 identical and, when `lenient` is set (the built-in `gdsf.builtin.polygons`

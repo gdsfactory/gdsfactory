@@ -2485,15 +2485,8 @@ impl Component {
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
-        // Facing ports see the same physical stripe on opposite sides. Compare
-        // identical apertures, not labels or bend radii. As before, different
-        // stacks (e.g. a heater ending at a waveguide) only match their cores.
         let (a, b) = (own.cross_section.value(), other.cross_section.value());
-        if (own.mirror ^ placement.mirror) == other.mirror
-            && a.bands == b.bands
-            && a.core_bands == b.core_bands
-            && a.is_asymmetric()
-        {
+        if (own.mirror ^ placement.mirror) == other.mirror && a.requires_opposite_mirrors(b) {
             return Err(ComponentError::HandednessMismatch {
                 port: own.name,
                 other: other.name.clone(),
