@@ -1,7 +1,6 @@
 """couplers.coupler90: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -128,36 +127,6 @@ def _band_ports(
     return {
         index: (f"e{2 * j + 1}", f"e{2 * j + 2}") for j, index in enumerate(non_core)
     }
-
-
-def _coupler90_extruded(
-    name: str,
-    points: Sequence[tuple[float, float]],
-    gap: float,
-    length_straight: float,
-    cross_section: gf.cross_section.CrossSectionSpec,
-    cross_section_bend: gf.cross_section.CrossSectionSpec,
-    *,
-    straight: gt.ComponentSpecOrComponent,
-) -> gf.Component:
-    """A straight along y=0 with the Euler `points` above it, `gap` apart,
-    extruded with `cross_section_bend` (a band beyond its core becomes a port).
-    `gdsfactory.extrude` reproduces the Euler bend exactly, so the bend is not a
-    referenced child."""
-    c = gf.Component(name)
-    _, width = core(cross_section)
-    gf.extrude(
-        c,
-        cross_section_bend,
-        [(x, y + gap + width) for x, y in points],
-        ports=("o2", "o3"),
-        extra_ports=_band_ports(cross_section_bend),
-    )
-    length_straight = length_straight or c.ports["o3"].x - c.ports["o2"].x
-    wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
-    c.add_port("o1", port=wg["o1"])
-    c.add_port("o4", port=wg["o2"])
-    return c
 
 
 def _add_band_ports(

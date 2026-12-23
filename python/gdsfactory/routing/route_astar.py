@@ -199,12 +199,6 @@ def count_bends(
     return bends
 
 
-def _parse_bbox_to_array(bbox: tuple[Coordinate, Coordinate]) -> NDArray[np.float64]:
-    """A bbox `((x0, y0), (x1, y1))` as `[[x0, y0], [x1, y1]]`."""
-    (x0, y0), (x1, y1) = bbox
-    return np.array([[x0, y0], [x1, y1]], dtype=np.float64)
-
-
 def _port_direction(port: _gdsf.Port) -> tuple[float, float]:
     """Unit Manhattan direction vector `(dx, dy)` for a port's orientation."""
     raw = float(port.orientation) % 360.0
