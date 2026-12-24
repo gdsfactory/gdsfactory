@@ -814,7 +814,11 @@ segments sweep instead of one crossing walk. Each crossed (bow-tie) quad is
 split at its scaled crossing point into two positively wound triangles before
 unioning so opposite lobes reinforce even when their signed areas cancel, and
 any contour pinched or self-touching after snapping to database units is
-re-normalized on the integer grid so every returned contour is valid. When
+re-normalized on the integer grid so every returned contour is valid. Where the
+path turns by more than about 25 degrees there, the quads of a band that has the
+path inside it end square, and a kite fills the outside of the corner up to its
+miter. So a leg that is shorter than the band is wide keeps the full width, where
+its mitered quad would pinch to a point. When
 `keep_exact` is set, unfolded band outlines and port centres retain their
 unrounded coordinates when off grid.
 Samples belong to the input path, not its deduplicated grid vertices.
