@@ -69,3 +69,18 @@ def test_get_import_gds_script_empty_dir(tmp_path: Path) -> None:
     dirpath.mkdir(exist_ok=True)
     with pytest.raises(ValueError, match=r"No GDS files found at .*"):
         get_import_gds_script(dirpath)
+
+
+def test_write_cells_writes_only_top_cells(tmp_path: Path) -> None:
+    leaf = gf.Component("write_leaf")
+    leaf.add_polygon([(0, 0), (1, 0), (1, 1)], (1, 0))
+    mid = gf.Component("write_mid")
+    mid << leaf
+    top = gf.Component("write_top")
+    top << mid
+    gdspath = top.write_gds(tmp_path / "nested.gds")
+
+    gdspaths = write_cells(gdspath, tmp_path / "top")
+    assert list(gdspaths) == ["write_top"]
+    # The written file still holds the cells below the top cell.
+    assert len(write_cells_recursively(gdspaths["write_top"], tmp_path / "all")) == 3
