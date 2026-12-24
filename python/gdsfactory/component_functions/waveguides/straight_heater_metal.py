@@ -254,9 +254,8 @@ def straight_heater_metal_undercut(
         )
     ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
-    # gdsfactory records the heater resistance; its `ohms_per_square` is unset
-    # here, so it is 0.
-    c.info["resistance"] = 0
+    # gdsfactory9 records 0 for an unset `ohms_per_square`.
+    c.info["resistance"] = ohms_per_square * heater * length if ohms_per_square else 0
     for prefix in ("l_", "r_"):
         c.add_pin(
             prefix[0], [name for name in c.ports.names() if name.startswith(prefix)]

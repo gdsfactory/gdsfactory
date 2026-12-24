@@ -103,6 +103,7 @@ def straight_heater_doped_rib(
         xoffset_tip2=xoffset_tip2,
         cross_section=cross_section,
         via_stack=via_stack,
+        via_stack_metal=via_stack_metal,
         cross_section_heater=cross_section_heater,
         via_stack_metal_size=via_stack_metal_size,
         via_stack_size=via_stack_size,

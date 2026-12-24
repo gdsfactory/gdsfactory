@@ -277,8 +277,8 @@ def resonator_lumped(
         bend_circular=bend_circular,
         straight=straight,
     )
-    c.add_port("input", port=cap_ref["e1"])
-    c.add_port("output", port=ind_out)
+    c.add_port("input", port=cap_ref["e1"], port_type=port_type)
+    c.add_port("output", port=ind_out, port_type=port_type)
     c.info["resonator_type"] = "lumped"
     c.info["capacitor_fingers"] = capacitor_fingers
     c.info["inductor_turns"] = inductor_turns

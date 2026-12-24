@@ -37,7 +37,8 @@ def bendu_double(
     c = gf.Component("bendu_double")
     offset = component_ref.ports[port1].y - component_ref.ports[port2].y
     bend = c << gf.get_component(bend180, cross_section=xs)
-    bend2 = c << gf.get_component(bend180, radius=10.0 - offset, cross_section=xs)
+    radius = abs(bend["o2"].y - bend["o1"].y) / 2
+    bend2 = c << gf.get_component(bend180, radius=radius - offset, cross_section=xs)
     bend2.move((0.0, offset))
     c.add_port("o1", port=bend["o1"])
     c.add_port("o2", port=bend2["o1"])
