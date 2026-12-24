@@ -1739,15 +1739,14 @@ c.plot()
 ## `gdsfactory.routing.route_quad`
 
 ```python
-def route_quad(component: Component, port1: Port, port2: Port, width1: float | None = None, width2: float | None = None, layer: LayerSpec = (1, 0)) -> None
+def route_quad(component: Component, port1: Port, port2: Port, width1: float | None = None, width2: float | None = None, layer: LayerSpec = 'M1') -> None
 ```
 
 *Source: [`python/gdsfactory/routing/route_quad.py:60`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_quad.py#L60)*
 
 Route a quadrilateral polygon between two ports, as `gf.routing.route_quad`.
 
-`layer` is a resolved `(layer, datatype)` pair. Widths default to the ports'
-cross-section widths.
+Widths default to the ports' cross-section widths.
 
 Args:
     component: Component to add the route to.

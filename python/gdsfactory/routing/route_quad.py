@@ -69,12 +69,11 @@ def route_quad(
     port2: Port,
     width1: float | None = None,
     width2: float | None = None,
-    layer: LayerSpec = (1, 0),
+    layer: LayerSpec = "M1",
 ) -> None:
     """Route a quadrilateral polygon between two ports, as `gf.routing.route_quad`.
 
-    `layer` is a resolved `(layer, datatype)` pair. Widths default to the ports'
-    cross-section widths.
+    Widths default to the ports' cross-section widths.
 
     Args:
         component: Component to add the route to.

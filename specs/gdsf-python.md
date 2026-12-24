@@ -2334,7 +2334,8 @@ placing any. A
 no ports; `route_quad` is a
 quadrilateral polygon (gdsfactory's `manhattan_target_step` changes nothing
 there, so it is removed and warned about) and skips a quad whose corners
-collapse to a line, while still recording the connection; `route_south`
+collapse to a line, while still recording the connection, and draws on the PDK's
+`M1` unless given a `layer`, as gdsfactory9 does; `route_south`
 auto-tapers its ports
 to `cross_section` by default, as gdsfactory's, and the tapered ends keep the
 original ports' names; when `select_ports` is omitted it picks `optical` and
