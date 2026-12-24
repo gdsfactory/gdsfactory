@@ -395,15 +395,23 @@ pub(crate) fn rename_for_export<'a>(
     // A real cell can already be named "track$0"; shortening two different
     // prefixes to make room for suffixes can also produce the same name.
     let mut reserved: BTreeSet<String> = all.values().cloned().collect();
-    for (base, olds) in groups {
+    for (base, mut olds) in groups {
         if counts.get(base).copied().unwrap_or(0) <= 1 {
             rename.insert(olds[0].to_owned(), base.to_owned());
         } else {
             if options.on_name_collision == NameCollision::Error {
                 return Err(format!("structure name collision for {base:?}"));
             }
+            // By settings: the key in an internal name also hashes the code, so
+            // an edit that changes no shape would hand the names to other cells.
+            olds.sort_by_cached_key(|old| {
+                let settings = options.settings.get(*old);
+                (
+                    settings.and_then(|settings| serde_json::to_string(settings).ok()),
+                    *old,
+                )
+            });
             let mut index = 0_u64;
-            // Group members follow the sorted internal names in `bases`.
             for old in olds {
                 // A **generated** base keeps its prompt: `[A-Za-z0-9_]{1,32}`,
                 // so its collision suffix is `_<index>` inside the cap, never a
@@ -1218,6 +1226,31 @@ mod naming_tests {
         assert!(!names.contains(&"demo.straight_L10".to_owned()));
         // The cell without settings keeps its content-addressed name.
         assert!(names.contains(&"c.other$0000000000000003".to_owned()));
+    }
+
+    #[test]
+    fn a_suffix_follows_the_settings_and_not_the_key() {
+        let written = |narrow: &str, wide: &str| {
+            let mut options = options();
+            for (name, width) in [(narrow, 0.4), (wide, 0.7)] {
+                let profile = crate::definition::Reference {
+                    definition: "demo.strip".to_owned(),
+                    params: params(&[("width", ParamValue::Float(width))]),
+                };
+                options.settings.insert(
+                    name.to_owned(),
+                    params(&[("cross_section", ParamValue::CrossSection(profile))]),
+                );
+            }
+            let library = library(vec![cell(0, narrow), cell(1, wide)]);
+            let renamed = rename_for_export(&library, &options).unwrap();
+            let cells = renamed.library.cells();
+            [cells[0].name.clone(), cells[1].name.clone()]
+        };
+        let names = ["demo.straight_CSstrip_0", "demo.straight_CSstrip_1"];
+        let (low, high) = ("a.straight$0000000000000001", "a.straight$0000000000000002");
+        assert_eq!(written(low, high), names);
+        assert_eq!(written(high, low), names);
     }
 
     #[test]

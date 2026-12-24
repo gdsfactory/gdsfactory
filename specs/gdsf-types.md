@@ -975,7 +975,8 @@ them with `gdsii::writer::GdsWriter`:
   **generated** base takes `_<i>` inside the cap (a `$` would leave the set and
   the length the name promises), while a cell that keeps its own name takes
   the literal `$<i>`, with an explicit `max_name_length` folding both into the
-  cap. Cells without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
+  cap. The indices follow the cells' settings, then their internal names, so a
+  code change that alters no setting leaves every name with its cell. Cells without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
   `gdsf.builtin.import_cell(source, name)` uses the original structure name
   as its base, without a project prefix or source hash. Its collisions use
   the same export-only suffix rule.
