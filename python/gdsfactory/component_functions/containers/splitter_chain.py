@@ -41,7 +41,12 @@ def splitter_chain(
     splitter = gf.get_cell(splitter)()
     bend = gf.get_cell(bend)()
     ref = c << splitter
-    upper, lower = "o2", "o3"
+    # From the top down, as a 1x2 splitter names them. A 2x2 has two inputs first.
+    upper, lower = [
+        port.name
+        for port in splitter.ports
+        if port.orientation == 0 and port.port_type != "electrical"
+    ][:2]
     c.add_port("o1", port=ref["o1"])
     c.add_port("o2", port=ref[lower])
     for i in range(1, columns):
