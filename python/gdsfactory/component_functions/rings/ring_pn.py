@@ -8,7 +8,6 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.couplers._helpers import snap2
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import rib
 
 __all__ = ["ring_double_pn", "ring_single_pn"]
 
@@ -64,12 +63,13 @@ def _pn_ring(
     slab_simplify: float = 0.05,
     pn_cross_section: str = "pn_with_contacts",
     pn_vias: str = "via_stack_slab_m3",
+    cross_section: gf.cross_section.CrossSectionSpec = "rib",
     *,
     _ring_arc: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
-    """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a `rib`
-    arc (its slab simplified), a `pn_vias` stack on each contact. Ports
-    `sig`/`gnd` are those stacks' north ports."""
+    """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a
+    `cross_section` arc (its slab simplified) around the origin, a `pn_vias`
+    stack on each contact. Ports `sig`/`gnd` are those stacks' north ports."""
     pn_profile = gf.get_cross_section(pn_cross_section)
     undoping_angle = 360 - doping_angle
     r = gf.Component("_pn_ring")
@@ -79,11 +79,11 @@ def _pn_ring(
     undoped = r << gf.get_cell(_ring_arc)(
         radius=radius,
         angle=undoping_angle,
-        cross_section=rib(),
+        cross_section=gf.get_cross_section(cross_section),
         slab_simplify=slab_simplify,
     )
-    undoped.rotate(-undoping_angle / 2)
-    undoped.center = (0, 0)
+    # The arc starts at the origin, below its own centre.
+    undoped.move((0, -radius)).rotate(-undoping_angle / 2)
     doped.connect("o1", undoped["o1"])
     via = gf.get_cell(pn_vias)(size=(pn_vias_width, pn_vias_width))
     gnd = r << via
@@ -381,8 +381,10 @@ def ring_single_pn(
         pn_vias_width=pn_vias_width,
         pn_cross_section=pn_profile,
         pn_vias=pn_vias,
+        cross_section=cross_section,
     )
-    ring.center = (0, 0)
+    # The undoped arc, of the width of the bus, faces it.
+    ring.movey(bus.y + bus_width + gap + radius)
     if doped_heater:
         heater_radius = radius - doped_heater_waveguide_offset
         heater_angle = undoping_angle - doped_heater_angle_buffer

@@ -31,10 +31,11 @@ def _pn_ring(
     slab_simplify: float = 0.05,
     pn_cross_section: str = "pn_with_contacts",
     pn_vias: str = "via_stack_slab_m3",
+    cross_section: gf.cross_section.CrossSectionSpec = "rib",
 ) -> gf.Component:
-    """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a `rib`
-    arc (its slab simplified), a `pn_vias` stack on each contact. Ports
-    `sig`/`gnd` are those stacks' north ports."""
+    """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a
+    `cross_section` arc (its slab simplified) around the origin, a `pn_vias`
+    stack on each contact. Ports `sig`/`gnd` are those stacks' north ports."""
     return cf._pn_ring(
         radius=radius,
         doping_angle=doping_angle,
@@ -42,6 +43,7 @@ def _pn_ring(
         slab_simplify=slab_simplify,
         pn_cross_section=pn_cross_section,
         pn_vias=pn_vias,
+        cross_section=cross_section,
         _ring_arc="_ring_arc",
     )
 
