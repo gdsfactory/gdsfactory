@@ -328,6 +328,10 @@ def add_edge_couplers(
     With `facet`, every port goes to that one facet: ports that face another
     way are led around the component, over it or under it.
 
+    Routes keep `separation` from each other once they fan out. Beside the
+    component they leave as close together as its ports are, up to their first
+    bend.
+
     Each facet port takes the name of the device port its waveguide reaches.
     The ports that are not selected are exported unchanged.
 
@@ -342,7 +346,7 @@ def add_edge_couplers(
         port_names: names of the ports to route. Overrides select_ports.
         edge_coupler_port_name: name of the edge coupler port the route connects to.
         edge_coupler_port_name_facet: name of the edge coupler port on the facet.
-        separation: gap between neighbouring routes, and between a route and the bounding boxes of the component and the couplers, in um.
+        separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the component and the couplers, in um.
         bend: bend spec. If None, the default bend of the cross_section.
         straight: straight spec.
         radius: bend radius in um. If None, as `route_single`.

@@ -2395,7 +2395,8 @@ coupler. With `facet` ("west" or "east") every port goes to that facet: those
 facing another way are led over or under the component, and keep `separation`
 from its corners although a bend cuts them. It plans all lanes of a facet
 before it places them, `separation` apart and from the bounding boxes of the
-component and the couplers. Each facet port takes the name of its device port
+component and the couplers. Beside the component, lanes run as close together as
+its ports until their first bend. Each facet port takes the name of its device port
 and the ports not selected are exported unchanged. It raises `ValueError` when
 a port or the coupler is not as wide as the cross-section, when a port faces
 neither facet and no `facet` is given, and when the component, routes and
