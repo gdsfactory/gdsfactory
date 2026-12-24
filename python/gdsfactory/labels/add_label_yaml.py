@@ -27,8 +27,8 @@ def _anchor_point(component: _gdsf.Component, anchor: str) -> tuple[float, float
     ys = {"s": ymin, "n": ymax, "c": (ymin + ymax) / 2, "center": (ymin + ymax) / 2}
     if anchor in ("c", "center"):
         return xs["c"], ys["c"]
-    x = xmin if "w" in anchor else xmax
-    y = ymin if "s" in anchor else ymax
+    x = xmin if "w" in anchor else xmax if "e" in anchor else xs["c"]
+    y = ymin if "s" in anchor else ymax if "n" in anchor else ys["c"]
     return x, y
 
 
