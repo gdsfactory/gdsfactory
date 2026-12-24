@@ -7,6 +7,7 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core
+from gdsfactory.snap import snap_to_grid
 
 __all__ = ["straight", "straight_all_angle", "straight_array", "wire_straight"]
 
@@ -49,14 +50,14 @@ def straight(
 
     Notes:
         A straight waveguide of `length` along +x, ports `o1` (west) and `o2`.
-        At length 0 it draws nothing and keeps both ports at the origin, as
-        gdsfactory9's does. `npoints` is the path's point count. A `width` overrides
+        At length 0, or one that rounds to it, it draws nothing and keeps both
+        ports at the origin, as gdsfactory9's does. `npoints` is the path's point count. A `width` overrides
         the cross-section's core width.
     """
     if width is not None:
         cross_section = _at_width(cross_section, width)
     c = gf.Component("straight")
-    if length == 0:
+    if snap_to_grid(length) == 0:
         c.add_port("o1", 0, 0, 180, cross_section, port_type=port_type)
         c.add_port("o2", 0, 0, 0, cross_section, port_type=port_type)
         c.info["length"] = 0.0
