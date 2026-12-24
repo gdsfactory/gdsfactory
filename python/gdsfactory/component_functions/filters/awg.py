@@ -236,11 +236,11 @@ def awg(
         gap = fpr_out_ref.ports["E0"].x - e0.x
         profile = gf.get_cross_section(cross_section)
         bend_radius = getattr(profile, "radius", None) or 10.0
-        margin = max(4.0, bend_radius) + 1.0
-        # gdsfactory staggers the arms' rise to keep them apart; gdsfactory10's router
-        # takes them at a **uniform** one, which is a routing re-model — the
-        # arm lengths, which is what `length_increment` *is*, are unaffected.
-        stagger = 0.0
+        margin = max(4.0, bend_radius)
+        # Each arm climbs at its own x, or the vertical legs would lie on top of
+        # each other. The lanes share what the bends leave of the gap.
+        max_rise = (gap - 2 * bend_radius) / 2
+        stagger = max(0.0, min(4.0, (max_rise - margin) / max(arms - 2, 1)))
         lengths = []
         for corner in range(arms):
             p_in = fpr_in_ref.ports[f"E{corner}"]
