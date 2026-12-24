@@ -732,11 +732,12 @@ def along_path(
         component if isinstance(component, Component) else get_component(component)
     )
     length = p.length()
-    number = (length - 2 * padding) // spacing + 1
+    # 3 // 0.1 is 29: allow for the float error of an exact multiple.
+    number = math.floor((length - 2 * padding) / spacing + 1e-9) + 1
     c = Component()
     cum_dist = 0.0
     next_component = (length - (number - 1) * spacing) / 2
-    stop = length - next_component
+    placed = 0
     angle_list = [
         np.rad2deg(
             np.arctan2(
@@ -750,7 +751,11 @@ def along_path(
         segment_vector = end_pt - start_pt
         segment_length = float(np.linalg.norm(segment_vector))
         unit_vector = segment_vector / segment_length
-        while next_component <= cum_dist + segment_length and next_component <= stop:
+        segment_end = cum_dist + segment_length
+        if segment_end > length - 1e-3:
+            # `length` is rounded to 1 nm: the last copy can lie past the end.
+            segment_end = math.inf
+        while placed < number and next_component <= segment_end:
             added_dist = next_component - cum_dist
             offset = added_dist * unit_vector
             reference = c << component
@@ -759,6 +764,7 @@ def along_path(
                 (float(destination[0]), float(destination[1]))
             )
             next_component += spacing
+            placed += 1
         cum_dist += segment_length
     return c
 
