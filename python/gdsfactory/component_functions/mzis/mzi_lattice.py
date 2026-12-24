@@ -74,23 +74,19 @@ def mzi_lattice(
             delta_length=delta_length,
         )
 
-    cp1 = gf.get_cell(splitter)(gap=coupler_gaps[0], length=coupler_lengths[0])
-    sfirst = sprevious = c << stage(
-        cp1,
-        gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1]),
-        True,
-        delta_lengths[0],
-    )
-    stages = []
-    for length, gap, delta_length in zip(
-        coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
-    ):
-        splitter = gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1])
-        combiner = gf.get_cell(splitter)(length=length, gap=gap)
-        stages.append(c << stage(splitter, combiner, False, delta_length))
-    for s in stages:
-        s.connect("o1", sprevious["o4"])
-        sprevious = s
+    couplers = [
+        gf.get_cell(splitter)(gap=gap, length=length)
+        for gap, length in zip(coupler_gaps, coupler_lengths)
+    ]
+    # Each later stage is spaced for the coupler that ends the one before, which
+    # it does not draw again.
+    stages = [
+        c << stage(couplers[index], couplers[index + 1], index == 0, delta_length)
+        for index, delta_length in enumerate(delta_lengths)
+    ]
+    for previous, following in zip(stages, stages[1:]):
+        following.connect("o1", previous["o4"])
+    sfirst, sprevious = stages[0], stages[-1]
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
     add_numbered_ports(c, ports)
@@ -204,15 +200,13 @@ def mzi_lattice_mmi(
             delta_length=delta_length,
         )
 
-    cp1 = mmi(0)
-    sfirst = sprevious = c << stage(cp1, mmi(1), True, delta_lengths[0])
     stages = [
-        c << stage(mmi(1), mmi(index), False, delta_lengths[index - 1])
-        for index in range(2, length)
+        c << stage(mmi(index), mmi(index + 1), index == 0, delta_length)
+        for index, delta_length in enumerate(delta_lengths)
     ]
-    for s in stages:
-        s.connect("o1", sprevious["o4"])
-        sprevious = s
+    for previous, following in zip(stages, stages[1:]):
+        following.connect("o1", previous["o4"])
+    sfirst, sprevious = stages[0], stages[-1]
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
     add_clockwise(c, ports)
