@@ -2122,7 +2122,8 @@ grid when the scratch instance was (`add_ref_off_grid`), because `add_ref`
 snaps. The copy's box is then compared with its source's to within the grid
 precision: a transform neither placement reproduces (a magnified reference,
 whose scale the instance does not expose) raises `ValueError` instead of
-silently covering a different area. A spine of no length is a join and is
+silently covering a different area. Every instance is checked before any is
+copied, so that refusal also leaves the caller's component untouched. A spine of no length is a join and is
 recorded only once the rest of the batch placed, so a failed batch leaves no
 connection behind either. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to

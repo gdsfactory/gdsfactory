@@ -1985,9 +1985,11 @@ def _copy_work(component: gf.Component, scratch: gf.Component) -> list[gf.Instan
     non-Manhattan pass placed, and only one of the two reproduces a given
     source. A box that neither reproduces is an error instead of silently
     different geometry (a magnified reference carries a scale the instance does
-    not expose, so it cannot be copied faithfully yet).
+    not expose, so it cannot be copied faithfully yet). Every instance is
+    checked before any is added, so a refused copy leaves `component` as it
+    was.
     """
-    copies = []
+    planned = []
     probe = gf.Component(f"{component.name}__probe_{_scratch_serial()}")
     for instance in scratch.insts:
         # `origin` keeps exact (off-grid) coordinates; the rest of the
@@ -2003,9 +2005,7 @@ def _copy_work(component: gf.Component, scratch: gf.Component) -> list[gf.Instan
         }
         snapped = probe.add_ref(instance.cell, x, y, angle, mirrored, **array)
         if _same_box(snapped.bbox, instance.bbox):
-            copies.append(
-                component.add_ref(instance.cell, x, y, angle, mirrored, **array)
-            )
+            planned.append((True, instance.cell, x, y, angle, mirrored, array))
             continue
         # `add_ref_off_grid` carries no array, so an array has only one way to
         # be placed and it did not reproduce the source.
@@ -2022,11 +2022,15 @@ def _copy_work(component: gf.Component, scratch: gf.Component) -> list[gf.Instan
                 f"{tuple(instance.origin)} into the component: its transform is "
                 f"not one this copy can carry (source box {instance.bbox})"
             )
-        copies.append(
-            component.add_ref_off_grid(
-                instance.cell, x=x, y=y, angle=angle, reflection=mirrored
-            )
+        planned.append((False, instance.cell, x, y, angle, mirrored, array))
+    copies = [
+        component.add_ref(cell, x, y, angle, mirrored, **array)
+        if on_grid
+        else component.add_ref_off_grid(
+            cell, x=x, y=y, angle=angle, reflection=mirrored
         )
+        for on_grid, cell, x, y, angle, mirrored, array in planned
+    ]
     for layer in scratch.layers:
         component._copy_polygons_from(scratch, layer, layer)
     for text, x, y, layer, datatype in scratch.labels():
