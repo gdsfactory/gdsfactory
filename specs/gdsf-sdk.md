@@ -638,15 +638,15 @@ same name, and a netlist's instance map silently keeps only one
 (the internal deferred-decisions log entry 19).
 
 `Component::flatten_layers_with(resolve, merge, layers)` is the same bake
-restricted to a set of `(layer, datatype)` pairs: only boundaries and paths on
-them are kept, and a referenced cell with none of them anywhere below it is
+restricted to a set of `(layer, datatype)` pairs: only boundaries, paths and
+texts on them are kept, and a referenced cell with none of them anywhere below it is
 resolved once and skipped, so it is never baked however large its arrays. Each
 kept cell is resolved once and reused for every reference and array copy.
 Filtered and full flattens use the same placements, including the transformed
 steps of nested arrays, and merge per layer, so a reader of the selected layers
 sees the same region. `Session::flatten_layers` is
-its store-aware form. `Component.fill` and the single-layer region reads of the
-Python extension use it.
+its store-aware form. `Component.fill`, `Component.get_labels` and the
+single-layer region reads of the Python extension use it.
 
 `Session::flatten(build, component, merge)` is the store-aware form, resolving
 from the running build first, then the store. `Component::flatten_reference_with(id, levels,

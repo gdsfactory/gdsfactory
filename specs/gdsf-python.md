@@ -324,8 +324,11 @@ converts microns to database units and back, and holds no geometry logic:
   construct it inside the factory. The sequence encoder refuses DBU
   values rather than aliasing an identical tuple of micron coordinates.
 - `add_label(layer, x, y, text)` — a GDS text element at `(x, y)` microns on
-  `layer`, a `(layer, datatype)` pair. gdsfactory's labels helper writes these;
-  gdsfactory10 has no label *reader* yet.
+  `layer`, a `(layer, datatype)` pair. gdsfactory's labels helper writes these.
+- `get_labels(layer=None, recursive=True)` — the text elements on `layer`, or on
+  every layer. By default it includes those of placed cells at every depth,
+  every array copy counted, in the component's own frame. `labels()` lists the
+  component's own only.
 - `layers()` / `polygons(layer)` / `area(layer)` — the `(layer, datatype)` pairs
   the component's own boundaries **and paths** sit on, the boundary vertices on
   one of them (microns), and the total area in µm² of the **merged** region per

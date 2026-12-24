@@ -876,50 +876,37 @@ impl Component {
     /// This component's own text labels, each `(text, x, y, layer, datatype)`
     /// with `(x, y)` in microns.
     fn labels(&self) -> Vec<(String, f64, f64, i16, i16)> {
-        let mut labels = Vec::new();
-        for element in self.inner.elements() {
-            let gdsf_sdk::gdsf_types::Element::Text(text) = element else {
-                continue;
-            };
-            labels.push((
-                text.string.clone(),
-                f64::from(text.origin[0]) / self.inner.units().dbu_per_um(),
-                f64::from(text.origin[1]) / self.inner.units().dbu_per_um(),
-                text.layer,
-                text.texttype,
-            ));
-        }
-        labels
+        labels_of(&self.inner)
     }
 
     /// gdsfactory's `Component.get_labels`: the text elements, on `layer` when
-    /// given. `recursive` is accepted but not honored.
-    #[pyo3(signature = (layer = None, recursive = false))]
-    fn get_labels(&self, layer: Option<ComponentLayer>, recursive: bool) -> PyResult<Vec<Label>> {
-        let layer = layer.map(|l| l.resolve(self)).transpose()?;
-        let mut labels = self.labels();
-        if recursive {
-            for (_, id) in self.inner.instances() {
-                if let Ok(child_labels) = self.inner.instance_labels(id) {
-                    for (string, origin, l, d) in child_labels {
-                        labels.push((
-                            string,
-                            f64::from(origin[0]) / self.inner.units().dbu_per_um(),
-                            f64::from(origin[1]) / self.inner.units().dbu_per_um(),
-                            l,
-                            d,
-                        ));
-                    }
-                }
-            }
-        }
-        Ok(labels
-            .into_iter()
-            .filter(|(_, _, _, l, d)| {
-                layer
-                    .as_ref()
-                    .is_none_or(|Layer(want_l, want_d)| (l, d) == (want_l, want_d))
+    /// given. `recursive`, the default as in gdsfactory9, includes the labels
+    /// of placed cells at every depth, in this component's frame.
+    #[pyo3(signature = (layer = None, recursive = true))]
+    fn get_labels(
+        &self,
+        py: Python<'_>,
+        layer: Option<ComponentLayer>,
+        recursive: bool,
+    ) -> PyResult<Vec<Label>> {
+        let layer = layer
+            .map(|l| l.resolve(self))
+            .transpose()?
+            .map(|Layer(l, d)| (l, d));
+        let flat = (recursive && !self.inner.instances().is_empty())
+            .then(|| {
+                flatten_layers_in(
+                    py,
+                    &self.inner,
+                    false,
+                    self.store_path.as_deref(),
+                    layer.as_ref().map(std::slice::from_ref),
+                )
             })
+            .transpose()?;
+        Ok(labels_of(flat.as_ref().unwrap_or(&self.inner))
+            .into_iter()
+            .filter(|(_, _, _, l, d)| layer.is_none_or(|wanted| (*l, *d) == wanted))
             .map(|(string, x, y, l, d)| Label {
                 string,
                 x,
@@ -8365,6 +8352,28 @@ enum ParamInput {
     //
     Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
     Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+}
+
+/// The component's own text labels, each `(text, x, y, layer, datatype)` with
+/// `(x, y)` in microns.
+fn labels_of(component: &gdsf_sdk::Component) -> Vec<(String, f64, f64, i16, i16)> {
+    let dbu_per_um = component.units().dbu_per_um();
+    component
+        .elements()
+        .iter()
+        .filter_map(|element| {
+            let gdsf_sdk::gdsf_types::Element::Text(text) = element else {
+                return None;
+            };
+            Some((
+                text.string.clone(),
+                f64::from(text.origin[0]) / dbu_per_um,
+                f64::from(text.origin[1]) / dbu_per_um,
+                text.layer,
+                text.texttype,
+            ))
+        })
+        .collect()
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with

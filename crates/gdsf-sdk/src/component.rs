@@ -3056,7 +3056,7 @@ impl Component {
     }
 
     /// [`Component::flatten_with`] restricted to `layers`: with `Some`, only
-    /// the boundaries and paths on those `(layer, datatype)` pairs are baked
+    /// the boundaries, paths and texts on those `(layer, datatype)` pairs are baked
     /// and every other element is dropped, and a referenced cell whose subtree
     /// has none of them is resolved once and skipped. What is kept is placed
     /// exactly as the full flatten places it, so a reader of those layers sees
@@ -3448,8 +3448,8 @@ impl std::ops::Deref for Loaded {
     }
 }
 
-/// Which elements a flatten bakes: all of them, or only the boundaries and
-/// paths on a set of layers. It remembers per cell name whether the subtree
+/// Which elements a flatten bakes: all of them, or only the boundaries, paths
+/// and texts on a set of layers. It remembers per cell name whether the subtree
 /// holds any and caches the kept cells, so each cell is resolved once.
 struct LayerFilter<'a> {
     layers: Option<&'a [(i16, i16)]>,
@@ -3473,6 +3473,7 @@ impl<'a> LayerFilter<'a> {
         match element {
             Element::Boundary(b) => layers.contains(&(b.layer, b.datatype)),
             Element::Path(p) => layers.contains(&(p.layer, p.datatype)),
+            Element::Text(t) => layers.contains(&(t.layer, t.texttype)),
             _ => false,
         }
     }

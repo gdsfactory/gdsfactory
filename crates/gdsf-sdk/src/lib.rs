@@ -1887,7 +1887,8 @@ impl Session<'_> {
         self.resolver().flatten(build, component, merge)
     }
 
-    /// [`Session::flatten`] reading only the boundaries and paths on `layers`.
+    /// [`Session::flatten`] reading only the boundaries, paths and
+    /// texts on `layers`.
     /// A referenced cell with none of them below it is resolved once and
     /// skipped.
     ///
@@ -4308,7 +4309,8 @@ impl<R: Reads> Resolver<'_, R> {
         self.flatten_filtered(build, component, merge, None)
     }
 
-    /// [`Resolver::flatten`] reading only the boundaries and paths on `layers`.
+    /// [`Resolver::flatten`] reading only the boundaries, paths and
+    /// texts on `layers`.
     /// A referenced cell with none of them below it is resolved once and
     /// skipped.
     ///
