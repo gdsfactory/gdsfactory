@@ -648,7 +648,8 @@ def _label_named_instances(component: Component) -> None:
     gdsfactory9's `add_instance_label` default: the reference's name, at its
     centre, on `LABEL_INSTANCE`. A reference whose name is derived
     (`<leaf>_<x>_<y>`) is unnamed and gets no label. A label with the same text
-    already on that layer is not added twice.
+    already on that layer is not added twice. Without a `LABEL_INSTANCE` layer in
+    the PDK there are no labels: any other layer may be one that is fabricated.
     """
     if component in _INSTANCES_LABELLED:
         return
@@ -658,6 +659,8 @@ def _label_named_instances(component: Component) -> None:
     from gdsfactory.add_pins import _instance_label_layer, add_instance_label
 
     layer = _instance_label_layer()
+    if layer is None:
+        return
     present = {
         text
         for text, _, _, *label_layer in component.labels()

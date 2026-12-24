@@ -6,6 +6,7 @@ logical pins via ``Component.add_pin`` / ``create_pin``.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING, Annotated, Protocol, overload
@@ -709,15 +710,14 @@ def add_electrical_pins(
         component.add_pin(_name, [port.name for port in ports])
 
 
-def _instance_label_layer() -> tuple[int, int]:
-    """The layer an instance label goes on: the PDK's `LABEL_INSTANCE`, else
-    `(1, 0)`, as gdsfactory9's `add_instance_label` falls back."""
-    try:
-        from gdsfactory.pdk import get_layer_tuple
+def _instance_label_layer() -> tuple[int, int] | None:
+    """The PDK's `LABEL_INSTANCE` layer, `None` when it has no such layer."""
+    from gdsfactory.pdk import get_layer_tuple
 
+    try:
         return tuple(get_layer_tuple("LABEL_INSTANCE"))
-    except Exception:
-        return (1, 0)
+    except (KeyError, ValueError):
+        return None
 
 
 @mirrors("gdsfactory.add_pins.add_instance_label")
@@ -735,7 +735,8 @@ def add_instance_label(
     Args:
         component: to add instance label.
         reference: to add label.
-        layer: layer for the label.
+        layer: layer for the label. Defaults to the PDK's `LABEL_INSTANCE`, or to
+            (1, 0) with a warning when it has no such layer.
         instance_name: label name.
 
     Returns:
@@ -754,6 +755,11 @@ def add_instance_label(
     """
     if layer is None:
         layer = _instance_label_layer()
+    if layer is None:
+        warnings.warn(
+            "Layer LABEL_INSTANCE not found in PDK.layers, using (1, 0)", stacklevel=3
+        )
+        layer = (1, 0)
     instance_name = (
         instance_name or f"{reference.name},{int(reference.x)},{int(reference.y)}"
     )

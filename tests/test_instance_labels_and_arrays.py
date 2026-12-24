@@ -9,6 +9,7 @@ from __future__ import annotations
 import gdsfactory as gf
 import pytest
 from gdsfactory.read.from_yaml import from_yaml, make_connection, sample_mmis
+from gdsfactory.technology import LayerMap
 
 LABEL_INSTANCE = (206, 0)
 
@@ -39,6 +40,29 @@ def test_cell_labels_explicitly_named_references_only() -> None:
     assert named.explicit_name == "named"
     assert unnamed.explicit_name is None
     assert _labels(c) == [("named", 5.0, 0.0)]
+
+
+def _named_square() -> gf.Component:
+    square = gf.Component()
+    square.add_polygon([(0, 0), (4, 0), (4, 2), (0, 2)], layer=(1, 0))
+    c = gf.Component()
+    c.add_ref(square, name="named")
+    return c
+
+
+def test_named_references_are_not_labelled_without_a_layer_for_it() -> None:
+    with gf.build(tech=gf.Technology(layers=LayerMap("plain", WG=(1, 0)))):
+        c = gf.cell(_named_square)()
+    assert [inst.explicit_name for inst in c.insts] == ["named"]
+    assert c.labels() == []
+
+
+def test_add_instance_label_warns_without_a_layer_for_it() -> None:
+    with gf.build(tech=gf.Technology(layers=LayerMap("plain", WG=(1, 0)))):
+        c = _named_square()
+        with pytest.warns(UserWarning, match="LABEL_INSTANCE not found"):
+            gf.add_pins.add_instance_label(c, c.insts[0], instance_name="named")
+    assert c.labels() == [("named", 2.0, 1.0, 1, 0)]
 
 
 def test_from_yaml_default_labels_match_gdsfactory() -> None:

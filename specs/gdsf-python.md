@@ -1449,7 +1449,8 @@ selects the cells carrying one. After the off-grid flatten, every **explicitly n
 (`Instance.explicit_name` is not `None`: a `name=` given to `add_ref`, or a
 name set later) gets an instance label, a divergence from gdsfactory, which
 labels only `from_yaml`'s instances: `add_instance_label` writes the name at
-the reference's centre on `LABEL_INSTANCE`. A reference with a derived name
+the reference's centre on `LABEL_INSTANCE`. When the active PDK has no such
+layer nothing is labelled. A reference with a derived name
 (`<leaf>_<x>_<y>`) gets none, a label whose text is already on that layer is
 not repeated, and a component `from_yaml` already labelled is skipped, so its
 `label_instance_function` decides. The labels are ordinary text elements, so
@@ -2617,8 +2618,8 @@ closed path (endpoints within 1e-6 DBU) `gf.path.extrude` raises `ValueError` un
 `from_yaml` and `cell_from_yaml` give each composed instance its netlist name
 and then call `label_instance_function(component=, instance_name=,
 reference=)` for each; `None` is `add_instance_label`, which writes the name at
-the reference's centre on `LABEL_INSTANCE` ((1, 0) when the active PDK has no
-such layer), and a callable that draws nothing disables the labels. A
+the reference's centre on `LABEL_INSTANCE` ((1, 0) with a warning when the
+active PDK has no such layer), and a callable that draws nothing disables the labels. A
 `.pic.yml` connection's array indices (`src_ia`/`src_ib`/`dst_ia`/`dst_ib` of
 `make_connection`) pick the element ports `ports[name, ia, ib]`, so the
 connection moves the source array or instance until that element meets the
