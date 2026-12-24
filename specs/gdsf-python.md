@@ -854,10 +854,12 @@ cell places a pixel per `True` module (the demo's `qrcode` does).
 
 ### Flatten (`Component.flatten`)
 
-`trim` clips local geometry on every layer. Text is kept exactly when
-its origin is in the closed box. With `flatten=True` the hierarchy is
-baked first, so clipping uses placed coordinates without modifying
-children. Otherwise placements survive.
+`trim` clips every layer to the box, placed cells included, as gdsfactory9
+does. Text is kept exactly when its origin is in the closed box. A placement
+inside the box survives and one outside is dropped. One across an edge is opened
+one level at a time, so only the cells on the edge lose their hierarchy, and an
+array or an off-grid placement there is baked whole. No child is modified. With
+`flatten=True` the whole hierarchy is baked first.
 
 `component.flatten(merge=False)` bakes every referenced child's geometry into
 the component and drops the references, recursively. With `merge` the

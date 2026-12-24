@@ -583,6 +583,8 @@ material with miter joins, shrinking holes as exteriors grow. The legacy
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+`Component::clip_with(min, max, resolve)` does the same through the placements,
+and `Session::clip` is its store-aware form.
 
 `Component::replace_region` replaces only a layer's boundaries and paths
 with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,

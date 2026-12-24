@@ -1304,9 +1304,9 @@ impl Component {
     }
 
     /// gdsfactory's `Component.trim`: clip the component to the box
-    /// `left`/`bottom`/`right`/`top` (microns), every layer, optionally
-    /// flattening first.
-    ///
+    /// `left`/`bottom`/`right`/`top` (microns), every layer. A placed cell inside
+    /// the box stays placed, one outside is dropped, and one across an edge is
+    /// opened so that its shapes are cut. `flatten` flattens first instead.
     #[pyo3(signature = (left, bottom, right, top, flatten = false))]
     fn trim(
         &mut self,
@@ -1326,12 +1326,10 @@ impl Component {
             (right * self.inner.units().dbu_per_um()).round() as i32,
             (top * self.inner.units().dbu_per_um()).round() as i32,
         ];
-        // clip reads local shapes only. Bake placements before clipping
-        // so geometry outside the box cannot reappear from a child.
         if flatten {
             self.inner = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         }
-        gdsf_sdk::boolean::clip(&mut self.inner, min, max);
+        self.inner = clip_copy_in(py, &self.inner, min, max, self.store_path.as_deref())?;
         Ok(())
     }
 
@@ -8676,6 +8674,35 @@ fn flatten_layers_in(
         merge,
         layers,
     )
+    .map_err(to_py)?;
+    Ok(copy)
+}
+
+/// A copy of `inner` clipped to the box `min`..`max`, placed cells included.
+/// Resolves them as [`flatten_layers_in`] does.
+fn clip_copy_in(
+    py: Python<'_>,
+    inner: &gdsf_sdk::Component,
+    min: [i32; 2],
+    max: [i32; 2],
+    store_path: Option<&str>,
+) -> PyResult<gdsf_sdk::Component> {
+    if let Some(session) = current::session_for_path(py, store_path, inner.units())? {
+        let session = session.bind(py).borrow();
+        let building = session.building();
+        let store = session.project.session().map_err(to_py)?;
+        if let Ok(clipped) = store.clip(&building.build, inner, min, max) {
+            return Ok(clipped);
+        }
+    }
+    let mut copy = inner.clone();
+    copy.clip_with(min, max, &mut |name: &str| {
+        inner
+            .in_memory()
+            .get(name)
+            .cloned()
+            .ok_or_else(|| gdsf_sdk::SdkError::NotFound(name.to_owned()))
+    })
     .map_err(to_py)?;
     Ok(copy)
 }

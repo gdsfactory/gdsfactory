@@ -3183,6 +3183,43 @@ impl Component {
         Ok(())
     }
 
+    /// Clips the component to the box `min`..`max`, in database units, placed
+    /// cells included. A reference inside the box stays, one outside is dropped,
+    /// and one across an edge is opened one level at a time, so only the cells on
+    /// the edge lose their hierarchy. An off-grid reference is baked whole.
+    ///
+    /// # Errors
+    ///
+    /// Propagates `resolve`'s error (a reference that cannot be resolved).
+    pub fn clip_with(
+        &mut self,
+        min: [i32; 2],
+        max: [i32; 2],
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<(), SdkError> {
+        // An opened reference appends its children, so this visits them too.
+        let mut index = 0;
+        while index < self.placed.len() {
+            let id = InstanceId(index);
+            index += 1;
+            if self.placed[id.0].removed {
+                continue;
+            }
+            let bbox = self.instance_bbox(id)?;
+            if bbox.is_empty() || (0..2).all(|i| min[i] <= bbox.min[i] && bbox.max[i] <= max[i]) {
+                continue;
+            }
+            if (0..2).any(|i| bbox.max[i] < min[i] || max[i] < bbox.min[i]) {
+                self.remove_instance(id)?;
+                continue;
+            }
+            let on_grid = self.placed[id.0].placement.is_grid();
+            self.flatten_reference_with(id, usize::from(on_grid), resolve)?;
+        }
+        crate::boolean::clip(self, min, max);
+        Ok(())
+    }
+
     /// Appends `cell`'s placed contents: its own elements into `baked`, and its
     /// references either promoted into this component (`levels <= 1`) or
     /// recursed into (`levels > 1`). An array is baked whole. The promote half
