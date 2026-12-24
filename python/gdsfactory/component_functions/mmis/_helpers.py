@@ -41,10 +41,14 @@ def _mmi(
     # the supplied position order, even when those heights are unsorted.
     west = sorted(range(len(ins)), key=ins.__getitem__)
     east = sorted(range(len(outs)), key=outs.__getitem__, reverse=True)
-    tips = [(c << tip).move((-length_taper, ins[i])) for i in west]
-    tips += [
-        (c << tip).rotate(180).move((length_mmi + length_taper, outs[i])) for i in east
-    ]
+
+    def join(x: float, y: float, heading: float) -> gf.Instance:
+        """A taper whose wide end `o2` faces `heading` at `(x, y)`."""
+        ref = (c << tip).rotate(heading - tip["o2"].orientation)
+        return ref.move(ref["o2"].center, (x, y))
+
+    tips = [join(0, ins[i], 0) for i in west]
+    tips += [join(length_mmi, outs[i], 180) for i in east]
     positions = west + [len(ins) + i for i in east]
     for index in sorted(range(len(tips)), key=positions.__getitem__):
         c.add_port(f"o{index + 1}", port=tips[index]["o1"])
