@@ -258,6 +258,55 @@ def test_path_offset() -> None:
     )
 
 
+def test_path_offset_miters_corners() -> None:
+    """Every segment stays parallel at the offset distance."""
+    path = Path([(0, 0), (10, 0), (10, 10)]).offset(1)
+    np.testing.assert_allclose(path.points, [(0, -1), (11, -1), (11, 10)], atol=1e-9)
+
+    path = Path([(0, 0), (10, 0), (10, 10)]).offset(-1)
+    np.testing.assert_allclose(path.points, [(0, 1), (9, 1), (9, 10)], atol=1e-9)
+
+
+def test_path_offset_ends_are_square_to_the_end_angles() -> None:
+    """An arc's offset ends on the exact concentric arc, not half a step off."""
+    path = gf.path.arc(radius=10, angle=90).offset(2)
+    np.testing.assert_allclose(path.points[[0, -1]], [(0, -2), (12, 10)], atol=1e-9)
+    assert (path.start_angle, path.end_angle) == (0, 90)
+
+
+def test_path_offset_callable_follows_length_and_turns_the_ends() -> None:
+    """`t` is the fraction of the length, however the points are spaced."""
+    path = Path([(0, 0), (1, 0), (10, 0)]).offset(lambda t: 5 * t)
+    np.testing.assert_allclose(path.points, [(0, 0), (1, -0.5), (10, -5)], atol=1e-9)
+    expected = -np.degrees(np.arctan(0.5)) % 360
+    np.testing.assert_allclose(
+        [path.start_angle, path.end_angle], [expected, expected], atol=1e-6
+    )
+
+    # A constant callable matches the scalar and leaves the ends alone.
+    points = [(0, 0), (10, 0), (10, 10)]
+    constant = Path(points).offset(lambda t: 1)
+    np.testing.assert_allclose(constant.points, Path(points).offset(1).points)
+    assert (constant.start_angle, constant.end_angle) == (0, 90)
+
+
+def test_path_offset_repeated_point_and_reversal_stay_finite() -> None:
+    path = Path([(0, 0), (10, 0), (10, 0), (10, 10)]).offset(1)
+    np.testing.assert_allclose(
+        path.points, [(0, -1), (11, -1), (11, -1), (11, 10)], atol=1e-9
+    )
+
+    # A repeat that differs by a rounding error, as at a joint of two paths.
+    path = Path([(0, 0), (10, 0), (10 - 1e-14, 1e-14), (10, 10)]).offset(1)
+    np.testing.assert_allclose(
+        path.points, [(0, -1), (11, -1), (11, -1), (11, 10)], atol=1e-9
+    )
+
+    # A 180-degree turn has no finite miter, so its vertex stays in place.
+    path = Path([(0, 0), (10, 0), (0, 0)]).offset(1)
+    np.testing.assert_allclose(path.points, [(0, -1), (10, 0), (0, 1)], atol=1e-9)
+
+
 def test_rotate() -> None:
     path = Path([(i, 0) for i in range(10)])
     path.rotate(90)
