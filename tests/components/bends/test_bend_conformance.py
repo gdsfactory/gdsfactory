@@ -482,8 +482,6 @@ KNOWN_FAILURES: dict[tuple[str, str], str] = {
         ("bend_modified_hermite", use): HERMITE_COUPLER
         for use in (
             "coupler90bend",
-            "ring_double",
-            "ring_double_heater",
             "ring_single_bend_coupler_output",
             "coupler_ring_bend_output",
         )
