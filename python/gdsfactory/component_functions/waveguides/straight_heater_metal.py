@@ -53,23 +53,23 @@ def straight_heater_metal_simple(
     c.add_ports(wg.ports)
     # gdsfactory's `strip_heater_metal` straight carries the heater band's
     # electrical ports too; the demo's cross-section does not, so add them.
-    heater_layer, heater = core(heater_cross_section)
-    c.add_port(
-        "e1",
-        0,
-        0,
-        180 if port_orientation1 is None else port_orientation1,
-        profile(heater_cross_section, heater, heater_layer),
-        port_type="electrical",
-    )
-    c.add_port(
-        "e2",
-        length,
-        0,
-        0 if port_orientation2 is None else port_orientation2,
-        profile(heater_cross_section, heater, heater_layer),
-        port_type="electrical",
-    )
+    heater_layer, _ = core(heater_cross_section)
+    bands = [
+        (low, high)
+        for layer, low, high in waveguide_heater.bands()
+        if layer == heater_layer
+    ]
+    for low, high in bands[:1]:
+        ends = ((0, port_orientation1, 180), (length, port_orientation2, 0))
+        for index, (x, orientation, outward) in enumerate(ends):
+            c.add_port(
+                f"e{index + 1}",
+                x,
+                (low + high) / 2,
+                outward if orientation is None else orientation,
+                profile(heater_cross_section, high - low, heater_layer),
+                port_type="electrical",
+            )
     via = gf.get_cell(via_stack)()
     dx = via.xsize / 2 + heater_taper_length
     west = (c << via).move((wg.xmin - dx, wg.y))
