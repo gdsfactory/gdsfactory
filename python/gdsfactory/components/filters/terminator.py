@@ -18,7 +18,7 @@ def terminator(
 
     Args:
         length: distance between input and narrow tapered end.
-        tapered_width: width of the default cross-section at the end of the termination. Only used if cross_section_tip is not None.
+        tapered_width: width of the tip, on the input cross-section. Only used if cross_section_tip is None.
         doping_layers: doping layers to superimpose on the taper. Default N++.
         doping_offset: offset of the doping layer beyond the bbox
         cross_section:
