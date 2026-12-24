@@ -2,6 +2,9 @@
 //! output shape. A bridge is traversed twice: it encodes a hole but is not a
 //! physical edge. Keep this conversion separate from the region operations.
 
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
 mod rectangles;
 
 use super::{positive, positive_exact, round, Ring};
@@ -117,17 +120,18 @@ fn visible_vertex(contour: &Ring, start: [i32; 2]) -> Option<usize> {
         let diff = |x: i32, y: i32| i128::from(x) - i128::from(y);
         diff(b[0], a[0]) * diff(c[1], a[1]) - diff(b[1], a[1]) * diff(c[0], a[0])
     };
-    let mut candidates: Vec<_> = contour
+    // One of the nearest is nearly always visible, so do not sort them all.
+    let mut candidates: BinaryHeap<_> = contour
         .iter()
         .enumerate()
         .filter(|(_, p)| p[0] < start[0])
+        .map(|(index, p)| {
+            let [dx, dy] = [0, 1].map(|axis| i128::from(start[axis].abs_diff(p[axis])));
+            Reverse((dx * dx + dy * dy, index))
+        })
         .collect();
-    candidates.sort_by_key(|(_, p)| {
-        let dx = i128::from(start[0]) - i128::from(p[0]);
-        let dy = i128::from(start[1]) - i128::from(p[1]);
-        dx * dx + dy * dy
-    });
-    candidates.into_iter().find_map(|(index, &end)| {
+    std::iter::from_fn(|| candidates.pop()).find_map(|Reverse((_, index))| {
+        let end = contour[index];
         contour
             .iter()
             .zip(contour.iter().cycle().skip(1))
