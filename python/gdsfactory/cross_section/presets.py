@@ -1306,7 +1306,7 @@ def npp(
     kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = "optical",
+    domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Doped NPP cross_section.
 

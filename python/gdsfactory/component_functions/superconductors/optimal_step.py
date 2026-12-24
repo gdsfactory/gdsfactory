@@ -126,11 +126,29 @@ def optimal_step(
     c = gf.Component("optimal_step")
     c.add_polygon(list(zip(xpts, ypts)), lay)
     if not symmetric:
-        c.add_port("e1", min(xpts), start_width / 2, 180, gf.rect(lay, start_width))
-        c.add_port("e2", max(xpts), end_width / 2, 0, gf.rect(lay, end_width))
+        c.add_port(
+            "e1",
+            min(xpts),
+            start_width / 2,
+            180,
+            gf.rect(lay, start_width),
+            port_type="electrical",
+        )
+        c.add_port(
+            "e2",
+            max(xpts),
+            end_width / 2,
+            0,
+            gf.rect(lay, end_width),
+            port_type="electrical",
+        )
     else:
-        c.add_port("e1", min(xpts), 0, 180, gf.rect(lay, start_width))
-        c.add_port("e2", max(xpts), 0, 0, gf.rect(lay, end_width))
+        c.add_port(
+            "e1", min(xpts), 0, 180, gf.rect(lay, start_width), port_type="electrical"
+        )
+        c.add_port(
+            "e2", max(xpts), 0, 0, gf.rect(lay, end_width), port_type="electrical"
+        )
     c.info["num_squares"] = num_squares
     c.add_pin("e1", ["e1"])
     c.add_pin("e2", ["e2"])

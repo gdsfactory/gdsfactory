@@ -696,8 +696,11 @@ def via_stack_corner45(
         if layer == layer_port:
             slanted = round(corner_width * math.sqrt(2), 3)
             lay = get_layer(layer)
-            c.add_port("e1", -slanted / 2, -a, 270, gf.rect(lay, slanted))
-            c.add_port("e2", radius + a, radius + slanted / 2, 0, gf.rect(lay, slanted))
+            end = gf.rect(lay, slanted)
+            c.add_port("e1", -slanted / 2, -a, 270, end, port_type="electrical")
+            c.add_port(
+                "e2", radius + a, radius + slanted / 2, 0, end, port_type="electrical"
+            )
         last_width = corner_width
     a = last_width / 2
     xmin = snap_to_grid(-math.sqrt(2) * last_width)

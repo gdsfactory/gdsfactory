@@ -22,7 +22,7 @@ def bump_pad(
         port_width: width of the port for electrical routing.
         port_layer: layer of the port for electrical routing.
         add_via: whether to add a via stack.
-        port_type: port type for pad port.
+        port_type: port type for pad port without a via stack, whose own type is kept.
 
     Notes:
         A bump pad: an `octagon` with four `via_stack`s on its edges, their

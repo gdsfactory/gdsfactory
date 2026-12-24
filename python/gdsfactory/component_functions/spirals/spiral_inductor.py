@@ -97,9 +97,19 @@ def spiral_inductor(
         a float residue, which `% 360` turns into ~360: snap the noise away."""
         return round(degrees, 9) % 360
 
-    c.add_port("e1", *points[0], port_angle(boundary_angle(0) + 180), cross_section)
     c.add_port(
-        "e2", *points[-1], port_angle(boundary_angle(len(points) - 1)), cross_section
+        "e1",
+        *points[0],
+        port_angle(boundary_angle(0) + 180),
+        cross_section,
+        port_type="electrical",
+    )
+    c.add_port(
+        "e2",
+        *points[-1],
+        port_angle(boundary_angle(len(points) - 1)),
+        cross_section,
+        port_type="electrical",
     )
     c.info["length"] = geometry.path_length(points)
     return c

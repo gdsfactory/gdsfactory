@@ -36,8 +36,8 @@ A port also has an `info` dict. Its values are not part of the content address.
   the domain's name. That name can be `unspecified`.
 
 The generic PDK's metal cross-sections are electrical: `metal_routing`,
-`metal1`-`metal3`, `heater_metal`, `cpw`, `gs` and `gsg`. Its other
-cross-sections are optical.
+`metal1`-`metal3`, `heater_metal`, `cpw`, `gs` and `gsg`. So is the doped
+`npp`. Its other cross-sections are optical.
 
 ## Why
 

@@ -888,7 +888,7 @@ Returns:
 ## `gdsfactory.cross_section.presets.npp`
 
 ```python
-def npp(width: float = 0.5, layer: LayerSpec = 'NPP', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def npp(width: float = 0.5, layer: LayerSpec = 'NPP', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/presets.py:1285`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1285)*
