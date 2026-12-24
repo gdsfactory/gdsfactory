@@ -1123,7 +1123,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1242`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1242)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1250`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1250)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1213,8 +1213,8 @@ The pairs are one `route_smart` bundle (bend radius 0), each a mitered metal
 polygon. `width`/`route_width` is the wire width and `layer` a resolved
 `(layer, datatype)` pair; a `cross_section` supplies the layer, and the
 width unless `width`/`route_width` overrides it. With
-`auto_taper`, a `taper` spec adds a width taper on each port whose width
-differs from the profile's.
+`auto_taper`, each port whose width differs from the profile's gets a taper:
+the `taper` spec, or else the project's own transition (`add_auto_tapers`).
 
 Args:
     component: component to add the routes to.
@@ -1229,7 +1229,7 @@ Args:
     separation: bundle separation (center to center) in um.
     sort_ports: sort port coordinates.
     auto_taper: if True, auto-tapers ports to the cross-section of the route.
-    taper: with auto_taper, the taper placed on each port whose width differs from the route's.
+    taper: with auto_taper, the taper placed on each port whose width differs from the route's. Defaults to the project's own transition.
     bboxes: [type_divergence: gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box] list of bounding boxes to avoid collisions.
     waypoints: [type_divergence: gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point] list of waypoints to add to the route.
     steps: list of steps to add to the route, each a dict of `x`, `y`, `dx`, `dy`. Mutually exclusive with waypoints.

@@ -1070,8 +1070,8 @@ def route_bundle_electrical(
     polygon. `width`/`route_width` is the wire width and `layer` a resolved
     `(layer, datatype)` pair; a `cross_section` supplies the layer, and the
     width unless `width`/`route_width` overrides it. With
-    `auto_taper`, a `taper` spec adds a width taper on each port whose width
-    differs from the profile's.
+    `auto_taper`, each port whose width differs from the profile's gets a taper:
+    the `taper` spec, or else the project's own transition (`add_auto_tapers`).
 
     Args:
         component: component to add the routes to.
@@ -1086,7 +1086,7 @@ def route_bundle_electrical(
         separation: bundle separation (center to center) in um.
         sort_ports: sort port coordinates.
         auto_taper: if True, auto-tapers ports to the cross-section of the route.
-        taper: with auto_taper, the taper placed on each port whose width differs from the route's.
+        taper: with auto_taper, the taper placed on each port whose width differs from the route's. Defaults to the project's own transition.
         bboxes: [type_divergence: gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box] list of bounding boxes to avoid collisions.
         waypoints: [type_divergence: gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point] list of waypoints to add to the route.
         steps: list of steps to add to the route, each a dict of `x`, `y`, `dx`, `dy`. Mutually exclusive with waypoints.
@@ -1135,6 +1135,7 @@ def route_bundle_electrical(
         ```
     """
     import gdsfactory as gf
+    from gdsfactory.routing.auto_taper import add_auto_tapers
 
     pairs = _pairs(ports1, ports2)
     if cross_section is not None:
@@ -1148,8 +1149,15 @@ def route_bundle_electrical(
     line_width = width if width is not None else route_width
 
     def taped(port: gf.Port) -> gf.Port:
-        if not auto_taper or taper is None:
+        if not auto_taper:
             return port
+        if taper is None:
+            profile = (
+                gf.rect(layer, line_width)
+                if cross_section is None
+                else gf.cross_section.with_width(cross_section, line_width)
+            )
+            return add_auto_tapers(component, [port], profile)[0]
         port_width = getattr(port, "width", None)
         if port_width is None or abs(float(port_width) - float(line_width)) < 1e-9:
             return port
