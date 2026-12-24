@@ -32,6 +32,9 @@ def add_electrical_pads_top(
     `pad_array` comes from the project's store, and `layer` is a `(layer,
     datatype)` pair (no PDK).
 
+    The result has the ports of the pads in place of the component's electrical
+    ones, numbered clockwise.
+
     Args:
         component: to route.
         direction: sets direction of the array (top or right).
@@ -54,6 +57,7 @@ def add_electrical_pads_top(
     """
     from gdsfactory import Component
     from gdsfactory._resolve import get_component
+    from gdsfactory.add_ports import _rename_ports_in_place
     from gdsfactory.pdk import get_layer_tuple
     from gdsfactory.port import select_ports_electrical
     from gdsfactory.routing.route_quad import route_quad
@@ -87,7 +91,8 @@ def add_electrical_pads_top(
     for p1, p2 in zip(ports_component, ports_pads):
         route_quad(c, p1, p2, layer=layer)
 
-    c.add_ports(reference.ports)
+    c.add_ports([port for port in reference.ports if port.port_type != "electrical"])
     c.add_ports(pads.ports)
     c.copy_child_info(component)
+    _rename_ports_in_place(c)
     return c

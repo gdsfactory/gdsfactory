@@ -51,6 +51,9 @@ Re-modeled: `select_ports` defaults to gdsfactory10's cross-section-keyed select
 `pad_array` comes from the project's store, and `layer` is a `(layer,
 datatype)` pair (no PDK).
 
+The result has the ports of the pads in place of the component's electrical
+ones, numbered clockwise.
+
 Args:
     component: to route.
     direction: sets direction of the array (top or right).
