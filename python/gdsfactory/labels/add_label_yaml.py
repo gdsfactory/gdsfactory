@@ -75,6 +75,11 @@ def add_label_yaml(
         len(c.labels())
         ```
     """
+    from gdsfactory.port import (
+        _select_ports_optical_or_unspecified,
+        select_ports_electrical,
+    )
+
     info = component.info
     measurement = measurement or info.get("measurement", None)
     measurement_settings = measurement_settings or info.get(
@@ -91,8 +96,8 @@ def add_label_yaml(
     analysis_settings.update(component.settings)
 
     ports = list(component.ports)
-    optical_ports = ports
-    electrical_ports = []
+    optical_ports = _select_ports_optical_or_unspecified(ports)
+    electrical_ports = select_ports_electrical(ports)
     xc, yc = _anchor_point(component, anchor)
 
     data = dict(
