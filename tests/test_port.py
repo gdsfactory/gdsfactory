@@ -159,3 +159,13 @@ def test_auto_rename_ports_separates_port_types() -> None:
         ("v", "vertical_te"),
     ]
     assert [p.name for p in c.ports] == ["a", "b", "c", "v"]
+
+
+def test_ports_of_a_reference_stay_where_they_were_taken() -> None:
+    c = gf.Component()
+    ref = c.add_ref(gf.components.straight(length=10), columns=2, column_pitch=20)
+    ports = ref.ports
+    ref.move((5, 1))
+    assert ports["o2"].center == ports[1].center == (10, 0)
+    assert [port.center for port in ports] == [(0, 0), (10, 0), (20, 0), (30, 0)]
+    assert ref["o2"].center == ref.ports[-3].center == (15, 1)

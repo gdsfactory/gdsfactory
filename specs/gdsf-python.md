@@ -467,7 +467,10 @@ converts microns to database units and back, and holds no geometry logic:
   (`ref.ports["o2", ia, ib]`, kfactory's spelling: column `ia` and row `ib`,
   0-based, on an array reference; an `IndexError` out of range and a
   `KeyError` on a plain reference), iterable in order,
-  `"o1" in ports`, `len(ports)`, `names()`. A `Port` is read-only: `name`,
+  `"o1" in ports`, `len(ports)`, `names()`. It holds the ports as they were
+  when it was taken, and places those of a reference only when they are read,
+  so one lookup does not cost more on a cell with many ports. A `Port` is
+  read-only: `name`,
   `x`, `y`, `center` (microns), `angle` and gdsfactory's `orientation`,
   `width` (the core band's width, derived from the profile, since a port has
   none of its own), `layer` (the core

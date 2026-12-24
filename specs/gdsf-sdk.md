@@ -292,7 +292,10 @@ units.
   are only the local column x and row y components; they cannot encode skew.
   `instance_bbox` and `instance_ports` span every element, and `flatten`
   expands the array. Reads: `instance_placement`, `instance_ports` (the
-  child's ports placed), `instance_port(name)`, `instance_bbox`. On an array,
+  child's ports placed), `instance_port_view` (the same ports, each placed
+  only when it is read), `instance_port(name)`, `instance_bbox`. A component
+  shares its port list with its references and views, which copy none until one
+  of them changes. On an array,
   `instance_port` also resolves an element port `<port>_<row>_<col>`
   (1-based) to the child's port shifted by that element's
   offset, named by the element; `connect_instance` with such a name moves
