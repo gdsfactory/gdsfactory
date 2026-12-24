@@ -938,14 +938,17 @@ them with `gdsii::writer::GdsWriter`:
   On rings without adjacent duplicates, strict vertex counts rule out cuts
   that cannot improve the best split. A lone vertex on a side does not count
   because clipping can discard that side.
-  An edge crossing the line is split at one point both sides share, rounded
-  once to the database grid. The writer checks the directed edge multiplicity
-  of the pieces against the original. If rounding changed the boundary or a
-  piece is still too large, it tries a triangulation using existing vertices
-  and refuses an uncertified result. Paths
-  are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
-  several `XY` records) stays an opt-in of that crate; `to_gds` does not use
-  it.
+  An edge crossing the line is split at one point both sides share. A line
+  that crosses an edge between two grid points would move that edge and is not
+  used. If that leaves a piece too large, as on a spiral, the ring is cut along
+  diagonals instead: segments inside it between two of its own vertices, from a
+  spread of starts to the nearest vertex that leaves a fair share on both sides.
+  Slits that cross where they meet are put in order first. The writer checks
+  the directed edge multiplicity of the pieces against the original. If the
+  boundary changed or a piece is still too large, it tries a triangulation
+  using existing vertices and refuses an uncertified result. Paths are not
+  fractured. The `gdsii` writer's `with_multi_xy` (one boundary over several
+  `XY` records) stays an opt-in of that crate; `to_gds` does not use it.
 - Ports are not separate records: a cell's ports are written as
   `kfactory:ports:<n>` entries in the `$$$CONTEXT_INFO$$$` structure (see
   *Ports and connectivity*), the encoding gdsfactory uses, and read back by
