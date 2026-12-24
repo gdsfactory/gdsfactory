@@ -1151,7 +1151,10 @@ impl Component {
     /// one region set. Modes 0 to 5 limit the extension of each corner,
     /// from bevel (0) to long miter (5). Mode 2 keeps right angles square.
     ///
-    #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = false))]
+    /// `recursive`, the default as in gdsfactory9, reads through the placed
+    /// children. The result lands on this component, and the children lose
+    /// `layer`, each through a **copy**.
+    #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = true))]
     fn offset(
         &mut self,
         py: Python<'_>,
@@ -1176,8 +1179,7 @@ impl Component {
         if let Some(component) = flat {
             self.inner = component;
         }
-        write_region(self, key, sized, true);
-        Ok(())
+        write_region(py, self, key, sized, true, recursive)
     }
 
     /// gdsfactory's `Component.over_under`: the morphological **closing** of
@@ -1185,7 +1187,11 @@ impl Component {
     /// with the same corner mode on both passes. This can weld a gap
     /// up to twice the distance.
     ///
-    #[pyo3(signature = (layer, distance = 0.001, remove_old_layer = true, corner_mode = 2, recursive = false))]
+    /// `recursive`, the default as in gdsfactory9, reads through the placed
+    /// children, so a gap between two of them closes too. The result lands on
+    /// this component. With `remove_old_layer` the children lose `layer`, each
+    /// through a **copy**.
+    #[pyo3(signature = (layer, distance = 0.001, remove_old_layer = true, corner_mode = 2, recursive = true))]
     fn over_under(
         &mut self,
         py: Python<'_>,
@@ -1203,8 +1209,7 @@ impl Component {
         let closed = sized(&rings, dbu, corner_mode)
             .and_then(|grown| sized(&grown, -dbu, corner_mode))
             .map_err(PyValueError::new_err)?;
-        write_region(self, key, closed, remove_old_layer);
-        Ok(())
+        write_region(py, self, key, closed, remove_old_layer, recursive)
     }
 
     /// gdsfactory's `Component.fix_width`: drop features narrower than
@@ -1212,7 +1217,10 @@ impl Component {
     /// regions use an inclusive grid width. Erosion and dilation share
     /// their intermediate geometry without rounding it to the grid.
     ///
-    #[pyo3(signature = (layer, min_width, recursive = false))]
+    /// `recursive`, the default as in gdsfactory9, reads through the placed
+    /// children. The result lands on this component, and the children lose
+    /// `layer`, each through a **copy**.
+    #[pyo3(signature = (layer, min_width, recursive = true))]
     fn fix_width(
         &mut self,
         py: Python<'_>,
@@ -1233,8 +1241,7 @@ impl Component {
         }
         let rings = region_rings(py, self, key, recursive)?;
         let repaired = gdsf_sdk::boolean::fix_width_polygons(&rings, minimum);
-        self.inner.replace_region(key, repaired);
-        Ok(())
+        write_region(py, self, key, repaired, true, recursive)
     }
 
     /// Fill gaps between facing edges strictly closer than `min_space`
@@ -8371,19 +8378,20 @@ enum ParamInput {
 /// `recursive` — **its children's too**, merged into the parent's frame.
 ///
 /// The recursive read is taken from a **flattened copy**, so the referenced cells
-/// are never touched: gdsfactory's own read resolves through references *and*
-/// strips them (`remove_layers` recurses by default), which gdsfactory10's shared,
-/// immutable realizations cannot accept (the internal deferred-decisions log entry 23).
+/// are never touched. [`write_region`] takes the layer off them when the result
+/// replaces it.
 fn region_rings(
     py: Python<'_>,
     component: &Component,
     layer: (i16, i16),
     recursive: bool,
 ) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
-    if !recursive {
+    if !recursive || component.inner.instances().is_empty() {
         return Ok(gdsf_sdk::boolean::polygons_on(&component.inner, layer));
     }
-    flat_region(py, &component.inner, layer)
+    let store_path = component.store_path.as_deref();
+    let flat = flatten_layers_in(py, &component.inner, true, store_path, Some(&[layer]))?;
+    Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
 }
 
 /// The region `layer` holds once the placements are read through, which is the
@@ -8454,19 +8462,30 @@ fn spacing_write_back(
     ))
 }
 
+/// Writes a region op's result to `layer` of the component itself. When it
+/// replaces what was there and was read through the placements, the children's
+/// shapes are part of it, so they lose theirs through copies.
 fn write_region(
+    py: Python<'_>,
     component: &mut Component,
     layer: (i16, i16),
     buffered: Vec<gdsf_sdk::boolean::Contours>,
     replace: bool,
-) {
+    recursive: bool,
+) -> PyResult<()> {
     if replace {
+        if recursive {
+            component.apply_recursive(py, &mut |child| {
+                child.replace_region(layer, Vec::new());
+            })?;
+        }
         component.inner.replace_region(layer, buffered);
     } else {
         for ring in buffered {
             component.inner.add_contours(layer, ring);
         }
     }
+    Ok(())
 }
 
 /// The region `fill` tiles over: `fill_layers` buffered by their keepouts,

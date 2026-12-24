@@ -349,8 +349,9 @@ converts microns to database units and back, and holds no geometry logic:
   An exactly legal track survives, even at odd widths. Sloped islands
   keep two snapped half-width passes. Negative and nonfinite inputs fail
   before mutation, zero is a no-op, and labels are retained.
-- `offset(layer, distance, flatten=False, corner_mode=2)` and
-  `over_under(layer, distance=0.001, remove_old_layer=True, corner_mode=2)` —
+- `offset(layer, distance, flatten=False, corner_mode=2, recursive=True)` and
+  `over_under(layer, distance=0.001, remove_old_layer=True, corner_mode=2,
+  recursive=True)` —
   gdsfactory's **region** ops: a
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
@@ -358,7 +359,8 @@ converts microns to database units and back, and holds no geometry logic:
   the distance. Both honor grid corner modes 0 through 5, from bevel to
   long miter; default 2 keeps right angles square and clips acute tips.
   Both preserve labels. Intersections and grid snapping may differ from
-  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
+  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width,
+  recursive=True)` and
   `fix_spacing(layer, min_space, size_bias=0.0, smooth_factor=0.05,
   recursive=True)` repair narrow features and gaps.
   The minimum is a length in microns. `trim(left, bottom,
@@ -375,6 +377,12 @@ converts microns to database units and back, and holds no geometry logic:
   array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
+- `offset`, `over_under` and `fix_width` read through the placements by
+  default, as gdsfactory9 did, so a gap between two placed children closes.
+  The result is written to the component's own layer. Where it replaces the old
+  shapes, a placed child that draws on that layer is swapped for a **copy**
+  without them, so other users of the child keep theirs. Labels stay.
+  `recursive=False` reads and replaces the component's own shapes only.
 - `fix_spacing` fills only opposing edge spans closer than the grid-rounded
   minimum. It checks the snapped result and fails before mutation if the
   minimum is invalid or the repair stalls. A local no-op leaves the source

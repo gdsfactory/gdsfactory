@@ -20,6 +20,11 @@ rectangle in mode 2. Mode 0 cuts a 1 × 1 µm right triangle off each
 corner. When shrinking, the same choice applies to reentrant corners.
 `over_under` uses the requested mode on both passes.
 
+Like gdsfactory9, both read through placed cells. Pass `recursive=False` to
+edit the component's own shapes only. gdsfactory9 removes the old shapes from
+the placed cells themselves. gdsfactory10 places copies without them instead,
+so other users of those cells are not affected.
+
 ## Porting impact
 
 The offset runs on merged contours. Intersections, clipping and snapping
