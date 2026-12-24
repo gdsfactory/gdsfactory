@@ -172,7 +172,8 @@ def route_south(
         # port-type check below rejects it.
         bend90 = get_component(bend, cross_section=cross_section)
     validate_bend90(bend90, port_type, default_bend)
-    dy = abs(bend90.ysize)
+    start, end = bend90.ports
+    dy = abs(end.y - start.y)
 
     route_with_conn_params = partial(
         route_bundle,
@@ -204,7 +205,21 @@ def route_south(
         x = min(optical_xs) - dy - 1
     sep = straight_separation
 
+    # Closer to its grating than this, a wire has no room for two bends.
+    delta_gr_min = 2 * dy + 1
+
+    def align_to_grating(x: float, side: int) -> float:
+        """`x` moved onto the nearest grating, or outwards (`side`) clear of it."""
+        if not io_gratings_lines:
+            return x
+        gratings = [line[gc_port_name].x for line in io_gratings_lines[-1]]
+        x_gr = min(gratings, key=lambda grating: abs(x - grating))
+        if x == x_gr or abs(x - x_gr) >= delta_gr_min:
+            return x
+        return x_gr if (x - x_gr) * side < 0 else x_gr + side * delta_gr_min
+
     for p in west_ports:
+        x = align_to_grating(x, -1)
         tmp_port = _temp_port(names[id(p)], x, y0, p.width, p.cross_section)
         ports_to_route.append(tmp_port)
         # Placed, but not returned: gdsfactory's west routes are not in the
@@ -237,6 +252,7 @@ def route_south(
 
     start_straight_length = start_straight_length0
     for p in east_ports:
+        x = align_to_grating(x, 1)
         tmp_port = _temp_port(names[id(p)], x, y0, p.width, p.cross_section)
         routes.append(
             route_with_conn_params(

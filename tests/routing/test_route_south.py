@@ -69,3 +69,50 @@ def test_route_south_with_io_gratings() -> None:
         component=c, component_to_route=cr, io_gratings_lines=[gc_line]
     )
     assert len(routes) == 6  # 4 north + 2 east ports
+
+
+def _routed(offset: float | None, port: str = "o1") -> dict[str, tuple[float, float]]:
+    """Port centers of a routed mmi2x2 above a row of couplers 60 um apart."""
+    c = gf.Component()
+    mmi = c << gf.components.mmi2x2()
+    lines = None
+    if offset is not None:
+        row = [c << gf.components.grating_coupler_elliptical_te() for _ in range(4)]
+        for index, coupler in enumerate(row):
+            coupler.rotate(-90)
+            coupler.move((index * 60 - 90 + offset - coupler[port].x, -150))
+        lines = [row]
+    gf.routing.route_south(c, mmi, io_gratings_lines=lines, gc_port_name=port)
+    return {p.name: p.center for p in c.ports}
+
+
+@pytest.mark.parametrize(
+    ("offset", "xs"),
+    # The positions are gdsfactory 9.51's.
+    [
+        (None, [-25, -21, 26.5, 30.5]),
+        (-12, [-42, -21, 39, 43]),
+        (0, [-51, -30, 30, 51]),
+        (13, [-42, -38, 43, 64]),
+    ],
+)
+def test_wires_line_up_with_the_gratings(offset: float | None, xs: list[float]) -> None:
+    centers = _routed(offset)
+    assert sorted(x for x, _ in centers.values()) == pytest.approx(xs)
+    assert [y for _, y in centers.values()] == pytest.approx([-11.12] * 4, abs=0.01)
+
+
+def test_the_gratings_are_found_by_the_named_port() -> None:
+    with pytest.raises((KeyError, ValueError)):
+        _routed(0, port="missing")
+
+
+def test_cladding_does_not_move_the_wires() -> None:
+    clad = gf.cross_section.strip(sections=(((111, 0), -4.5, 4.5),))
+    xs = []
+    for profile in ("strip", clad):
+        c = gf.Component()
+        mmi = c << gf.components.mmi2x2()
+        gf.routing.route_south(c, mmi, cross_section=profile, auto_taper=False)
+        xs.append(sorted(p.x for p in c.ports))
+    assert xs[0] == pytest.approx(xs[1])
