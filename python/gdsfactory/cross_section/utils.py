@@ -239,7 +239,7 @@ def cross_section(
         bbox_layers=bbox_layers,
         bbox_offsets=bbox_offsets,
     )
-    raw_sections = tuple(sections or ())
+    raw_sections = _given_sections(sections)
     section_port_types = (
         list(raw_sections[0].port_types)
         if width is None
@@ -427,6 +427,16 @@ def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
         )
 
 
+def _given_sections(
+    sections: Sections | Sequence[Mapping[str, object]] | None,
+) -> tuple[Section | SectionSpec, ...]:
+    """The sections of a call; a stored one is the mapping of its fields."""
+    return tuple(
+        Section(**section) if isinstance(section, Mapping) else section
+        for section in sections or ()
+    )
+
+
 def _reduce_sections(
     sections: Sections, keeps_simplify: bool = False
 ) -> list[SectionSpec]:
@@ -474,7 +484,7 @@ def _legacy_bands(
 
     """
     _warn_ignored(components_along_path, radius, bbox_layers, bbox_offsets)
-    raw_sections = tuple(sections or ())
+    raw_sections = _given_sections(sections)
     if not raw_sections:
         raise ValueError("CrossSection requires a nonempty `sections`")
     section_port_types = (

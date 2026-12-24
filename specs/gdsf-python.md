@@ -1706,6 +1706,8 @@ so it is stored as a `ParamValue::CrossSection`/`Cell` in the schema default and
 the artifact's params, folding its nested params into the artifact id. The
 kind-tagged form is also what `param_to_json`/`param_from_json` use, so a
 reference round-trips through a circuit file and `gdsf realize`.
+A `gf.Section` in a parameter is stored as the mapping of its set fields, and
+`cross_section()` reads such a mapping as the `Section`.
 `Component.reference` and `CrossSection.reference` expose the reference.
 A `CrossSection` has read-only `name`, `reference` and `revision`. Publishing
 a factory call produces a distinct profile with that identity, even if

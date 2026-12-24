@@ -8,6 +8,7 @@ are factory calls held unresolved until the call (`_Default`).
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import inspect
 import sys
@@ -19,6 +20,7 @@ from gdsfactory._gdsf import Component, CrossSection
 from gdsfactory._session import _store
 from gdsfactory._validate import _factory_annotation
 from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
+from gdsfactory.cross_section import Section
 from gdsfactory.typings import LayerSpec as _LayerSpec
 
 if TYPE_CHECKING:
@@ -330,6 +332,17 @@ def _call_params(
     return params, list(sources.items()) if sources else None
 
 
+def _section_map(
+    section: Section, sources: dict[str, int] | None = None
+) -> dict[str, object]:
+    """The fields of a `Section` that are set, which `cross_section()` reads back."""
+    return {
+        field.name: _param(value, sources)
+        for field in dataclasses.fields(section)
+        if (value := getattr(section, field.name)) != field.default
+    }
+
+
 @overload
 def _param(
     value: Component | CrossSection, sources: dict[str, int] | None = None
@@ -346,6 +359,8 @@ def _param(value: object, sources: dict[str, int] | None = None) -> object:
     cell becomes a content-addressed `cell` reference."""
     if type(value) in _SCALAR_TYPES:
         return value
+    if isinstance(value, Section):
+        return _section_map(value, sources)
     reference = getattr(value, "reference", None)
     if isinstance(value, CrossSection) and (
         reference is None or reference["definition"] == "gdsf.builtin.rect"
@@ -495,7 +510,10 @@ def _param_specs(signature: inspect.Signature) -> list:
                 default = _param(parameter.default)
             elif isinstance(parameter.default, tuple):
                 ty = ty or "sequence"
-                default = tuple(parameter.default)
+                default = tuple(
+                    _section_map(item) if isinstance(item, Section) else item
+                    for item in parameter.default
+                )
             else:
                 for py_type, name in _DEFAULT_TYPES.items():
                     if isinstance(parameter.default, py_type):

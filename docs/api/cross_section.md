@@ -1300,7 +1300,7 @@ gf.components.straight(length=10, cross_section=xs).plot()
 def get_cross_sections(modules: Sequence[ModuleType] | ModuleType, verbose: bool = False) -> dict[str, CrossSectionFactory]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:570`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L570)*
+*Source: [`python/gdsfactory/cross_section/utils.py:580`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L580)*
 
 Collect profile factories from modules, as gdsfactory9's.
 
@@ -1324,7 +1324,7 @@ len(get_cross_sections(cs))
 def get_port_cross_section(width: float, layer: LayerSpec, kcl: _gdsf.KCLayout | None = None, *, offset: float = 0) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:495`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L495)*
+*Source: [`python/gdsfactory/cross_section/utils.py:505`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L505)*
 
 A port profile of `width` on `layer`, as gdsfactory9's.
 
@@ -1352,7 +1352,7 @@ get_port_cross_section(width=0.5, layer=(1, 0)).width
 def is_cross_section(name: str, obj: object, verbose: bool = False) -> bool
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:527`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L527)*
+*Source: [`python/gdsfactory/cross_section/utils.py:537`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L537)*
 
 Whether an object is a cross-section factory, as gdsfactory9's.
 
@@ -1381,7 +1381,7 @@ is_cross_section("strip", gf.cross_section.strip)
 def section_cross_section(section: SectionSpec, kcl: _gdsf.KCLayout | None = None) -> tuple[CrossSection, float]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:601`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L601)*
+*Source: [`python/gdsfactory/cross_section/utils.py:611`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L611)*
 
 A strip's own profile and transverse origin, as gdsfactory9's.
 
@@ -1408,7 +1408,7 @@ xs, offset = section_cross_section(((1, 0), -0.25, 0.25))
 def validate_radius(xs: CrossSection, radius: float, error_type: str | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:630`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L630)*
+*Source: [`python/gdsfactory/cross_section/utils.py:640`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L640)*
 
 Check a bend against the profile's design radius, as gdsfactory9's.
 
@@ -1436,7 +1436,7 @@ validate_radius(gf.cross_section.strip(), radius=10.0)
 def with_width(xs: CrossSection, width: float) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:667`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L667)*
+*Source: [`python/gdsfactory/cross_section/utils.py:677`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L677)*
 
 Replace the main width, keeping auxiliary strips, as gdsfactory9's.
 
