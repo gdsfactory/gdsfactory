@@ -88,7 +88,8 @@ def _resolve_bend(
 def _optical(ports: gf.Ports | list[gf.Port]) -> list[gf.Port]:
     """Optical ports by profile (gdsfactory9's ``port_type`` equivalent).
 
-    A named project profile is optical, as before. A profile resolved lazily
+    A port with a type of its own, such as the `vertical_te` of a grating coupler,
+    is not one. A named project profile is optical, as before. A profile resolved lazily
     through the PDK can instead be a builtin rect; it is optical when it is on
     the waveguide layer, matching the inverse electrical test used by
     ``add_fiber_array_optical_south_electrical_north``.
@@ -97,8 +98,8 @@ def _optical(ports: gf.Ports | list[gf.Port]) -> list[gf.Port]:
     return [
         port
         for port in ports
-        if port.domain == "optical"
-        or (port.domain == "unspecified" and port.layer[0] == waveguide_layer)
+        if port.port_type == "optical"
+        or (port.port_type == "unspecified" and port.layer[0] == waveguide_layer)
     ]
 
 

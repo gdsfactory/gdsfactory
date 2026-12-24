@@ -134,6 +134,7 @@ def _arbitrary(
     spiked: bool,
     bias_gap: float,
     cross_section: gf.cross_section.CrossSectionSpec,
+    polarization: str = "te",
 ) -> gf.Component:
     """gdsfactory9's `grating_coupler_elliptical_arbitrary`: one elliptical
     tooth per `(gap, width)`, each on the ellipse matched to its period."""
@@ -178,7 +179,14 @@ def _arbitrary(
             xmax,
             half,
         )
-    c.add_port("o2", float((taper_length + xis[-1]) / 2), 0, 0, gf.rect(layer_wg, 10.0))
+    c.add_port(
+        "o2",
+        float((taper_length + xis[-1]) / 2),
+        0,
+        0,
+        gf.rect(layer_wg, 10.0),
+        port_type=f"vertical_{polarization}",
+    )
     return c
 
 

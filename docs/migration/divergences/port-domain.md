@@ -32,6 +32,8 @@ A port also has an `info` dict. Its values are not part of the content address.
 - Setting any other value also stores it in `info["port_type"]`.
   `vertical_*` and `edge_coupler` set the domain to optical, and `placement`
   sets it to unspecified.
+  The generic grating couplers give their fibre port `vertical_te` or
+  `vertical_tm`, and `add_fiber_array` does not route to such a port.
 - Reading `port.port_type` returns `info["port_type"]` if it is set, otherwise
   the domain's name. That name can be `unspecified`.
 

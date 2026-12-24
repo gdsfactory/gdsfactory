@@ -73,6 +73,7 @@ def _trenches(
         0,
         0,
         gf.rect(layer, 10.0),
+        port_type=f"vertical_{polarization}",
     )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()

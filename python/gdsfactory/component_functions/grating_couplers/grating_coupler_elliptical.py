@@ -83,7 +83,9 @@ def _elliptical(
         c.add_rectangle(
             get_layer(layer_slab), xmin, -half, total_length + slab_offset, half
         )
-    c.add_port("o2", x, 0, 0, gf.rect(layer, 10.0))
+    c.add_port(
+        "o2", x, 0, 0, gf.rect(layer, 10.0), port_type=f"vertical_{polarization}"
+    )
     return c
 
 
@@ -137,8 +139,8 @@ def grating_coupler_elliptical(
     Notes:
         An elliptical grating coupler: a taper fanning out over `taper_angle`
         into `n_periods` confocal elliptical teeth matched to `fiber_angle` and
-        `wavelength`, over a slab. `o1` is the waveguide, `o2` the fibre port
-        (`polarization` names it in gdsfactory9).
+        `wavelength`, over a slab. `o1` is the waveguide, `o2` the fibre port,
+        of type `vertical_<polarization>`.
     """
     cross_section = gf.get_cross_section(cross_section)
     return _elliptical(

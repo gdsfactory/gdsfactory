@@ -60,8 +60,8 @@ def grating_coupler_elliptical(
     Notes:
         An elliptical grating coupler: a taper fanning out over `taper_angle`
         into `n_periods` confocal elliptical teeth matched to `fiber_angle` and
-        `wavelength`, over a slab. `o1` is the waveguide, `o2` the fibre port
-        (`polarization` names it in gdsfactory9).
+        `wavelength`, over a slab. `o1` is the waveguide, `o2` the fibre port,
+        of type `vertical_<polarization>`.
     """
     return cf.grating_coupler_elliptical(
         polarization=polarization,

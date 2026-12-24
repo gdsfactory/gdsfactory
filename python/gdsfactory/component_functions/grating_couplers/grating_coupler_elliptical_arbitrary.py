@@ -175,6 +175,7 @@ def grating_coupler_elliptical_arbitrary(
         spiked,
         bias_gap,
         cross_section,
+        polarization,
     )
     c.info["polarization"] = polarization
     c.info["wavelength"] = wavelength

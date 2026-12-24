@@ -105,7 +105,8 @@ def grating_coupler_dual_pol(
         column_pitch=period_x,
         row_pitch=period_y,
     )
-    c.add_port(f"vertical_{polarization.lower()}", 0, 0, 0, gf.rect(layer, x_span))
+    vertical = f"vertical_{polarization.lower()}"
+    c.add_port(vertical, 0, 0, 0, gf.rect(layer, x_span), port_type=vertical)
     c.info["wavelength"] = wavelength
     feed = gf.get_component(
         taper,
