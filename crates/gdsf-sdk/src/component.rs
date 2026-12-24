@@ -1354,11 +1354,30 @@ impl Component {
 
     /// Clip text by its insertion point, including text-only layers.
     pub(crate) fn clip_labels(&mut self, min: [i32; 2], max: [i32; 2]) {
-        self.changed();
-        self.elements.retain(|element| match element {
-            Element::Text(text) => (0..2).all(|i| (min[i]..=max[i]).contains(&text.origin[i])),
-            _ => true,
+        self.edit_shapes(|elements| {
+            elements.retain(|element| match element {
+                Element::Text(text) => (0..2).all(|i| (min[i]..=max[i]).contains(&text.origin[i])),
+                _ => true,
+            });
         });
+    }
+
+    /// Runs `edit` on the elements, then points every placement at the new index
+    /// of its own reference. `edit` keeps the references and their order.
+    fn edit_shapes(&mut self, edit: impl FnOnce(&mut Vec<Element>)) {
+        fn references(elements: &[Element]) -> Vec<usize> {
+            (0..elements.len())
+                .filter(|&i| matches!(elements[i], Element::Sref(_) | Element::Aref(_)))
+                .collect()
+        }
+        self.changed();
+        let before = references(&self.elements);
+        edit(&mut self.elements);
+        let after: HashMap<usize, usize> =
+            before.into_iter().zip(references(&self.elements)).collect();
+        for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
+            placed.element = after[&placed.element];
+        }
     }
 
     /// Drop every element on one of `layers`.
@@ -1367,18 +1386,21 @@ impl Component {
         if layers.is_empty() {
             return;
         }
-        self.changed();
-        self.elements
-            .retain(|element| element_layer(element).is_none_or(|layer| !layers.contains(&layer)));
+        self.edit_shapes(|elements| {
+            elements.retain(|element| {
+                element_layer(element).is_none_or(|layer| !layers.contains(&layer))
+            });
+        });
     }
 
     /// Replace only the shapes contributing to a polygon region, keeping
     /// labels (even on the same layer) and child placements intact.
     pub fn replace_region(&mut self, layer: (i16, i16), region: Vec<gdsf_types::Contours>) {
-        self.changed();
-        self.elements.retain(|element| {
-            !matches!(element, Element::Boundary(_) | Element::Path(_))
-                || element_layer(element) != Some(layer)
+        self.edit_shapes(|elements| {
+            elements.retain(|element| {
+                !matches!(element, Element::Boundary(_) | Element::Path(_))
+                    || element_layer(element) != Some(layer)
+            });
         });
         for geometry in region {
             self.add_contours(layer, geometry);
@@ -3264,8 +3286,7 @@ impl Component {
     /// `(layer, datatype)` pair; `None` merges every layer.
     ///
     pub fn merge(&mut self, layer: Option<(i16, i16)>) {
-        self.changed();
-        crate::boolean::merge_elements(&mut self.elements, layer);
+        self.edit_shapes(|elements| crate::boolean::merge_elements(elements, layer));
     }
 
     /// Flattens an off-grid component **to the grid**: bakes
@@ -4233,6 +4254,23 @@ mod tests {
         assert_eq!(c.element_count(), 2, "the off-grid joint is not merged");
         c.merge(None);
         assert_eq!(c.element_count(), 1, "an explicit merge welds them");
+    }
+
+    #[test]
+    fn merging_shapes_keeps_every_placement_on_its_own_reference() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        let mut c = Component::new("top");
+        c.add_rectangle((2, 0), [0, 0], [10, 10]);
+        c.add_rectangle((2, 0), [10, 0], [20, 10]);
+        c.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        let second = c.add_ref(&tile, [5000, 0], 0.0, false, 1.0);
+        c.merge(None);
+        c.flatten_reference_with(second, 0, &mut |_target| Ok(tile.to_cell()))
+            .unwrap();
+        assert_eq!(c.instances().len(), 1);
+        assert_eq!(c.bbox().max, [6000, 500]);
     }
 
     #[test]
