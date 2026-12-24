@@ -274,12 +274,17 @@ def mzi(
     if gap_x <= 2e-3 and gap_y <= 2e-3:
         bottom.connect("o1", meet)
     if not auto_rename_ports:
-        # gdsfactory's pre-rename names: the splitter's inputs as `in_`, the
+        # gdsfactory's pre-rename names: the splitter's inputs as `in_` (the ends
+        # of the top and bottom arm as `port1` and `port2` without one), the
         # combiner's outputs as `ou_`, and the heater straights' electricals as
         # `top_`/`bot_`.
-        for port in cp1_ports:
-            if abs(port.orientation - 180.0) < 1e-6:
-                c.add_port(f"in_{port.name}", port=port)
+        if with_splitter:
+            for port in cp1_ports:
+                if abs(port.orientation - 180.0) < 1e-6:
+                    c.add_port(f"in_{port.name}", port=port)
+        else:
+            c.add_port(port1, port=b1["o1"])
+            c.add_port(port2, port=b5["o1"])
         for port in cp2.ports:
             if abs(port.orientation) < 1e-6:
                 c.add_port(f"ou_{port.name}", port=port)
@@ -305,8 +310,8 @@ def mzi(
         west = [p for p in cp1_ports if abs(p.orientation - 180.0) < 1e-6]
         add_numbered_ports(c, west + east)
     else:
-        c.add_port(port1, port=b1["o1"])
-        c.add_port(port2, port=b5["o1"])
+        c.add_port(port1, port=b5["o1"])
+        c.add_port(port2, port=b1["o1"])
         add_numbered_ports(c, east, start=3)
     # Electrical ports of the top/bottom straights (a heater), clockwise too,
     # named `e1`... as gdsfactory's `auto_rename_ports` does.
