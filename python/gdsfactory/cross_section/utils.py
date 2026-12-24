@@ -56,6 +56,9 @@ BBOX_ALTERNATIVE = {
 }
 XS_ALTERNATIVE = {**PORT_NAMES_ALTERNATIVE, **BBOX_ALTERNATIVE}
 INSETS_ALTERNATIVE = "gdsfactory.path.extrude(insets=)"
+RADIUS_REMOVED = (
+    "radius is a materializer property: pass it to the bend or the route instead"
+)
 MAIN_SECTION_NAME_REMOVED = (
     "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a "
     "name to look it up by"
@@ -147,7 +150,7 @@ def _width_edges(width: float, offset: float) -> tuple[float, float]:
     "gdsfactory.cross_section.utils.cross_section",
     alternative=XS_ALTERNATIVE,
     removed={
-        "radius": "radius is a materializer property",
+        "radius": RADIUS_REMOVED,
         "main_section_name": MAIN_SECTION_NAME_REMOVED,
     },
     adds=(
@@ -176,9 +179,7 @@ def cross_section(
     cladding_offsets: float | Floats | None = None,
     cladding_centers: float | Floats | None = None,
     cladding_simplify: float | Floats | None = None,
-    radius: Annotated[
-        float | None, MirrorRemoved("radius is a materializer property")
-    ] = None,
+    radius: Annotated[float | None, MirrorRemoved(RADIUS_REMOVED)] = None,
     radius_min: float | None = None,
     name: str | None = None,
     kcl: Annotated[_gdsf.KCLayout | None, MirrorAdded] = None,
@@ -212,7 +213,7 @@ def cross_section(
         cladding_offsets: offset from main Section edge. Single float is broadcast to all cladding layers.
         cladding_centers: center offset for each cladding layer. Defaults to 0. Single float is broadcast to all cladding layers.
         cladding_simplify: tolerance (um) each cladding layer's outline is simplified at on every extrusion; `None` keeps every point. Single float is broadcast to all cladding layers.
-        radius: [removed: radius is a materializer property] routing bend radius (um).
+        radius: [removed: radius is a materializer property: pass it to the bend or the route instead] routing bend radius (um).
         radius_min: min acceptable bend radius.
         name: Optional component or cell name.
         kcl: [adds] Legacy kfactory KCLayout parameter (unused in gdsfactory10).

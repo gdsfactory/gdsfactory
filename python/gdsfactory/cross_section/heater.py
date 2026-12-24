@@ -16,6 +16,7 @@ from gdsfactory.cross_section.presets import strip
 from gdsfactory.cross_section.utils import (
     INSETS_ALTERNATIVE,
     MAIN_SECTION_NAME_REMOVED,
+    RADIUS_REMOVED,
     XS_ALTERNATIVE,
     xsection,
 )
@@ -39,7 +40,10 @@ __all__ = [
 @mirrors(
     "gdsfactory.cross_section.heater.strip_heater_metal_undercut",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip_heater_metal_undercut(
@@ -151,7 +155,10 @@ def strip_heater_metal_undercut(
 @mirrors(
     "gdsfactory.cross_section.heater.strip_heater_metal",
     alternative={**XS_ALTERNATIVE, "insets": INSETS_ALTERNATIVE},
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip_heater_metal(
@@ -242,7 +249,10 @@ def strip_heater_metal(
 @mirrors(
     "gdsfactory.cross_section.heater.strip_heater_doped",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip_heater_doped(
@@ -357,7 +367,10 @@ def strip_heater_doped(
 @mirrors(
     "gdsfactory.cross_section.heater.rib_heater_doped",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib_heater_doped(
@@ -502,7 +515,10 @@ def rib_heater_doped(
 @mirrors(
     "gdsfactory.cross_section.heater.rib_heater_doped_via_stack",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib_heater_doped_via_stack(

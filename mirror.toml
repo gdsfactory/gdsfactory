@@ -4462,7 +4462,7 @@ bbox_layers = "gdsfactory.add_padding(layers=)"
 bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.cross_section".removed]
-radius = "radius is a materializer property"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
 
 [names."gdsfactory.cross_section.cross_sections"]
@@ -4496,6 +4496,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.heater.rib_heater_doped".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.heater.rib_heater_doped_via_stack"]
 kind = "function"
@@ -4508,6 +4509,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.heater.rib_heater_doped_via_stack".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.heater.strip_heater_doped"]
 kind = "function"
@@ -4520,6 +4522,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.heater.strip_heater_doped".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.heater.strip_heater_metal"]
 kind = "function"
@@ -4533,6 +4536,7 @@ insets = "gdsfactory.path.extrude(insets=)"
 
 [names."gdsfactory.cross_section.heater.strip_heater_metal".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.heater.strip_heater_metal_undercut"]
 kind = "function"
@@ -4545,6 +4549,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.heater.strip_heater_metal_undercut".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.heater_metal"]
 kind = "function"
@@ -4557,6 +4562,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.heater_metal".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.is_cross_section"]
 kind = "function"
@@ -4574,6 +4580,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.l_wg_doped_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.l_with_trenches"]
 kind = "function"
@@ -4586,6 +4593,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.l_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.metal1"]
 kind = "function"
@@ -4598,6 +4606,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.metal1".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.metal2"]
 kind = "function"
@@ -4610,6 +4619,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.metal2".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.metal3"]
 kind = "function"
@@ -4622,6 +4632,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.metal3".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.metal_routing"]
 kind = "function"
@@ -4634,6 +4645,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.metal_routing".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.nitride"]
 kind = "function"
@@ -4646,6 +4658,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.nitride".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.nm"]
 kind = "value"
@@ -4663,6 +4676,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.npp".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pin"]
 kind = "function"
@@ -4675,6 +4689,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pin".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn"]
 kind = "function"
@@ -4688,6 +4703,7 @@ slab_inset = "gdsfactory.path.extrude(insets=)"
 
 [names."gdsfactory.cross_section.pn".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_ge_detector_si_contacts"]
 kind = "function"
@@ -4695,6 +4711,9 @@ status = "semi-ported"
 
 [names."gdsfactory.cross_section.pn_ge_detector_si_contacts".alternative]
 port_names = "gdsfactory.path.extrude(ports=)"
+
+[names."gdsfactory.cross_section.pn_ge_detector_si_contacts".removed]
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.l_wg_doped_with_trenches"]
 kind = "function"
@@ -4707,6 +4726,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_junction.l_wg_doped_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.pin"]
 kind = "function"
@@ -4719,6 +4739,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_junction.pin".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.pn"]
 kind = "function"
@@ -4732,6 +4753,7 @@ slab_inset = "gdsfactory.path.extrude(insets=)"
 
 [names."gdsfactory.cross_section.pn_junction.pn".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts"]
 kind = "function"
@@ -4739,6 +4761,9 @@ status = "semi-ported"
 
 [names."gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts".alternative]
 port_names = "gdsfactory.path.extrude(ports=)"
+
+[names."gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts".removed]
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.pn_with_trenches"]
 kind = "function"
@@ -4751,6 +4776,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_junction.pn_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_junction.pn_with_trenches_asymmetric"]
 kind = "function"
@@ -4763,6 +4789,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_junction.pn_with_trenches_asymmetric".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_with_trenches"]
 kind = "function"
@@ -4775,6 +4802,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.pn_with_trenches_asymmetric"]
 kind = "function"
@@ -4787,6 +4815,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.pn_with_trenches_asymmetric".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.gs"]
 kind = "function"
@@ -4809,6 +4838,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.heater_metal".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.l_with_trenches"]
 kind = "function"
@@ -4821,6 +4851,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.l_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.metal1"]
 kind = "function"
@@ -4833,6 +4864,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.metal1".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.metal2"]
 kind = "function"
@@ -4845,6 +4877,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.metal2".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.metal3"]
 kind = "function"
@@ -4857,6 +4890,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.metal3".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.metal_routing"]
 kind = "function"
@@ -4869,6 +4903,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.metal_routing".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.nitride"]
 kind = "function"
@@ -4881,6 +4916,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.nitride".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.npp"]
 kind = "function"
@@ -4893,6 +4929,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.npp".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.radius_nitride"]
 kind = "value"
@@ -4915,6 +4952,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.rib".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.rib2"]
 kind = "function"
@@ -4927,6 +4965,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.rib2".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.rib_bbox"]
 kind = "function"
@@ -4939,6 +4978,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.rib_bbox".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.rib_with_trenches"]
 kind = "function"
@@ -4951,6 +4991,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.rib_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.slot"]
 kind = "function"
@@ -4963,6 +5004,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.slot".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.strip"]
 kind = "function"
@@ -4975,6 +5017,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.strip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.strip_nitride_tip"]
 kind = "function"
@@ -4987,6 +5030,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.strip_nitride_tip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.strip_rib_tip"]
 kind = "function"
@@ -4999,6 +5043,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.presets.strip_rib_tip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.radius_nitride"]
 kind = "value"
@@ -5021,6 +5066,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.rib2"]
 kind = "function"
@@ -5033,6 +5079,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib2".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.rib_bbox"]
 kind = "function"
@@ -5045,6 +5092,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib_bbox".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.rib_heater_doped"]
 kind = "function"
@@ -5057,6 +5105,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib_heater_doped".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.rib_heater_doped_via_stack"]
 kind = "function"
@@ -5069,6 +5118,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib_heater_doped_via_stack".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.rib_with_trenches"]
 kind = "function"
@@ -5081,6 +5131,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.rib_with_trenches".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.section_cross_section"]
 kind = "function"
@@ -5098,6 +5149,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.slot".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip"]
 kind = "function"
@@ -5110,6 +5162,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.strip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip_heater_doped"]
 kind = "function"
@@ -5122,6 +5175,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.strip_heater_doped".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip_heater_metal"]
 kind = "function"
@@ -5135,6 +5189,7 @@ insets = "gdsfactory.path.extrude(insets=)"
 
 [names."gdsfactory.cross_section.strip_heater_metal".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip_heater_metal_undercut"]
 kind = "function"
@@ -5147,6 +5202,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.strip_heater_metal_undercut".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip_nitride_tip"]
 kind = "function"
@@ -5159,6 +5215,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.strip_nitride_tip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.strip_rib_tip"]
 kind = "function"
@@ -5171,6 +5228,7 @@ bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.strip_rib_tip".removed]
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.utils.CrossSectionCallable"]
 kind = "class"
@@ -5192,7 +5250,7 @@ bbox_layers = "gdsfactory.add_padding(layers=)"
 bbox_offsets = "gdsfactory.add_padding(default=)"
 
 [names."gdsfactory.cross_section.utils.cross_section".removed]
-radius = "radius is a materializer property"
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 main_section_name = "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by"
 
 [names."gdsfactory.cross_section.utils.cross_sections"]

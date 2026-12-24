@@ -19,6 +19,7 @@ from gdsfactory.cross_section.utils import (
     INSETS_ALTERNATIVE,
     MAIN_SECTION_NAME_REMOVED,
     PORT_NAMES_ALTERNATIVE,
+    RADIUS_REMOVED,
     XS_ALTERNATIVE,
     cross_section,
     xsection,
@@ -45,7 +46,10 @@ __all__ = [
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pin",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def pin(
@@ -180,7 +184,10 @@ def pin(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pn",
     alternative={**XS_ALTERNATIVE, "slab_inset": INSETS_ALTERNATIVE},
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def pn(
@@ -381,7 +388,10 @@ def pn(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pn_with_trenches",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def pn_with_trenches(
@@ -616,7 +626,10 @@ def pn_with_trenches(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pn_with_trenches_asymmetric",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def pn_with_trenches_asymmetric(
@@ -870,7 +883,10 @@ def pn_with_trenches_asymmetric(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.l_wg_doped_with_trenches",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def l_wg_doped_with_trenches(
@@ -1066,6 +1082,7 @@ def l_wg_doped_with_trenches(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts",
     alternative=PORT_NAMES_ALTERNATIVE,
+    removed={"radius": RADIUS_REMOVED},
     adds=(
         "components_along_path",
         "domain",
@@ -1078,7 +1095,6 @@ def l_wg_doped_with_trenches(
         "layer",
         "name",
         "offset",
-        "radius",
         "radius_min",
     ),
 )
