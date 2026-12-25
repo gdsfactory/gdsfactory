@@ -2255,9 +2255,8 @@ arc-floorplan bend. A bend is otherwise a black box: the router reads its two
 ports and nothing else - where each port is and which way it points - so the
 cell may be an arc, a squared corner with no curve at all, an imported cell, or a
 cell whose ports do not sit on its own centreline. From the two ports it derives
-one number per corner, the distance from each port to the crossing of the two
-port lines: how much of the leg the bend consumes, and the only number a
-Manhattan corner needs. For a circular arc that distance is `R·tan(angle/2)`,
+the distance from each port to the crossing of the two port lines: how much of
+that leg the bend consumes. For a circular arc that distance is `R·tan(angle/2)`,
 the geometric tangent length, which is why the radius looked like the quantity to
 plan with, while `wire_corner` consumes half its width and has no tangent to
 anything. `radius` is therefore a construction argument: when the route places
@@ -2281,11 +2280,11 @@ cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
 cached bend returns without running its body. The built-in Manhattan
-materializer expects perpendicular cardinal ports, both the same distance from
-the crossing of their lines, because it reserves one length per corner; a cell
-whose ports are not equidistant is refused. Placement aligns that crossing with
-the spine corner and trims each adjacent straight by the derived distance,
-independent of the cell origin. Geometry enters a route in one other place and
+materializer expects perpendicular cardinal ports, each ahead of the crossing of
+their lines. The two distances may differ, as for a cell with a taper built into
+one end: the planner reserves the longer one on both legs of a corner. Placement
+aligns that crossing with the spine corner and trims each adjacent straight by
+its own port's distance, independent of the cell origin. Geometry enters a route in one other place and
 only there: a route that must avoid something is a separate pass, and
 `routing/obstacles.py` turns a component into obstacle boxes and a grid from the
 **placed** cells - a bend's real bounding box or polygons, not the leg its ports

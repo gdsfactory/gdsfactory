@@ -189,14 +189,14 @@ def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
     arc, a squared corner with no curve at all, or a cell whose ports do not sit
     on its own centreline. What the planner derives from the two ports is the
     distance from each one to the crossing of the two port lines: the amount of
-    each leg the bend consumes, and the only number a Manhattan corner needs.
+    each leg the bend consumes.
 
     For a circular arc that distance is `R*tan(angle/2)`, the geometric tangent
     length, which is why a radius looked like the thing to plan with. `radius` is
     not part of the contract: it picks and builds a bend factory, nothing more.
-    Both ports must be the same distance from the crossing, because the planner
-    reserves a single length per corner; a cell whose ports are not equidistant
-    is refused (see the follow-up on asymmetric bends).
+    The two distances may differ, as for a cell with a taper built into one end.
+    The planner reserves a single length per corner, so it takes the longer one;
+    placement trims each leg by its own port's distance.
     """
     ports = _route_ports(cell)
     if len(ports) != 2:
@@ -211,11 +211,11 @@ def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
         return _snap(sign * (port.center[axis] - other.center[axis]))
 
     entry, exit_length = tangent(pin, pout), tangent(pout, pin)
-    if entry <= 0 or entry != exit_length:
+    if entry <= 0 or exit_length <= 0:
         raise ValueError(
-            f"expected equal positive bend tangent lengths, got {entry} and {exit_length}"
+            f"expected positive bend tangent lengths, got {entry} and {exit_length}"
         )
-    return pin.name, pout.name, entry
+    return pin.name, pout.name, max(entry, exit_length)
 
 
 def _straight_transform(

@@ -4,7 +4,7 @@ A bend is a black box with two ports. These cases walk the shapes a route can
 meet - an arc, a clothoid, an exotic curve, a squared corner, a cell whose ports
 sit off its own centreline, and a fixed cell that carries short straights
 inside itself the way an imported library bend does - and the edges of the contract:
-unequal reserves, parallel port lines, non-cardinal ports, a cell with three.
+unequal reserves, a port behind the crossing, parallel port lines, non-cardinal ports, a cell with three.
 """
 
 from collections.abc import Callable
@@ -188,13 +188,99 @@ def test_an_offset_core_keeps_the_ports_and_moves_only_the_metal() -> None:
     )
 
 
-def test_unequal_port_reserves_are_refused() -> None:
-    """A cell whose two ports are not the same distance from the crossing."""
+LEAD = 3.0
+"""The straight `lead_out_bend` carries at its `o2` end only."""
+
+
+@gf.cell
+def lead_out_bend(radius: float = 10.0, swap: bool = False) -> gf.Component:
+    """A 90 degree bend with a straight at one end: `radius` and `radius + LEAD`.
+
+    `swap` puts the straight at the entry port instead of the exit port."""
     c = gf.Component()
-    c.add_polygon([(0, -0.25), (10, 9.75), (10, 10.25), (0, 0.25)], layer=(1, 0))
+    bend = c << gf.components.bend_circular(radius=radius)
+    lead = c << gf.components.straight(length=LEAD)
+    lead.connect("o1", bend.ports["o1" if swap else "o2"])
+    c.add_port("o1", port=lead.ports["o2"] if swap else bend.ports["o1"])
+    c.add_port("o2", port=bend.ports["o2"] if swap else lead.ports["o2"])
+    return c
+
+
+def _assert_joined(instances: list[Instance], source: gf.Port, target: gf.Port) -> None:
+    assert instances[0].ports[0].center == source.center
+    for previous, following in zip(instances, instances[1:]):
+        assert previous.ports[1].center == following.ports[0].center
+    assert instances[-1].ports[1].center == target.center
+
+
+@pytest.mark.parametrize("swap", [False, True])
+@pytest.mark.parametrize("dy", [80, -80])
+def test_unequal_port_reserves_plan_with_the_longer(swap: bool, dy: float) -> None:
+    """The plan reserves the longer side; each leg is trimmed by its own port."""
+    bend = lead_out_bend(swap=swap)
+    assert _reserve(bend) == 10.0 + LEAD
+    c = gf.Component()
+    source = c << gf.components.straight(length=20)
+    target = c << gf.components.straight(length=20)
+    target.move((120, dy))
+    route = gf.routing.route_single(
+        c, source.ports["o2"], target.ports["o1"], bend=bend, cross_section="strip"
+    )
+    instances = list(route.instances)
+    _assert_joined(instances, source.ports["o2"], target.ports["o1"])
+
+    corners = np.asarray(route.points)[1:-1]
+    bends = [inst for inst in instances if "lead_out" in inst.cell.name]
+    assert len(bends) == len(corners) == 2
+    entry, exit_length = (10.0 + LEAD, 10.0) if swap else (10.0, 10.0 + LEAD)
+    for corner, inst in zip(corners, bends):
+        distances = [np.abs(np.subtract(p.center, corner)).sum() for p in inst.ports]
+        assert distances == pytest.approx([entry, exit_length])
+
+
+def test_unequal_port_reserves_route_in_a_bundle() -> None:
+    c = gf.Component()
+    starts, ends = [], []
+    for i in range(3):
+        a = c << gf.components.straight(length=20)
+        a.movey(-10 * i)
+        starts.append(a.ports["o2"])
+        b = c << gf.components.straight(length=20)
+        b.move((150, 100 - 10 * i))
+        ends.append(b.ports["o1"])
+    routes = gf.routing.route_bundle(
+        c, starts, ends, bend=lead_out_bend, cross_section="strip"
+    )
+    assert len(routes) == 3
+    for route, start, end in zip(routes, starts, ends):
+        _assert_joined(list(route.instances), start, end)
+
+
+def test_unequal_port_reserves_fit_legs_of_their_own_length() -> None:
+    """Waypoints may leave each leg only what the port on it consumes."""
+    c = gf.Component()
+    source = c << gf.components.straight(length=20)
+    target = c << gf.components.straight(length=20)
+    target.rotate(90).move((30, 10.0 + LEAD))
+    route = gf.routing.route_single(
+        c,
+        source.ports["o2"],
+        target.ports["o1"],
+        bend=lead_out_bend,
+        cross_section="strip",
+        waypoints=[(20, 0), (30, 0), (30, 10.0 + LEAD)],
+    )
+    (bend,) = route.instances
+    _assert_joined([bend], source.ports["o2"], target.ports["o1"])
+
+
+@pytest.mark.parametrize("y", [0.0, -2.0])
+def test_a_port_behind_the_crossing_is_refused(y: float) -> None:
+    """Each port must sit ahead of the crossing, or its leg runs backwards."""
+    c = gf.Component()
     c.add_port("o1", center=(-1.0, 0), width=0.5, orientation=180, layer=(1, 0))
-    c.add_port("o2", center=(10.0, 8.0), width=0.5, orientation=90, layer=(1, 0))
-    with pytest.raises(ValueError, match="equal positive bend tangent lengths"):
+    c.add_port("o2", center=(10.0, y), width=0.5, orientation=90, layer=(1, 0))
+    with pytest.raises(ValueError, match="positive bend tangent lengths"):
         _bend_leg_reserve(c)
 
 
