@@ -4,7 +4,7 @@
 //! elements; a short follow-up resolves structure references (including
 //! forward references) and computes bounding boxes bottom-up.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use gdsii::parser::{self, GdsEvent, XyCoords};
 use gdsii::I16;
@@ -12,12 +12,14 @@ use gdsii::I16;
 use crate::bbox::Bbox;
 use crate::error::IngestError;
 use crate::info::{Info, InfoValue};
-use crate::meta::{parse_property, CONTEXT_CELL, INFO_KEY};
+use crate::meta::{parse_property, MetaValue, CONTEXT_CELL, INFO_FIELD_PREFIX, INFO_KEY};
 use crate::model::{
     Aref, Boundary, Cell, CellId, Element, GdsBox, Library, LibraryParts, Node, Path, Port,
     Property, Sref, Strans, Text, Units,
 };
-use crate::ports::{port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX};
+use crate::ports::{
+    port_entry_from_fields, port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX,
+};
 use crate::transform::Transform;
 use crate::Contours;
 
@@ -608,6 +610,7 @@ pub(crate) fn metadata_from_lines<'a>(
 ) -> Result<(Info, Vec<Port>), IngestError> {
     let mut info = Info::new();
     let mut ports: Vec<(u32, Port)> = Vec::new();
+    let mut fields: BTreeMap<u32, BTreeMap<String, MetaValue>> = BTreeMap::new();
     for line in lines {
         let Ok((key, value)) = parse_property(line) else {
             if line.contains(PORTS_PREFIX) {
@@ -619,11 +622,24 @@ pub(crate) fn metadata_from_lines<'a>(
             if let Some(InfoValue::Map(map)) = value.to_info() {
                 info = map;
             }
-        } else if let Some(index) = key.strip_prefix(PORTS_PREFIX) {
+        } else if let Some(key) = key.strip_prefix(INFO_FIELD_PREFIX) {
+            if let Some(value) = value.to_info() {
+                info.insert(key.to_owned(), value);
+            }
+        } else if let Some(key) = key.strip_prefix(PORTS_PREFIX) {
+            let (index, field) = match key.split_once(':') {
+                Some((index, field)) => (index, Some(field)),
+                None => (key, None),
+            };
             let index = index
                 .parse::<u32>()
                 .map_err(|_| IngestError::InvalidPortMetadata(cell.into()))?;
-            {
+            if let Some(field) = field {
+                fields
+                    .entry(index)
+                    .or_default()
+                    .insert(field.to_owned(), value);
+            } else {
                 let port = port_from_meta_with_units(&value, profiles, units)
                     .ok_or_else(|| IngestError::InvalidPort(cell.to_owned(), index))?;
                 if port.cross_section.origin().is_none() && crate::ports::has_origin(&value) {
@@ -632,6 +648,11 @@ pub(crate) fn metadata_from_lines<'a>(
                 ports.push((index, port));
             }
         }
+    }
+    for (index, fields) in fields {
+        let port = port_from_meta_with_units(&port_entry_from_fields(fields), profiles, units)
+            .ok_or_else(|| IngestError::InvalidPort(cell.to_owned(), index))?;
+        ports.push((index, port));
     }
     ports.sort_by_key(|(index, _)| *index);
     if ports.windows(2).any(|p| p[0].0 == p[1].0) {

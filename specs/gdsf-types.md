@@ -311,6 +311,13 @@ entry's `main_layer` is the layer. The layer and width define the value. Missing
 are an error, not a zero-width default. Explicit geometry-only ingestion
 discards all context.
 
+Files of kfactory 0.x (gdsfactory 8) spread a port over one
+`kfactory:ports:<n>:<field>` entry per field, with its own `layer` and
+`width` in place of a `cross_section` and one `info:<key>` field per `info`
+value. The oldest ones spell the transform as a text. `ingest` gathers the
+fields into one entry and reads that. A cell's `info` can likewise be spread
+over `kfactory:info:<key>` entries. The writer never uses this form.
+
 Pre-XS1 files that used a factory leaf name, a qualified reference with
 parameters and a separate angle still require an independent declaration.
 For those entries an integer transform can recover the original heading

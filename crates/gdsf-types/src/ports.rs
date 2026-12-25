@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::meta::MetaValue;
+use crate::meta::{parse_value, MetaValue};
 use crate::model::{Port, Units, PORT_TYPE_INFO_KEY};
 use crate::symbol_placement::PortDomain;
 use crate::{Profile, ProfileOrigin};
@@ -225,6 +225,49 @@ impl ForeignProfiles {
     }
 }
 
+/// The entry of a port that an older file spreads over one
+/// `kfactory:ports:<n>:<field>` entry per field. The oldest writers spelled
+/// the transform as a text.
+pub(crate) fn port_entry_from_fields(fields: BTreeMap<String, MetaValue>) -> MetaValue {
+    let mut entry = BTreeMap::new();
+    let mut info = BTreeMap::new();
+    for (field, value) in fields {
+        if let Some(key) = field.strip_prefix("info:") {
+            info.insert(key.to_owned(), value);
+            continue;
+        }
+        let tag = match field.as_str() {
+            "trans" => "trans",
+            "dcplx_trans" => "dcplxtrans",
+            _ => "",
+        };
+        let value = match value {
+            MetaValue::Text(text) if !tag.is_empty() => {
+                parse_value(&format!("[{tag}:{text}]")).unwrap_or(MetaValue::Text(text))
+            }
+            value => value,
+        };
+        entry.insert(field, value);
+    }
+    entry.insert("info".to_owned(), MetaValue::Map(info));
+    MetaValue::Map(entry)
+}
+
+/// The rectangle of an entry that names its `layer` and `width` itself.
+fn inline_profile(entry: &BTreeMap<String, MetaValue>) -> Option<Profile> {
+    let MetaValue::Layer {
+        layer, datatype, ..
+    } = entry.get("layer")?
+    else {
+        return None;
+    };
+    let (MetaValue::Int(width) | MetaValue::Index(width)) = entry.get("width")? else {
+        return None;
+    };
+    let width = i32::try_from(*width).ok().filter(|width| *width > 0)?;
+    Some(Profile::rectangle(*layer, *datatype, width))
+}
+
 /// Decode a self-contained port without layout-level profile declarations.
 #[must_use]
 pub fn port_from_meta(value: &MetaValue) -> Option<Port> {
@@ -372,6 +415,7 @@ pub(crate) fn port_from_meta_with_units(
     let native_info = native.is_some() || rounded;
     let cross_section = native.or_else(|| match entry.get("cross_section") {
         Some(MetaValue::Text(name)) => profiles.profile(name),
+        None => inline_profile(entry),
         _ => None,
     })?;
     let mut port = Port {

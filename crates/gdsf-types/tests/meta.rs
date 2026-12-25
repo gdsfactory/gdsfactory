@@ -565,3 +565,86 @@ fn a_gdsfactory_port_reads_its_layer_and_width() {
     assert_eq!(profile("o1"), gdsf_types::Profile::rectangle(2, 0, 500));
     assert_eq!(profile("e1"), gdsf_types::Profile::rectangle(49, 0, 2000));
 }
+
+fn with_context(lines: &[&str]) -> Vec<u8> {
+    let mut entry = context_entry("tile", lines[0]);
+    if let Element::Sref(sref) = &mut entry {
+        for line in &lines[1..] {
+            sref.props.push(Property {
+                attr: 4,
+                value: (*line).to_owned(),
+            });
+        }
+    }
+    let cells = vec![
+        cell(0, "$$$CONTEXT_INFO$$$", vec![entry]),
+        cell(1, "tile", vec![boundary()]),
+    ];
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), cells).unwrap();
+    to_gds(&library).unwrap()
+}
+
+/// Files of kfactory 0.x (gdsfactory 8) hold one entry per field of a port,
+/// and the oldest ones spell the transform as a text.
+#[test]
+fn a_port_spread_over_one_entry_per_field_is_read() {
+    for (trans, dcplx_trans) in [
+        (
+            "[trans:r180 0,-10800]",
+            "[dcplxtrans:r315 *1 37.124,-37.124]",
+        ),
+        ("'r180 0,-10800'", "'r315 *1 37.124,-37.124'"),
+    ] {
+        let bytes = with_context(&[
+            "META('kfactory:function_name')='tile'",
+            "META('kfactory:info:length')=##12.5",
+            "META('kfactory:ports:0:layer')=[layer:WG (3738/0)]",
+            "META('kfactory:ports:0:name')='o1'",
+            "META('kfactory:ports:0:port_type')='optical'",
+            &format!("META('kfactory:ports:0:trans')={trans}"),
+            "META('kfactory:ports:0:width')=#800",
+            "META('kfactory:ports:0:info:row')=#3",
+            "META('kfactory:ports:10:layer')=[layer:49/0]",
+            "META('kfactory:ports:10:name')='e1'",
+            "META('kfactory:ports:10:port_type')='electrical'",
+            &format!("META('kfactory:ports:10:dcplx_trans')={dcplx_trans}"),
+            "META('kfactory:ports:10:width')=#2000",
+        ]);
+        let library = ingest(&bytes).unwrap();
+        let tile = &library.cells()[0];
+        assert_eq!(tile.info["length"], InfoValue::Float(12.5));
+        let [o1, e1] = tile.ports.as_slice() else {
+            panic!("two ports, got {:?}", tile.ports)
+        };
+        assert_eq!(
+            (o1.name.as_str(), o1.position, o1.angle),
+            ("o1", [0, -10800], 180.0)
+        );
+        assert_eq!(
+            o1.cross_section,
+            gdsf_types::Profile::rectangle(3738, 0, 800)
+        );
+        assert_eq!(o1.port_type(), "optical");
+        assert_eq!(o1.info["row"], InfoValue::Int(3));
+        assert_eq!(
+            (e1.name.as_str(), e1.position, e1.angle),
+            ("e1", [37124, -37124], 315.0)
+        );
+        assert_eq!(
+            e1.cross_section,
+            gdsf_types::Profile::rectangle(49, 0, 2000)
+        );
+        assert_eq!(e1.port_type(), "electrical");
+    }
+}
+
+#[test]
+fn a_port_without_a_width_is_refused() {
+    let bytes = with_context(&[
+        "META('kfactory:ports:0:layer')=[layer:1/0]",
+        "META('kfactory:ports:0:name')='o1'",
+        "META('kfactory:ports:0:trans')=[trans:r0 0,0]",
+    ]);
+    assert!(ingest(&bytes).is_err());
+}

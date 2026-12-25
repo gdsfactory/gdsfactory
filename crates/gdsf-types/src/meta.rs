@@ -43,6 +43,9 @@ pub const CONTEXT_CELL: &str = "$$$CONTEXT_INFO$$$";
 /// The `info` a structure carries, as KLayout names it.
 pub const INFO_KEY: &str = "kfactory:info";
 
+/// The prefix of an older file's entry for one field of a structure's `info`.
+pub(crate) const INFO_FIELD_PREFIX: &str = "kfactory:info:";
+
 /// The frozen settings that created a structure, as kfactory names them.
 pub const SETTINGS_KEY: &str = "kfactory:settings";
 
