@@ -26,7 +26,9 @@ def add_electrical_pads_top(
     port_names: Strs | None = None,
     layer: LayerSpec = "MTOP",
 ) -> Component:
-    """A component with its electrical ports routed to a pad array, as gdsfactory9's.
+    """Legacy · gdsfactory9. Route electrical ports to a pad array.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's cross-section-keyed selector,
     `pad_array` comes from the project's store, and `layer` is a `(layer,
@@ -46,6 +48,7 @@ def add_electrical_pads_top(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.add_electrical_pads_top(gf.components.straight_heater_metal())

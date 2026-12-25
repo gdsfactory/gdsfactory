@@ -260,7 +260,9 @@ def route_fiber_array(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Component:
-    """Place a fiber array under `component_to_route` and route to it.
+    """Legacy · gdsfactory9. Place and route a fiber array below `component_to_route`.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Returns `component` with the grating couplers placed, the routes drawn and the
     fiber-side ports added. Each grating or pad takes the name of the device
@@ -333,6 +335,7 @@ def route_fiber_array(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

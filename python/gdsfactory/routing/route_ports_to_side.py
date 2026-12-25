@@ -151,7 +151,9 @@ def route_ports_to_side(
         "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]"
     ),
 ]:
-    """Route ports to a given side, as `gf.routing.route_ports_to_side`.
+    """Legacy · gdsfactory9. Route ports to a given side.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Returns the spines and the new ports as an `(N, 3)` `float64` array of
     `(x, y, angle)` anchors (gdsfactory10 ports are read-only). `side` is one of
@@ -222,6 +224,7 @@ def route_ports_to_side(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()
@@ -371,7 +374,9 @@ def route_ports_to_x(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
 ]:
-    """Route ports to a vertical side, as gdsfactory9's `route_ports_to_x`.
+    """Legacy · gdsfactory9. Route ports to a vertical side.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Args:
         component: component to route.
@@ -433,6 +438,7 @@ def route_ports_to_x(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()
@@ -635,7 +641,9 @@ def route_ports_to_y(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
 ]:
-    """Route ports to a horizontal side, as gdsfactory9's `route_ports_to_y`.
+    """Legacy · gdsfactory9. Route ports to a horizontal side.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Args:
         component: component to route.
@@ -697,6 +705,7 @@ def route_ports_to_y(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

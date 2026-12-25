@@ -12,7 +12,6 @@ from gdsfactory._materializers import (
     place_extrude,
 )
 
-
 seen: list[list[gf.Spine]] = []
 
 

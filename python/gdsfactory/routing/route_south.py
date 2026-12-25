@@ -78,7 +78,9 @@ def route_south(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
 ]:
-    """Route a component's ports to the south, as gdsfactory9's.
+    """Legacy · gdsfactory9. Route a component's ports to the south.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Re-modeled: returns the route spines, and the ports are temporary views.
     `auto_taper` tapers each port whose width differs from `cross_section`'s
@@ -111,6 +113,7 @@ def route_south(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

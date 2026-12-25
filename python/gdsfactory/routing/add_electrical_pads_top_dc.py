@@ -112,7 +112,9 @@ def add_electrical_pads_top_dc(
     show_waypoints: Annotated[bool, MirrorAdded] = False,
     layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None,
 ) -> Component:
-    """A component with its electrical ports routed to a top pad array, as gdsfactory9's.
+    """Legacy · gdsfactory9. Route electrical ports to a top pad array.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's selector, the ports are
     rebuilt facing 90 (ports are read-only views), and `pads.ports.filter` is
@@ -172,6 +174,7 @@ def add_electrical_pads_top_dc(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.add_electrical_pads_top_dc(gf.components.straight_heater_metal())

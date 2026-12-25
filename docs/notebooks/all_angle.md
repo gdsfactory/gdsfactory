@@ -353,7 +353,7 @@ def measure(
     return regions, cracks
 ```
 
-### With `route_bundle_all_angle`
+### Legacy · gdsfactory9: `route_bundle_all_angle`
 
 ```gdsf
 import gdsfactory as gf

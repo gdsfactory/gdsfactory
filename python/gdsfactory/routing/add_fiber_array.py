@@ -126,7 +126,9 @@ def add_fiber_array(
     show_waypoints: Annotated[bool, MirrorAdded] = False,
     layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None,
 ) -> Component:
-    """A component with a south fiber array, as `gf.routing.add_fiber_array`.
+    """Legacy · gdsfactory9. Add a fiber array south of the component.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     `component` and `grating_coupler` are `Component`s or resolvable names;
     `cross_section` is a `CrossSection`. The other arguments are the
@@ -202,6 +204,7 @@ def add_fiber_array(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.add_fiber_array(gf.components.straight(length=20))

@@ -1,15 +1,15 @@
 """`gdsfactory.routing`: planners and routers.
 
-A **planner** computes a path without placing geometry. The materializer-facing
-planners live in `gf.routing.plan`: `gf.routing.plan.plan_L(p1, p2)` returns a
-`gf.Spine`, ready for `gf.route`. The legacy helpers such as
-`gf.routing.route_spine(p1, p2)` (points) and `gf.routing.path_L(p1, p2)` (a
-`Path` with `.points`) remain available and are wrapped by `plan.py`.
-Convenience routers such as `route_single` combine planning and materialization.
+For new routes, use `gf.plan` to plan port pairs without placing geometry,
+then `gf.route` to materialize the results.
 
-The submodule mirrors `gf.routing`'s names so a demo cell ports nearly
-verbatim. It is split into one file per router family, under gdsfactory9's
-names:
+**Legacy · gdsfactory9** marks supported routers such as `gf.routing.route_single`
+that combine planning and placement. The label indicates compatibility, not
+deprecation. The planners in `gf.routing.plan` and helpers such as
+`gf.routing.route_spine` (points) and `gf.routing.path_L` (a `Path` with
+`.points`) also remain available.
+
+The submodule is split into one file per router family:
 
 - `route_manhattan` — kfactory's `place_manhattan` backbone (gdsfactory10's own name),
 - `route_single` — `route_single`, `route_single_electrical`,

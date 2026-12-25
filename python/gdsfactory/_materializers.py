@@ -82,7 +82,10 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._routes import _BendHands
-    from gdsfactory.routing.route_bundle import Route
+
+    class _HasSpine(Protocol):
+        @property
+        def spine(self) -> Spine: ...
 
     class _Pass(Protocol):
         def __call__[E: ErrorSpine](
@@ -2146,7 +2149,7 @@ def require_placed(leftover: Sequence[Spine | ErrorSpine] | None) -> None:
 
 
 def plot_spines(
-    spines: Spine | Route | Sequence[Spine | Route] | np.ndarray,
+    spines: Spine | _HasSpine | Sequence[Spine | _HasSpine] | np.ndarray,
     materialized: gf.Component | None = None,
 ) -> bytes:
     """Render one or more spines, and optionally the component on them.
@@ -2159,9 +2162,9 @@ def plot_spines(
     A placed route draws as the spine it covers.
     """
     if isinstance(spines, Spine) or isinstance(getattr(spines, "spine", None), Spine):
-        items: Sequence[Spine | Route] = [cast("Spine | Route", spines)]
+        items: Sequence[Spine | _HasSpine] = [cast("Spine | _HasSpine", spines)]
     else:
-        items = cast("Sequence[Spine | Route]", spines)
+        items = cast("Sequence[Spine | _HasSpine]", spines)
     view = gf.Component("plot_spines")
     if materialized is not None:
         # Bake the realized route in: it is usually an unstored scratch
@@ -2171,7 +2174,8 @@ def plot_spines(
         view << materialized
         view.flatten(merge=False)
     width = 0.05
-    for one in items:
+    for item in items:
+        one = item if isinstance(item, Spine) else item.spine
         view.add_path((0, 0), width, np.asarray(one.points, dtype=float))
         for point, cross_section in (
             (one.points[0], one.start.cross_section),

@@ -156,7 +156,9 @@ def add_fiber_single(
     show_waypoints: Annotated[bool, MirrorAdded] = False,
     layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None,
 ) -> Component:
-    """A component with a grating coupler at each side, as `gf.routing.add_fiber_single`.
+    """Legacy · gdsfactory9. Add a grating coupler on each side.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     The component's west-facing ports go to one grating row (rotated a quarter),
     the rest to a second row turned back; with loopback, a straight joins a
@@ -230,6 +232,7 @@ def add_fiber_single(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.add_fiber_single(gf.components.straight(length=20))

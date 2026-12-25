@@ -32,7 +32,9 @@ def add_electrical_pads_shortest(
     port_orientation: AngleInDegrees = 90,
     layer: LayerSpec = "M3",
 ) -> Component:
-    """A component with a pad by each electrical port, as gdsfactory9's.
+    """Legacy · gdsfactory9. Place a pad next to each electrical port.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's selector, `pad`/`component`
     come from the project's store, and `layer` is a `(layer, datatype)` pair.
@@ -52,6 +54,7 @@ def add_electrical_pads_shortest(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.add_electrical_pads_shortest(gf.components.straight_heater_metal())

@@ -70,7 +70,9 @@ def route_bundle_sbend(
         "gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference"
     ),
 ]:
-    """An Sbend connecting two ports, as gdsfactory9's.
+    """Legacy · gdsfactory9. Connect two ports with an S-bend.
+
+    For new materializer-based routes, see `gf.plan` and `gf.route`.
 
     Re-modeled: `bend_s`/`straight` come from the project's store.
 
@@ -90,6 +92,7 @@ def route_bundle_sbend(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

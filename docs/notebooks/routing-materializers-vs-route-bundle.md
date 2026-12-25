@@ -1,23 +1,17 @@
 # Routing: materializers versus `route_bundle*`
 
-gdsfactory10 has two ways to turn "connect these ports" into geometry.
+Start with **`gf.plan.bundle(pairs, properties=mat.properties)`**, then **`gf.route(c, results, mat)`**. The planner chooses lanes without drawing. The materializer decides which cells or polygons go on those lanes. Below, `plain` advertises its bend allowance and places bends followed by straights.
 
-| | Old style | New style |
-| --- | --- | --- |
-| Entry points | `route_single`, `route_bundle`, `route_bundle_electrical`, `route_bundle_sbend`, `route_bundle_all_angle`, … | a planner → `gf.Spine(points, port1, port2)` → `gf.route(c, spines, materializer)` |
-| What you control | the router's keyword arguments | the **spine** (a polyline between two ports) and the **materializer** (a function that places geometry along it) |
-| Extending it | wait for a new keyword | write a pass: `(c, spines) -> leftover spines` |
+**Legacy · gdsfactory9** routers such as `route_single` and `route_bundle` still plan and place in one call. We'll compare them with the batch API, then build passes for mixed profiles, short jogs and crossings. See [Planners and materializers](planners-and-materializers.md) for retrying an `ErrorSpine` and measuring unequal bend arms.
 
-The old routers still work. `route_single` and `route_bundle` already run on the new machinery: they plan a spine, then hand it to a materializer. The other routers plan and draw inside one function. This notebook shows both styles, then shows how they combine.
-
-1. [Old style: one call, many knobs](#1-old-style-one-call-many-knobs)
+1. [Legacy · gdsfactory9: one call](#1-legacy-gdsfactory9-one-call)
 2. [Where the knobs run out](#2-where-the-knobs-run-out)
 3. [A route is a spine plus a materializer](#3-a-route-is-a-spine-plus-a-materializer)
 4. [Passes over a work-list](#4-passes-over-a-work-list)
 5. [The three failures, fixed by passes](#5-the-three-failures-fixed-by-passes)
 6. [More passes: custom, all-angle, electrical](#6-more-passes-custom-all-angle-electrical)
 7. [Declaring a materializer: `@gf.materializer`](#7-declaring-a-materializer-gfmaterializer)
-8. [Mixing styles: old planners, new materializers](#8-mixing-styles-old-planners-new-materializers)
+8. [Legacy · gdsfactory9: custom geometry](#8-legacy-gdsfactory9-custom-geometry)
 9. [Cheat sheet](#9-cheat-sheet)
 
 For more on individual passes, see [Routing tour](routing_tour.md), [Manhattan routing](manhattan.md) and [Non-Manhattan routing](nonmanhattan.md).
@@ -26,7 +20,7 @@ Every `c.plot()` fits its own bounds. Coordinates are in µm. `overlay(c, …)` 
 
 ```gdsf
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -105,11 +99,48 @@ def stubs(
 def mirrored(c: gf.Component) -> "int":
     """How many of `c`'s references are mirrored."""
     return sum(1 for inst in c.insts if inst.mirrored)
+
+
+@gf.materializer(domain="optical", bend=gf.expr("radius"))
+def plain(
+    c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
+) -> "list[gf.Spine]":
+    """Place a handed bend at each corner, then fill the straight runs."""
+    out = []
+    for s in spines:
+        out += place(
+            c,
+            chain(
+                partial(
+                    place_bends_at_corners,
+                    bend=gf.components.bend_euler(
+                        radius=radius, cross_section=s.start.cross_section
+                    ),
+                    bend_reflected=gf.components.bend_euler(
+                        radius=radius, angle=-90, cross_section=s.start.cross_section
+                    ),
+                ),
+                partial(place_straights, straight=gf.components.straight),
+            ),
+            [s],
+        )
+    return out
+
+
+left = [port(f"L{i}", 0, y, 0) for i, y in enumerate([0, 10, 20, 40, 50, 80])]
+right = [port(f"R{i}", 200, (i - 3) * 30 + 140, 180) for i in range(6)]
+pairs = list(zip(left, right, strict=True))
+mat = plain.configure(radius=10)
+results = gf.plan.bundle(pairs, properties=mat.properties, separation=4)
+c = gf.Component("planned_lanes")
+gf.route(c, results, mat)
+print(mat.properties, len(results), "lanes")
+c.plot()
 ```
 
-## 1. Old style: one call, many knobs
+## 1. Legacy · gdsfactory9: one call
 
-`route_single` connects two ports. It picks the spine and places bends and straights in one call. The result is a `Route`: the spine as an `(N, 2)` array, with the placed references attached.
+The compatibility routers are supported, not deprecated. `route_single` connects two ports. The result is a `Route` with `.spine`, backbone vertices in `.points` and placed references in `.instances`.
 
 ```gdsf
 c, p1, p2 = stubs("old_single", 60, 40)
@@ -121,7 +152,7 @@ Look at what came back. The **spine** is the polyline. The **instances** are wha
 
 ```gdsf
 print("spine (µm):\n", np.asarray(route))
-print("length:", route.length, "dbu   90° bends:", route.n_bend90)
+print("length:", route.length, "µm   90° bends:", route.n_bend90)
 for inst in route.instances:
     print(f"  {inst.cell.function_name:<11} mirrored={inst.mirrored}")
 ```
@@ -132,18 +163,16 @@ Overlay the spine on the layout. The bends cut the corners, so the spine is a co
 overlay(c, [route]).plot()
 ```
 
-`route_bundle` routes groups of ports together. It spaces the routes `separation` apart (edge to edge) and keeps them from colliding. Focus on the **ports**: the router derives everything else.
+`route_bundle` accepts two banks and an edge-to-edge `separation`. In contrast, `gf.plan.bundle` takes pairs and its `separation` is a minimum **center pitch**. The legacy `sort_ports=True` can change who connects to whom. The explicit equivalent is `gf.plan.sort_ports(pairs)` before planning.
 
 ```gdsf
 c = gf.Component("old_bundle")
-left = [port(f"L{i}", 0, y, 0) for i, y in enumerate([0, 10, 20, 40, 50, 80])]
-right = [port(f"R{i}", 200, (i - 3) * 30 + 140, 180) for i in range(6)]
 routes = gf.routing.route_bundle(c, left, right, cross_section="strip", sort_ports=True)
 c.add_ports(left + right)
 c.plot()
 ```
 
-Customization means changing keyword arguments. Here are the same ports with a wider pitch, a 40 µm `start_straight_length` and a tighter radius. Every behaviour you want must already exist as an argument.
+Customization means changing keyword arguments. Here are the same ports with a wider pitch, a 40 µm `start_straight_length` and a tighter radius. Section 8 shows how `config=` changes the placement policy.
 
 ```gdsf
 c = gf.Component("old_bundle_knobs")
@@ -219,7 +248,7 @@ c.plot()
 
 ## 2. Where the knobs run out
 
-Three common requests fail with the old routers. Section 5 fixes each one with a pass.
+Three common requests need more than the default geometry. Section 5 fixes each one with a pass.
 
 **(a) A route that changes width around a corner.** The built-in bends-and-straights materializer handles a profile change only on a straight spine, and `route_single` cannot give it a transition cell:
 
@@ -243,7 +272,7 @@ print("bends:", route.n_bend90)
 c.plot()
 ```
 
-**(c) Routes that must cross.** The bundle router treats each pair separately. Two swapped pairs overlap, and nothing places a crossing cell where they meet:
+**(c) Routes that must cross.** The bundle router plans lanes together but does not insert a crossing cell. Notice what happens with two swapped pairs:
 
 ```gdsf
 c = gf.Component("limit_cross")
@@ -258,25 +287,22 @@ c.plot()
 
 ## 3. A route is a spine plus a materializer
 
-Every router above makes two independent decisions:
-
-1. **plan** a spine: a polyline from port to port;
-2. **materialize** it: place geometry along that polyline.
-
-The new API exposes both steps. Start with the planners. `gf.routing.route_manhattan` is what `route_single` uses (it turns as early as it can). `gf.route_spine` is the shared Rust planner (it turns at the midpoint, or follows waypoints).
+Compare four plans without placing geometry. `gf.plan.manhattan` reserves the declared turn allowance. `gf.plan.spine` joins the endpoints directly or through waypoints without reserving bends. Its `free=True` option allows diagonal segments. Each planner returns one slot per pair. A successful `gf.Spine` has read-only points; a `gf.ErrorSpine` instead has a message and the two ports to retry.
 
 ```gdsf
 a, b = port("a", 0, 0, 0), port("b", 100, 50, 180)
+connection = [(a, b)]
 plans = {
-    "route_manhattan": gf.routing.route_manhattan(a, b, radius=10),
-    "route_spine": gf.route_spine(a, b),
-    "route_spine + waypoints": gf.route_spine(
-        a, b, [(30, 0), (30, 80), (70, 80), (70, 50)]
+    "manhattan": gf.plan.manhattan(connection, properties=mat.properties),
+    "spine": gf.plan.spine(connection),
+    "spine + waypoints": gf.plan.spine(
+        connection, waypoints=[(30, 0), (30, 80), (70, 80), (70, 50)]
     ),
-    "route_spine, free": gf.route_spine(a, b, [(40, 30)], free=True),
+    "spine, free": gf.plan.spine(connection, waypoints=[(40, 30)], free=True),
 }
-for name, spine in plans.items():
-    print(f"{name:<24}", spine.tolist())
+for name, (result,) in plans.items():
+    assert isinstance(result, gf.Spine)
+    print(f"{name:<24}", result.points.tolist())
 ```
 
 Here are the four spines side by side, each shifted 130 µm. These are only polylines; nothing is materialized yet.
@@ -284,7 +310,11 @@ Here are the four spines side by side, each shifted 130 µm. These are only poly
 ```gdsf
 overlay(
     gf.Component("planners"),
-    [np.asarray(s) + (130 * i, 0) for i, s in enumerate(plans.values())],
+    [
+        s.points + (130 * i, 0)
+        for i, (s,) in enumerate(plans.values())
+        if isinstance(s, gf.Spine)
+    ],
     width=0.8,
 ).plot()
 ```
@@ -293,18 +323,19 @@ A `gf.Spine(points, start, end)` is the planner's output: a polyline plus the tw
 
 ```gdsf
 c, p1, p2 = stubs("route_polygons", 60, 40)
-gf.route(c, gf.Spine(gf.route_spine(p1, p2), p1, p2))
+gf.route(c, gf.plan.spine([(p1, p2)]))
 print("references (just the two stubs):", len(list(c.insts)))
 c.plot()
 ```
 
-`route_single(..., waypoints=spine)` accepts *any* spine and materializes it with the built-in `gdsf.builtin.bends_and_straights`. That is the old materializer, now on the new planner's spine:
+**Legacy · gdsfactory9**: pass a suitable polyline as `waypoints=` to `route_single` to place the same path with the built-in `gdsf.builtin.bends_and_straights`. The actual bends still have to fit.
 
 ```gdsf
 c, p1, p2 = stubs("route_builtin", 60, 40)
-spine = gf.route_spine(p1, p2)
+(planned,) = gf.plan.spine([(p1, p2)])
+assert isinstance(planned, gf.Spine)
 route = gf.routing.route_single(
-    c, p1, p2, cross_section="strip", radius=10, waypoints=spine
+    c, p1, p2, cross_section="strip", radius=10, waypoints=planned.points
 )
 print("cells:", [inst.cell.function_name for inst in route.instances])
 print(
@@ -312,12 +343,12 @@ print(
     mirrored(c),
     "(right turns reuse the left-turn bend, reflected)",
 )
-overlay(c, [spine]).plot()
+overlay(c, [planned]).plot()
 ```
 
 ## 4. Passes over a work-list
 
-A materializer is just a function `(c, spines) -> leftover spines`. A `Spine`'s two ends are **ports**. A span's profile is `spine.start.cross_section`. If you pass a cross-section as an end, as here, you get a free `gf.Port` at that endpoint: a port with no cell behind it.
+A materializer is just a function `(c, spines) -> leftover spines`. A `Spine`'s two ends are **ports**. The start and end can have **different** cross-sections. A uniform span has matching end profiles; a transition needs a pass that can join them. If you pass a cross-section as an end, as here, you get a free `gf.Port` at that endpoint: a port with no cell behind it.
 
 ```gdsf
 spine = Spine(
@@ -382,18 +413,18 @@ asym_spine = Spine(
 asym_bend = partial(gf.components.bend_euler, radius=10, cross_section=ASYM)
 
 c = gf.Component("handed")
-for dy, right_turn in ((0, asym_bend(angle=-90)), (-70, None)):  # handed vs reflected
+for dy, right_turn in ((0, asym_bend(angle=-90)), (-70, None)):  # both vs one hand
     s = Spine(asym_spine.points + (0, dy), ASYM, ASYM)
     rest = place_bends_at_corners(c, s, asym_bend(), right_turn)
-    place_straights(c, rest, gf.components.straight)
-print("top row: handed cells; bottom row: reflected cells (the band flips sides)")
+    unplaced = place_straights(c, rest, gf.components.straight)
+    print("both hands" if right_turn else "left only", "leftovers:", len(unplaced))
 c.plot()
 ```
 
 `chain(*passes)` threads the leftovers from one pass into the next and returns one materializer. Bind each pass's cells with `functools.partial`. Running it has two faces:
 
 * `place(c, m, spines)`, the **partial** face, returns the leftovers. Use it to compose.
-* `place_all(c, m, spines)`, the **checked** face, raises `UnplacedError` if anything is left over.
+* `place_all(c, m, spines)`, the **checked** face, raises `UnplacedError` if anything is left over. Checked placement is atomic: it adds no geometry or links on failure. Partial placement instead processes all valid spines together and passes `ErrorSpine`s through unchanged with the leftovers.
 
 ```gdsf
 bends_then_straights = chain(
@@ -405,7 +436,7 @@ print("partial face, leftovers:", place(c, bends_then_straights, spine))
 c.plot()
 ```
 
-A pass **declines** work it cannot do. It does not raise. A 20 µm bend does not fit a 15 µm jog, so the bend pass returns the whole spine untouched, because none of its corners can be bent. When only *some* corners fit, the pass places those and hands back the stretch around the tight one — a second pass with a smaller radius then claims that stretch alone. The straight pass declines the jog as well, because the spine is not straight. The checked face then names what was left over:
+A bend pass can **decline** corners. A 20 µm bend does not fit a 15 µm jog, so the bend pass returns the whole spine untouched, because none of its corners can be bent. When only *some* corners fit, the pass places those and hands back the stretch around the tight one — a second pass with a smaller radius then claims that stretch alone. The straight pass declines the jog as well, because the spine is not straight. The checked face then names what was left over:
 
 ```gdsf
 tight = Spine(np.array([[0, 0], [30, 0], [30, 15], [60, 15]], float), XS, XS)
@@ -442,7 +473,7 @@ smooth = chain(
     partial(place_straights, straight=gf.components.straight),
 )
 c, p1, p2 = stubs("fix_jog", 60, 6)
-jog = Spine(gf.route_spine(p1, p2), XS, XS)
+jog = gf.plan.spine([(p1, p2)])
 place_all(c, smooth, jog)
 print("cells:", [inst.cell.function_name for inst in c.insts][2:])
 c.plot()
@@ -479,7 +510,8 @@ tapered = chain(
     partial(place_straights, straight=gf.components.straight),
 )
 c, p1, p2 = stubs("fix_width", 80, 40, cross_section2=gf.cross_section.strip(width=2.0))
-widening = Spine(gf.route_spine(p1, p2), p1, p2)  # ends at the two stubs' ports
+widening = gf.plan.manhattan([(p1, p2)], properties={"bend": 10})
+assert isinstance(widening[0], gf.Spine) and not widening[0].uniform
 gf.route(c, widening, tapered)
 print("cells:", [inst.cell.function_name for inst in c.insts][2:])
 c.plot()
@@ -689,15 +721,13 @@ c.plot()
 
 ## 7. Declaring a materializer: `@gf.materializer`
 
-Wrap a chain in a function shaped `(c, spines, **config)`. Every config parameter needs a default. The decorator registers the materializer under its qualified name, so the store, the schematic and any host can refer to it by name and parameters.
-
-This one combines everything above and exposes each behaviour as a parameter. It builds its cells for each spine on that spine's own profile.
+Wrap a chain in a function shaped `(c, spines, **config)`. Every configuration parameter needs a default. Decorator properties describe the outer strategy; they aren't inferred from the names of parameters or merged from child passes. Here we declare `bend` but leave `width` open: each route starts on its own profile and may **change** width on the way.
 
 ```gdsf
 import gdsfactory as gf
 
 
-@gf.materializer(domain="optical")
+@gf.materializer(domain="optical", bend=gf.expr("radius"))
 def waveguide(
     c: "gf.Component",
     spines: "list[gf.Spine]",
@@ -717,7 +747,7 @@ def waveguide(
                 length=taper_length, width1=a.width, width2=b.width
             )
 
-        passes = []
+        passes: list[Callable[[gf.Component, list[gf.Spine]], list[gf.Spine]]] = []
         if sbend_max_offset:
             passes.append(
                 partial(
@@ -762,13 +792,13 @@ def waveguide(
 print(waveguide.materializer_name, "| domain:", waveguide.domain)
 ```
 
-A declared materializer has three faces:
+The declaration and its configurations both expose `.properties` without running geometry. `.configure` binds explicit arguments like `functools.partial`; call-time overrides are temporary.
 
 | Call | Face | Returns |
 | --- | --- | --- |
 | `waveguide(c, spines, **config)` | checked | `c`; raises `UnplacedError` on leftovers |
 | `waveguide.place(c, spines, **config)` | partial | the leftovers, so it composes further |
-| `waveguide.configure(**config)` | factory | a `ConfiguredMaterializer`, staged in the store and passed to routers |
+| `waveguide.configure(**config)` | factory | another callable with updated `.properties` |
 
 ```gdsf
 c = gf.Component("declared_direct")
@@ -783,13 +813,13 @@ for s in waveguide.place(gf.Component("declared_partial"), [mixed]) or []:
 ```
 
 ```gdsf
-low_loss_wg = waveguide.configure(sbend_max_offset=20.0, widen_to=2.0)
-print(type(low_loss_wg).__name__)
+low_loss_wg = waveguide.configure(sbend_max_offset=20.0).configure(widen_to=2.0)
+print(low_loss_wg.properties)
 print("reference:", low_loss_wg.reference)
 print("config:   ", low_loss_wg.config())
 ```
 
-The fully new-style route is a planner's polyline between two ports, wrapped in a `gf.Spine` and materialized with `gf.route(c, spines, materializer)`. `gf.route` runs the materializer's checked face once over all the spines. The materializer can be a configured or declared materializer, or any `(c, spines)` callable such as a `chain`.
+Give both pairs to `gf.plan.spine` and materialize once. The first offset is only 6 µm: we want to *keep* the jog for the S-bend pass, not force the planner to find space for two quarter turns. The second pair ends at a wider port. The body sees both endpoint profiles, not just a width estimate.
 
 ```gdsf
 c = gf.Component("new_style_route")
@@ -802,10 +832,8 @@ corner = c << gf.components.straight(
 corner.rotate(90)
 corner.move((330, 120))  # a 2 µm port, facing down
 
-spines = [
-    Spine(gf.route_spine(p, q), p, q)
-    for p, q in ((a.ports["o2"], b.ports["o1"]), (b.ports["o2"], corner.ports["o1"]))
-]
+mixed_pairs = [(a.ports["o2"], b.ports["o1"]), (b.ports["o2"], corner.ports["o1"])]
+spines = gf.plan.spine(mixed_pairs, properties=low_loss_wg.properties)
 gf.route(c, spines, low_loss_wg)
 c.plot()
 ```
@@ -840,15 +868,16 @@ for i, slope in enumerate((1.0, 0.5)):
     pad = c << gf.components.pad()
     pad.move((0, 300 * i))
     probe = port(f"w{i}", 450, 300 * i + 150, 180, xs=M10)  # a 10 µm metal port
-    spine = Spine(gf.route_spine(pad.ports["e3"], probe), pad.ports["e3"], probe)
-    gf.route(c, spine, metal_wire.configure(slope=slope))
+    wire_mat = metal_wire.configure(slope=slope)
+    wires = gf.plan.spine([(pad.ports["e3"], probe)], properties=wire_mat.properties)
+    gf.route(c, wires, wire_mat)
 print("pad e3 is", pad.ports["e3"].width, "µm wide; the probe port is", M10.width, "µm")
 c.plot()
 ```
 
-## 8. Mixing styles: old planners, new materializers
+## 8. Legacy · gdsfactory9: custom geometry
 
-`route_single` and `route_bundle` take `config=`, a materializer. The old bundle planner then decides the spines, including lanes, pitch and `sort_ports`, and your materializer decides the geometry. `route_bundle` gives it all the bundle's spines in one call. Here is the same bundle twice: the default materializer at the top, and `low_loss_wg` at the bottom.
+`route_single` and `route_bundle` take `config=`, a materializer. The router still uses its own planning arguments, not the configured properties, to decide the spines, including lanes, pitch and `sort_ports`, and your materializer decides the geometry. `route_bundle` gives it all the bundle's spines in one call. Here is the same bundle twice: the default materializer at the top, and `low_loss_wg` at the bottom.
 
 ```gdsf
 c = gf.Component("bundle_two_materializers")
@@ -861,109 +890,89 @@ for dy, config in ((0, None), (-250, low_loss_wg)):
 c.plot()
 ```
 
-The two decisions are orthogonal. In this grid, **rows** are planners (`route_manhattan`, `route_spine`, `route_spine` with waypoints) and **columns** are materializers (no config = polygon sweep, the built-in bends-and-straights, `waveguide.configure(sbend_max_offset=20)`). Every cell connects the same two ports. The waypoints include a 15 µm jog. The built-in materializer raises partway through, so a partial route is left behind (bottom middle). The declared one places an S-bend there (bottom right).
+Here **rows** are planners (`gf.plan.manhattan`, `gf.plan.spine`, `gf.plan.spine` with waypoints) and **columns** are materializers (polygon sweep, legacy built-in, configured `waveguide`). The waypoints include a 15 µm jog. The built-in rejects it without leaving a partial route (bottom middle). The declared one places an S-bend there (bottom right).
 
 ```gdsf
 jog_wg = waveguide.configure(sbend_max_offset=20.0)
 c = gf.Component("planner_by_materializer")
 for row, plan in enumerate(["manhattan", "spine", "waypoints"]):
-    for col, mat in enumerate(["polygons", "builtin", "declared"]):
+    for col, policy in enumerate(["polygons", "builtin", "declared"]):
         ox, oy = 170 * col, -130 * row
         a, b = port("a", ox, oy, 0), port("b", ox + 120, oy + 50, 180)
-        spine = {
-            "manhattan": lambda: gf.routing.route_manhattan(a, b, radius=10),
-            "spine": lambda: gf.route_spine(a, b),
-            "waypoints": lambda: gf.route_spine(
-                a,
-                b,
-                [
+        connection = [(a, b)]
+        if plan == "manhattan":
+            (path,) = gf.plan.manhattan(connection, properties=jog_wg.properties)
+        elif plan == "spine":
+            (path,) = gf.plan.spine(connection)
+        else:
+            (path,) = gf.plan.spine(
+                connection,
+                waypoints=[
                     (ox + 40, oy),
                     (ox + 40, oy + 15),
                     (ox + 90, oy + 15),
                     (ox + 90, oy + 50),
                 ],
-            ),
-        }[plan]()
+            )
+        assert isinstance(path, gf.Spine)
+        before = len(list(c.insts))
         try:
-            if mat == "polygons":
-                gf.route(c, Spine(spine, a, b))
-            elif mat == "builtin":
+            if policy == "polygons":
+                gf.route(c, path)
+            elif policy == "builtin":
                 gf.routing.route_single(
-                    c, a, b, cross_section="strip", radius=10, waypoints=spine
+                    c, a, b, cross_section="strip", radius=10, waypoints=path.points
                 )
             else:
-                gf.route(c, Spine(spine, a, b), jog_wg)
+                gf.route(c, path, jog_wg)
         except ValueError as error:
-            print(f"{plan} × {mat}: ValueError: {error}")
+            assert (plan, policy) == ("waypoints", "builtin")
+            assert len(list(c.insts)) == before
+            print(f"{plan} × {policy}: ValueError: {error}")
 c.plot()
 ```
 
-Finally, a plain bends-and-straights materializer reproduces the old geometry exactly. The difference is internal: the old one reflects a left-turn bend for right turns, while the passes place a cell built for each turn. Compare the flattened layouts with an XOR:
+Finally compare the default legacy bundle against `gf.plan.bundle` with our opening `plain` materializer. Use matching pitch and bend allowances. On this symmetric strip, reflecting a left bend or using a dedicated right bend should give the same flattened geometry. Check with an XOR:
 
 ```gdsf
-import gdsfactory as gf
-
-
-@gf.materializer(domain="optical")
-def plain(
-    c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
-) -> "list[gf.Spine]":
-    """The old built-in, re-expressed as two passes."""
-    out = []
-    for s in spines:
-        out += place(
-            c,
-            chain(
-                partial(
-                    place_bends_at_corners,
-                    bend=gf.components.bend_euler(
-                        radius=radius, cross_section=s.start.cross_section
-                    ),
-                    bend_reflected=gf.components.bend_euler(
-                        radius=radius, angle=-90, cross_section=s.start.cross_section
-                    ),
-                ),
-                partial(place_straights, straight=gf.components.straight),
-            ),
-            [s],
-        )
-    return out
-
-
 layouts = {}
-for name, config in (("old", None), ("new", plain.configure())):
+for name in ("legacy", "planned"):
     c = gf.Component(f"equivalence_{name}")
-    gf.routing.route_bundle(
-        c, left, right, config=config, cross_section="strip", sort_ports=True
-    )
+    if name == "legacy":
+        gf.routing.route_bundle(
+            c, left, right, cross_section="strip", radius=10, separation=3.5
+        )
+    else:
+        gf.route(c, results, mat)
     print(f"{name}: {len(list(c.insts))} references, {mirrored(c)} mirrored")
     c.flatten()
     layouts[name] = c
-xor = gf.boolean(layouts["old"], layouts["new"], "xor", (1, 0))
+xor = gf.boolean(layouts["legacy"], layouts["planned"], "xor", (1, 0))
 print("XOR area on (1, 0):", xor.area((1, 0)), "µm²")
-layouts["new"].plot()
+assert xor.area((1, 0)) == 0
+layouts["planned"].plot()
 ```
 
 ## 9. Cheat sheet
 
-| You want | Old style | New style |
+| You want | Legacy · gdsfactory9 | `gf.plan` and materializers |
 | --- | --- | --- |
-| One route | `route_single(c, p1, p2, cross_section=…)` | `gf.route(c, gf.Spine(gf.route_spine(p1, p2), p1, p2), mat)` |
-| Several routes, one materializer call | n/a | `gf.route(c, [spine1, spine2], mat)` |
-| A bundle | `route_bundle(c, ports1, ports2, …)` | `route_bundle(…, config=mat)`: old planner, new geometry |
-| Your own polyline | `route_single(…, waypoints=pts)` | `gf.Spine(pts, p1, p2)`, or `gf.route_spine(p1, p2, waypoints)` for the points |
+| One route | `route_single(c, p1, p2, cross_section=…)` | `gf.plan.manhattan([(p1, p2)], properties=mat.properties)` then `gf.route(c, results, mat)` |
+| Several routes, one materializer call | `route_bundle(..., config=mat)` | `gf.route(c, [spine1, spine2], mat)` |
+| A bundle | `route_bundle(c, ports1, ports2, …)` | `gf.plan.bundle(pairs, properties=mat.properties)` |
+| Your own polyline | `route_single(…, waypoints=pts)` | `gf.Spine(pts, p1, p2)`, or `gf.plan.spine(pairs, waypoints=...)` |
 | Polygon sweep, no cells | `route_bundle_electrical` | `place_extrude`, or `gf.route` with no config |
 | S-bends | `route_bundle_sbend` (whole route) | `place_sbends` (only the steps that need one) |
 | Off-Manhattan | `route_bundle_all_angle` | `place_bends` with a signed-turn adapter, `off_grid=True` |
-| Width change on a cornered route | not supported (`ValueError`) | `place_tapers` / `place_taper_polygon` |
-| Crossings | not supported (routes overlap) | `place_crossings` over the whole work-list |
-| A behaviour with no keyword | not possible | write a pass `(c, spines) -> leftovers` and `chain` it |
-| Name it for the store and hosts | (the router's name) | `@gf.materializer(domain=…)` + `.configure(**params)` |
+| Width change on a cornered route | default placement can raise `ValueError` | `place_tapers` / `place_taper_polygon` |
+| Crossings | no automatic crossing cell | `place_crossings` over the whole work-list |
+| A behaviour with no keyword | `config=` where supported | write a pass `(c, spines) -> leftovers` and `chain` it |
+| Name it for the store | (the router's name) | `@gf.materializer(domain=…)` + `.configure(**params)` |
 
 Remember:
 
 * **Order matters.** Put the pass for a larger pattern before the pass for a smaller one: crossings, then S-bends, then bends, then tapers and straights.
-* **Passes decline.** Only `place_all`, a declared materializer's direct call, and `gf.route` require that every spine is placed.
+* **Partial or checked.** Passes return unplaced work. `place_all`, a declared materializer's direct call and `gf.route` require every route to finish.
 * **All spines at once.** `gf.route(c, [spines…], mat)` and `route_bundle(config=…)` give the materializer every spine in one call, so cross-route passes such as `place_crossings` work through them.
 * **Spine ends are ports.** Leftovers end at the ports of the cells a pass placed, and each pass records the joins it makes, so the netlist comes out of materialization itself. A cut with no cell behind it is one shared free `gf.Port`.
-* **No mirroring.** Handedness comes from the cell (`angle=-90`, a signed S-bend offset), never from a reflected reference.
+* **Handedness.** Supply both local turns for an asymmetric profile. A mirrored start can reflect the entire run.
