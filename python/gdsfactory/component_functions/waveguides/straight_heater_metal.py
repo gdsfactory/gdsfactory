@@ -53,7 +53,10 @@ def straight_heater_metal_simple(
     c.add_ports(wg.ports)
     # gdsfactory's `strip_heater_metal` straight carries the heater band's
     # electrical ports too; the demo's cross-section does not, so add them.
-    heater_layer, _ = core(heater_cross_section)
+    params = (waveguide_heater.reference or {}).get("params", {})
+    heater_layer = gf.get_layer_tuple(
+        params.get("layer_heater") or core(heater_cross_section)[0]
+    )
     bands = [
         (low, high)
         for layer, low, high in waveguide_heater.bands()
