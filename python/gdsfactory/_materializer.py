@@ -6,22 +6,24 @@ import functools
 import json
 import sys
 from collections.abc import Callable
+from copy import deepcopy
 from types import FunctionType
 from typing import TYPE_CHECKING, Protocol, cast, overload
 
 from gdsfactory import _gdsf
 from gdsfactory._fingerprints import (
     _declare_code,
+    _digest,
     _next_generation,
     _refuse_if_stale,
     _source_file,
     _source_line,
 )
+from gdsfactory._materializer_properties import compile_properties
 from gdsfactory._params import (
     _call_params,
     _canonical_arguments,
     _factory_signature,
-    _param,
     _param_specs,
     _refuse_stale_arguments,
     _require_defaults,
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
 
 
 class _Materializer(Protocol):
+    properties: dict[str, object]
     materializer_name: str
     domain: str | None
     code_hash: int
@@ -45,7 +48,7 @@ class _Materializer(Protocol):
     ) -> _gdsf.Component: ...
     def place(
         self, c: _gdsf.Component, spines: list[Spine], **config: object
-    ) -> list[Spine] | None: ...
+    ) -> list[Spine]: ...
     def place_all(
         self, c: _gdsf.Component, spines: list[Spine], **config: object
     ) -> _gdsf.Component: ...
@@ -59,6 +62,7 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    **properties: object,
 ) -> _Materializer: ...
 
 
@@ -69,6 +73,7 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    **properties: object,
 ) -> Callable[[Callable[..., list[Spine] | None]], _Materializer]: ...
 
 
@@ -78,18 +83,22 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    **properties: object,
 ) -> _Materializer | Callable[[Callable[..., list[Spine] | None]], _Materializer]:
     """Declare a routing materializer factory.
 
     The function **is** the implementation, shaped `(c, spines, **config)`: it
     writes into `c` over the `spines` work-list. The function may take
-    parameters with defaults; a call returns a materializer **realization** of
-    it at those parameters, staged in the store under the qualified name.
+    parameters with defaults. A call runs the implementation and requires
+    every spine placed. `.configure(**config)` stages a realization at those
+    parameters without placing anything.
 
     `domain` (`"optical"`/`"electrical"`) and `handles_junctions` are the
     declaration a host reads for selection and to refuse a junction before
-    realizing; `handles_junctions` overrides the realized
-    materializer's own capability when given.
+    realizing. Other keywords declare JSON
+    metadata. A `gf.expr("radius + 1")` leaf uses configuration parameters
+    in their declared units. `.properties` reads the concrete values without
+    running the materializer.
     """
     if func is None:
         return lambda inner: materializer(
@@ -97,7 +106,16 @@ def materializer(
             name=name,
             domain=domain,
             handles_junctions=handles_junctions,
+            **properties,
         )
+    if domain is not None:
+        if not isinstance(domain, str):
+            raise TypeError("materializer domain must be a string")
+        properties["domain"] = domain
+    if handles_junctions is not None:
+        if not isinstance(handles_junctions, bool):
+            raise TypeError("materializer handles_junctions must be a bool")
+        properties["handles_junctions"] = handles_junctions
     func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
@@ -134,6 +152,18 @@ def materializer(
             f"**config); got {signature}"
         )
 
+    _require_defaults(bind_signature, "materializer", qualified)
+    evaluate = compile_properties(properties, bind_signature, qualified)
+    defaults = concrete.bind()
+    defaults.apply_defaults()
+    default_properties = evaluate(defaults.arguments)
+    # Module-level declarations share the scanner's module fingerprint. Local
+    # factories can also capture decorator values absent from the body closure.
+    if properties and (
+        "<locals>" in func.__qualname__ or "<lambda>" in func.__qualname__
+    ):
+        code_hash = _digest(code_hash.to_bytes(8, "little") + repr(properties).encode())
+
     @functools.wraps(func)
     def wrapper(
         c: _gdsf.Component, spines: list[Spine], **config: object
@@ -144,10 +174,9 @@ def materializer(
         `.configure(**config)` is the factory face the store and hosts use."""
         return wrapper.place_all(c, spines, **config)
 
-    def place(
+    def run_pass(
         c: _gdsf.Component, spines: list[Spine], **config: object
     ) -> list[Spine] | None:
-        """Run the body and return the leftovers (composable, partial)."""
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(c, spines, **config)
         bound.apply_defaults()
@@ -163,14 +192,25 @@ def materializer(
         finally:
             leave(token)
 
+    def place(c: _gdsf.Component, spines: list[Spine], **config: object) -> list[Spine]:
+        """Run the body in place and return the leftovers (composable, partial)."""
+        from gdsfactory._materializers import place as place_pass
+
+        return place_pass(c, functools.partial(run_pass, **config), spines)
+
     def place_all(
         c: _gdsf.Component, spines: list[Spine], **config: object
     ) -> _gdsf.Component:
         """Run the body and require that every spine is placed (checked)."""
+        from gdsfactory._materializers import place_all as place_checked
         from gdsfactory._materializers import require_placed
 
-        require_placed(place(c, spines, **config))
-        return c
+        # The atomic route driver skips an empty batch. Direct materializer
+        # calls still bind, validate and run the implementation in this case.
+        if not spines:
+            require_placed(place(c, spines, **config))
+            return c
+        return place_checked(c, functools.partial(run_pass, **config), spines)
 
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
@@ -193,6 +233,7 @@ def materializer(
             check(bound.arguments)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
+        resolved = evaluate(bound.arguments)
         params, sources = _call_params(bound)
         from gdsfactory._context import context_id, enter, leave
 
@@ -206,15 +247,9 @@ def materializer(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
             materializer_object = ConfiguredMaterializer(
-                place, dict(bound.arguments), qualified, code_hash
+                declaration, config, dict(params), resolved
             )
-            config = materializer_object.config()
-            # The declared junction capability overrides the materializer's own, so
-            # a rule and its declaration cannot drift.
-            if handles_junctions is not None:
-                config["handles_junctions"] = bool(handles_junctions)
-            if domain is not None:
-                config["domain"] = domain
+            staged = materializer_object.config()
 
             def lookup() -> tuple[dict[str, object], int] | None:
                 return session.lookup_materializer(
@@ -222,8 +257,8 @@ def materializer(
                 )
 
             def run(consumed: _Consumed) -> tuple[dict[str, object], int]:
-                return config, session.stage_materializer(
-                    qualified, code_hash, params, config, consumed, context
+                return staged, session.stage_materializer(
+                    qualified, code_hash, params, staged, consumed, context
                 )
 
             _config, key = _build(
@@ -231,20 +266,16 @@ def materializer(
             )
         finally:
             leave(token)
-        materializer_object.reference = {
-            "kind": "materializer",
-            "definition": qualified,
-            "params": {name: _param(value) for name, value in bound.arguments.items()},
-        }
-        materializer_object.revision = code_hash
         _consume(key)
         return materializer_object
 
+    declaration = cast(_Materializer, wrapper)
     wrapper.place = place
     wrapper.place_all = place_all
     wrapper.configure = configure
     wrapper.materializer_name = qualified
     wrapper.code_hash = code_hash
+    declaration.properties = default_properties
     wrapper.domain = domain
     wrapper.handles_junctions = handles_junctions
     wrapper._gdsf_generation = _next_generation()
@@ -257,10 +288,7 @@ def materializer(
         _gdsf.Session._register_declaration(
             qualified, "materializer", code_hash, param_specs, source_decl
         )
-    # Every parameter must have a default: the declared-default call is what an
-    # on-demand realization uses. Nothing is realized here.
-    _require_defaults(bind_signature, "materializer", qualified)
-    return cast(_Materializer, wrapper)
+    return declaration
 
 
 def _resolve_materializer(
@@ -283,6 +311,17 @@ def _resolve_materializer(
     return getattr(sys.modules[module], leaf)
 
 
+def _copy_argument(value: object) -> object:
+    """Snapshot mutable inputs without copying cells, profiles or callbacks."""
+    if type(value) is list:
+        return [_copy_argument(item) for item in value]
+    if type(value) is tuple:
+        return tuple(_copy_argument(item) for item in value)
+    if type(value) is dict:
+        return {key: _copy_argument(item) for key, item in value.items()}
+    return value
+
+
 class ConfiguredMaterializer:
     """A materializer at given parameters.
 
@@ -296,65 +335,75 @@ class ConfiguredMaterializer:
       all of it placed and raises `UnplacedError` otherwise (the **checked**
       face).
 
-    ``gf.route(c, spines, mat)`` runs it checked over every spine at once. ``.config()`` is the serializable ``{"function": {...}}``
-    config.
+    ``.configure(**config)`` and placement calls override earlier explicit
+    arguments, like ``functools.partial``. ``.properties`` contains resolved
+    metadata; ``.config()`` serializes the function, parameters and metadata.
 
     """
 
     def __init__(
         self,
-        func: Callable[..., list[Spine] | None],
-        arguments: dict[str, object],
-        qualified: str,
-        code_hash: int,
+        declaration: _Materializer,
+        explicit: dict[str, object],
+        params: dict[str, object],
+        properties: dict[str, object],
     ) -> None:
-        self._func = func
-        self._arguments = arguments
-        self._qualified = qualified
-        self.revision = code_hash
+        self._declaration = declaration
+        # Only caller-supplied arguments are pinned. Derived defaults must be
+        # recalculated when a later override changes one of their inputs.
+        self._explicit = {
+            name: _copy_argument(value) for name, value in explicit.items()
+        }
+        self.properties = properties
+        self.materializer_name = declaration.materializer_name
+        self.__name__ = declaration.__name__
+        self.domain = declaration.domain
+        self.handles_junctions = declaration.handles_junctions
+        self.code_hash = self.revision = declaration.code_hash
         self.reference = {
             "kind": "materializer",
-            "definition": qualified,
-            "params": {name: _param(value) for name, value in arguments.items()},
+            "definition": self.materializer_name,
+            "params": params,
         }
 
     def config(self) -> dict:
-        return {
+        config = {
             "kind": {
                 "function": {
-                    "name": self._qualified,
-                    "params": json.dumps(
-                        {name: _param(value) for name, value in self._arguments.items()}
-                    ),
+                    "name": self.materializer_name,
+                    "params": json.dumps(self.reference["params"]),
                 }
             },
+            "properties": deepcopy(self.properties),
         }
+        if self.domain is not None:
+            config["domain"] = self.domain
+        if self.handles_junctions is not None:
+            config["handles_junctions"] = self.handles_junctions
+        return config
 
-    def _run(
-        self, component: _gdsf.Component, spines: list[Spine]
-    ) -> list[Spine] | None:
-        """The implementation as a two-argument materializer for
-        `place`/`place_all`."""
-        return self._func(component, spines, **self._arguments)
+    def _arguments(self, overrides: dict[str, object]) -> dict[str, object]:
+        return {
+            name: _copy_argument(value) for name, value in self._explicit.items()
+        } | overrides
 
-    def place(self, component: _gdsf.Component, spines: list[Spine]) -> list[Spine]:
-        """Run over `spines`, returning the leftovers — the
-        composable, **partial** face."""
-        from gdsfactory._materializers import place
+    def configure(self, **config: object) -> ConfiguredMaterializer:
+        return self._declaration.configure(**self._arguments(config))
 
-        return place(component, self._run, spines)
+    def place(
+        self, c: _gdsf.Component, spines: list[Spine], **config: object
+    ) -> list[Spine]:
+        """Run over `spines`, returning the leftovers (partial)."""
+        return self._declaration.place(c, spines, **self._arguments(config))
 
     def place_all(
-        self, component: _gdsf.Component, spines: list[Spine]
+        self, c: _gdsf.Component, spines: list[Spine], **config: object
     ) -> _gdsf.Component:
-        """Run over `spines`, requiring that all of them are placed — the
-        **checked** face."""
-        from gdsfactory._materializers import place_all
-
-        return place_all(component, self._run, spines)
+        """Run over `spines`, requiring all of them placed (checked)."""
+        return self._declaration.place_all(c, spines, **self._arguments(config))
 
     def __call__(
-        self, component: _gdsf.Component, spines: list[Spine]
+        self, c: _gdsf.Component, spines: list[Spine], **config: object
     ) -> _gdsf.Component:
-        """`mat(component, spines)` is the checked `place_all` face."""
-        return self.place_all(component, spines)
+        """`mat(c, spines)` is the checked `place_all` face."""
+        return self.place_all(c, spines, **config)

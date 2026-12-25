@@ -136,7 +136,8 @@ does not change publication, stdout or error handling.
 
 Every length crossing the Python boundary is in **microns**: coordinates and
 points, widths, a cross-section's band extents and radius, port positions,
-reference origins, routing points and a routing config's radius, in and out. Python
+reference origins and routing points, in and out. Materializer properties
+retain their declared units until interpreted by a consumer. Python
 floats and ints are accepted. Angles are degrees, magnification is unitless and
 a layer is a `(layer, datatype)` pair. The Rust model is `i32` database units;
 the extension converts once at the boundary with `gdsf-types`' `Units::um_to_dbu`
@@ -2061,7 +2062,29 @@ face, returning the leftover work-list so it composes; `.place_all(...)` is the
 checked one. `.configure(**config)` is the factory/staging face — it stages the
 config at those parameters and returns a `ConfiguredMaterializer` (`.config()`,
 `.reference`, `.revision`, and the same `.place`/`.place_all`), without running
-the body. The spine passes (`chain`, `place`/`place_all`, the
+the body. Both the declaration and a configured materializer accept the
+same calls and further `.configure(**config)` overrides. Each new configuration
+retains explicitly supplied arguments, not the evaluated defaults: changing
+`width` recomputes `pitch=gf.expr("width + gap")` unless the caller supplied
+`pitch`. A placement override changes that call only.
+
+Decorator keywords other than the factory name declare **properties**. The
+declaration exposes `.properties` at default arguments; each configuration
+exposes the corresponding resolved map. Reading either does not run the
+placement body. Use JSON values (tuples become arrays) and explicit `gf.expr`
+leaves nested anywhere in them. A string is always literal. Expressions use
+the same arithmetic, unit checks and configuration arguments as derived
+defaults, not the component, spines, other properties or future geometry.
+For example, `@gf.materializer(domain="optical", bend=(gf.expr("r"),
+gf.expr("r + lead")))` with `r=10` and `lead=3` advertises
+`{"domain": "optical", "bend": [10, 13]}`. The pair gives incoming and
+outgoing distances of a quarter turn; an equal-arm turn can use a scalar.
+A planner may understand only some of a materializer's properties; they do
+not forbid placing a tighter hand-drawn spine. Only `domain` and
+`handles_junctions` also have dedicated static declaration fields so hosts
+can select a materializer before realizing it.
+
+The spine passes (`chain`, `place`/`place_all`, the
 bend/S-bend/taper/straight/crossing passes, and the polygon `extrude`/taper)
 live in `gf._materializers`, so a project's materializer calls them;
 `gf.Polygons` and `gf.BendsAndStraights` no longer exist; a pass returns
