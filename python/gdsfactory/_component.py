@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, NamedTuple, Never, TypedDict, TypeGuard, Unpack, cast
 
 from gdsfactory import _gdsf, _progress, kdb
-from gdsfactory._gdsf import Component, Port, read_gds, read_top_cell
+from gdsfactory._gdsf import Component, Instance, Port, read_gds, read_top_cell
 from gdsfactory._resolve import get_component
 from gdsfactory._show import plot, show
 from gdsfactory._write import _warn_oasis_through_gds, _write_layout
@@ -22,6 +22,58 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory.technology import LayerStack, LayerViews
+
+
+class BBoxPoint(NamedTuple):
+    """A snapshot of a bounding-box point in micrometers."""
+
+    x: float
+    y: float
+
+    def offset(self, dx: float = 0, dy: float = 0) -> BBoxPoint:
+        """Return a translated point without moving the component or instance."""
+        return BBoxPoint(self.x + dx, self.y + dy)
+
+
+# Short name, long name, horizontal and vertical positions (min, mid, max).
+# The existing center property stays native. The stub generator reads this table too.
+_BBOX_POINTS = (
+    ("nw", "north_west", 0, 2),
+    ("cn", "center_north", 1, 2),
+    ("ne", "north_east", 2, 2),
+    ("cw", "center_west", 0, 1),
+    ("c", "center", 1, 1),
+    ("ce", "center_east", 2, 1),
+    ("sw", "south_west", 0, 0),
+    ("cs", "center_south", 1, 0),
+    ("se", "south_east", 2, 0),
+)
+
+
+def _install_bbox_point(short: str, name: str, col: int, row: int) -> None:
+    def get(owner: Component | Instance) -> BBoxPoint:
+        (left, bottom), (right, top) = owner.bbox
+        return BBoxPoint(
+            (left, (left + right) / 2, right)[col],
+            (bottom, (bottom + top) / 2, top)[row],
+        )
+
+    def move(owner: Instance, target: tuple[float, float]) -> None:
+        # move accepts None as a *relative* move, never a valid assignment.
+        if target is None:
+            raise TypeError("expected an (x, y) point")
+        owner.move(get(owner), target)
+
+    point = property(get, doc=f"The {name.replace('_', ' ')} bounding-box point in µm.")
+    movable = point.setter(move)
+    for key in (short, name):
+        if key != "center":
+            setattr(Component, key, point)
+            setattr(Instance, key, movable)
+
+
+for _spec in _BBOX_POINTS:
+    _install_bbox_point(*_spec)
 
 
 def _port_info_error(*args: object, **kwargs: object) -> Never:

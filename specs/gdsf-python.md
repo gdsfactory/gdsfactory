@@ -489,6 +489,22 @@ converts microns to database units and back, and holds no geometry logic:
   geometry; `xmin`, `ymin`, `xmax`, `ymax`, `xsize`, `ysize`, and the centre
   `center`, `x`, `y`
   (`gdsf_sdk::Component::bbox`; a cell from the store has its stored bounds).
+- `Component` and `Instance` expose nine points on their current axis-aligned
+  bounding box, in microns. For an instance the directions are in the parent's
+  axes after rotation or reflection, and the bounds cover the entire array.
+
+  | West | Middle | East |
+  | --- | --- | --- |
+  | `nw` / `north_west` | `cn` / `center_north` | `ne` / `north_east` |
+  | `cw` / `center_west` | `c` / `center` | `ce` / `center_east` |
+  | `sw` / `south_west` | `cs` / `center_south` | `se` / `south_east` |
+
+  The new properties return `(x, y)` named tuples with `offset(dx=0, dy=0)`
+  for a translated copy. The existing `center` returns a plain tuple; use
+  `c` for `offset`. Components are read-only at these points. On an instance,
+  `b.cw = a.ne.offset(10, 5)` translates `b` like
+  `b.move(b.cw, (a.xmax + 10, a.ymax + 5))`. Points are snapshots: moving
+  `a` later does not move `b`.
 - `add_ref(child, x=0, y=0, angle=0, reflection=False, mag=1, columns=1,
   rows=1, column_pitch=0.0, row_pitch=0.0, name=None)` places a child
   with its origin at `(x, y)` microns, records the child's key as a
@@ -2850,7 +2866,8 @@ the code and the stub change together. Because PyO3's introspection cannot see
 through the `numpy` crate's array types, `scripts/pyi-numpy-types.py` restores
 those annotations (`numpy.typing.ArrayLike`, `NDArray`) after generation.
 The same step reads the methods and properties installed by `_component.py`
-from its syntax tree, adding signatures that PyO3 cannot see, and supplies the
+from its syntax tree, including the point table shared with `Instance`,
+adding signatures that PyO3 cannot see, and supplies the
 missing getter type (`Never`) for the write-only `display_name` setter. The
 Rust layer extractor advertises all four input forms: pair, integer, name and
 `LayerValue`.

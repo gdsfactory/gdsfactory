@@ -63,6 +63,37 @@ REWRITES = [
 IMPORTS = "import numpy as np\nimport numpy.typing as npt\n"
 
 
+def bbox_points(stub: str, module: ast.Module) -> str:
+    """Expose the installed point names and instance-only setters to editors."""
+    if "from .._component import BBoxPoint\n" in stub:
+        return stub
+    table = next(
+        node.value
+        for node in module.body
+        if isinstance(node, ast.Assign)
+        and ast.unparse(node.targets[0]) == "_BBOX_POINTS"
+    )
+    for cls in ("Component", "Instance"):
+        header = f"class {cls}:\n"
+        if stub.count(header) != 1:
+            raise SystemExit(f"expected exactly one {header!r} in the stub")
+        methods = []
+        for short, long, _, _ in ast.literal_eval(table):
+            for name in (short, long):
+                if name == "center":  # Native getter and setter.
+                    continue
+                methods.append(
+                    f"    @property\n    def {name}(self) -> BBoxPoint: ...\n"
+                )
+                if cls == "Instance":
+                    methods.append(
+                        f"    @{name}.setter\n"
+                        f"    def {name}(self, value: tuple[float, float]) -> None: ...\n"
+                    )
+        stub = stub.replace(header, header + "".join(methods))
+    return "from .._component import BBoxPoint\n" + stub
+
+
 def component_methods(stub: str) -> str:
     """Read the methods installed by _component.py without importing the SDK.
 
@@ -102,15 +133,16 @@ def component_methods(stub: str) -> str:
         signature = f"    def {target.attr}({ast.unparse(function.args)}) -> {ast.unparse(function.returns)}: ..."
         methods.append(signature.replace("_gdsf.", ""))
     if not methods:
-        return stub
+        return bbox_points(stub, module)
     lines = stub.splitlines(keepends=True)
     lines.insert(component.end_lineno or component.lineno, "\n".join(methods) + "\n")
-    return (
+    stub = (
         "import pathlib\nimport trimesh\nfrom typing import Unpack, overload\n"
         "from .. import kdb, typings as gt\n"
         "from .._component import PolygonContours, VirtualInstance, _PlotOptions\n"
         + "".join(lines)
     )
+    return bbox_points(stub, module)
 
 
 def patch(stub: str) -> str:
