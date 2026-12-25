@@ -67,6 +67,12 @@ class _Side:
         self._t = self._t * _Trans(max(int(distance), 0), 0, 0)
 
 
+def _facing(side: _Side) -> bool:
+    """Whether a straight joins the ports, even one too short for the end straights."""
+    x, y = side.tv
+    return side.ta == _ANGLE_180 and y == 0 and x >= 0
+
+
 class _Router:
     """The manhattan backbone router: kfactory's `ManhattanRouter`."""
 
@@ -74,6 +80,8 @@ class _Router:
         self.r = int(radius)
         self.start = _Side(self, start.dup())
         self.end = _Side(self, end.dup())
+        # Without a radius a detour has no size, so the path stays a line.
+        self.facing = not self.r or _facing(self.start)
         self.finished = False
 
     def auto_route(self, max_try: int = 20) -> list[tuple[int, int]]:
@@ -102,7 +110,7 @@ class _Router:
                 self.start.left()
             return self.auto_route(max_try - 1)
         if ta == _ANGLE_180:
-            if y == 0:
+            if y == 0 and (x >= 0 or self.facing):
                 return self.finish()
             if y_abs < 2 * self.r:
                 if y > 0:

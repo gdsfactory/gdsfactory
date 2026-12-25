@@ -2279,7 +2279,9 @@ gdsfactory's router of that name, and each implemented one carrying
 carries gdsfactory's routers as convenience calls
 over a spine and a materializer. `route_manhattan(port1, port2, radius,
 start_straight=0, end_straight=0)` is kfactory's `place_manhattan` backbone in
-microns; `route_single(component, port1, port2, bend=…, straight=…,
+microns, which goes around collinear ports that face away from each other when
+the radius is not zero;
+`route_single(component, port1, port2, bend=…, straight=…,
 cross_section=…, radius=…, start_straight_length=…, end_straight_length=…,
 waypoints=…, steps=…, auto_taper=True)` derives that backbone and materializes
 it as a port-ended `gf.Spine` through `gf.route`, and returns that spine as a
