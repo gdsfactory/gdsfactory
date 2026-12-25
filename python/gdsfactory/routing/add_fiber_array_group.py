@@ -16,8 +16,16 @@ from typing import TYPE_CHECKING, Literal, get_args
 import gdsfactory as gf
 from gdsfactory._routes import _default_radius
 
+from ._fanout import (
+    _TOLERANCE,
+    _check_width,
+    _first_slot,
+    _leg_reserve,
+    _Rules,
+    _snap,
+)
 from .route_fiber_array import _as_component, _optical
-from .route_single import _bend_radius, _corner_reserve, _default_cells, route_single
+from .route_single import _bend_radius, _default_cells, route_single
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -36,46 +44,6 @@ __all__ = ["add_fiber_array_group"]
 
 Arrangement = Literal["row", "column"]
 Point = tuple[float, float]
-
-_TOLERANCE = 5e-4
-"""Half a database unit, in um: positions closer than this are the same."""
-
-
-def _snap(value: float) -> float:
-    return round(value * 1000) / 1000
-
-
-@dataclass(frozen=True)
-class _Rules:
-    """The distances the lanes keep, in um."""
-
-    leg: float
-    """The length of each leg a bend consumes at a corner."""
-    width: float
-    """Width of a lane."""
-    separation: float
-    """Gap between neighbouring lanes, and between a lane and a bounding box."""
-
-    @property
-    def lane(self) -> float:
-        """Centre-to-centre distance between neighbouring lanes."""
-        return self.width + self.separation
-
-    @property
-    def clearance(self) -> float:
-        """Distance from a lane's centre to a bounding box it passes."""
-        return self.width / 2 + self.separation
-
-    @property
-    def corner_clearance(self) -> float:
-        """The same distance for a lane that also turns at a corner of the box.
-
-        A bend cuts its corner, so the lane has to pass both edges further out
-        to stay `clearance` away from the box's corner itself. A quarter circle
-        cuts deepest: Euler and square bends stay outside it.
-        """
-        diagonal = self.clearance + (math.sqrt(2) - 1) * self.leg
-        return max(self.clearance, diagonal / math.sqrt(2))
 
 
 @dataclass
@@ -203,28 +171,6 @@ def _block(
         v_min=min(v_min, exits[0] - rules.width / 2),
         v_max=max(v_max, exits[-1] + rules.width / 2),
     )
-
-
-def _first_slot(xs: list[float], pitch: float, bends: float) -> float:
-    """The first of the gratings, `pitch` apart, that lanes at the sorted `xs` take.
-
-    The row is centred on the middle of the lanes. A jog takes two bends, so one
-    shorter than `bends` cannot be routed: the row then moves by the least that
-    leaves every lane straight or with room for its bends. Moving the row until
-    the smallest jog is `bends` always does, so there is always such a position.
-    """
-    half = len(xs) // 2
-    centred = _snap((xs[half] + xs[~half]) / 2 - (len(xs) - 1) / 2 * pitch)
-    # The first slot that would run each lane straight.
-    straight = [x - i * pitch for i, x in enumerate(xs)]
-
-    def fits(first: float) -> bool:
-        jogs = [abs(first - other) for other in straight]
-        return all(jog <= _TOLERANCE or jog >= bends - _TOLERANCE for jog in jogs)
-
-    moved = [_snap(other + jog) for other in straight for jog in (0.0, bends, -bends)]
-    moved.sort(key=lambda first: abs(first - centred))
-    return next(first for first in (centred, *moved) if fits(first))
 
 
 def _fan_out(
@@ -364,21 +310,13 @@ def add_fiber_array_group(
         selected.append(ports)
     for owner, ports in [(grating, [chip]), *zip(devices, selected, strict=True)]:
         for port in ports:
-            if abs(port.width - xs.width) > _TOLERANCE:
-                raise ValueError(
-                    f"port {port.name!r} of {owner.name!r} is {port.width:g} um "
-                    f"wide and the cross-section is {xs.width:g} um wide. Taper "
-                    "the port or pass a matching cross_section"
-                )
+            _check_width(port, owner.name, xs.width)
 
     if radius is None:
         radius = _default_radius(xs, _bend_radius(bend))
     corner, _ = _default_cells(xs, radius, bend, straight)
     rules = _Rules(
-        # Ports can lie between grid points, and a corner next to one is rounded
-        # to the grid: one more unit keeps the bend from coming out short.
-        leg=math.ceil(_corner_reserve(chip, corner, radius) * 1000 - 1e-3) / 1000
-        + 0.001,
+        leg=_leg_reserve(chip, corner, radius),
         width=xs.width,
         separation=separation,
     )

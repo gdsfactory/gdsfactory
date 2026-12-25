@@ -1,0 +1,99 @@
+"""Shared lane-planning helpers for routing containers (`add_edge_couplers`, `add_fiber_array_group`)."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from .route_single import _corner_reserve
+
+if TYPE_CHECKING:
+    from gdsfactory.typings import Port
+
+    from .route_single import _Bend
+
+_TOLERANCE = 5e-4
+"""Half a database unit, in um: positions closer than this are the same."""
+
+
+def _snap(value: float) -> float:
+    return round(value * 1000) / 1000
+
+
+@dataclass(frozen=True)
+class _Rules:
+    """The distances the lanes keep, in um."""
+
+    leg: float
+    """The length of each leg a bend consumes at a corner."""
+    width: float
+    """Width of a lane."""
+    separation: float
+    """Gap between neighbouring lanes, and between a lane and a bounding box."""
+
+    @property
+    def lane(self) -> float:
+        """Centre-to-centre distance between neighbouring lanes."""
+        return self.width + self.separation
+
+    @property
+    def clearance(self) -> float:
+        """Distance from a lane's centre to a bounding box it passes."""
+        return self.width / 2 + self.separation
+
+    @property
+    def corner_clearance(self) -> float:
+        """The same distance for a lane that also turns at a corner of the box.
+
+        A bend cuts its corner, so the lane has to pass both edges further out
+        to stay `clearance` away from the box's corner itself. A quarter circle
+        cuts deepest: Euler and square bends stay outside it.
+        """
+        diagonal = self.clearance + (math.sqrt(2) - 1) * self.leg
+        return max(self.clearance, diagonal / math.sqrt(2))
+
+
+def _first_slot(positions: list[float], pitch: float, bends: float) -> float:
+    """The first of the slots, `pitch` apart, that sorted `positions` take.
+
+    The row is centred on the middle of the positions, which runs the middle one
+    of an odd number straight and gives the middle two of an even number equal
+    jogs. A jog takes two bends, so one shorter than `bends` cannot be routed:
+    the row then moves by the least that leaves every position straight or with
+    room for its bends. Moving the row until the smallest jog is `bends` always
+    does, so there is always such a position.
+    """
+    half = len(positions) // 2
+    centred = _snap(
+        (positions[half] + positions[~half]) / 2 - (len(positions) - 1) / 2 * pitch
+    )
+    # The first slot that would run each position straight.
+    straight = [position - i * pitch for i, position in enumerate(positions)]
+
+    def fits(first: float) -> bool:
+        jogs = [abs(first - other) for other in straight]
+        return all(jog <= _TOLERANCE or jog >= bends - _TOLERANCE for jog in jogs)
+
+    moved = [_snap(other + jog) for other in straight for jog in (0.0, bends, -bends)]
+    moved.sort(key=lambda first: abs(first - centred))
+    return next(first for first in (centred, *moved) if fits(first))
+
+
+def _check_width(port: Port, owner: str, width: float) -> None:
+    """Raise `ValueError` when `port` is not as wide as `width`."""
+    if abs(port.width - width) > _TOLERANCE:
+        raise ValueError(
+            f"port {port.name!r} of {owner!r} is {port.width:g} um wide and the "
+            f"cross-section is {width:g} um wide. Taper the port or pass a "
+            "matching cross_section"
+        )
+
+
+def _leg_reserve(chip: Port, corner: _Bend | None, radius: float) -> float:
+    """The leg length a bend consumes, with one database unit of margin.
+
+    Ports can lie between grid points, and a corner next to one is rounded to
+    the grid: one more unit keeps the bend from coming out short.
+    """
+    return math.ceil(_corner_reserve(chip, corner, radius) * 1000 - 1e-3) / 1000 + 0.001
