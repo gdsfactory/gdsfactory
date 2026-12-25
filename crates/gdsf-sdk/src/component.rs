@@ -3186,7 +3186,8 @@ impl Component {
     /// Clips the component to the box `min`..`max`, in database units, placed
     /// cells included. A reference inside the box stays, one outside is dropped,
     /// and one across an edge is opened one level at a time, so only the cells on
-    /// the edge lose their hierarchy. An off-grid reference is baked whole.
+    /// the edge lose their hierarchy. The copies of an array across an edge become
+    /// references of their own. An off-grid reference is baked whole.
     ///
     /// # Errors
     ///
@@ -3197,6 +3198,8 @@ impl Component {
         max: [i32; 2],
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
     ) -> Result<(), SdkError> {
+        let outside = |bbox: &Bbox| (0..2).any(|i| bbox.max[i] < min[i] || max[i] < bbox.min[i]);
+        let mut dropped = Vec::new();
         // An opened reference appends its children, so this visits them too.
         let mut index = 0;
         while index < self.placed.len() {
@@ -3209,15 +3212,106 @@ impl Component {
             if bbox.is_empty() || (0..2).all(|i| min[i] <= bbox.min[i] && bbox.max[i] <= max[i]) {
                 continue;
             }
-            if (0..2).any(|i| bbox.max[i] < min[i] || max[i] < bbox.min[i]) {
-                self.remove_instance(id)?;
-                continue;
+            self.changed();
+            self.placed[id.0].removed = true;
+            dropped.push(self.placed[id.0].element);
+            if !outside(&bbox) {
+                self.open_reference(id, &outside, resolve)?;
             }
-            let on_grid = self.placed[id.0].placement.is_grid();
-            self.flatten_reference_with(id, usize::from(on_grid), resolve)?;
         }
+        self.drop_elements(dropped);
         crate::boolean::clip(self, min, max);
         Ok(())
+    }
+
+    /// Replaces the reference `id` by what it holds, one level down and without
+    /// the references that are `outside`: the copies of an array become
+    /// references of their own, a single reference gives up its contents.
+    fn open_reference(
+        &mut self,
+        id: InstanceId,
+        outside: &dyn Fn(&Bbox) -> bool,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<(), SdkError> {
+        let reference = &self.placed[id.0];
+        let (child, exact) = (reference.child.clone(), reference.exact);
+        let placements: Vec<Placement> = reference
+            .array
+            .offsets()
+            .map(|(x, y)| reference.placement.compose(&Placement::translation([x, y])))
+            .collect();
+        let cell = resolve(&child.cell_name)?;
+        let single = placements.len() == 1;
+        let mut baked = Vec::new();
+        for placement in &placements {
+            if !single && outside(&placed_bbox(placement, &child, exact)) {
+                continue;
+            }
+            if !placement.is_grid() {
+                bake_cell(
+                    &cell,
+                    placement,
+                    resolve,
+                    &mut LayerFilter::new(None),
+                    &mut baked,
+                )?;
+            } else if single {
+                self.insert_near(&cell, placement, outside, resolve, &mut baked)?;
+            } else {
+                self.place_child(child.clone(), *placement, exact);
+            }
+        }
+        self.elements.extend(baked);
+        Ok(())
+    }
+
+    /// Appends `cell`'s own elements into `baked` and places its references that
+    /// are not `outside`, an array as one reference per copy.
+    fn insert_near(
+        &mut self,
+        cell: &Cell,
+        placement: &Placement,
+        outside: &dyn Fn(&Bbox) -> bool,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+        baked: &mut Vec<Element>,
+    ) -> Result<(), SdkError> {
+        for element in &cell.elements {
+            let (sname, copies, exact) = match element {
+                Element::Sref(sref) => (
+                    &sref.sname,
+                    vec![Placement::from_sref(sref)],
+                    sref.exact_origin().is_some(),
+                ),
+                Element::Aref(aref) => (&aref.sname, array_placements(aref).collect(), false),
+                other => {
+                    baked.push(transform_element(other, placement));
+                    continue;
+                }
+            };
+            let cell = resolve(sname)?;
+            let child = resolved_child(sname, &cell, cell.bbox);
+            for copy in copies {
+                let placed = placement.compose(&copy);
+                if cell.bbox.is_empty() || !outside(&placed_bbox(&placed, &child, exact)) {
+                    self.place_child(child.clone(), placed, exact);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes the elements at the indices `dropped`, which no placement names
+    /// any more, in one pass.
+    fn drop_elements(&mut self, mut dropped: Vec<usize>) {
+        dropped.sort_unstable();
+        let mut index = 0;
+        self.elements.retain(|_| {
+            index += 1;
+            dropped.binary_search(&(index - 1)).is_err()
+        });
+        for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
+            placed.element -= dropped.partition_point(|&element| element < placed.element);
+        }
     }
 
     /// Appends `cell`'s placed contents: its own elements into `baked`, and its
@@ -3283,15 +3377,20 @@ impl Component {
         bbox: Bbox,
         exact: bool,
     ) -> InstanceId {
+        self.place_child(resolved_child(sname, cell, bbox), placement, exact)
+    }
+
+    /// Places `child`, whose summary is known, as an unnamed single reference.
+    fn place_child(&mut self, child: Child, placement: Placement, exact: bool) -> InstanceId {
         self.changed();
         let element = self.elements.len();
-        if let Some((_, key)) = parse_cell_name(sname) {
+        if let Some((_, key)) = parse_cell_name(&child.cell_name) {
             self.dependencies.push(key.0);
         }
         self.elements.push(Element::Sref(Sref {
             elflags: None,
             plex: None,
-            sname: sname.to_owned(),
+            sname: child.cell_name.clone(),
             target: None,
             strans: placement.strans(),
             origin: placement.grid_origin(),
@@ -3301,15 +3400,7 @@ impl Component {
         self.placed.push(Placed {
             element,
             name: None,
-            child: Child {
-                cell_name: sname.to_owned(),
-                display_name: None,
-                ports: cell.ports.clone(),
-                bbox,
-                hull: cell_hull(cell),
-                labels: element_labels(&cell.elements),
-                reference: None,
-            },
+            child,
             placement,
             array: Array::rectangular(1, 1, 0.0, 0.0),
             removed: false,
@@ -3428,6 +3519,19 @@ fn bake_cell(
         return Ok(());
     }
     bake_cell_raw(cell, placement, resolve, filter, elements)
+}
+
+/// The summary a placement keeps of the resolved `cell` it names.
+fn resolved_child(sname: &str, cell: &Cell, bbox: Bbox) -> Child {
+    Child {
+        cell_name: sname.to_owned(),
+        display_name: None,
+        ports: cell.ports.clone(),
+        bbox,
+        hull: cell_hull(cell),
+        labels: element_labels(&cell.elements),
+        reference: None,
+    }
 }
 
 /// The placement of every copy in an array reference, column by column.

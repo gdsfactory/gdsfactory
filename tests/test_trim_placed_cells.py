@@ -72,3 +72,16 @@ def test_a_placement_can_move_after_a_trim() -> None:
     kept.move((2, 0))
     c.flatten()
     assert c.bbox == ((3, 1), (7, 5))
+
+
+def test_only_the_copies_of_an_array_that_meet_the_box_are_kept() -> None:
+    row = gf.Component()
+    row.add_ref(_bar(size=(4, 4)), columns=500, rows=500, column_pitch=5, row_pitch=5)
+    nested = gf.Component()
+    nested.add_ref(row).move((-1000, -1000))
+    for parent in (row, nested):
+        c = gf.Component()
+        c.add_ref(parent)
+        c.trim(**BOX)
+        assert c.area(LAYER) == 4 * 16
+        assert len(c.insts) == 4

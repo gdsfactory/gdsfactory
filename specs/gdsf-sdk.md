@@ -584,7 +584,9 @@ elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
 `Component::clip_with(min, max, resolve)` does the same through the placements,
-and `Session::clip` is its store-aware form.
+and `Session::clip` is its store-aware form. Only a reference across an edge is
+opened, and what it holds outside the box is never placed: the copies of an array
+that meet the box become references of their own.
 
 `Component::replace_region` replaces only a layer's boundaries and paths
 with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
