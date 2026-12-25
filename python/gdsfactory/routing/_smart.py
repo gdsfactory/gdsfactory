@@ -716,20 +716,41 @@ def ordered_banks(
     )
 
 
-def _bundle_block(
-    all_routers: list[_Router],
-    widths: Sequence[float],
-    separation: int,
-    bend90_radius: int,
-    bbox_routing: str,
-    bboxes: Sequence[_Box] = (),
-    collect_errors: bool = False,
-) -> list[_Router]:
-    """The bundle grouping and routing shared by both `route_smart` paths."""
-    router_bboxes = [
-        _Box((r.start.t.x, r.start.t.y), (r.end.t.x, r.end.t.y)).enlarged(r.width // 2)
-        for r in all_routers
-    ]
+def _lane_boxes(router: _Router) -> list[_Box]:
+    """The area each leg of a routed lane covers, corners filled, ends flush."""
+    half = router.width // 2
+    points = router.start.pts
+    last = len(points) - 2
+    boxes = []
+    for i, ((ax, ay), (bx, by)) in enumerate(zip(points, points[1:])):
+        dx, dy = (bx > ax) - (bx < ax), (by > ay) - (by < ay)
+        head = half if i > 0 else 0
+        tail = half if i < last else 0
+        leg = _Box((ax - dx * head, ay - dy * head), (bx + dx * tail, by + dy * tail))
+        side = (half * abs(dy), half * abs(dx))
+        boxes.append(
+            _Box.from_dbu(
+                leg.x0 - side[0], leg.y0 - side[1], leg.x1 + side[0], leg.y1 + side[1]
+            )
+        )
+    return boxes
+
+
+def _overlap(a: list[_Box], b: list[_Box]) -> _Box:
+    """The bounding box of the area two sets of boxes share, touching aside."""
+    shared = _Box()
+    for left in a:
+        for right in b:
+            common = left & right
+            if common.x0 < common.x1 and common.y0 < common.y1:
+                shared += common
+    return shared
+
+
+def _group_lanes(
+    all_routers: list[_Router], router_bboxes: list[_Box], separation: int
+) -> list[list[_Router]]:
+    """Split the lanes into the groups whose boxes interact."""
     complete_bbox = router_bboxes[0].dup()
     bundled_bboxes = []
     bundled_routers = [[all_routers[0]]]
@@ -776,6 +797,30 @@ def _bundle_block(
     for i, _ in reversed(merge_bboxes):
         del bundled_bboxes[i]
         del bundled_routers[i]
+    return bundled_routers
+
+
+_OVERLAP_RETRIES = 5
+
+
+def _bundle_block(
+    all_routers: list[_Router],
+    widths: Sequence[float],
+    separation: int,
+    bend90_radius: int,
+    bbox_routing: str,
+    bboxes: Sequence[_Box] = (),
+    collect_errors: bool = False,
+) -> list[_Router]:
+    """The bundle grouping and routing shared by both `route_smart` paths.
+
+    Lanes are grouped by the box between their ports. A lane that detours leaves
+    that box, so groups whose lanes ran into each other are routed again as one.
+    """
+    router_bboxes = [
+        _Box((r.start.t.x, r.start.t.y), (r.end.t.x, r.end.t.y)).enlarged(r.width // 2)
+        for r in all_routers
+    ]
 
     def route_block(router_bundle: list[_Router]) -> None:
         sorted_routers = _sort_routers(router_bundle)
@@ -979,15 +1024,43 @@ def _bundle_block(
                 bbox_routing=bbox_routing,
             )
 
-    for group in bundled_routers:
-        try:
-            route_block(group)
-        except NoRoute as error:
-            if not collect_errors:
-                raise
-            # The block shares a floorplan; a partial search cannot be used.
-            for router in group:
-                router.error = str(error)
+    fresh = [(r.start.t, r.start.pts[:], r.end.t, r.end.pts[:]) for r in all_routers]
+    index = {id(router): i for i, router in enumerate(all_routers)}
+    for attempt in range(_OVERLAP_RETRIES):
+        if attempt:
+            for router, (start, start_pts, end, end_pts) in zip(all_routers, fresh):
+                router.start.t, router.start.pts = start, start_pts[:]
+                router.end.t, router.end.pts = end, end_pts[:]
+                router.finished = False
+                router.error = None
+        groups = _group_lanes(all_routers, router_bboxes, separation)
+        for group in groups:
+            try:
+                route_block(group)
+            except NoRoute as error:
+                if not collect_errors:
+                    raise
+                # The block shares a floorplan; a partial search cannot be used.
+                for router in group:
+                    router.error = str(error)
+        drawn = [
+            [box for r in group if r.error is None for box in _lane_boxes(r)]
+            for group in groups
+        ]
+        extents = [sum(boxes, _Box()) for boxes in drawn]
+        clash = False
+        for i, group in enumerate(groups):
+            for j in range(i):
+                if (extents[i] & extents[j]).empty():
+                    continue
+                shared = _overlap(drawn[i], drawn[j])
+                if shared.empty():
+                    continue
+                clash = True
+                for router in group + groups[j]:
+                    router_bboxes[index[id(router)]] += shared
+        if not clash:
+            break
     return all_routers
 
 

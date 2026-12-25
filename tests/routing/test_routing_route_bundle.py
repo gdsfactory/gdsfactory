@@ -16,6 +16,25 @@ def _two_straights(cross_section: str) -> tuple[Component, Port, Port]:
     return c, left.ports[1], right.ports[0]
 
 
+def test_lanes_that_detour_do_not_share_a_track() -> None:
+    """Back-to-back banks: each lane has to go around, and they nest."""
+    c = gf.Component()
+    ys = (-5, 5)
+    right = [
+        c.add_port(f"a{i}", center=(0, y), orientation=0, cross_section="strip")
+        for i, y in enumerate(ys)
+    ]
+    left = [
+        c.add_port(f"b{i}", center=(-100, y), orientation=180, cross_section="strip")
+        for i, y in enumerate(ys)
+    ]
+    routes = route_bundle(c, right, left, cross_section="strip")
+    assert [route.points.tolist() for route in routes] == [
+        [[0, -5], [13.5, -5], [13.5, 28.5], [-113.5, 28.5], [-113.5, -5], [-100, -5]],
+        [[0, 5], [10, 5], [10, 25], [-110, 25], [-110, 5], [-100, 5]],
+    ]
+
+
 def _bends(c: Component) -> list[str]:
     return [
         inst.cell.name
