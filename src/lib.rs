@@ -5543,7 +5543,7 @@ fn dbu_points(
 ///
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (component, cross_section, points, ports = Some(("o1".to_owned(), "o2".to_owned())), extra_ports = None, simplify = None, insets = None, angles = None, exact = None, band_offsets = None, profiles = None, port_types = None))]
+#[pyo3(signature = (component, cross_section, points, ports = Some(("o1".to_owned(), "o2".to_owned())), extra_ports = None, simplify = None, insets = None, angles = None, exact = None, band_offsets = None, profiles = None, port_types = None, keep_exact = false))]
 fn extrude<'py>(
     py: Python<'py>,
     component: &mut Component,
@@ -5558,6 +5558,7 @@ fn extrude<'py>(
     band_offsets: Option<BandOffsets>,
     profiles: Option<(Py<PyAny>, Py<PyAny>)>,
     port_types: Option<std::collections::BTreeMap<String, String>>,
+    keep_exact: bool,
 ) -> PyResult<()> {
     component.require_editable()?;
     same_grid(component.inner.units(), cross_section.units)?;
@@ -5652,11 +5653,25 @@ fn extrude<'py>(
                     }
                     let near: Vec<f64> = near
                         .iter()
-                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
+                        .map(|value| {
+                            let snapped = dbu_of(component.inner.units(), "band offset", *value)?;
+                            Ok(if keep_exact {
+                                *value * dbu
+                            } else {
+                                f64::from(snapped)
+                            })
+                        })
                         .collect::<PyResult<Vec<f64>>>()?;
                     let far: Vec<f64> = far
                         .iter()
-                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
+                        .map(|value| {
+                            let snapped = dbu_of(component.inner.units(), "band offset", *value)?;
+                            Ok(if keep_exact {
+                                *value * dbu
+                            } else {
+                                f64::from(snapped)
+                            })
+                        })
                         .collect::<PyResult<Vec<f64>>>()?;
                     Ok((*band, near, far))
                 })
@@ -5689,6 +5704,7 @@ fn extrude<'py>(
                     .as_ref()
                     .map_or((&main, &main), |(start, end)| (start, end)),
             ),
+            keep_exact,
         )
         .map_err(component_error)?;
     if let Some(port_types) = port_types {

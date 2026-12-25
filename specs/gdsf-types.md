@@ -806,10 +806,17 @@ uses the unrounded endpoints within 1e-6 DBU, not just their snapped positions.
 A closed path with only two distinct grid vertices is swept as one open strip
 with its own segment heading and insets. A closed loop needs its sampled band
 offsets to match at the first and last sample; otherwise the extrusion is empty.
-Where the rounded outline crosses itself, because the path turns tighter than
-an edge is far from it or a later part of the path passes over an earlier one,
-the band is written as the union of the quads its segments sweep, as outlines
-that do not cross themselves, instead of one crossing walk.
+Where a segment quad folds over itself (opposite edges cross strictly or the
+quad inverts to negative area) or the rounded outline crosses itself — because
+the path turns tighter than an edge is far from it or a later part of the path
+passes over an earlier one — the band is written as the union of the quads its
+segments sweep instead of one crossing walk. Each crossed (bow-tie) quad is
+split at its scaled crossing point into two positively wound triangles before
+unioning so opposite lobes reinforce even when their signed areas cancel, and
+any contour pinched or self-touching after snapping to database units is
+re-normalized on the integer grid so every returned contour is valid. When
+`keep_exact` is set, unfolded band outlines and port centres retain their
+unrounded coordinates when off grid.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which

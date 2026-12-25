@@ -172,7 +172,20 @@ pub(super) fn sweep_route(
             samples = &reversed;
         }
     }
-    Ok(extrude(samples, profile, None, &[], &[], &[], None, None, &[], None).elements)
+    Ok(extrude(
+        samples,
+        profile,
+        None,
+        &[],
+        &[],
+        &[],
+        None,
+        None,
+        &[],
+        None,
+        false,
+    )
+    .elements)
 }
 
 // A wildcard terminal does not bridge two different known domains.
