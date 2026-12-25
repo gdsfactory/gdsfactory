@@ -1039,7 +1039,7 @@ simplify_path([(0, 0), (5, 0.01), (10, 0), (10, 10)], tolerance=0.1)
 def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None = None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:585`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L585)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:590`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L590)*
 
 Legacy · gdsfactory9. Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
@@ -1123,7 +1123,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1242`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1242)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1247`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1247)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1205,7 +1205,7 @@ c.plot()
 def route_bundle_electrical(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, layer: Annotated[LayerSpec | None, MirrorAlternative('cross_section')] = None, width: Annotated[float | None, MirrorAdded] = None, route_width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, sort_ports: bool = False, auto_taper: bool = False, taper: ComponentSpec | None = None, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:993`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L993)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:998`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L998)*
 
 Legacy · gdsfactory9. Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
@@ -1871,7 +1871,7 @@ c.plot()
 def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:526`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L526)*
+*Source: [`python/gdsfactory/routing/route_single.py:557`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L557)*
 
 Legacy · gdsfactory9. Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
@@ -1879,10 +1879,9 @@ The Manhattan backbone uses the bend's ordered port distances, retaining
 kfactory's `place_manhattan` for equal arms. It is materialized with the
 same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
 `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
-`None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
-is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
-interior hint; `steps` are lowered to the interior of that polyline, as
-gdsfactory9's. With `auto_taper` and a `cross_section`, a port whose width
+`None` bend/straight resolves to `bend_euler`/`straight`. `waypoints` are
+the points between the ports, as gdsfactory9's; the ports may be its ends.
+`steps` are lowered to them. With `auto_taper` and a `cross_section`, a port whose width
 differs from the route's takes a taper first (`add_auto_tapers`), and the
 route starts at the taper's far end. Returns the spine.
 
@@ -1938,7 +1937,7 @@ c.plot()
 def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> PlacedRoute
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:716`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L716)*
+*Source: [`python/gdsfactory/routing/route_single.py:749`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L749)*
 
 Legacy · gdsfactory9. Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 

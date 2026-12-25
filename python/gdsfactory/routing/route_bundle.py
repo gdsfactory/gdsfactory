@@ -264,9 +264,11 @@ def _join_ends(
     and leaving along their last (kfactory bends its way onto the first and
     off the last waypoint), so the join turns with room for the bend and
     never doubles back over the waypoints. A single waypoint has no leg: it
-    is crossed along the axis of its larger offset from `port1`.
+    is crossed along the axis of its larger offset from `port1`. An end that
+    already sits on its port is left as it is.
     """
     from ._manhattan import route_manhattan
+    from .route_single import _sits_on
 
     points = [np.asarray(point, dtype=np.float64) for point in given]
     ends = [np.asarray(port.center, dtype=np.float64) for port in (port1, port2)]
@@ -289,16 +291,19 @@ def _join_ends(
             else np.array([0.0, np.sign(offset[1])])
         )
         arrive = leave = axis
-    head = (
-        route_manhattan(port1, (*points[0], heading(-arrive)), radius)[:-1]
-        if diagonal(ends[0], points[0])
-        else [ends[0]]
-    )
-    tail = (
-        route_manhattan((*points[-1], heading(leave)), port2, radius)[1:]
-        if diagonal(points[-1], ends[1])
-        else [ends[1]]
-    )
+    head = tail = []
+    if not _sits_on(points[0], port1):
+        head = (
+            route_manhattan(port1, (*points[0], heading(-arrive)), radius)[:-1]
+            if diagonal(ends[0], points[0])
+            else [ends[0]]
+        )
+    if not _sits_on(points[-1], port2):
+        tail = (
+            route_manhattan((*points[-1], heading(leave)), port2, radius)[1:]
+            if diagonal(points[-1], ends[1])
+            else [ends[1]]
+        )
     return np.vstack([*head, *points, *tail])
 
 

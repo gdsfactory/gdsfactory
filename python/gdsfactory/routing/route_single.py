@@ -358,8 +358,7 @@ def _spine_between(
 
     A port end is the port itself. A bare `(x, y, angle)` end is a virtual port
     carrying the route's profile: `cross_section`, else the other end's. So is
-    a port the polyline does not reach -- caller `waypoints` that stop short of
-    it: the route is drawn where
+    a port the polyline does not reach: the route is drawn where
     the polyline goes, and is not recorded as joining a port it does not touch.
     """
     from gdsfactory._materializers import _END_TOLERANCE, _is_port
@@ -438,6 +437,42 @@ def _check_config_domain(
         _check_bend_domain(sample, required)
 
 
+def _sits_on(
+    point: np.ndarray | Sequence[float], port: gf.Port | SimpleNamespace | _Anchor
+) -> bool:
+    from gdsfactory._materializers import _END_TOLERANCE
+
+    x, y = port[:2] if isinstance(port, tuple) else port.center
+    return float(np.hypot(point[0] - x, point[1] - y)) <= _END_TOLERANCE
+
+
+def _through_waypoints(
+    waypoints: np.ndarray | Sequence[tuple[float, float]],
+    port1: gf.Port | SimpleNamespace | _Anchor,
+    port2: gf.Port | SimpleNamespace | _Anchor,
+    radius: float,
+) -> np.ndarray:
+    """The polyline through `waypoints` with each end joined to its port.
+
+    The ports may be the ends of `waypoints` already, in either order.
+    """
+    from .route_bundle import _join_ends
+
+    points = np.asarray(waypoints, dtype=np.float64)
+    if points.ndim != 2 or points.shape[1] != 2:
+        raise ValueError(f"waypoints must have shape (N, 2), got {points.shape}")
+    forward = _sits_on(points[0], port1) or _sits_on(points[-1], port2)
+    if not forward and (_sits_on(points[0], port2) or _sits_on(points[-1], port1)):
+        port1, port2 = port2, port1
+    start, end = (
+        SimpleNamespace(center=port[:2], orientation=port[2])
+        if isinstance(port, tuple)
+        else port
+        for port in (port1, port2)
+    )
+    return _join_ends(points, start, end, radius)
+
+
 def _auto_taper_ends(
     tapers: list[gf.Component | None],
     port1: gf.Port,
@@ -448,9 +483,8 @@ def _auto_taper_ends(
     """Both route ends tapered to `cross_section`, as gdsfactory9's `auto_taper`.
 
     A port whose width differs from the route's takes a taper
-    (`add_auto_tapers`) and the route starts at the taper's far port. Caller
-    `waypoints` are the whole polyline here (gdsfactory9's are its interior),
-    so the end that sat on a tapered port moves to the taper's far port.
+    (`add_auto_tapers`) and the route starts at the taper's far port. An end
+    of the caller's `waypoints` that sits on a tapered port moves there too.
     """
     from gdsfactory._materializers import _is_port
 
@@ -468,13 +502,10 @@ def _auto_taper_ends(
         tapered = port if cell is None else _attach(gf.Component(), port, cell)
         ends.append(tapered)
         if points and tapered is not port:
-            old = np.asarray(port.center, dtype=np.float64)
-            index = min(
-                (0, len(points) - 1),
-                key=lambda i: float(np.hypot(*(np.asarray(points[i]) - old))),
-            )
             x, y = tapered.center
-            points[index] = (float(x), float(y))
+            for index in {0, len(points) - 1}:
+                if _sits_on(points[index], port):
+                    points[index] = (float(x), float(y))
     return ends[0], ends[1], points
 
 
@@ -567,10 +598,9 @@ def route_single(
     kfactory's `place_manhattan` for equal arms. It is materialized with the
     same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
     `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
-    `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
-    is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
-    interior hint; `steps` are lowered to the interior of that polyline, as
-    gdsfactory9's. With `auto_taper` and a `cross_section`, a port whose width
+    `None` bend/straight resolves to `bend_euler`/`straight`. `waypoints` are
+    the points between the ports, as gdsfactory9's; the ports may be its ends.
+    `steps` are lowered to them. With `auto_taper` and a `cross_section`, a port whose width
     differs from the route's takes a taper first (`add_auto_tapers`), and the
     route starts at the taper's far end. Returns the spine.
 
@@ -654,8 +684,11 @@ def route_single(
         hands = _resolve_bend_hands(
             port1, resolved_straight, resolved_bend, radius, cross_section
         )
-    if waypoints is not None:
-        spine = _without_collinear(waypoints)
+    if waypoints is not None and len(waypoints):
+        arm = radius
+        if hands is not None:
+            arm = max(*hands.left.arms, *hands.right.arms)
+        spine = _without_collinear(_through_waypoints(waypoints, port1, port2, arm))
     else:
         left = right = (radius, radius)
         if hands is not None:

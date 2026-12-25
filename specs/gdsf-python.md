@@ -2283,8 +2283,10 @@ microns; `route_single(component, port1, port2, bend=…, straight=…,
 cross_section=…, radius=…, start_straight_length=…, end_straight_length=…,
 waypoints=…, steps=…, auto_taper=True)` derives that backbone and materializes
 it as a port-ended `gf.Spine` through `gf.route`, and returns that spine as a
-`Route`. `steps` (dicts of `x`, `y`, `dx`, `dy`, exclusive with `waypoints`)
-are lowered to the polyline's interior, as `route_bundle`'s are. Both routers
+`Route`. `waypoints` are the points between the ports: an end that is not on its
+port is joined to it as `route_bundle` joins its waypoints, and the ports may be
+the ends of the list. `steps` (dicts of `x`, `y`, `dx`, `dy`, exclusive with
+`waypoints`) are lowered to them, as `route_bundle`'s are. Both routers
 take omitted straight and bend factories from the SDK, not a project cell
 that happens to share the name. Explicit factory names still use ordinary
 name resolution. With
@@ -2317,8 +2319,7 @@ existing component terminals, links and mirrors stay in place.
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
 `route_bundle_all_angle`, `route_ports_to_side`/`_x`/`_y` and `route_south` —
-returns its routes as `Route`s (an end the polyline does not reach — caller
-waypoints that stop short of a port — becomes a
+returns its routes as `Route`s (an end the polyline does not reach becomes a
 virtual port with the port's profile, so the route is not recorded as joining
 it; a
 `None`/name `bend`/`straight` resolves to the project's `bend_euler`/`straight`, and
