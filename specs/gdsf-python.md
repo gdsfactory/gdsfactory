@@ -2135,8 +2135,9 @@ recorded only once the rest of the batch placed, so a failed batch leaves no
 connection behind either. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
-key; the stored config holds the radius in database units and
-`Session.materializers()` returns it in microns. `gf.materialize_routes(routes)` is the batch entry point: it imports the
+key. A materializer's `properties` map passes through the store and
+`Session.materializers()` in declared units. The binding does not infer
+planning data from `radius`, `width`, `route_spacing` or any other parameter. `gf.materialize_routes(routes)` is the batch entry point: it imports the
 modules the specs name, then materializes every route inside one
 `gf.build()` and stores each content-addressed, returning, per route, the
 `(cell, (x, y, angle, mirror))` placements of the cells it places. When a

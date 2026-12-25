@@ -64,7 +64,7 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **72**,
+  units. The store records a single on-disk format version (currently **73**, for explicit materializer properties,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
   parameter tag, an artifact's factory bindings and external file inputs, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed
