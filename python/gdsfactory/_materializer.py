@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from types import FunctionType
 from typing import TYPE_CHECKING, Protocol, cast, overload
@@ -33,6 +33,9 @@ from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
+    from gdsfactory._planning import ErrorSpine
+
+    type _Work = Spine | ErrorSpine | Sequence[Spine | ErrorSpine]
 
 
 class _Materializer(Protocol):
@@ -44,13 +47,16 @@ class _Materializer(Protocol):
     __name__: str
 
     def __call__(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
+        self, c: _gdsf.Component, spines: _Work, **config: object
     ) -> _gdsf.Component: ...
-    def place(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
-    ) -> list[Spine]: ...
+    def place[E: ErrorSpine](
+        self,
+        c: _gdsf.Component,
+        spines: Spine | E | Sequence[Spine | E],
+        **config: object,
+    ) -> list[Spine | E]: ...
     def place_all(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
+        self, c: _gdsf.Component, spines: _Work, **config: object
     ) -> _gdsf.Component: ...
     def configure(self, **config: object) -> ConfiguredMaterializer: ...
 
@@ -165,9 +171,7 @@ def materializer(
         code_hash = _digest(code_hash.to_bytes(8, "little") + repr(properties).encode())
 
     @functools.wraps(func)
-    def wrapper(
-        c: _gdsf.Component, spines: list[Spine], **config: object
-    ) -> _gdsf.Component:
+    def wrapper(c: _gdsf.Component, spines: _Work, **config: object) -> _gdsf.Component:
         """The function **is** the implementation: calling it
         runs the body over `spines`, writing into `c`, and requires the route
         complete (the checked face). `.place` returns the leftovers;
@@ -192,14 +196,16 @@ def materializer(
         finally:
             leave(token)
 
-    def place(c: _gdsf.Component, spines: list[Spine], **config: object) -> list[Spine]:
+    def place[E: ErrorSpine](
+        c: _gdsf.Component, spines: Spine | E | Sequence[Spine | E], **config: object
+    ) -> list[Spine | E]:
         """Run the body in place and return the leftovers (composable, partial)."""
         from gdsfactory._materializers import place as place_pass
 
         return place_pass(c, functools.partial(run_pass, **config), spines)
 
     def place_all(
-        c: _gdsf.Component, spines: list[Spine], **config: object
+        c: _gdsf.Component, spines: _Work, **config: object
     ) -> _gdsf.Component:
         """Run the body and require that every spine is placed (checked)."""
         from gdsfactory._materializers import place_all as place_checked
@@ -390,20 +396,23 @@ class ConfiguredMaterializer:
     def configure(self, **config: object) -> ConfiguredMaterializer:
         return self._declaration.configure(**self._arguments(config))
 
-    def place(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
-    ) -> list[Spine]:
+    def place[E: ErrorSpine](
+        self,
+        c: _gdsf.Component,
+        spines: Spine | E | Sequence[Spine | E],
+        **config: object,
+    ) -> list[Spine | E]:
         """Run over `spines`, returning the leftovers (partial)."""
         return self._declaration.place(c, spines, **self._arguments(config))
 
     def place_all(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
+        self, c: _gdsf.Component, spines: _Work, **config: object
     ) -> _gdsf.Component:
         """Run over `spines`, requiring all of them placed (checked)."""
         return self._declaration.place_all(c, spines, **self._arguments(config))
 
     def __call__(
-        self, c: _gdsf.Component, spines: list[Spine], **config: object
+        self, c: _gdsf.Component, spines: _Work, **config: object
     ) -> _gdsf.Component:
         """`mat(c, spines)` is the checked `place_all` face."""
         return self.place_all(c, spines, **config)

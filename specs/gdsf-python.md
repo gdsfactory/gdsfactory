@@ -2106,6 +2106,15 @@ objects or nulls for unconstrained ends) alongside `from` and `to` in
 `materialize_routes`. Through-junction frames carry the remote terminal's
 hand at the junction's own angle.
 
+A failed search has a distinct, frozen result:
+`gf.ErrorSpine(start, end, message)`. It carries the original ports and no
+points. Partial placement (including individual passes and `chain`) sends
+all valid paths together to the implementation, appending the unchanged
+failures in their original order to the returned leftovers. A failures-only
+batch never calls the body. Checked calls, `.place_all` and `gf.route` report
+all failed pair indices and messages in `UnplacedError` before drawing or
+linking anything, even for a batch containing coincident ports.
+
 A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
 a placed cell's port, an interface port, or a free `gf.Port` (`port.is_free`, a

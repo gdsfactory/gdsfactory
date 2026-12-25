@@ -66,6 +66,7 @@ import numpy.typing
 
 import gdsfactory as gf
 from gdsfactory import _gdsf
+from gdsfactory._planning import ErrorSpine
 from gdsfactory._resolve import _resolve_pcell
 from gdsfactory._routes import (
     _declared_radius,
@@ -75,10 +76,17 @@ from gdsfactory._routes import (
 )
 
 if TYPE_CHECKING:
+    from typing import Protocol
+
     from typing_extensions import TypeIs
 
     import gdsfactory.typings as gt
     from gdsfactory.routing.route_bundle import Route
+
+    class _Pass(Protocol):
+        def __call__[E: ErrorSpine](
+            self, component: gf.Component, spines: Spine | E | Sequence[Spine | E]
+        ) -> list[Spine | E]: ...
 
 
 __all__ = [
@@ -295,29 +303,48 @@ def _placed_hint(value: object) -> str:
     return f"got {type(value).__name__}"
 
 
-def _work_list(spines: Spine | Iterable[Spine]) -> list[Spine]:
-    """`spines` as a list of `Spine`s, a single one included.
-
-    A pass, `chain` and `place` normalise their input here so they have one
-    shape to reason about. Anything that is not a `Spine` raises `TypeError`:
-    in particular a placed route, which holds a spine but is not one, so the
-    same geometry is never placed twice without anyone asking for it.
-    """
+def _partition[E: ErrorSpine](
+    spines: Spine | E | Iterable[Spine | E],
+) -> tuple[list[Spine], list[E]]:
+    """Keep failed pairs out of every geometry pass, including PDK code."""
     if isinstance(spines, Spine):
-        return [spines]
+        return [spines], []
+    if isinstance(spines, ErrorSpine):
+        return [], [cast("E", spines)]
     if not isinstance(spines, Iterable) or isinstance(
         getattr(spines, "spine", None), Spine
     ):
         raise TypeError(
             f"expected a gf.Spine or a list of them: {_placed_hint(spines)}"
         )
-    batch = list(spines)
-    for one in batch:
-        if not isinstance(one, Spine):
+    work: list[Spine] = []
+    errors: list[E] = []
+    for one in spines:
+        if isinstance(one, Spine):
+            work.append(one)
+        elif isinstance(one, ErrorSpine):
+            errors.append(one)
+        else:
             raise TypeError(
                 f"expected a gf.Spine or a list of them: {_placed_hint(one)}"
             )
-    return batch
+    return work, errors
+
+
+def _checked_batch(
+    spines: Spine | ErrorSpine | Sequence[Spine | ErrorSpine],
+) -> list[Spine]:
+    """Report all failed input slots before a pass can draw or link anything."""
+    work, errors = _partition(spines)
+    if errors:
+        batch = [spines] if isinstance(spines, (Spine, ErrorSpine)) else spines
+        lines = "\n".join(
+            f"  - pair {i}: {one.message}"
+            for i, one in enumerate(batch)
+            if isinstance(one, ErrorSpine)
+        )
+        raise UnplacedError(f"{len(errors)} pair(s) could not be planned:\n{lines}")
+    return work
 
 
 # ---------------------------------------------------------------------------
@@ -865,16 +892,16 @@ def _handed(
     return lambda turn: bend if turn > 0 else bend_reflected
 
 
-def place_bends_at_corners(
+def place_bends_at_corners[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     bend: gf.Component,
     bend_reflected: gf.Component | None = None,
     *,
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place ``bend`` on every 90-degree corner of ``spine``, into ``component``.
 
     The Manhattan rule: ``bend`` is one *realized* 90-degree cell -- say
@@ -895,7 +922,7 @@ def place_bends_at_corners(
     # A single Spine and a list of them are both useful: the materializer
     # threads a work-list, but a quick check is nicer with one. Normalise and
     # always return a list, so callers have one shape to reason about.
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     adapt = _handed(bend, bend_reflected)
     leftover: list[Spine] = []
     for one in batch:
@@ -910,18 +937,18 @@ def place_bends_at_corners(
                 out_port=out_port,
             )
         )
-    return leftover
+    return [*leftover, *errors]
 
 
-def place_bends(
+def place_bends[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     bend: Callable[[float], gf.Component],
     *,
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place a bend on every corner of ``spine``, at any angle.
 
     The non-Manhattan counterpart of :func:`place_bends_at_corners`. ``bend``
@@ -941,7 +968,7 @@ def place_bends(
     overlapping its neighbour leaves the stretch around that corner as a
     leftover, like the Manhattan pass. Returns the leftover straight spines.
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         leftover.extend(
@@ -955,7 +982,7 @@ def place_bends(
                 out_port=out_port,
             )
         )
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -963,9 +990,9 @@ def place_bends(
 # ---------------------------------------------------------------------------
 
 
-def place_straights(
+def place_straights[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     straight: gt.ComponentFactory,
     *,
     length_param: str = "length",
@@ -973,7 +1000,7 @@ def place_straights(
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place ``straight`` on every straight, uniform-cross-section span, into
     ``component``, and return the spans it could not place.
 
@@ -994,7 +1021,7 @@ def place_straights(
     Each placed straight is linked between the span's two end ports
     (``in_port`` to the start, ``out_port`` to the end).
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -1051,7 +1078,7 @@ def place_straights(
         link(component, one.start, ref.ports[in_port])
         link(component, ref.ports[out_port], one.end)
 
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -1074,9 +1101,9 @@ def _compatible(a: gf.CrossSection, b: gf.CrossSection) -> bool:
     return a == b
 
 
-def place_tapers(
+def place_tapers[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     transition: Callable[[gf.CrossSection, gf.CrossSection], gf.Component],
     *,
     prefer: Callable[[gf.CrossSection], float] | None = None,
@@ -1084,7 +1111,7 @@ def place_tapers(
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place a transition cell on every *straight* span whose ends disagree.
 
     The mirror image of :func:`place_straights`: where a plain straight claims
@@ -1125,7 +1152,7 @@ def place_tapers(
     """
     if at not in ("start", "end", "center"):
         raise ValueError("at must be 'start', 'end' or 'center'")
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -1207,7 +1234,7 @@ def place_tapers(
         _piece(component, leftover, [a, tin.center], one.start, tin)
         _piece(component, leftover, [tout.center, b], tout, one.end)
 
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -1420,16 +1447,16 @@ def _place_sbends_on_spine(
     return [spine]  # no fit: hand the whole spine on
 
 
-def place_sbends(
+def place_sbends[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     sbend: Callable[[float], gf.Component],
     *,
     max_offset: float | Callable[[float], float],
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Replace S-bend-fitting steps with ``sbend``, before the bend pass.
 
     ``sbend`` is an adapter parametric on the **signed** offset:
@@ -1460,7 +1487,7 @@ def place_sbends(
     returned as a leftover for a later pass. It runs before the bend pass,
     because a bend would otherwise consume one corner of the pair.
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         leftover.extend(
@@ -1468,7 +1495,7 @@ def place_sbends(
                 component, one, sbend, max_offset, in_port, out_port, off_grid
             )
         )
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -1540,15 +1567,15 @@ def _segment_intersection(
     return t, u, p1 + t * r
 
 
-def place_crossings(
+def place_crossings[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     crossing: Callable[[float], gf.Component],
     *,
     off_grid: bool = False,
     a_ports: tuple[str, str] = ("o1", "o3"),
     b_ports: tuple[str, str] = ("o4", "o2"),
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place a crossing wherever two spines cross, then split both there.
 
     The one multi-spine pass. It takes the whole work-list, finds every
@@ -1572,7 +1599,7 @@ def place_crossings(
     two routes to be materialized independently (which would place crossing
     waveguides with no crossing between them).
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     info = [_segments(one.points) for one in batch]
     consumed = [[] for _ in batch]  # per spine: (s0, s1, port_in, port_out)
 
@@ -1707,7 +1734,7 @@ def place_crossings(
             produced,
             one.end,
         )
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -1734,12 +1761,12 @@ def _sweep(
     link(component, spine.start, spine.end)
 
 
-def place_extrude(
+def place_extrude[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     *,
     ports: tuple[str, str] | None = None,
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Sweep a uniform profile along each span as **polygons**, not cells.
 
     The electrical counterpart of :func:`place_straights`: a span whose two
@@ -1750,14 +1777,14 @@ def place_extrude(
     sweep handles the join and the vertices are integers. A sweep places no
     cell, so it links the span's two ends to each other.
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         if not one.uniform:
             leftover.append(one)
             continue
         _sweep(component, one, ports)
-    return leftover
+    return [*leftover, *errors]
 
 
 def _cut(points: np.ndarray, cross_section: gf.CrossSection) -> gf.Port:
@@ -1800,15 +1827,15 @@ def _taper_offsets(
     return offsets
 
 
-def place_taper_polygon(
+def place_taper_polygon[E: ErrorSpine](
     component: gf.Component,
-    spine: Spine | list[Spine],
+    spine: Spine | E | Sequence[Spine | E],
     taper: Callable[[gf.CrossSection, gf.CrossSection], float],
     *,
     prefer: Callable[[gf.CrossSection], float] | None = None,
     at: str = "start",
     ports: tuple[str, str] | None = None,
-) -> list[Spine]:
+) -> list[Spine | E]:
     """Place a bounded, fixed-slope width taper as a polygon, leaving uniform
     runs for :func:`place_extrude`.
 
@@ -1825,7 +1852,7 @@ def place_taper_polygon(
     free ``gf.Port`` that ends the one piece and starts the other, so the
     links either side join up.
     """
-    batch = _work_list(spine)
+    batch, errors = _partition(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -1863,7 +1890,7 @@ def place_taper_polygon(
             cut = _cut(rest, start_xs)
             _piece(component, leftover, rest, one.start, cut)
             link(component, cut, one.end)
-    return leftover
+    return [*leftover, *errors]
 
 
 # ---------------------------------------------------------------------------
@@ -1887,8 +1914,10 @@ def place_taper_polygon(
 # ---------------------------------------------------------------------------
 
 
-def _describe(spine: Spine) -> str:
+def _describe(spine: Spine | ErrorSpine) -> str:
     """A one-line description of a leftover, for a placer's error message."""
+    if isinstance(spine, ErrorSpine):
+        return spine.message
     a, b = spine.points[0], spine.points[-1]
     start = tuple(round(float(v), 3) for v in a)
     end = tuple(round(float(v), 3) for v in b)
@@ -1902,7 +1931,7 @@ class UnplacedError(ValueError):
 
 def chain(
     *materializers: Callable[[gf.Component, list[Spine]], list[Spine] | None],
-) -> Callable[[gf.Component, Spine | list[Spine]], list[Spine]]:
+) -> _Pass:
     """One materializer that runs ``materializers`` in order, threading
     leftovers.
 
@@ -1912,28 +1941,30 @@ def chain(
     with more passes or handed to :func:`place`/:func:`place_all`.
     """
 
-    def materialize(
-        component: gf.Component, spines: Spine | list[Spine]
-    ) -> list[Spine]:
+    def materialize[E: ErrorSpine](
+        component: gf.Component, spines: Spine | E | Sequence[Spine | E]
+    ) -> list[Spine | E]:
         # Start from the work-list and let every pass reduce it. A pass that
         # empties it stops the chain: there is nothing left for later passes.
-        leftover = _work_list(spines)
+        leftover, errors = _partition(spines)
+        if errors and not leftover:
+            return [*errors]
         for materializer in materializers:
             # A body that places everything may `return None`, as `place`
             # allows; that is no leftovers.
             leftover = list(materializer(component, leftover) or ())
             if not leftover:
                 break
-        return leftover
+        return [*leftover, *errors]
 
     return materialize
 
 
-def place(
+def place[E: ErrorSpine](
     component: gf.Component,
     materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
-    spines: Spine | list[Spine],
-) -> list[Spine]:
+    spines: Spine | E | Sequence[Spine | E],
+) -> list[Spine | E]:
     """Run ``materializer`` on ``spines`` into ``component``, non-strictly.
 
     Returns the leftovers. This is the composable primitive: because it never
@@ -1942,10 +1973,10 @@ def place(
     (``place_straights``): place what you can, return the rest.
 
     """
-    batch = _work_list(spines)
-    # A body that places everything may `return None`; treat that as no
-    # leftovers.
-    return list(materializer(component, batch) or ())
+    batch, errors = _partition(spines)
+    if errors and not batch:
+        return [*errors]
+    return [*(materializer(component, batch) or ()), *errors]
 
 
 def _box(
@@ -2073,7 +2104,7 @@ def _scratch_serial() -> int:
 def place_all(
     component: gf.Component,
     materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
-    spines: Spine | list[Spine],
+    spines: Spine | ErrorSpine | Sequence[Spine | ErrorSpine],
 ) -> gf.Component:
     """Run ``materializer`` and require that it places *everything*.
 
@@ -2089,12 +2120,12 @@ def place_all(
     driver can keep working on it.
 
     """
-    batch = [spines] if isinstance(spines, Spine) else list(spines)
-    require_placed(run_atomic(component, lambda c: materializer(c, batch), spines))
+    batch = _checked_batch(spines)
+    require_placed(run_atomic(component, lambda c: materializer(c, batch), batch))
     return component
 
 
-def require_placed(leftover: list[Spine] | None) -> None:
+def require_placed(leftover: Sequence[Spine | ErrorSpine] | None) -> None:
     """Raise :class:`UnplacedError` for a non-empty work-list, else return.
 
     The checked face for a caller that already **ran** a materializer itself:

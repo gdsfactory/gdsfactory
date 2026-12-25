@@ -399,6 +399,7 @@ __all__ = [
     "route",
     "route_spine",
     "Spine",
+    "ErrorSpine",
     "simplify",
     "text_freetype",
     "revision",
@@ -535,6 +536,7 @@ def __getattr__(name: str) -> ModuleType | str | int | None:
 #
 from gdsfactory._materializers import bends_and_straights as _bends_and_straights  # noqa: F401
 from gdsfactory._materializers import Spine
+from gdsfactory._planning import ErrorSpine
 
 # The build context is derived in `_context`; importing it hands the extension
 # its provider.

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     import gdsfactory.typings as gt
     from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
     from gdsfactory._materializers import Spine
+    from gdsfactory._planning import ErrorSpine
 
 
 class _Function(TypedDict):
@@ -1094,7 +1095,7 @@ def _record_routes(
 
 def route(
     component: _gdsf.Component,
-    spines: Spine | list[Spine],
+    spines: Spine | ErrorSpine | Sequence[Spine | ErrorSpine],
     materializer: _Materializer
     | ConfiguredMaterializer
     | Callable[..., list[Spine] | None]
@@ -1116,22 +1117,9 @@ def route(
     gets it from geometry instead: coincident ports along each spine. Returns
     `component`.
     """
-    from gdsfactory._materializers import Spine, _links_on, link
+    from gdsfactory._materializers import _checked_batch, _links_on, link
 
-    batch = [spines] if isinstance(spines, Spine) else spines
-    if not isinstance(batch, (list, tuple)) or not all(
-        isinstance(one, Spine) for one in batch
-    ):
-        placed = [spines] if not isinstance(spines, (list, tuple)) else spines
-        if any(isinstance(getattr(one, "spine", None), Spine) for one in placed):
-            raise TypeError(
-                "gf.route takes a gf.Spine or a list of them, and a Route is "
-                "already placed; pass its `.spine` to place the same polyline again"
-            )
-        raise TypeError(
-            "gf.route takes a gf.Spine or a list of them; build one with "
-            "gf.Spine(points, from_, to)"
-        )
+    batch = _checked_batch(spines)
     # A spine of no length (two coincident ports) has nothing to place: its
     # ends are simply joined. The join is recorded only once the rest of the
     # batch placed, so a batch that fails leaves no connection behind either --
