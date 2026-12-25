@@ -2358,7 +2358,9 @@ leg pays the outgoing arm and shared legs pay the previous exit plus the
 next entry. Equality fits without a zero-length straight. Reflection changes
 the selected hand, not travel order. Reverse search exchanges hands and arm
 order. The scalar fallback and joint bundle search reserve the longest
-arm. Placement
+arm. Strict placement reports the leg, actual exit and entry charges and
+signed remainder when transformed ports overlap. Partial passes instead
+leave the unfitted corner for another pass. Placement
 aligns that crossing with the spine corner and trims each adjacent straight by
 its own port's distance, independent of the cell origin. Geometry enters a route in one other place and
 only there: a route that must avoid something is a separate pass, and

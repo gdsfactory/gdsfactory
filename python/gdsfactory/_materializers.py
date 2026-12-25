@@ -781,6 +781,16 @@ def _plan_corners(
             elif t_b > seg_len + _EPS:
                 candidates = (k + 1,)
             elif t_b < t_a - _EPS:
+                if strict:
+                    # Report what the transformed ports actually consume, not
+                    # a nominal radius or a planner's conservative allowance.
+                    entry = seg_len - t_b
+                    raise ValueError(
+                        f"the bend radius does not fit the polyline: "
+                        f"leg {k + 1} is {seg_len:g} µm; needs {t_a + entry:g} µm "
+                        f"({t_a:g} exit + {entry:g} entry); "
+                        f"remaining {t_b - t_a:g} µm"
+                    )
                 # Both bends claim the leg; the one claiming more cannot be
                 # honoured, and the later one goes on a tie.
                 candidates = (k, k + 1) if t_a > seg_len - t_b else (k + 1, k)

@@ -37,9 +37,11 @@ def _check_chain(
     last = source
     for instance in instances:
         assert last.center == instance["o1"].center
+        assert last.cross_section.bands() == instance["o1"].cross_section.bands()
         assert (last.angle - instance["o1"].angle) % 360 == 180
         last = instance["o2"]
     assert last.center == target.center
+    assert last.cross_section.bands() == target.cross_section.bands()
     assert (last.angle - target.angle) % 360 == 180
 
 
@@ -58,7 +60,10 @@ def test_automatic_lead_out_bend(sign: int, gap: int) -> None:
         assert route.n_bend90 == 4
         assert route.length > 100 + gap
         count = len(list(c.insts))
-        with pytest.raises(ValueError, match="does not fit"):
+        with pytest.raises(
+            ValueError,
+            match="does not fit.*leg 2 is 22 µm; needs 23 µm.*remaining -1 µm",
+        ):
             gf.routing.route_single(
                 c,
                 p,
