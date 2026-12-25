@@ -81,6 +81,7 @@ if TYPE_CHECKING:
     from typing_extensions import TypeIs
 
     import gdsfactory.typings as gt
+    from gdsfactory._routes import _BendHands
     from gdsfactory.routing.route_bundle import Route
 
     class _Pass(Protocol):
@@ -2239,6 +2240,7 @@ def _plan_runs(
     route_profile: gf.CrossSection | None = None,
     fixed_bend: gf.Component | None = None,
     fixed_bend_right: gf.Component | None = None,
+    hands: _BendHands | None = None,
 ) -> list[_Placements]:
     """Plan every spine's straights and corners.
 
@@ -2283,6 +2285,7 @@ def _plan_runs(
             from_=spine.start.cross_section,
             to=spine.end.cross_section,
             bend_right=bend_right_factory,
+            hands=hands,
             start_mirror=start_mirror,
         )
 

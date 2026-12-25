@@ -1,13 +1,8 @@
-"""`gf.routing.plan`: planners that return `gf.Spine` objects.
+"""Compatibility planners for callers of the earlier single-path API.
 
-A planner chooses a polyline between two ports (or endpoints); a materializer
-turns a `Spine` into geometry. These functions wrap the gdsfactory9-style
-planners with that interface: every one returns a `Spine` (or, for a bundle,
-a list of them) ready for `gf.route`, so callers do not have to know whether
-the legacy helper returns points, a `Path`, or waypoints.
-
-The legacy helpers stay public and unchanged. Later the wrapping can be
-inverted: the implementation lives here and the legacy names delegate to it.
+For new designs use `gf.plan`: it takes port pairs, never constructs
+materializer cells, and keeps planning failures in their input slots.
+The helpers here preserve the previous scalar, tuple and pin interfaces.
 """
 
 from __future__ import annotations

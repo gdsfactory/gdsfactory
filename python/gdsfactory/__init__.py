@@ -111,7 +111,7 @@ from . import (
     typings,
     write_cells,
 )
-from . import kdb, kf
+from . import kdb, kf, plan
 from ._cell import cell_with_module_name, schematic_cell, vcell
 from .config import CONF as CONF
 from ._kcl import clear_cache
@@ -467,6 +467,7 @@ __all__ = [
     "port",
     "read",
     "routing",
+    "plan",
     "schematic_cell",
     "show",
     "plot",
