@@ -24,11 +24,16 @@ from gdsfactory._resolve import (
     _spec_name,
     _spec_settings,
 )
-from gdsfactory._routes import _declared_radius, _default_radius, _signature_parameters
+from gdsfactory._routes import (
+    _BendHands,
+    _declared_radius,
+    _default_radius,
+    _signature_parameters,
+)
 
+from ._manhattan import _plan_handed, route_manhattan
 from ._smart import route_smart
 from ._trans import _dbu, _trans_of, _um
-from .route_manhattan import route_manhattan
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -389,55 +394,48 @@ def _spine_between(
     return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
 
 
-def _corner_reserve(
+def _check_bend_domain(sample: gf.Component, required: str | None) -> None:
+    if required in (None, "unspecified"):
+        return
+    if not any(port.domain in ("unspecified", required) for port in sample.ports):
+        raise ValueError(f"0 {required!r} ports")
+
+
+def _resolve_bend_hands(
     port: gf.Port | SimpleNamespace,
-    bend: _Bend | None,
+    straight: gt.ComponentSpecOrComponent,
+    bend: _Bend,
     radius: float,
-    *,
-    check_footprint: bool = True,
-) -> float:
-    """The leg length a bend's own ports reserve in a Manhattan corner.
-
-    A router needs one thing from a bend, and the bend's ports are it: the
-    distance from each port to the crossing of the two port lines, which is how
-    much of the leg the bend consumes. That number plans the spine. It is read
-    from the cell the route **places** -- built by the bend factory at the
-    route's `radius` when the factory takes one -- so plan and geometry agree by
-    construction, for an arc, a squared corner, an offset-mode bend or an
-    imported cell alike.
-
-    `radius` is not part of the plan: it is forwarded to the bend factory as a
-    construction argument and nothing else. A square corner therefore plans with
-    half its width (its ports), not with a radius it never had.
-
-    A route between optical ports cannot use an electrical bend
-    (`wire_corner`), and gdsfactory9 rejects it before placing anything. Ports
-    compare by domain: an unspecified port matches any. When the materializer is
-    an opaque `config`, there is no bend cell to measure and the config's own
-    `radius` is the plan.
-    """
-    required = getattr(port, "domain", None)
-    if not check_footprint and required in (None, "unspecified"):
-        return radius
-    if isinstance(bend, tuple):
-        return max(
-            _corner_reserve(port, spec, radius, check_footprint=check_footprint)
-            for spec in bend
-        )
-    from gdsfactory._routes import _accepts_radius, _bend_leg_reserve
-
-    factory = _factory(bend, "bend_euler")
-    shaped = callable(factory) and _accepts_radius(factory)
-    kwargs = {"radius": radius} if shaped else {}
-    sample = gf.get_component(factory, **kwargs)
-    count = sum(
-        1 for candidate in sample.ports if candidate.domain in ("unspecified", required)
+    cross_section: gt.CrossSectionSpec | None,
+) -> _BendHands:
+    """Measure both local hands of the specialized `_default_cells` result."""
+    left, right = _bend_pair(bend)
+    hands = _BendHands(
+        cast("gt.ComponentFactory", straight),
+        cast("gt.ComponentFactory | gf.Component", left),
+        cast("gt.ComponentFactory | gf.Component | None", right),
+        radius,
+        getattr(port, "cross_section", cross_section),
     )
-    if required not in (None, "unspecified") and count == 0:
-        raise ValueError(f"{count} {required!r} ports")
-    if not check_footprint:
-        return radius
-    return _bend_leg_reserve(sample)[2]
+    required = getattr(port, "domain", None)
+    _check_bend_domain(hands.left.cell, required)
+    if hands.right is not hands.left:
+        _check_bend_domain(hands.right.cell, required)
+    return hands
+
+
+def _check_config_domain(
+    port: gf.Port | SimpleNamespace, bend: _Bend | None, radius: float
+) -> None:
+    """An opaque config keeps the legacy domain check but plans with `radius`."""
+    from gdsfactory._routes import _bend_at
+
+    required = getattr(port, "domain", None)
+    if required in (None, "unspecified"):
+        return
+    for spec in bend if isinstance(bend, tuple) else (bend,):
+        sample = _bend_at(_factory(spec, "bend_euler"), radius)
+        _check_bend_domain(sample, required)
 
 
 def _auto_taper_ends(
@@ -486,6 +484,7 @@ def _plan_builtin(
     bend: _Bend,
     radius: float,
     cross_section: gt.CrossSectionSpec | None,
+    hands: _BendHands | None = None,
 ) -> list[_Placements]:
     """Plan the route through the materializer's bend-and-straight pass.
 
@@ -518,6 +517,7 @@ def _plan_builtin(
         if cross_section is not None
         else None,
         radius=radius,
+        hands=hands,
         fixed_bend=left if isinstance(left, gf.Component) else None,
         fixed_bend_right=right if isinstance(right, gf.Component) else None,
     )
@@ -561,10 +561,11 @@ def route_single(
         "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute"
     ),
 ]:
-    """Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
+    """Legacy · gdsfactory9. Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
-    The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
-    materialized with the same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
+    The Manhattan backbone uses the bend's ordered port distances, retaining
+    kfactory's `place_manhattan` for equal arms. It is materialized with the
+    same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
     `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
     `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
     is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
@@ -630,9 +631,8 @@ def route_single(
             cross_section, radius, bend, straight
         )
         _require_bend_radius(cross_section, radius, resolved_bend)
-    planning_radius = _corner_reserve(
-        port1, resolved_bend, radius, check_footprint=config is None
-    )
+    else:
+        _check_config_domain(port1, resolved_bend, radius)
     if steps and waypoints is not None:
         raise ValueError("Provide only one of steps or waypoints")
     original = port1, port2
@@ -647,12 +647,39 @@ def route_single(
         interior = _steps_waypoints(steps, None, port1, port2)
         assert interior is not None  # non-empty steps always produce a path
         waypoints = [tuple(port1.center), *interior, tuple(port2.center)]
+    hands = None
+    if config is None:
+        # Measure after tapering: the new start port supplies the frame.
+        assert resolved_straight is not None and resolved_bend is not None
+        hands = _resolve_bend_hands(
+            port1, resolved_straight, resolved_bend, radius, cross_section
+        )
     if waypoints is not None:
         spine = _without_collinear(waypoints)
     else:
-        spine = route_manhattan(
-            port1, port2, planning_radius, start_straight_length, end_straight_length
-        )
+        left = right = (radius, radius)
+        if hands is not None:
+            mirror = getattr(port1, "mirror", False)
+            left, right = (
+                hands.for_turn(90, mirror).arms,
+                hands.for_turn(-90, mirror).arms,
+            )
+        if left == right and left[0] == left[1]:
+            spine = route_manhattan(
+                port1, port2, left[0], start_straight_length, end_straight_length
+            )
+        else:
+            spine = np.asarray(
+                _plan_handed(
+                    port1,
+                    port2,
+                    left,
+                    right,
+                    start_straight_length,
+                    end_straight_length,
+                ),
+                dtype=np.float64,
+            )
     from gdsfactory._materializers import _place_run
 
     from .auto_taper import _attach
@@ -663,7 +690,7 @@ def route_single(
     if config is None and routed.length >= 5e-4:
         assert resolved_straight is not None and resolved_bend is not None
         (pieces,) = _plan_builtin(
-            [routed], resolved_straight, resolved_bend, radius, cross_section
+            [routed], resolved_straight, resolved_bend, radius, cross_section, hands
         )
     if any(taper is not None for taper in tapers):
         port1, port2 = (
@@ -702,7 +729,7 @@ def route_single_electrical(
     end_straight_length: float | None = 0.0,
     radius: Annotated[float, MirrorAdded] = 0.0,
 ) -> PlacedRoute:
-    """Place one metal route between two ports, as `gf.routing.route_single_electrical`.
+    """Legacy · gdsfactory9. Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 
     A mitered polygon swept along the backbone, matching
     kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.

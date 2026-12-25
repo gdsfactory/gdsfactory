@@ -24,7 +24,12 @@ from ._fanout import (
     _snap,
 )
 from .route_fiber_array import _as_component, _optical
-from .route_single import _bend_radius, _default_cells, route_single
+from .route_single import (
+    _bend_radius,
+    _default_cells,
+    _resolve_bend_hands,
+    route_single,
+)
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -341,9 +346,9 @@ def add_edge_couplers(
 
     if radius is None:
         radius = _default_radius(xs, _bend_radius(bend))
-    corner, _ = _default_cells(xs, radius, bend, straight)
+    corner, run = _default_cells(xs, radius, bend, straight)
     rules = _Rules(
-        leg=_leg_reserve(chip, corner, radius),
+        leg=_leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs)),
         width=xs.width,
         separation=separation,
     )

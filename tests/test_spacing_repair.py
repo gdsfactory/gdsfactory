@@ -309,3 +309,37 @@ def test_nested_geometry_is_repaired_without_flattening_the_child() -> None:
     own.fix_spacing(LAYER, min_space=0.1, recursive=False)
     assert not own.polygons(LAYER), "the own-shapes read stops at this cell"
     assert own.area(layer=LAYER) == held
+
+
+_REVERSED_HOLE_POLYGONS = (
+    ((-5, -5), (15, -5), (15, 2), (10, 1), (0, 0), (-5, 2)),
+    ((-5, 0), (0, 0), (8, 1), (8, 6), (-5, 6)),
+    ((-1, 0), (10, 1), (15, 1), (15, 6), (-1, 6)),
+)
+
+
+@pytest.mark.parametrize("place_child", [False, True])
+def test_narrow_triangular_hole_winding_reversal_closes_and_is_idempotent(
+    place_child: bool,
+) -> None:
+    # The three polygons leave the CW hole [(0, 0), (8/3, 1/3), (10, 1)] on the
+    # fine grid; snapping moves (8/3, 1/3) to (3, 0), reversing the hole's
+    # winding on the grid. Keep the gap visible until repair, close it on the
+    # first repair, and leave the result unchanged on a second repair.
+    c = gf.Component()
+    if place_child:
+        c << _two_polygons(points=_REVERSED_HOLE_POLYGONS)
+    else:
+        for ring in _REVERSED_HOLE_POLYGONS:
+            c.add_polygon([(x / 1000, y / 1000) for x, y in ring], layer=LAYER)
+
+    full_area = 220 * 1e-6
+    assert c.area(layer=LAYER) == pytest.approx((440 - 3) / 2 * 1e-6)
+    assert c.area(layer=LAYER) < full_area
+
+    c.fix_spacing(LAYER, min_space=0.002)
+    assert c.area(layer=LAYER) == pytest.approx(full_area)
+
+    written = c.polygons(LAYER)
+    c.fix_spacing(LAYER, min_space=0.002)
+    assert c.polygons(LAYER) == written, "a second repair changed the result"

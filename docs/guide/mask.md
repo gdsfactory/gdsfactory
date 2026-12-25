@@ -163,6 +163,6 @@ print(open(csvpath).read())
 
 - [On a grid](grid.md) — the database-unit grid every mask coordinate is
   snapped to.
-- [Routing](routing.md) — the fiber-array and pad routing a test cell needs.
+- [Device fanout](routing-legacy.md#wrapping-up-a-device) and [pad routing](routing-electrical-legacy.md#routing-a-device-to-pads) — legacy wrappers for test cells.
 - [Cells, naming and caching](cells.md) — how `@cell` gives each mask element a
   stable store entry.
