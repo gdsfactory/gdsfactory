@@ -1177,13 +1177,13 @@ def strip_no_ports(*args: object, **kwargs: object) -> None:
 
 
 @xsection
+@mirrors("gdsfactory.cross_section.presets.gs", removed={"radius": RADIUS_REMOVED})
 def gs(
     trace_width: float = 140,
     layer: gt.LayerSpec = "M3",
     gap: float = 120,
     layer_port: gt.LayerSpec = "M3_ABSTRACT",
     radius: float | None = None,
-    **kwargs: object,
 ) -> CrossSection:
     """Return Ground-Signal-Ground cross_section.
 
@@ -1192,8 +1192,7 @@ def gs(
         layer: metal layer.
         gap: between metal lines in um.
         layer_port: port layer.
-        radius: bend radius. Optional, defaults to 2*width+gap.
-        kwargs: cross_section settings. (ignored)
+        radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
     """
     width = trace_width
     sections = [
@@ -1217,6 +1216,7 @@ def gs(
 
 
 @xsection
+@mirrors("gdsfactory.cross_section.presets.gsg", removed={"radius": RADIUS_REMOVED})
 def gsg(
     trace_width: float = 140,
     layer: gt.LayerSpec = "M3",
@@ -1230,7 +1230,7 @@ def gsg(
         layer: metal layer.
         gap: between metal lines in um.
         layer_port: port layer.
-        radius: bend radius. Optional, defaults to 3*width+2*gap.
+        radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
     """
     width = trace_width
     sections = [

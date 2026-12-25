@@ -12,8 +12,8 @@ from gdsfactory._migration import GdsfDivergenceWarning
 PRESETS = sorted(
     name
     for name, factory in vars(gf.cross_section).items()
-    if hasattr(factory, "__gdsf_mirrors__")
-    and {"radius", "radius_min"} <= set(inspect.signature(factory).parameters)
+    if hasattr(factory, "cross_section_name")
+    and "radius" in inspect.signature(factory).parameters
 )
 
 
@@ -25,8 +25,13 @@ def test_a_dropped_radius_warns(name: str) -> None:
 
 
 def test_a_preset_without_a_radius_does_not_warn() -> None:
-    assert "strip" in PRESETS
+    assert {"strip", "gs", "gsg"} <= set(PRESETS)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         gf.cross_section.strip()
         gf.get_cross_section("rib")
+
+
+def test_gs_reports_a_setting_it_does_not_take() -> None:
+    with pytest.warns(GdsfDivergenceWarning, match="layer_pin"):
+        gf.cross_section.gs(layer_pin="M1")

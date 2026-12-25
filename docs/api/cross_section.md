@@ -2,7 +2,7 @@
 
 *Generated from `@mirrors` docstrings by `scripts/gen_api_docs.py` (`just docs-gen`); do not edit by hand.*
 
-33 mirrored callable(s) · 21 with runnable examples.
+35 mirrored callable(s) · 21 with runnable examples.
 
 ## `gdsfactory.cross_section.heater.rib_heater_doped`
 
@@ -654,6 +654,40 @@ p = gf.path.arc(radius=10, angle=45)
 c = p.extrude(xs)
 c.plot()
 ```
+
+## `gdsfactory.cross_section.presets.gs`
+
+```python
+def gs(trace_width: float = 140, layer: gt.LayerSpec = 'M3', gap: float = 120, layer_port: gt.LayerSpec = 'M3_ABSTRACT', radius: float | None = None) -> CrossSection
+```
+
+*Source: [`python/gdsfactory/cross_section/presets.py:1180`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1180)*
+
+Return Ground-Signal-Ground cross_section.
+
+Args:
+    trace_width: in um.
+    layer: metal layer.
+    gap: between metal lines in um.
+    layer_port: port layer.
+    radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
+
+## `gdsfactory.cross_section.presets.gsg`
+
+```python
+def gsg(trace_width: float = 140, layer: gt.LayerSpec = 'M3', gap: float = 100, radius: float | None = None) -> CrossSection
+```
+
+*Source: [`python/gdsfactory/cross_section/presets.py:1219`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1219)*
+
+Return Ground-Signal-Ground cross_section.
+
+Args:
+    trace_width: in um.
+    layer: metal layer.
+    gap: between metal lines in um.
+    layer_port: port layer.
+    radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
 
 ## `gdsfactory.cross_section.presets.heater_metal`
 

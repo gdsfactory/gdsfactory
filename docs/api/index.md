@@ -2,7 +2,7 @@
 
 *Generated from `@mirrors` docstrings by `scripts/gen_api_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**274 mirrored callables** across 32 modules — **256 / 274** with runnable browser examples.
+**276 mirrored callables** across 32 modules — **256 / 276** with runnable browser examples.
 
 ## Core & Components
 
@@ -13,7 +13,7 @@
 | [component_layout](component_layout.md) | 5 | 5 |
 | [port](port.md) | 20 | 20 |
 | [path](path.md) | 14 | 14 |
-| [cross_section](cross_section.md) | 33 | 21 |
+| [cross_section](cross_section.md) | 35 | 21 |
 | [name](name.md) | 6 | 6 |
 
 ## Routing

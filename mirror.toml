@@ -4819,13 +4819,17 @@ radius = "radius is a materializer property: pass it to the bend or the route in
 
 [names."gdsfactory.cross_section.presets.gs"]
 kind = "function"
-status = "fully-ported"
-note = "Return Ground-Signal-Ground cross_section."
+status = "semi-ported"
+
+[names."gdsfactory.cross_section.presets.gs".removed]
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.gsg"]
 kind = "function"
-status = "fully-ported"
-note = "Return Ground-Signal-Ground cross_section."
+status = "semi-ported"
+
+[names."gdsfactory.cross_section.presets.gsg".removed]
+radius = "radius is a materializer property: pass it to the bend or the route instead"
 
 [names."gdsfactory.cross_section.presets.heater_metal"]
 kind = "function"
