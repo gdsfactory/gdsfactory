@@ -103,8 +103,11 @@ def test_wires_line_up_with_the_gratings(offset: float | None, xs: list[float]) 
 
 
 def test_the_gratings_are_found_by_the_named_port() -> None:
+    c = gf.Component()
+    mmi = c << gf.components.mmi2x2()
+    row = [c << gf.components.grating_coupler_elliptical_te()]
     with pytest.raises((KeyError, ValueError)):
-        _routed(0, port="missing")
+        gf.routing.route_south(c, mmi, io_gratings_lines=[row], gc_port_name="missing")
 
 
 def test_cladding_does_not_move_the_wires() -> None:
@@ -116,3 +119,18 @@ def test_cladding_does_not_move_the_wires() -> None:
         gf.routing.route_south(c, mmi, cross_section=profile, auto_taper=False)
         xs.append(sorted(p.x for p in c.ports))
     assert xs[0] == pytest.approx(xs[1])
+
+
+def test_wire_corners_keep_their_full_width_from_the_cell() -> None:
+    c = gf.Component()
+    heater = c << gf.components.straight_heater_metal(length=100)
+    gf.routing.route_south(
+        c,
+        heater,
+        cross_section=gf.cross_section.metal3(width=8),
+        port_type="electrical",
+        bend="wire_corner",
+        port_names=["l_e1", "r_e3"],
+        auto_taper=False,
+    )
+    assert sorted(p.x for p in c.ports) == pytest.approx([-24.9, 124.9])

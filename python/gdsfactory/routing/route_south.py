@@ -173,7 +173,8 @@ def route_south(
         bend90 = get_component(bend, cross_section=cross_section)
     validate_bend90(bend90, port_type, default_bend)
     start, end = bend90.ports
-    dy = abs(end.y - start.y)
+    # A wire corner turns inside its own box, which `dy` holds.
+    dy = bend90.info.get("dy", abs(end.y - start.y))
 
     route_with_conn_params = partial(
         route_bundle,
