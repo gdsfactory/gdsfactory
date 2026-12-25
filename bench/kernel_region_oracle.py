@@ -487,6 +487,43 @@ def check_drc_fixtures(mismatches):
     if str(kb) != str(mb) or repr(mb) != mb.to_s():
         mismatches.append(("bbox_string", (str(kb), str(mb))))
 
+    for x0, y0, x1, y1 in ((0, 0, 9, 19), (-9, -19, 2, 6), (0, 0, 10, 10)):
+        kbox = db.Box(x0, y0, x1, y1)
+        mbox = K.Bbox((x0, y0), (x1, y1))
+        if (kbox.center().x, kbox.center().y) != mbox.center():
+            mismatches.append(("bbox_center", (x0, y0, x1, y1)))
+        for dx, dy in ((1, 1), (1, 2), (-3, -2), (-20, -20)):
+            kenlarged = kbox.enlarged(dx, dy)
+            menlarged = mbox.enlarged(dx, dy)
+            key_enlarged = (
+                kenlarged.p1.x,
+                kenlarged.p1.y,
+                kenlarged.p2.x,
+                kenlarged.p2.y,
+                kenlarged.empty(),
+            )
+            my_enlarged = (
+                menlarged.min[0],
+                menlarged.min[1],
+                menlarged.max[0],
+                menlarged.max[1],
+                menlarged.is_empty(),
+            )
+            if key_enlarged != my_enlarged:
+                mismatches.append(("bbox_enlarged", (x0, y0, x1, y1, dx, dy)))
+
+    for points in (
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [(0, 0), (0, 10), (10, 10), (10, 0)],
+        [(0, 0), (5, 0), (10, 0), (10, 10), (0, 10)],
+        [(0, 5), (5, 0), (10, 5), (5, 10)],
+        [(0, 0), (10, 0), (0, 10)],
+    ):
+        kpoly = db.Polygon([db.Point(x, y) for x, y in points])
+        mpoly = K.Polygon(points)
+        if kpoly.is_box() != mpoly.is_box():
+            mismatches.append(("polygon_is_box", tuple(points)))
+
     # merged(min_wc) overlap-wrap selection.
     wrap_k = db.Region(
         [
@@ -1315,12 +1352,151 @@ def check_geometry_fixtures(mismatches, known_partial):
         mismatches.append(("matrix3d", 0))
 
 
+def check_helper_fixtures(mismatches):
+    # Region(bbox) and Region().insert(bbox), including zero-area and empty boxes.
+    for name, kbox, mbox in (
+        ("normal", db.Box(0, 0, 10, 10), K.Bbox((0, 0), (10, 10))),
+        ("zero_width", db.Box(0, 0, 0, 10), K.Bbox((0, 0), (0, 10))),
+        ("zero_height", db.Box(0, 0, 10, 0), K.Bbox((0, 0), (10, 0))),
+        ("zero_point", db.Box(0, 0, 0, 0), K.Bbox((0, 0), (0, 0))),
+        (
+            "empty",
+            db.Box(0, 0, 0, 0).enlarged(-1, -1),
+            K.Bbox((0, 0), (0, 0)).enlarged(-1, -1),
+        ),
+    ):
+        kr = db.Region(kbox)
+        mr = K.Region(mbox)
+        if (kr.count(), kr.area(), kr.is_empty()) != (
+            mr.count(),
+            mr.area(),
+            mr.is_empty(),
+        ):
+            mismatches.append(
+                (
+                    "region_from_bbox",
+                    (name, kr.count(), kr.area(), mr.count(), mr.area()),
+                )
+            )
+        kr_ins = db.Region()
+        kr_ins.insert(kbox)
+        mr_ins = K.Region()
+        mr_ins.insert(mbox)
+        if (kr_ins.count(), kr_ins.area(), kr_ins.is_empty()) != (
+            mr_ins.count(),
+            mr_ins.area(),
+            mr_ins.is_empty(),
+        ):
+            mismatches.append(
+                (
+                    "region_insert_bbox",
+                    (name, kr_ins.count(), mr_ins.count()),
+                )
+            )
+
+    # Polygon.inside: outer boundaries, corners, hole boundaries, hole interior, exterior.
+    box_kpoly = db.Polygon(db.Box(0, 0, 10, 10))
+    box_mpoly = K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])
+    for pt in (
+        (5, 5),
+        (0, 0),
+        (10, 0),
+        (10, 10),
+        (0, 10),
+        (0, 5),
+        (10, 5),
+        (5, 0),
+        (5, 10),
+        (-1, 5),
+        (11, 5),
+        (5, -1),
+        (5, 11),
+    ):
+        if box_kpoly.inside(db.Point(*pt)) != box_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_box", pt))
+
+    hole_kpoly = kl_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 2), (6, 2), (6, 6), (2, 6)]],
+    )
+    hole_mpoly = my_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 2), (6, 2), (6, 6), (2, 6)]],
+    )
+    for pt in (
+        (1, 1),
+        (0, 0),
+        (0, 5),
+        (10, 5),
+        (5, 0),
+        (5, 10),
+        (10, 10),
+        (2, 2),
+        (6, 2),
+        (6, 6),
+        (2, 6),
+        (2, 4),
+        (6, 4),
+        (4, 2),
+        (4, 6),
+        (4, 4),
+        (3, 3),
+        (5, 5),
+        (11, 5),
+    ):
+        if hole_kpoly.inside(db.Point(*pt)) != hole_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_hole", pt))
+
+    diag_hole_k = kl_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 5), (5, 2), (8, 5), (5, 8)]],
+    )
+    diag_hole_m = my_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 5), (5, 2), (8, 5), (5, 8)]],
+    )
+    for pt in (
+        (1, 1),
+        (2, 5),
+        (5, 2),
+        (8, 5),
+        (5, 8),
+        (3, 4),
+        (4, 3),
+        (7, 4),
+        (6, 7),
+        (4, 4),
+        (5, 5),
+        (6, 5),
+    ):
+        if diag_hole_k.inside(db.Point(*pt)) != diag_hole_m.inside(pt):
+            mismatches.append(("polygon_inside_diag_hole", pt))
+
+    l_pts = [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)]
+    l_kpoly = kl_polygon(l_pts)
+    l_mpoly = my_polygon(l_pts)
+    for pt in ((2, 2), (4, 4), (7, 4), (4, 7), (5, 5), (0, 5), (10, 2), (2, 10)):
+        if l_kpoly.inside(db.Point(*pt)) != l_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_concave", pt))
+
+    if db.Polygon().inside(db.Point(0, 0)) != K.Polygon([]).inside((0, 0)):
+        mismatches.append(("polygon_inside_empty", (0, 0)))
+
+    # Polygon.moved: outer and hole translations.
+    for dx, dy in ((0, 0), (3, -4), (-15, 22)):
+        km = hole_kpoly.moved(dx, dy)
+        mm = hole_mpoly.moved(dx, dy)
+        if str(km) != str(mm):
+            mismatches.append(("polygon_moved", (dx, dy, str(km), str(mm))))
+
+
 def main():
     mismatches = []
     known_partial = []
     check_random_boxes(mismatches)
     check_drc_fixtures(mismatches)
     check_geometry_fixtures(mismatches, known_partial)
+    check_helper_fixtures(mismatches)
     print(f"oracle mismatches: {len(mismatches)}")
     print(f"known-partial sizing differences: {len(known_partial)}")
     if mismatches:

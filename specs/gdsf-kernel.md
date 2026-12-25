@@ -34,25 +34,34 @@ operations expect contract-compatible coordinates.
 - `Vec2` is both the point and the vector type and is a transparent wrapper
   around i_overlay's `IntPoint<Scalar>` whose `x` and `y` fields are available
   through `Deref`. It has `new`, `from_array`, `to_array`, `dot`, `cross` (both
-  `i128`), `length` (`f64`), `is_collinear` and `point_on_segment`, plus `Add`,
-  `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar; 2]`/tuple
-  conversions.
+  `i128`), `length` (`f64`), `checked_moved`, `is_collinear` and
+  `point_on_segment`, plus `Add`, `Sub`, `Neg`, `Mul<Scalar>` and assign
+  variants, and the `[Scalar; 2]`/tuple conversions. `checked_moved(dx, dy)`
+  returns `None` when either shifted coordinate overflows `Scalar` or leaves
+  `COORD_MIN..=COORD_MAX`.
 - `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
   with inverted bounds. Inversion on either axis makes a box empty: it
   overlaps nothing and including a point resets both corners to that point.
   `is_empty`, `from_points`, `include`, `union`, `contains`,
-  `overlaps`, `width`, `height` cover construction and queries. Its `Default`
-  is `EMPTY`.
+  `overlaps`, `width`, `height`, `enlarged` and `center` cover construction
+  and queries. `enlarged(dx, dy)` moves each side out by its distance, leaves
+  an empty box empty, makes a box that shrinks past its opposite side empty,
+  and clamps coordinates to the arithmetic contract. `center` rounds each
+  coordinate down (`min + (max - min) / 2`) and returns the origin when empty.
+  Its `Default` is `EMPTY`.
 - `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
   `length` and `segments_relation`.
 - `Contour(pub Vec<Vec2>)` is a boundary cycle. The closing edge from the last
   vertex to the first is implicit. It has `new`, `from_points`, `points`,
   `points_mut`, `len`, `is_empty`, `iter`, `edges`, `signed_area2`, `area`,
-  `perimeter`, `bounding_box`, `orientation` and `normalized`.
+  `perimeter`, `bounding_box`, `orientation`, `moved` and `normalized`.
 - `Polygon { outer, holes }` is one outer contour plus a list of hole contours
   (not a multipolygon). It has `new`, `contours` (outer then holes),
   `signed_area2`, `area`, `perimeter`, `bounding_box`, `normalized`, `validate`,
-  `is_valid`, `point_in_polygon` and `contains`.
+  `is_valid`, `point_in_polygon`, `contains`, `is_box` and `moved`. `is_box` is
+  true for a single axis-aligned rectangle without holes after normalization.
+  `moved(dx, dy)` translates the outer contour and every hole and returns `None`
+  if any shifted vertex overflows `Scalar` or leaves `COORD_MIN..=COORD_MAX`.
 
 `Contour::signed_area2` is the exact shoelace sum (twice the signed area) in
 `i128`: counter-clockwise positive, clockwise negative. The sum uses wrapping

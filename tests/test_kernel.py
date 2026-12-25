@@ -445,3 +445,142 @@ def test_integer_area_perimeter_length_and_distance() -> None:
         ).distance()
         == 0
     )
+
+
+def test_bbox_enlarged_center_and_region_constructor_inputs() -> None:
+    bounds = kernel.Bbox((0, 0), (9, 19))
+    assert bounds.center() == (4, 9)
+    assert kernel.Bbox((-9, -19), (2, 6)).center() == (-4, -7)
+    assert bounds.enlarged(1) == kernel.Bbox((-1, -1), (10, 20))
+    assert bounds.enlarged(1, 2) == kernel.Bbox((-1, -2), (10, 21))
+    assert bounds.enlarged(-3, -3) == kernel.Bbox((3, 3), (6, 16))
+
+    shrunk = kernel.Bbox((0, 0), (10, 10)).enlarged(-6, -2)
+    assert shrunk.is_empty()
+    assert shrunk.min == (6, 2) and shrunk.max == (4, 8)
+    assert shrunk.enlarged(5, 5) == shrunk
+
+    empty = kernel.Bbox((0, 0), (0, 0)).enlarged(-1)
+    assert empty.is_empty()
+    assert empty.center() == (0, 0)
+
+    contract = kernel.Bbox(
+        (kernel.COORD_MIN, kernel.COORD_MIN),
+        (kernel.COORD_MAX, kernel.COORD_MAX),
+    )
+    assert contract.enlarged(kernel.COORD_MAX) == contract
+
+    polygon = box(0, 0, 10, 10)
+    contour = kernel.Contour([(0, 0), (10, 0), (10, 10), (0, 10)])
+    bbox = kernel.Bbox((0, 0), (10, 10))
+    for source in (polygon, contour, bbox):
+        region = kernel.Region(source)
+        assert region.count() == 1
+        assert region.is_merged()
+        assert region.area() == 100
+
+    assert kernel.Region().count() == 0
+    assert kernel.Region().is_merged()
+    assert kernel.Region([]).is_merged()
+    for zero_or_empty in (
+        kernel.Bbox((0, 0), (0, 10)),
+        kernel.Bbox((0, 0), (10, 0)),
+        kernel.Bbox((0, 0), (0, 0)),
+        kernel.Bbox((0, 0), (0, 0)).enlarged(-1),
+    ):
+        assert kernel.Region(zero_or_empty).count() == 0
+        region_ins = kernel.Region()
+        region_ins.insert(zero_or_empty)
+        assert region_ins.count() == 0
+
+    two = [box(0, 0, 10, 10), box(20, 0, 30, 10)]
+    raw = kernel.Region(two)
+    assert raw.count() == 2 and not raw.is_merged()
+    copied = kernel.Region(raw)
+    assert copied is not raw and copied == raw
+    assert copied.count() == 2 and not copied.is_merged()
+    assert kernel.Region(raw.merged()).is_merged()
+
+    raw.merged_semantics = False
+    assert kernel.Region(raw).merged_semantics is False
+    assert kernel.Region((two[0], two[1])).count() == 2
+    assert kernel.Region(polygons=polygon).area() == 100
+
+    with pytest.raises(TypeError):
+        kernel.Region(None)  # ty: ignore[invalid-argument-type] - reject None at runtime
+    with pytest.raises(TypeError):
+        kernel.Region([1])  # ty: ignore[invalid-argument-type] - reject non-polygons
+    with pytest.raises(TypeError):
+        kernel.Region("not a polygon")  # ty: ignore[invalid-argument-type] - reject wrong types
+    with pytest.raises(TypeError):
+        kernel.Region(two[0], two[1])  # ty: ignore[too-many-positional-arguments] - reject extra args
+
+
+def test_polygon_bbox_inside_moved_and_is_box() -> None:
+    square = box(0, 0, 10, 10)
+    assert square.bbox() == square.bounding_box() == kernel.Bbox((0, 0), (10, 10))
+    assert square.inside((5, 5))
+    assert square.inside((0, 0))
+    assert square.inside((0, 5))
+    assert square.inside((10, 10))
+    assert not square.inside((11, 5))
+
+    moved = square.moved(3, -4)
+    assert moved.bbox() == kernel.Bbox((3, -4), (13, 6))
+    assert square.bbox() == kernel.Bbox((0, 0), (10, 10))
+
+    hole_poly = kernel.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 2), (6, 2), (6, 6), (2, 6)]],
+    )
+    assert hole_poly.bbox() == kernel.Bbox((0, 0), (10, 10))
+    assert hole_poly.inside((1, 1))
+    assert hole_poly.inside((0, 0))
+    assert hole_poly.inside((0, 5))
+    assert hole_poly.inside((2, 2))
+    assert hole_poly.inside((2, 4))
+    assert not hole_poly.inside((4, 4))
+    assert not hole_poly.inside((11, 5))
+    assert not hole_poly.is_box()
+    moved_hole = hole_poly.moved(3, -4)
+    assert moved_hole.outer.points() == [
+        (3, -4),
+        (13, -4),
+        (13, 6),
+        (3, 6),
+    ]
+    assert moved_hole.holes[0].points() == [
+        (5, -2),
+        (9, -2),
+        (9, 2),
+        (5, 2),
+    ]
+    assert hole_poly.outer.points() == [(0, 0), (10, 0), (10, 10), (0, 10)]
+
+    # Polygon.moved rejects out-of-range translations rather than wrapping.
+    near_max = box(kernel.COORD_MAX - 10, 0, kernel.COORD_MAX, 10)
+    assert near_max.moved(0, 0) == near_max
+    with pytest.raises(ValueError):
+        near_max.moved(1, 0)
+    with pytest.raises(ValueError):
+        near_max.moved(kernel.COORD_MAX, 0)
+    near_min = box(kernel.COORD_MIN, 0, kernel.COORD_MIN + 10, 10)
+    with pytest.raises(ValueError):
+        near_min.moved(-1, 0)
+    with pytest.raises(ValueError):
+        square.moved(2**63, 0)
+    hole_near_max = kernel.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(kernel.COORD_MAX - 2, 0), (kernel.COORD_MAX, 0), (kernel.COORD_MAX, 2)]],
+    )
+    with pytest.raises(ValueError):
+        hole_near_max.moved(1, 0)
+
+    assert square.is_box()
+    assert kernel.Polygon([(0, 0), (0, 10), (10, 10), (10, 0)]).is_box()
+    assert kernel.Polygon([(0, 0), (5, 0), (10, 0), (10, 10), (0, 10)]).is_box()
+    assert not kernel.Polygon([(0, 5), (5, 0), (10, 5), (5, 10)]).is_box()
+    assert not kernel.Polygon([(0, 0), (10, 0), (0, 10)]).is_box()
+    assert not kernel.Polygon([(0, 0), (10, 0)]).is_box()
+    assert not kernel.Polygon([]).is_box()
+    assert not kernel.Polygon([(0, 0), (10, 10), (10, 0), (0, 10)]).is_box()

@@ -3109,8 +3109,8 @@ Python data. In particular, a nested `xs.to_literal()` dictionary and a frozen
 `xs` have distinct keys: the body can distinguish their types. Only a profile
 consumer or an explicit decoding step interprets the dictionary as a profile.
 
-The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, `p2`, `to_s`, `str`, and `repr` behavior in addition to `min`/`max`.
+The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, `p2`, `to_s`, `str`, and `repr` behavior in addition to `min`/`max`, plus `enlarged(dx[, dy])` and `center()`. `enlarged` clamps to the kernel's `COORD_MIN..=COORD_MAX` contract.
 
-Python `Region.swap()` returns self after mutating both regions. Python `Region.to_s()`/`str()`/`repr()` serialize raw polygons using KLayout canonical contour orientation (outer clockwise, holes counter-clockwise, starting at the lowest-y/leftmost vertex).
+Python `Region.swap()` returns self after mutating both regions. Python `Region(...)` accepts a `Polygon`, `Contour`, `Bbox`, `Region` or polygon sequence; a copied `Region` keeps its raw/merged state, and empty or zero-area `Bbox` inputs (`width == 0` or `height == 0`) contribute no polygon (matching KLayout). Python `Region.to_s()`/`str()`/`repr()` serialize raw polygons using KLayout canonical contour orientation (outer clockwise, holes counter-clockwise, starting at the lowest-y/leftmost vertex).
 
-Python `Polygon.to_s()`/`str()`/`repr()` use KLayout canonical contour text (outer clockwise, holes counter-clockwise, lowest-y/leftmost start).
+Python `Polygon.to_s()`/`str()`/`repr()` use KLayout canonical contour text (outer clockwise, holes counter-clockwise, lowest-y/leftmost start). Python `Polygon` also has `bbox()`, `inside(point)`, `moved(dx, dy)` and `is_box()`. `inside(point)` includes outer and hole boundaries and excludes strict hole interiors (matching KLayout's `Polygon.inside`, equivalent to `contains(point)`). `moved(dx, dy)` delegates to `gdsf-kernel`'s checked translation and raises `ValueError` if any translated vertex overflows or leaves `COORD_MIN..=COORD_MAX`, rather than wrapping.
