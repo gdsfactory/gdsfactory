@@ -2206,7 +2206,16 @@ ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
 
 `gf.routing` exposes **planners** that compute paths without placing geometry.
-The materializer-facing namespace is `gf.routing.plan`: each `plan_*` returns a
+The Manhattan, loopback, sharp shape, A* and Dubins algorithms live in
+private planning modules below the placement adapters. They need neither
+factories nor a destination component. The directional Manhattan kernel
+checks port headings, intersections and ordered bend footprints on the
+project grid. Its equal-arm scalar backbone remains the implementation of
+`route_manhattan`. The shared A* and Dubins searches distinguish infeasible
+connections from invalid settings; the gdsfactory9 adapters retain their own
+error and result contracts.
+
+In `gf.routing.plan` each `plan_*` returns a
 `gf.Spine` (or a list of `Spine`s) ready for `gf.route`. `plan_spine` wraps
 `route_spine`; `plan_manhattan` and `plan_loopback` wrap the `route_*`
 backbones; `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`,
