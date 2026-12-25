@@ -10,6 +10,7 @@ from .add_trenches import add_trenches, add_trenches90
 from .array_component import array
 from .array_hexagonal import array_hexagonal
 from .array_polar import array_polar
+from .blackbox import blackbox
 from .component_sequence import (
     SequenceGenerator,
     component_sequence,
@@ -33,6 +34,7 @@ __all__ = [
     "SequenceGenerator",
     "parse_component_name",
     "array_polar",
+    "blackbox",
     "copy_layers",
     "extend_ports",
     "extend_ports_list",
