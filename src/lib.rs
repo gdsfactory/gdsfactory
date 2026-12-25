@@ -643,7 +643,7 @@ impl Component {
 
     /// The gdsfactory `.pic.yml` netlist for this component's circuit, as a
     /// dict: instances (`component` + `settings`), nets as
-    /// `connections` + `ports`, and the schematic placements.
+    /// `connections` + `ports`, and the layout placements in microns.
     ///
     /// `recursive`/`netlist_namer` are accepted for gdsfactory's signature;
     /// `component_names="leaf"` is gdsfactory10's lossy legacy export.
@@ -729,7 +729,7 @@ impl Component {
     }
 
     /// The kfactory `Schematic`/`DSchematic` for this component's circuit, as a
-    /// dict: instances, the schematic placements in microns,
+    /// dict: instances, the layout placements in microns,
     /// `Connection` nets and `Ref` ports.
     fn get_dschematic(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());

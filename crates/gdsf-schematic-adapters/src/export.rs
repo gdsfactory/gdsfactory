@@ -143,7 +143,7 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
     for (name, port) in port_entries {
         netlist.ports.insert(name, port);
     }
-    for (name, placement) in circuit.schematic_placements() {
+    for (name, placement) in layout_or_schematic_placements(circuit) {
         let mut map = IndexMap::new();
         map.insert(
             "x".to_owned(),
@@ -164,6 +164,21 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
         netlist.placements.insert(name.clone(), map);
     }
     (netlist, report)
+}
+
+/// Where each instance sits. These formats have one placement, the layout one;
+/// the schematic one stands in for a circuit that was never laid out.
+fn layout_or_schematic_placements(
+    circuit: &CircuitFile,
+) -> impl Iterator<Item = (&String, &gdsf_types::Placement)> {
+    circuit.instances.iter().filter_map(|instance| {
+        let schematic = instance.schematic.as_ref();
+        let placement = instance
+            .layout
+            .as_ref()
+            .or_else(|| schematic.and_then(|schematic| schematic.placement.as_ref()))?;
+        Some((&instance.name, placement))
+    })
 }
 
 /// The `.pic.yml` text for `circuit`, with what the projection could not carry.
@@ -389,7 +404,7 @@ pub mod dschematic {
                 },
             );
         }
-        for (name, placement) in circuit.schematic_placements() {
+        for (name, placement) in super::layout_or_schematic_placements(circuit) {
             let mut placed = Placement {
                 x: Some(XSource::Coord(f64::from(placement.origin[0]) / dbu_per_um)),
                 y: Some(YSource::Coord(f64::from(placement.origin[1]) / dbu_per_um)),

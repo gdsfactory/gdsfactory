@@ -125,7 +125,7 @@ and derived from the `CircuitFile`, never from geometry:
 - **`.pic.yml`** — one `Instance` per circuit instance, `component` the
   qualified definition and `settings` its parameters; each named `ModuleNet`
   becomes a chain of `connections` between its instance terminals, an interface
-  terminal becomes a `ports` entry, and the **schematic facet** seeds
+  terminal becomes a `ports` entry, and the **layout facet** gives
   `placements` in microns (`{x, y, rotation, mirror}`). A net's terminals and
   the nets themselves are **unordered**, so the chain and the `nets`/
   `connections` order are sorted: the same connectivity walked another way
@@ -137,7 +137,7 @@ and derived from the `CircuitFile`, never from geometry:
   a `{instance, port}` member and a `Terminal::Interface` is a `{name}` member
   and a port. `array` is always `{na: 1, nb: 1}`.
 - **Schematic** — the kfactory `Schematic` in microns (`unit: um`): instances,
-  the schematic facet as `Placement` coordinate sources, each net a
+  the layout facet as `Placement` coordinate sources, each net a
   `Net::Connection` over its instance terminals, and an interface terminal a
   `Port::Ref`.
 - **Total** — a route (a `layout` facet net), an `Open` terminal, and (for
@@ -208,6 +208,10 @@ Both formats become gdsfactory10's one form:
   an error.
 
 ## Placement
+
+An export writes each instance's **layout** placement, as gdsfactory9's netlist
+does, so a layout read back from its netlist keeps its geometry. An instance that
+was never laid out writes its schematic placement.
 
 Neither format has a schematic placement, so one source seeds two facets:
 
