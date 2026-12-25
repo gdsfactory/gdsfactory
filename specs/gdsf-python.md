@@ -683,7 +683,8 @@ converts microns to database units and back, and holds no geometry logic:
   or store-loaded component reports it as the circuit's `derived_from`.
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
-  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
+  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`
+  (`get`'s default is `None`, also on `settings`, as with `dict`). Reads
   and writes go to the component (a write to a keyed component raises
   `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
