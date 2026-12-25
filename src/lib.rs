@@ -7703,7 +7703,7 @@ impl Session {
             if let PortBinding::Explicit(CrossSectionSpec::Factory(r)) = &terminal.cross_section {
                 let reference = ReferenceOutput::new(r, ParameterReferenceKind::CrossSection)
                     .into_pyobject(py)?;
-                let xs = current::resolve_cross_section(py, reference.cast()?)?
+                let xs = current::resolve_cross_section(py, reference.cast()?, false)?
                     .extract::<CrossSection>()?;
                 terminal.cross_section = PortBinding::Explicit(CrossSectionSpec::Literal {
                     dbu_m: grid().db_in_meters,

@@ -399,7 +399,7 @@ def get_cross_section(
                 }
                 params.update(kwargs)
                 reference["params"] = params
-                return _resolve_cross_section(reference)
+                return _resolve_cross_section(reference, changed=bool(kwargs))
             raise ValueError("cross_section name is required")
         settings = _spec_settings(cross_section)
         settings.update(kwargs)
