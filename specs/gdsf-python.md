@@ -385,9 +385,9 @@ converts microns to database units and back, and holds no geometry logic:
   own shapes only, so a gap inside a placed child stays open.
   What the repair adds is read back the way the next reader sees it before the
   write is kept, and added again if it still shows the gap. The read-back
-  flattens without merging and unions with `combine_unsettled`, so a gap
-  narrower than one database unit is not settled into material before the
-  repair checks it: taking a patch out
+  flattens only that layer without merging and unions with `combine_unsettled`,
+  so a gap narrower than one database unit is not settled into material before
+  the repair checks it: taking a patch out
   of the read region and unioning it onto the cell's own shapes rounds it to
   the grid twice, and a patch thinner than those rounds cancels against the
   material it joins instead of filling it. The edges of such a patch are grown

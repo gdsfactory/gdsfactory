@@ -207,31 +207,36 @@ pub(crate) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
 /// its own vertices are already exact.
 pub(super) fn simple_material<'a>(
     region: IntShapes<i64>,
-    sources: impl Iterator<Item = &'a [[i32; 2]]>,
+    mut sources: impl Iterator<Item = &'a [[i32; 2]]>,
 ) -> Vec<Contours> {
     let on_grid = |p: &IntPoint<i64>| p.x % UNIT == 0 && p.y % UNIT == 0;
-    // A cut is rare next to the vertices it leaves alone. Compare only the
-    // edges that rounding could have moved.
-    let moved: HashSet<[i32; 2]> = region
-        .iter()
-        .flatten()
-        .flatten()
-        .filter(|p| !on_grid(p))
-        .flat_map(|p| {
-            // Ties can be refined to either side.
-            let [x, y] = [p.x, p.y].map(|v| v.div_euclid(UNIT));
-            [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]
-                .into_iter()
-                .filter_map(|[x, y]| Some([i32::try_from(x).ok()?, i32::try_from(y).ok()?]))
-        })
-        .collect();
-    let shapes = material(region, sources);
-    if moved.is_empty() {
-        return shapes;
-    }
-    let mut out = Vec::with_capacity(shapes.len());
-    for shape in shapes {
-        if contact(&shape, &moved) {
+    let mut index = None;
+    let mut point = |v: IntPoint<i64>| {
+        let p = [v.x, v.y];
+        if p.iter().any(|x| x.rem_euclid(UNIT) == UNIT / 2) {
+            let edges = index.get_or_insert_with(|| half::index(&mut sources));
+            if let Some(rounded) = half::refine(edges, p) {
+                return rounded;
+            }
+        }
+        p.map(snap)
+    };
+    let mut out = Vec::with_capacity(region.len());
+    for raw in region {
+        // A cut is rare next to the vertices it leaves alone. Track only the
+        // vertices that rounding moved within this shape, so unrelated shapes
+        // never enter the extra overlay.
+        let mut moved = HashSet::new();
+        let Some(shape) = round_shape(raw, &mut |v| {
+            let q = point(v);
+            if !on_grid(&v) {
+                moved.insert(q);
+            }
+            q
+        }) else {
+            continue;
+        };
+        if !moved.is_empty() && contact(&shape, &moved) {
             settle(shape, &mut out);
         } else {
             out.push(shape);
@@ -310,23 +315,53 @@ fn contact(shape: &Contours, moved: &HashSet<[i32; 2]>) -> bool {
         })
 }
 
-fn settle(shape: Contours, out: &mut Vec<Contours>) {
+fn settle_ring(ring: &[[i32; 2]]) -> IntShapes<i64> {
     let mut overlay = Overlay::new_custom(
-        runs(&shape).map(<[_]>::len).sum(),
+        ring.len().saturating_sub(1),
         IntOverlayOptions::ogc(),
         Default::default(),
     );
-    for ring in runs(&shape) {
-        overlay.add_path_iter(
-            ring[..ring.len() - 1]
-                .iter()
-                .map(|&[x, y]| IntPoint::new(i64::from(x), i64::from(y))),
-            i_overlay::core::overlay::ShapeType::Subject,
-        );
-    }
+    overlay.add_path_iter(
+        ring[..ring.len() - 1]
+            .iter()
+            .map(|&[x, y]| IntPoint::new(i64::from(x), i64::from(y))),
+        i_overlay::core::overlay::ShapeType::Subject,
+    );
     // The same fill as a file reader's: an inverted lobe stays material.
-    let pieces: Vec<Contours> = overlay
-        .overlay(OverlayRule::Subject, FillRule::NonZero)
+    overlay.overlay(OverlayRule::Subject, FillRule::NonZero)
+}
+
+fn settle(shape: Contours, out: &mut Vec<Contours>) {
+    let settled = {
+        let mut rings = runs(&shape);
+        let Some(exterior) = rings.next() else {
+            return;
+        };
+        let shell = settle_ring(exterior);
+        if shape.hole_count() == 0 || shell.is_empty() {
+            shell
+        } else {
+            // Settle each hole independently and subtract from the shell so a
+            // hole that reversed winding on the grid stays a gap rather than
+            // adding to the shell's winding, and a hole crossing out of the shell
+            // opens a notch instead of creating a phantom island.
+            let mut cuts = Vec::new();
+            for hole in rings {
+                cuts.extend(settle_ring(hole));
+            }
+            if cuts.is_empty() {
+                shell
+            } else {
+                let cuts = if cuts.len() > 1 {
+                    apply(&cuts, &[], OverlayRule::Union)
+                } else {
+                    cuts
+                };
+                apply(&shell, &cuts, OverlayRule::Difference)
+            }
+        }
+    };
+    let pieces: Vec<Contours> = settled
         .into_iter()
         .map(|shape: IntShape<i64>| {
             Contours::from_grid(shape.into_iter().map(|ring| {
@@ -335,9 +370,13 @@ fn settle(shape: Contours, out: &mut Vec<Contours>) {
             }))
         })
         .collect();
-    // An outline that only touches itself is already what the file should hold.
-    if pieces.is_empty() || certificate::same_region(&shape, &pieces) {
-        out.push(shape);
+    if pieces.is_empty() {
+        // A complete retrace has zero winding everywhere off its boundary and
+        // disappears immediately. Zero signed area alone (e.g. a bow tie) has
+        // non-empty `pieces` above and keeps its material.
+        if !certificate::preserves(&shape, &[]) {
+            out.push(shape);
+        }
     } else {
         out.extend(pieces);
     }
@@ -361,6 +400,36 @@ pub(crate) fn material<'a>(
     rounded(region, point)
 }
 
+fn orient(mut r: Ring, ccw: bool) -> Ring {
+    let area = Contour {
+        xy: r.as_flattened(),
+        exact: None,
+    }
+    .twice_area();
+    if area != 0 && (area < 0) == ccw {
+        r.reverse();
+    }
+    r
+}
+
+fn round_shape<P>(shape: Vec<Vec<P>>, point: &mut impl FnMut(P) -> [i32; 2]) -> Option<Contours> {
+    let mut rings = shape.into_iter().map(|ring| {
+        let mut r: Ring = ring.into_iter().map(&mut *point).collect();
+        r.dedup();
+        if r.first() == r.last() {
+            r.pop();
+        }
+        r
+    });
+    // Never promote an opening when its owner disappears. Restore exterior
+    // CCW / hole CW orientation if grid rounding reversed a thin contour's
+    // winding, so downstream edge consumers keep material on the left.
+    let shell = orient(rings.next().filter(|r| r.len() >= 3)?, true);
+    Some(Contours::from_grid(std::iter::once(shell).chain(
+        rings.filter(|r| r.len() >= 3).map(|r| orient(r, false)),
+    )))
+}
+
 /// Only grid consumers discard collapsed cuts. An exact contour with the
 /// same DBU preview may still become visible after placement.
 pub(super) fn rounded<P>(
@@ -369,21 +438,7 @@ pub(super) fn rounded<P>(
 ) -> Vec<Contours> {
     region
         .into_iter()
-        .filter_map(|shape| {
-            let mut rings = shape.into_iter().map(|ring| {
-                let mut r: Ring = ring.into_iter().map(&mut point).collect();
-                r.dedup();
-                if r.first() == r.last() {
-                    r.pop();
-                }
-                r
-            });
-            // Never promote an opening when its owner disappears.
-            let shell = rings.next().filter(|r| r.len() >= 3)?;
-            Some(Contours::from_grid(
-                std::iter::once(shell).chain(rings.filter(|r| r.len() >= 3)),
-            ))
-        })
+        .filter_map(|shape| round_shape(shape, &mut point))
         .collect()
 }
 

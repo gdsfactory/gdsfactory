@@ -54,18 +54,6 @@ pub(crate) fn preserves(g: &Contours, pieces: &[Ring]) -> bool {
     events.values().all(|&n| n == 0)
 }
 
-/// Whether two regions have the same winding everywhere off their boundaries.
-pub(super) fn same_region(a: &Contours, b: &[Contours]) -> bool {
-    let mut events = Events::new();
-    for (g, weight) in std::iter::once((a, 1)).chain(b.iter().map(|g| (g, -1))) {
-        accumulate(&mut events, g.exterior().points(), weight);
-        for hole in g.holes() {
-            accumulate(&mut events, hole.points(), -weight)
-        }
-    }
-    events.values().all(|&n| n == 0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

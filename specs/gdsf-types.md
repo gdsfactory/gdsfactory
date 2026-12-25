@@ -82,13 +82,21 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.
   Cuts are computed on a finer grid and each vertex is rounded to a DBU on its
-  own, which can move a nearly collinear vertex across a neighbouring edge.
-  When an edge that rounding moved then meets another one, the outline is
-  overlaid once more on whole DBUs with the same non-zero fill, so the result
-  can be written as it is. One whose filled region that overlay leaves
-  unchanged is kept. Edges whose endpoints were both on the grid are compared
-  only against edges that rounding moved. Each shape is checked on its own;
-  crossings between two different shapes are left to the reader.
+  own, which can move a nearly collinear vertex across a neighbouring edge or
+  reverse a thin contour's winding. Rounding restores counter-clockwise
+  exterior and clockwise hole orientation whenever a contour's signed area is
+  non-zero, so downstream edge consumers keep material on the left. Each shape
+  tracks only the vertices that rounding moved within it: when an incident edge
+  doubles back or meets another edge of the same shape, that shape is overlaid
+  once more on whole DBUs with non-zero fill (resolving holes independently and
+  subtracting them from the shell so a reversed-winding hole stays a gap and a
+  hole crossing out of the shell opens a notch rather than creating an island).
+  A complete retrace — an empty overlay whose directed edges cancel everywhere
+  off its boundary — is dropped immediately, while a shape with zero signed
+  area that still encloses material (such as a bow tie) keeps its material as
+  simple outlines. Unrelated shapes and shapes whose moved edges have no
+  contact skip the extra overlay; crossings between two different shapes are
+  left to the reader.
   Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
   the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
