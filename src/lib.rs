@@ -8398,7 +8398,43 @@ fn flat_region(
 }
 
 /// Rounds allowed for the write-back to land as closed as the repair it carries.
-const WRITE_BACK_ROUNDS: usize = 4;
+/// Each round snaps to the grid as a pass of the repair does, so it needs as many.
+const WRITE_BACK_ROUNDS: usize = 16;
+
+/// Every edge of `region`, grown by one database unit on all sides. A gap
+/// narrower than the grid snaps to a contour with no area, which has edges but
+/// nothing for an offset to widen.
+fn grown_edges(region: &[gdsf_sdk::boolean::Contours]) -> Vec<gdsf_sdk::boolean::Contours> {
+    region
+        .iter()
+        .flat_map(gdsf_sdk::boolean::Contours::real_edges)
+        .map(|(a, b)| {
+            let ([x0, y0], [x1, y1]) = if a[0] <= b[0] { (a, b) } else { (b, a) };
+            let ring = if y0 <= y1 {
+                vec![
+                    [x0 - 1, y0 - 1],
+                    [x0 + 1, y0 - 1],
+                    [x1 + 1, y1 - 1],
+                    [x1 + 1, y1 + 1],
+                    [x1 - 1, y1 + 1],
+                    [x0 - 1, y0 + 1],
+                    [x0 - 1, y0 - 1],
+                ]
+            } else {
+                vec![
+                    [x0 - 1, y0 - 1],
+                    [x1 - 1, y1 - 1],
+                    [x1 + 1, y1 - 1],
+                    [x1 + 1, y1 + 1],
+                    [x0 + 1, y0 + 1],
+                    [x0 - 1, y0 + 1],
+                    [x0 - 1, y0 - 1],
+                ]
+            };
+            ring.into_iter().flatten().collect::<Vec<i32>>().into()
+        })
+        .collect()
+}
 
 /// The material a spacing repair adds, unioned onto the cell's own shapes and
 /// checked on the region that write leaves behind.
@@ -8418,7 +8454,7 @@ fn spacing_write_back(
     repaired: &[gdsf_sdk::boolean::Contours],
     minimum: f64,
 ) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
-    use gdsf_sdk::boolean::{buffer_polygons, combine_polygons, Contours, Op};
+    use gdsf_sdk::boolean::{combine_polygons, Contours, Op};
     let local = gdsf_sdk::boolean::polygons_on(inner, layer);
     let patch = combine_polygons(repaired, rings, Op::Not);
     let mut written: Vec<Contours> = combine_polygons(&local, &patch, Op::Or);
@@ -8441,11 +8477,15 @@ fn spacing_write_back(
         // cancels against them when the region is merged again, and the gap
         // comes back as a hole. After the first attempt, widen what is still
         // missing one database unit into the material it joins, clipped back
-        // to the repair so nothing lands outside it.
+        // so nothing lands outside the repair. Clip to the repair of what was
+        // just read: its vertices snapped again, and the first repair can
+        // leave out part of what is missing now.
         let missing = if round == 0 {
             missing
         } else {
-            combine_polygons(&buffer_polygons(&missing, 1.0), repaired, Op::And)
+            let mut wide = grown_edges(&missing);
+            wide.extend(missing);
+            combine_polygons(&wide, &closed, Op::And)
         };
         written = combine_polygons(&written, &missing, Op::Or);
     }
