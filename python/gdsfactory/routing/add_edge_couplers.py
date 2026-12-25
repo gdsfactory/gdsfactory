@@ -15,8 +15,16 @@ from typing import TYPE_CHECKING, Literal, get_args
 import gdsfactory as gf
 from gdsfactory._routes import _default_radius
 
+from ._fanout import (
+    _TOLERANCE,
+    _check_width,
+    _first_slot,
+    _leg_reserve,
+    _Rules,
+    _snap,
+)
 from .route_fiber_array import _as_component, _optical
-from .route_single import _bend_radius, _corner_reserve, _default_cells, route_single
+from .route_single import _bend_radius, _default_cells, route_single
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -33,36 +41,6 @@ if TYPE_CHECKING:
 __all__ = ["add_edge_couplers"]
 
 Facet = Literal["west", "east"]
-
-_TOLERANCE = 5e-4
-"""Half a database unit, in um: positions closer than this are the same."""
-
-
-def _snap(value: float) -> float:
-    return round(value * 1000) / 1000
-
-
-@dataclass(frozen=True)
-class _Rules:
-    """The distances the lanes keep, in um."""
-
-    leg: float
-    """The length of each leg a bend consumes at a corner."""
-    lane: float
-    """Centre-to-centre distance between neighbouring lanes."""
-    clearance: float
-    """Distance from a lane's centre to a bounding box it passes."""
-
-    @property
-    def corner_clearance(self) -> float:
-        """The same distance for a lane that also turns at a corner of the box.
-
-        A bend cuts its corner, so the lane has to pass both edges further out
-        to stay `clearance` away from the box's corner itself. A quarter circle
-        cuts deepest: Euler and square bends stay outside it.
-        """
-        diagonal = self.clearance + (math.sqrt(2) - 1) * self.leg
-        return max(self.clearance, diagonal / math.sqrt(2))
 
 
 @dataclass
@@ -130,40 +108,17 @@ def _wrap(
         if abs(drop) < 2 * rules.leg:
             height = side * slot + (0.0 if drop <= _TOLERANCE else 2 * rules.leg)
         height = _snap(height)
-        u = sign * port.x
-        points = [(u, port.y)]
+        u = _snap(sign * port.x)
+        y = _snap(port.y)
+        points = [(u, y)]
         if _heading(port, sign) == "back":
             u = _snap(around)
-            points.append((u, port.y))
+            points.append((u, y))
             around -= rules.lane
         points.append((u, side * height))
         lanes.append(_Lane(port, points, y_in=side * height, slot=slot))
         height += rules.lane
     return lanes
-
-
-def _first_slot(ys: list[float], pitch: float, bends: float) -> float:
-    """The lowest of the slots, `pitch` apart, that ports at the sorted `ys` take.
-
-    The slots are centred on the middle of the ports, which runs the middle one
-    of an odd number straight and gives the middle two of an even number equal
-    jogs. A jog takes two bends, so one shorter than `bends` cannot be routed:
-    the row then moves by the least that leaves every port straight or with
-    room for its bends. Moving the row until the smallest jog is `bends` always
-    does, so there is always such a position.
-    """
-    half = len(ys) // 2
-    centred = _snap((ys[half] + ys[~half]) / 2 - (len(ys) - 1) / 2 * pitch)
-    # The first slot that would run each port straight.
-    straight = [y - i * pitch for i, y in enumerate(ys)]
-
-    def fits(first: float) -> bool:
-        jogs = [abs(first - other) for other in straight]
-        return all(jog <= _TOLERANCE or jog >= bends - _TOLERANCE for jog in jogs)
-
-    moved = [other + jog for other in straight for jog in (0.0, bends, -bends)]
-    moved.sort(key=lambda first: abs(first - centred))
-    return next(first for first in (centred, *moved) if fits(first))
 
 
 def _facet_lanes(
@@ -195,7 +150,7 @@ def _facet_lanes(
     )
 
     if direct:
-        first = _first_slot([port.y for port in direct], pitch, 2 * rules.leg)
+        first = _first_slot([_snap(port.y) for port in direct], pitch, 2 * rules.leg)
         first -= len(lower) * pitch
     else:
         first = -(len(ports) - 1) / 2 * pitch
@@ -222,7 +177,12 @@ def _facet_lanes(
         rules=rules,
     )
     across = [
-        _Lane(port, [(sign * port.x, port.y)], y_in=port.y, slot=slot)
+        _Lane(
+            port,
+            [(_snap(sign * port.x), _snap(port.y))],
+            y_in=_snap(port.y),
+            slot=slot,
+        )
         for port, slot in zip(direct, slots[n:m], strict=True)
     ]
     lanes = [*reversed(below), *across, *above]
@@ -269,15 +229,6 @@ def _coupler_ports(
             f"{chip.orientation} and {facet.orientation} degrees"
         )
     return chip, facet
-
-
-def _check_width(port: Port, owner: str, width: float) -> None:
-    if abs(port.width - width) > _TOLERANCE:
-        raise ValueError(
-            f"port {port.name!r} of {owner!r} is {port.width:g} um wide and the "
-            f"cross-section is {width:g} um wide. Taper the port or pass a "
-            "matching cross_section"
-        )
 
 
 def _place_coupler(
@@ -392,9 +343,9 @@ def add_edge_couplers(
         radius = _default_radius(xs, _bend_radius(bend))
     corner, _ = _default_cells(xs, radius, bend, straight)
     rules = _Rules(
-        leg=_corner_reserve(chip, corner, radius),
-        lane=xs.width + separation,
-        clearance=xs.width / 2 + separation,
+        leg=_leg_reserve(chip, corner, radius),
+        width=xs.width,
+        separation=separation,
     )
 
     facets: dict[int, list[Port]]

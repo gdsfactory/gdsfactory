@@ -194,6 +194,24 @@ def test_lane_around_the_device_keeps_off_its_corners() -> None:
     assert overlap.area(WG) == 0
 
 
+@pytest.mark.parametrize("facet", [None, "west", "east"])
+def test_ports_between_grid_points(facet: Facet | None) -> None:
+    """The corners next to such a port are on the grid, the port is not."""
+    dev = (
+        device(size=(80.001, 40.001), west=(0.0005, 21.4105), east=(-6.0, 6.0))
+        if facet is None
+        else device(
+            size=(80.001, 40.001),
+            west=(0.0,),
+            east=(1.0,),
+            north=(-3.0,),
+            south=(5.0,),
+        )
+    )
+    c = gf.routing.add_edge_couplers(dev, width=700, pitch=50, facet=facet)
+    _check(c)
+
+
 @pytest.mark.parametrize("orientation", [0, 90, 180, 270])
 def test_coupler_may_be_drawn_in_any_direction(orientation: int) -> None:
     @gf.cell
