@@ -31,7 +31,7 @@ from gdsfactory._routes import (
     _signature_parameters,
 )
 
-from ._manhattan import _plan_handed, route_manhattan
+from ._manhattan import _crosses_itself, _plan_handed, route_manhattan
 from ._smart import route_smart
 from ._trans import _dbu, _trans_of, _um
 
@@ -564,7 +564,8 @@ def route_single(
     """Legacy · gdsfactory9. Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
     The Manhattan backbone uses the bend's ordered port distances, retaining
-    kfactory's `place_manhattan` for equal arms. It is materialized with the
+    kfactory's `place_manhattan` for equal arms. Where that one crosses itself and
+    a one-lane bundle does not, it is the lane. It is materialized with the
     same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
     `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
     `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
@@ -668,6 +669,16 @@ def route_single(
             spine = route_manhattan(
                 port1, port2, left[0], start_straight_length, end_straight_length
             )
+            if _crosses_itself(spine):
+                lane = _lane_spine(
+                    port1,
+                    port2,
+                    getattr(port1, "width", None) or 0.0,
+                    start_straight_length,
+                    end_straight_length,
+                    radius=left[0],
+                )
+                spine = spine if _crosses_itself(lane) else lane
         else:
             spine = np.asarray(
                 _plan_handed(
@@ -771,7 +782,7 @@ def route_single_electrical(
             layer = xs.layer
         if width is None:
             width = xs.width
-    spine = _electrical_spine(
+    spine = _lane_spine(
         port1, port2, width, start_straight_length or 0.0, end_straight_length or 0.0
     )
     gf.extrude(component, gf.rect(layer, width), spine, ports=None)
@@ -781,19 +792,20 @@ def route_single_electrical(
     return _route(port1, port2, spine, layer=layer, width=width)
 
 
-def _electrical_spine(
+def _lane_spine(
     port1: gf.Port,
     port2: gf.Port,
     width: float,
     start_straight_length: float,
     end_straight_length: float,
+    radius: float = 0.0,
 ) -> np.ndarray:
-    """kfactory's electrical backbone: `route_smart` with no bend radius."""
+    """The backbone of a one-lane bundle, as kfactory plans a single route."""
     routers = route_smart(
         [_trans_of(port1)],
         [_trans_of(port2)],
         widths=[_dbu(width)],
-        bend90_radius=0,
+        bend90_radius=_dbu(radius),
         separation=0,
         starts=[_dbu(start_straight_length)],
         ends=[_dbu(end_straight_length)],

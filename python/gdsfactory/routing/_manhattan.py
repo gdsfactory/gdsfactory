@@ -290,6 +290,29 @@ def _validate(
         boxes.append((xmin, ymin, xmax, ymax))
 
 
+def _crosses_itself(points: NDArray[np.float64]) -> bool:
+    """Whether two legs of a Manhattan path that do not follow each other touch."""
+    corners: list[tuple[float, float]] = []
+    for x, y in points.tolist():
+        if corners and corners[-1] == (x, y):
+            continue
+        if len(corners) > 1 and (
+            corners[-2][0] == corners[-1][0] == x
+            or corners[-2][1] == corners[-1][1] == y
+        ):
+            corners.pop()
+        corners.append((x, y))
+    boxes = [
+        (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+        for (x1, y1), (x2, y2) in zip(corners, corners[1:])
+    ]
+    return any(
+        a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+        for i, a in enumerate(boxes)
+        for b in boxes[i + 2 :]
+    )
+
+
 def check_ports(port1: _Endpoint, port2: _Endpoint) -> None:
     """Do not silently round the headings of a modern planning request."""
     for port in (port1, port2):

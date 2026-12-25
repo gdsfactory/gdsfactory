@@ -2406,7 +2406,8 @@ This does not roll back arbitrary user materializers.
 `route_loopback` are the same over their own backbones; the electrical and
 fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in
 `_smart.py`) so a bundle leaves and enters its ports' boxes as gdsfactory's
-does, while the optical `route_single` uses `place_manhattan`. A `.pic.yml`
+does, while the optical `route_single` uses `place_manhattan`, or the lane of a
+bundle of one where only that does not cross itself. A `.pic.yml`
 bundle resolves its `routing_strategy` through the caller's
 `routing_strategies` map first, then the PDK's routing strategies, then
 `gf.routing`, and when the bundle names no `cross_section` the
