@@ -160,8 +160,8 @@ def pack(
 
     With `csvpath`, a row `name,x,y,w,h` (gdsfactory9's units: `precision`
     steps, `w`/`h` including `spacing`) is kept per placed child, keyed
-    `f"{component.name}_{i}"` (`i` its order in the bin). A row already in the
-    file overrides the packer's slot, so a saved packing is reproduced; the
+    `f"{component.name}_{i}"` (`i` counts from 0 across all bins). A row already
+    in the file overrides the packer's slot, so a saved packing is reproduced; the
     file is rewritten with every row.
 
     Args:
@@ -270,14 +270,13 @@ def pack(
 
     bins = [Component() for _ in range(bin_index + 1)] if components else [Component()]
     index = 0
-    order_in_bin: dict[int, int] = {}
     for component, (slot_bin, x, y) in zip(components, slots):
         packed = bins[slot_bin]
-        i = order_in_bin.get(slot_bin, 0)
-        order_in_bin[slot_bin] = i + 1
         w = int((component.xsize + spacing) / precision)
         h = int((component.ysize + spacing) / precision)
-        name = f"{component.name}_{i}"
+        # `index` counts over all bins: gdsfactory9 restarts it in each bin, where
+        # a repeated component then takes its namesake's slot in an earlier bin.
+        name = f"{component.name}_{index}"
         # gdsfactory's slot: `(x, y, w, h)` in `precision` steps, `w`/`h`
         # including `spacing`, centred at `(x + w/2 + spacing/2) * precision`.
         rx, ry, rw, rh = rows.setdefault(
