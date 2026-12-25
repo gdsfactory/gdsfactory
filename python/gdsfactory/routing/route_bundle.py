@@ -218,7 +218,9 @@ def _pairs(
         return [(a, b) for a, b in cast("Sequence[tuple[Port, Port]]", ports1)]
     first = _as_list(cast("Port | Ports | list[Pin] | list[gf.Port]", ports1))
     second = _as_list(ports2)
-    return list(zip(first, second))
+    if len(first) != len(second):
+        raise ValueError(f"ports1={len(first)} and ports2={len(second)} must be equal")
+    return list(zip(first, second, strict=True))
 
 
 def _with_angle(
