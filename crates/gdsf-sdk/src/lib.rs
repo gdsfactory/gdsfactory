@@ -1907,6 +1907,21 @@ impl Session<'_> {
             .flatten_layers(build, component, merge, layers)
     }
 
+    /// The texts of `component` and of every cell placed below it, baked into
+    /// one component without its other elements.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_texts(
+        &self,
+        build: &Build,
+        component: &Component,
+    ) -> Result<Component, SdkError> {
+        self.resolver().flatten_texts(build, component)
+    }
+
     /// Fractionally flattens one reference of `component`:
     /// bakes its subtree (`levels == 0`) or promotes its sub-instances up
     /// `levels` levels, leaving every other reference live.
@@ -4306,7 +4321,9 @@ impl<R: Reads> Resolver<'_, R> {
         component: &Component,
         merge: bool,
     ) -> Result<Component, SdkError> {
-        self.flatten_filtered(build, component, merge, None)
+        self.flatten_by(build, component, |result, resolve| {
+            result.flatten_with(resolve, merge)
+        })
     }
 
     /// [`Resolver::flatten`] reading only the boundaries, paths and
@@ -4325,43 +4342,59 @@ impl<R: Reads> Resolver<'_, R> {
         merge: bool,
         layers: &[(i16, i16)],
     ) -> Result<Component, SdkError> {
-        self.flatten_filtered(build, component, merge, Some(layers))
+        self.flatten_by(build, component, |result, resolve| {
+            result.flatten_layers_with(resolve, merge, Some(layers))
+        })
     }
 
-    fn flatten_filtered(
+    /// The texts of `component` and of every cell placed below it.
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn flatten_texts(
         &self,
         build: &Build,
         component: &Component,
-        merge: bool,
-        layers: Option<&[(i16, i16)]>,
+    ) -> Result<Component, SdkError> {
+        self.flatten_by(build, component, |result, resolve| {
+            result.flatten_texts_with(resolve)
+        })
+    }
+
+    fn flatten_by(
+        &self,
+        build: &Build,
+        component: &Component,
+        flatten: impl FnOnce(
+            &mut Component,
+            &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+        ) -> Result<(), SdkError>,
     ) -> Result<Component, SdkError> {
         let mut result = component.clone();
         let in_memory = component.in_memory();
-        result.flatten_layers_with(
-            &mut |target: &str| {
-                if let Some(cell) = in_memory.get(target) {
-                    return Ok(cell.clone());
-                }
-                if let Some(cell) = build.plain(target) {
-                    return Ok(cell.clone());
-                }
-                if let Some((_, key)) = parse_cell_name(target) {
-                    if let Some(staged) = build.get(key) {
-                        if let Some(cell) = &staged.cell {
-                            if cell.name == target {
-                                return Ok(cell.clone());
-                            }
+        flatten(&mut result, &mut |target: &str| {
+            if let Some(cell) = in_memory.get(target) {
+                return Ok(cell.clone());
+            }
+            if let Some(cell) = build.plain(target) {
+                return Ok(cell.clone());
+            }
+            if let Some((_, key)) = parse_cell_name(target) {
+                if let Some(staged) = build.get(key) {
+                    if let Some(cell) = &staged.cell {
+                        if cell.name == target {
+                            return Ok(cell.clone());
                         }
                     }
                 }
-                self.reads
-                    .cell(target)?
-                    .map(|stored| stored.cell)
-                    .ok_or_else(|| SdkError::ForeignReference(target.to_owned()))
-            },
-            merge,
-            layers,
-        )?;
+            }
+            self.reads
+                .cell(target)?
+                .map(|stored| stored.cell)
+                .ok_or_else(|| SdkError::ForeignReference(target.to_owned()))
+        })?;
         Ok(result)
     }
 

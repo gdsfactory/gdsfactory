@@ -894,15 +894,7 @@ impl Component {
             .transpose()?
             .map(|Layer(l, d)| (l, d));
         let flat = (recursive && !self.inner.instances().is_empty())
-            .then(|| {
-                flatten_layers_in(
-                    py,
-                    &self.inner,
-                    false,
-                    self.store_path.as_deref(),
-                    layer.as_ref().map(std::slice::from_ref),
-                )
-            })
+            .then(|| flatten_texts_in(py, &self.inner, self.store_path.as_deref()))
             .transpose()?;
         Ok(labels_of(flat.as_ref().unwrap_or(&self.inner))
             .into_iter()
@@ -8646,6 +8638,33 @@ fn flatten_copy_in(
     store_path: Option<&str>,
 ) -> PyResult<gdsf_sdk::Component> {
     flatten_layers_in(py, inner, merge, store_path, None)
+}
+
+/// A copy of `inner` that holds the texts of its whole hierarchy and nothing
+/// else. Resolves the placed cells as [`flatten_layers_in`] does.
+fn flatten_texts_in(
+    py: Python<'_>,
+    inner: &gdsf_sdk::Component,
+    store_path: Option<&str>,
+) -> PyResult<gdsf_sdk::Component> {
+    if let Some(session) = current::session_for_path(py, store_path, inner.units())? {
+        let session = session.bind(py).borrow();
+        let building = session.building();
+        let store = session.project.session().map_err(to_py)?;
+        if let Ok(flat) = store.flatten_texts(&building.build, inner) {
+            return Ok(flat);
+        }
+    }
+    let mut copy = inner.clone();
+    copy.flatten_texts_with(&mut |name: &str| {
+        inner
+            .in_memory()
+            .get(name)
+            .cloned()
+            .ok_or_else(|| gdsf_sdk::SdkError::NotFound(name.to_owned()))
+    })
+    .map_err(to_py)?;
+    Ok(copy)
 }
 
 /// [`flatten_copy_in`] that, given `layers`, bakes only those layers and skips

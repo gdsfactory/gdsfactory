@@ -3071,7 +3071,28 @@ impl Component {
         merge: bool,
         layers: Option<&[(i16, i16)]>,
     ) -> Result<(), SdkError> {
-        let mut filter = LayerFilter::new(layers);
+        self.flatten_filtered(resolve, merge, LayerFilter::new(layers))
+    }
+
+    /// Bakes only the texts, at every depth, and drops every other element. A
+    /// referenced cell with none below it is resolved once and skipped.
+    ///
+    /// # Errors
+    ///
+    /// Propagates `resolve`'s error (a reference that cannot be resolved).
+    pub fn flatten_texts_with(
+        &mut self,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<(), SdkError> {
+        self.flatten_filtered(resolve, false, LayerFilter::texts())
+    }
+
+    fn flatten_filtered(
+        &mut self,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+        merge: bool,
+        mut filter: LayerFilter,
+    ) -> Result<(), SdkError> {
         let mut elements: Vec<Element> = Vec::new();
         for element in &self.elements {
             if !matches!(element, Element::Sref(_) | Element::Aref(_)) && filter.keeps(element) {
@@ -3448,11 +3469,12 @@ impl std::ops::Deref for Loaded {
     }
 }
 
-/// Which elements a flatten bakes: all of them, or only the boundaries, paths
-/// and texts on a set of layers. It remembers per cell name whether the subtree
+/// Which elements a flatten bakes: all of them, only the texts, or only the
+/// boundaries, paths and texts on a set of layers. It remembers per cell name whether the subtree
 /// holds any and caches the kept cells, so each cell is resolved once.
 struct LayerFilter<'a> {
     layers: Option<&'a [(i16, i16)]>,
+    texts_only: bool,
     reached: HashMap<String, bool>,
     cells: HashMap<String, Arc<Cell>>,
 }
@@ -3461,12 +3483,23 @@ impl<'a> LayerFilter<'a> {
     fn new(layers: Option<&'a [(i16, i16)]>) -> Self {
         Self {
             layers,
+            texts_only: false,
             reached: HashMap::new(),
             cells: HashMap::new(),
         }
     }
 
+    fn texts() -> Self {
+        Self {
+            texts_only: true,
+            ..Self::new(None)
+        }
+    }
+
     fn keeps(&self, element: &Element) -> bool {
+        if self.texts_only {
+            return matches!(element, Element::Text(_));
+        }
         let Some(layers) = self.layers else {
             return true;
         };
@@ -3484,7 +3517,7 @@ impl<'a> LayerFilter<'a> {
         name: &str,
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
     ) -> Result<bool, SdkError> {
-        if self.layers.is_none() {
+        if self.layers.is_none() && !self.texts_only {
             return Ok(true);
         }
         if let Some(&known) = self.reached.get(name) {
