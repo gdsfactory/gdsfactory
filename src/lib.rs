@@ -8913,22 +8913,6 @@ struct ReferenceInput {
     params: std::collections::HashMap<String, ParamInput>,
 }
 
-/// The floorplan bend radius a function materializer's parameters name, in
-/// database units: a planning-relevant default stays literal. `None` when it names no radius.
-///
-fn radius_from_params(params: &str) -> Option<i32> {
-    dbu_param(params, "radius")
-}
-
-/// A materializer's `route_spacing` or `width` parameter, in database units,
-/// when it names one: the route's spacing cascade reads them.
-///
-fn dbu_param(params: &str, key: &str) -> Option<i32> {
-    let values: std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CircuitParam> =
-        serde_json::from_str(params).ok()?;
-    dbu_of(grid(), key, values.get(key)?.0.as_f64()?).ok()
-}
-
 /// A Python routing config as a `Materializer`.
 fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
     let dict = value.cast::<pyo3::types::PyDict>()?;
@@ -8960,9 +8944,19 @@ fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
         Some(value) if !value.is_none() => value.extract::<bool>()?,
         _ => false,
     };
-    let radius = radius_from_params(&params);
-    let route_spacing = dbu_param(&params, "route_spacing");
-    let width = dbu_param(&params, "width");
+    // Properties are metadata, not coordinates. Only their consumers know
+    // whether a particular number is a length at all.
+    let properties = match dict.get_item("properties")? {
+        None => std::collections::BTreeMap::new(),
+        Some(values) => {
+            let json: String = value
+                .py()
+                .import("json")?
+                .call_method1("dumps", (values,))?
+                .extract()?;
+            serde_json::from_str(&json).map_err(|err| PyValueError::new_err(err.to_string()))?
+        }
+    };
     let domain = match dict.get_item("domain")? {
         Some(value) if !value.is_none() => Some(value.extract::<String>()?),
         _ => None,
@@ -8970,9 +8964,7 @@ fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
     Ok(Materializer {
         name,
         params,
-        radius,
-        route_spacing,
-        width,
+        properties,
         domain,
         handles_junctions,
     })
@@ -8995,6 +8987,12 @@ fn config_to_py(py: Python<'_>, config: &Materializer) -> PyResult<Py<PyAny>> {
     dict.set_item("kind", kind)?;
     dict.set_item("handles_junctions", config.handles_junctions)?;
     dict.set_item("domain", config.domain.clone())?;
+    let properties = serde_json::to_string(&config.properties)
+        .map_err(|err| PyValueError::new_err(err.to_string()))?;
+    dict.set_item(
+        "properties",
+        py.import("json")?.call_method1("loads", (properties,))?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 

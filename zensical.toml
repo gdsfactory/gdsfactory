@@ -30,8 +30,14 @@ nav = [
       { "Grid snapping" = "guide/grid.md" },
     ] },
     { "Routing" = [
-      { "Optical routing" = "guide/routing.md" },
+      { "Plan and place a route" = "guide/routing.md" },
+      { "Choose a planner" = "guide/routing-planners.md" },
+      { "Write a materializer" = "guide/routing-materializers.md" },
       { "Electrical routing" = "guide/routing-electrical.md" },
+      { "Legacy · gdsfactory9" = [
+        { "One-call routers" = "guide/routing-legacy.md" },
+        { "Electrical and pad routers" = "guide/routing-electrical-legacy.md" },
+      ] },
     ] },
     { "Composition and mask assembly" = [
       { "Packing and grids" = "guide/packing.md" },
@@ -59,8 +65,8 @@ nav = [
     ] },
     { "Routing and spine materializers" = [
       { "Planners and materializers" = "notebooks/planners-and-materializers.md" },
-      { "Materializers vs route_bundle*" = "notebooks/routing-materializers-vs-route-bundle.md" },
       { "Routing tour" = "notebooks/routing_tour.md" },
+      { "Mixed profiles and crossings" = "notebooks/routing-materializers-vs-route-bundle.md" },
       { "Manhattan routing" = "notebooks/manhattan.md" },
       { "Non-Manhattan routing" = "notebooks/nonmanhattan.md" },
       { "Asymmetric routing" = "notebooks/asymmetric_routing.md" },
@@ -90,7 +96,7 @@ nav = [
       { "name" = "api/name.md" },
     ] },
     { "Routing" = [
-      { "routing" = "api/routing.md" },
+      { "Legacy · gdsfactory9 routers" = "api/routing.md" },
     ] },
     { "Geometry and layout utilities" = [
       { "boolean" = "api/boolean.md" },

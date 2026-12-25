@@ -100,9 +100,9 @@ else:
     raise AssertionError("Expected an invalid second width")
 ```
 
-## 5. Configure a routing pass with `@gf.materializer`
+## 5. Validate a batch size with `@gf.materializer`
 
-A partial pass can draw a batch of spines and return the rest for another pass. Here the batch size must be at least two **and** even. Both `.configure()` and direct placement check the configuration, not the component or the spines.
+Call `draw_batch(route, spans, batch_size=...)` to place a complete batch. The batch size must be at least two **and** even. The annotation checks that parameter, not the component or the spines. Use `.place()` instead when you want to pass leftover spans to another batch.
 
 ```gdsf
 from gdsfactory._materializers import place_extrude
@@ -120,14 +120,15 @@ def draw_batch(
 
 route = gf.Component()
 spans = [gf.Spine([(0, y), (20, y)], xs, xs) for y in (0, 5, 10)]
-configured = draw_batch.configure(batch_size=2)
-remaining = configured.place(route, spans)
+draw_batch(route, spans[:2], batch_size=2)
+
+remaining = draw_batch.place(gf.Component(), spans, batch_size=2)
 assert len(remaining) == 1
 print(len(remaining), "span left for the next pass")
 
 for count in (0, 3):
     try:
-        draw_batch.configure(batch_size=count)
+        draw_batch(gf.Component(), spans, batch_size=count)
     except ValueError as error:
         print(error)
     else:

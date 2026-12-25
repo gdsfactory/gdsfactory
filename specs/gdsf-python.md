@@ -136,7 +136,8 @@ does not change publication, stdout or error handling.
 
 Every length crossing the Python boundary is in **microns**: coordinates and
 points, widths, a cross-section's band extents and radius, port positions,
-reference origins, routing points and a routing config's radius, in and out. Python
+reference origins and routing points, in and out. Materializer properties
+retain their declared units until interpreted by a consumer. Python
 floats and ints are accepted. Angles are degrees, magnification is unitless and
 a layer is a `(layer, datatype)` pair. The Rust model is `i32` database units;
 the extension converts once at the boundary with `gdsf-types`' `Units::um_to_dbu`
@@ -2056,6 +2057,11 @@ pairs, each with its own route key named by its two ports.
 
 ### Routing (Python)
 
+The normal workflow is `spines = gf.plan.manhattan(pairs, properties=mat.properties)`
+followed by `mat(c, spines)`. A PDK can supply `mat` directly. `gf.route` is
+an adapter for callers that also accept raw passes, serialized configs or the
+built-in polygon sweep.
+
 `@gf.materializer` declares a **routing materializer**: the decorated function **is**
 the implementation, shaped `(c, spines, **config)`, and its parameters with
 defaults are the config. **Calling it runs
@@ -2065,7 +2071,29 @@ face, returning the leftover work-list so it composes; `.place_all(...)` is the
 checked one. `.configure(**config)` is the factory/staging face — it stages the
 config at those parameters and returns a `ConfiguredMaterializer` (`.config()`,
 `.reference`, `.revision`, and the same `.place`/`.place_all`), without running
-the body. The spine passes (`chain`, `place`/`place_all`, the
+the body. Both the declaration and a configured materializer accept the
+same calls and further `.configure(**config)` overrides. Each new configuration
+retains explicitly supplied arguments, not the evaluated defaults: changing
+`width` recomputes `pitch=gf.expr("width + gap")` unless the caller supplied
+`pitch`. A placement override changes that call only.
+
+Decorator keywords other than the factory name declare **properties**. The
+declaration exposes `.properties` at default arguments; each configuration
+exposes the corresponding resolved map. Reading either does not run the
+placement body. Use JSON values (tuples become arrays) and explicit `gf.expr`
+leaves nested anywhere in them. A string is always literal. Expressions use
+the same arithmetic, unit checks and configuration arguments as derived
+defaults, not the component, spines, other properties or future geometry.
+For example, `@gf.materializer(domain="optical", bend=(gf.expr("r"),
+gf.expr("r + lead")))` with `r=10` and `lead=3` advertises
+`{"domain": "optical", "bend": [10, 13]}`. The pair gives incoming and
+outgoing distances of a quarter turn; an equal-arm turn can use a scalar.
+A planner may understand only some of a materializer's properties; they do
+not forbid placing a tighter hand-drawn spine. Only `domain` and
+`handles_junctions` also have dedicated static declaration fields so hosts
+can select a materializer before realizing it.
+
+The spine passes (`chain`, `place`/`place_all`, the
 bend/S-bend/taper/straight/crossing passes, and the polygon `extrude`/taper)
 live in `gf._materializers`, so a project's materializer calls them;
 `gf.Polygons` and `gf.BendsAndStraights` no longer exist; a pass returns
@@ -2086,6 +2114,15 @@ changing the exported port. A host can supply `frames` (two `{angle, mirror}`
 objects or nulls for unconstrained ends) alongside `from` and `to` in
 `materialize_routes`. Through-junction frames carry the remote terminal's
 hand at the junction's own angle.
+
+A failed search has a distinct, frozen result:
+`gf.ErrorSpine(start, end, message)`. It carries the original ports and no
+points. Partial placement (including individual passes and `chain`) sends
+all valid paths together to the implementation, appending the unchanged
+failures in their original order to the returned leftovers. A failures-only
+batch never calls the body. Checked calls, `.place_all` and `gf.route` report
+all failed pair indices and messages in `UnplacedError` before drawing or
+linking anything, even for a batch containing coincident ports.
 
 A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
@@ -2140,8 +2177,9 @@ recorded only once the rest of the batch placed, so a failed batch leaves no
 connection behind either. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
-key; the stored config holds the radius in database units and
-`Session.materializers()` returns it in microns. `gf.materialize_routes(routes)` is the batch entry point: it imports the
+key. A materializer's `properties` map passes through the store and
+`Session.materializers()` in declared units. The binding does not infer
+planning data from `radius`, `width`, `route_spacing` or any other parameter. `gf.materialize_routes(routes)` is the batch entry point: it imports the
 modules the specs name, then materializes every route inside one
 `gf.build()` and stores each content-addressed, returning, per route, the
 `(cell, (x, y, angle, mirror))` placements of the cells it places. When a
@@ -2178,7 +2216,44 @@ ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
 
 `gf.routing` exposes **planners** that compute paths without placing geometry.
-The materializer-facing namespace is `gf.routing.plan`: each `plan_*` returns a
+The Manhattan, loopback, sharp shape, A* and Dubins algorithms live in
+private planning modules below the placement adapters. They need neither
+factories nor a destination component. The directional Manhattan kernel
+checks port headings, intersections and ordered bend footprints on the
+project grid. Its equal-arm scalar backbone remains the implementation of
+`route_manhattan`. The shared A* and Dubins searches distinguish infeasible
+connections from invalid settings; the gdsfactory9 adapters retain their own
+error and result contracts.
+
+The public planning namespace is **`gf.plan`**. Pass an ordered sequence of
+`(start, end)` ports and optionally `properties=mat.properties`. A planner
+returns a list of `Spine | ErrorSpine` in the same order with the original
+port objects, including when the search runs backwards. Only the explicit,
+pure `gf.plan.sort_ports(pairs)` independently sorts the two banks to make
+new connections. Configuration and programming errors raise. An infeasible
+connection remains in its own slot for inspection or retry.
+
+- `manhattan` reads a scalar or ordered `bend` pair; without one it reserves
+  no corner space. `start_straight` and `end_straight` add clear leads.
+  `loopback` and `manhattan_shape` use the larger arm for scalar search.
+- `bundle` plans lanes together. `separation` and declared `spacing` are
+  minimum centre pitches (3 µm if neither is supplied). The run width is
+  `width` or the widest involved port; bank boxes are not general obstacles.
+- `astar` searches a supplied boolean occupancy grid, independently per pair.
+  Each blocked cell forbids the centerline; the caller includes clearance.
+  It checks the final port connections as well as the grid path.
+- `dubins` uses an explicit solver `radius` or the radius of a circular
+  `bend_model` property, never inferring curvature from a footprint.
+- `spine` joins ports through authored waypoints. `straight`, `L`, `U`,
+  `J`, `C`, `Z` and `V` construct the named shapes. They do not resolve a
+  materializer or change an authored shape to accommodate a cell.
+
+Each planner reads only its own property conventions. Missing optional keys
+fall back silently. Incompatible shapes warn once per batch and fall back;
+invalid supported lengths raise. Each bend arm may be zero, but width,
+pitch and model radius must be positive on the active grid.
+
+The earlier `gf.routing.plan` namespace remains for compatibility. Each `plan_*` returns a
 `gf.Spine` (or a list of `Spine`s) ready for `gf.route`. `plan_spine` wraps
 `route_spine`; `plan_manhattan` and `plan_loopback` wrap the `route_*`
 backbones; `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`,
@@ -2274,8 +2349,8 @@ itself, so a caller may hand in a bend built at a different radius than the
 route's without it being rebuilt. The built-in routers pass live factories
 and their bound keywords to the planner rather than encoding and resolving
 references as a serialized config does. A bend factory is still built at the
-route's `radius`. A bundle measures the shared bend reserve once per start
-port domain, checking compatibility with each domain; the choice of hand
+route's `radius`. A bundle measures both hands once per distinct start
+domain and profile, checking compatibility with each domain; the choice of hand
 and reflection remains per spine. The cell that is placed is the one that
 was measured, so the plan and the geometry agree by
 construction, a bend whose ports reach past the requested radius is not refused,
@@ -2287,7 +2362,15 @@ declares no radius (a `wire_corner`, `radius=None`). The check runs in the route
 cached bend returns without running its body. The built-in Manhattan
 materializer expects perpendicular cardinal ports, each ahead of the crossing of
 their lines. The two distances may differ, as for a cell with a taper built into
-one end: the planner reserves the longer one on both legs of a corner. Placement
+one end. Automatic single routing first tries direct, L, Z and U paths
+for asymmetric footprints. The first leg pays the incoming arm, the final
+leg pays the outgoing arm and shared legs pay the previous exit plus the
+next entry. Equality fits without a zero-length straight. Reflection changes
+the selected hand, not travel order. Reverse search exchanges hands and arm
+order. The scalar fallback and joint bundle search reserve the longest
+arm. Strict placement reports the leg, actual exit and entry charges and
+signed remainder when transformed ports overlap. Partial passes instead
+leave the unfitted corner for another pass. Placement
 aligns that crossing with the spine corner and trims each adjacent straight by
 its own port's distance, independent of the cell origin. Geometry enters a route in one other place and
 only there: a route that must avoid something is a separate pass, and

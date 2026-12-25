@@ -198,7 +198,7 @@ gf.read.from_yaml(exported).get_netlist()["instances"]
 
 - [Cells, naming and caching](cells.md) — how `@cell` names and stores the cells
   a netlist references.
-- [Routing](routing.md) — the strategies a `routes` section can name.
+- [Routing in Python](routing.md) — plan port pairs and call a materializer directly. For one-call strategies, see [legacy routing](routing-legacy.md).
 - [Paths and cross-sections](paths.md) — the profiles a route's `settings`
   select.
 - [Migrating from gdsfactory9](../migration/index.md) — what differs from

@@ -701,8 +701,10 @@ unplaced instance contributes nothing. The `routing` module carries the route
 model (026):
 `NetGraph` and `GraphEdge` in `routing_graph`, `Materializer` (`name` the
 qualified factory or the built-in's reserved name, `params` its arguments;
-`radius` is the floorplan bend radius, and `domain`/`handles_junctions` the
-declared routing domain and junction capability),
+`properties` is the explicit, resolved JSON property map in declared units,
+including geometric lengths in microns. No parameter name implies a property.
+`domain`/`handles_junctions` record the declared routing domain and junction
+capability for selection before placement),
 `route_spine(from, from_angle, to, to_angle, waypoints)` — the ports, the
 waypoints between, and the ports' outward directions fixing the first and last
 segment: a diagonal step at either end (a port that has moved
