@@ -223,18 +223,24 @@ Neither format has a schematic placement, so one source seeds two facets:
   listed in `relative_placements`, and the rest of the placement applies
   unmirrored;
 - a **root** — never moved by a connection and without an explicit placement —
-  sits at the origin (unanchored islands overlap, as in gdsfactory); an island
-  whose every link moves one end roots its anchor there, so the other end can
-  attach;
+  sits at the origin (unanchored islands overlap, as in gdsfactory); links in a
+  circle have no root, so one member keeps its own placement, or the origin, and
+  the others attach;
 - the rest are **attached**: in `A,p: B,q` the key `A` is moved onto `B`, and
-  the connection overrides `A`'s own placement while `B` anchors. The schematic
+  a `connections:` entry overrides `A`'s own placement, of which only the mirror
+  stays, while `B` anchors. A `nets:` entry attaches only an instance that
+  nothing else places. The links are followed whatever their order. Behind a
+  relative placement, which is resolved when the cells are composed, `A` gets a
+  relative placement on `B`'s port. The schematic
   leaves a small gap (so the editor draws a wire) from `anchors`; the layout
   **abuts** (gap 0) from `realized`;
 - a component the connections cannot attach sits at the origin in a facet
   whose resolver supplied anchors, so a route still has port positions; a
   facet with no anchors leaves it unplaced, and the instance is reported in
   `unplaced`;
-- an attach uses the ports' local anchors. Without schematic anchors the
+- an attach uses the ports' local anchors. Without a realization the layout
+  placement stays open and the composer attaches the instance, repeating its pass
+  over the nets until nothing changes. Without schematic anchors the
   schematic placement is absent; without a realization the layout placement is
   absent — geometry is never faked.
 

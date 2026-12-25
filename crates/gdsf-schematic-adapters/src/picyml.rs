@@ -67,7 +67,7 @@ pub(crate) fn lower(netlist: &Netlist, resolver: Option<&dyn Resolver>, units: f
     }
 
     for (source, destination) in &netlist.connections {
-        add_link(&mut draft, source, destination, &arrayed);
+        add_link(&mut draft, source, destination, &arrayed, true);
     }
     for (route, bundle) in &netlist.routes {
         draft.report.routing_strategies.insert(route.clone());
@@ -78,7 +78,7 @@ pub(crate) fn lower(netlist: &Netlist, resolver: Option<&dyn Resolver>, units: f
         }
     }
     for net in &netlist.nets {
-        add_link(&mut draft, &net.p1, &net.p2, &arrayed);
+        add_link(&mut draft, &net.p1, &net.p2, &arrayed, false);
     }
 
     for (name, placement) in &netlist.placements {
@@ -258,6 +258,7 @@ fn add_link(
     source: &InstancePort,
     destination: &InstancePort,
     arrayed: &BTreeMap<String, (usize, usize)>,
+    overrides: bool,
 ) {
     for (source, destination) in link_pairs(source, destination) {
         let moved = to_terminal(&source, arrayed);
@@ -266,6 +267,7 @@ fn add_link(
             moved,
             anchor,
             places: true,
+            overrides,
         });
     }
 }
@@ -285,6 +287,7 @@ fn add_route(
             moved: moved.clone(),
             anchor: anchor.clone(),
             places: false,
+            overrides: false,
         });
         draft.routes.push((route.to_owned(), moved, anchor));
     }

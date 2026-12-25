@@ -7,11 +7,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gdsf_types::ParamValue;
 use gdsf_types::{
     builtin_materializer_reference, CircuitFile, CircuitInstance, CircuitInstanceSchematic,
-    LayoutFacet, ModuleNet, NetGraph, Placement, PortPlacement, PortSpec, RelativePlacement,
-    SchematicFacet, Strans, Terminal, CIRCUIT_MARKER,
+    Coordinate, LayoutFacet, Mirror, ModuleNet, NetGraph, ParamValue, Placement, PortPlacement,
+    PortSpec, RelativePlacement, SchematicFacet, Strans, Terminal, CIRCUIT_MARKER,
 };
 
 use crate::{Anchor, Conversion, Report, Resolver};
@@ -87,6 +86,10 @@ pub(crate) struct DraftLink {
     /// ports that are already placed and place nothing themselves.
     ///
     pub places: bool,
+    /// Whether this link wins over `moved`'s own placement, of which only the
+    /// mirror stays. A `connections:` entry does, as in gdsfactory; a net only
+    /// places what nothing else does.
+    pub overrides: bool,
 }
 
 /// A net terminal, before it becomes a [`Terminal`].
@@ -185,7 +188,12 @@ impl Draft {
     /// Lowers the draft into a circuit and its report.
     #[must_use]
     pub fn finish(self, resolver: Option<&dyn Resolver>) -> Conversion {
-        let (schematic, layout, unplaced) = derive(&self, resolver);
+        let Derived {
+            schematic,
+            layout,
+            relatives,
+            unplaced,
+        } = derive(&self, resolver);
         let mut report = self.report.clone();
         report.unplaced.extend(unplaced);
 
@@ -225,7 +233,7 @@ impl Draft {
                 virtual_: instance.virtual_,
                 layout: layout.get(&instance.name).copied(),
                 layout_text_offsets: Default::default(),
-                relative: self.relatives.get(&instance.name).cloned(),
+                relative: relatives.get(&instance.name).cloned(),
                 schematic: schematic.get(&instance.name).copied().map(|placement| {
                     CircuitInstanceSchematic {
                         placement: Some(placement),
@@ -414,15 +422,20 @@ fn terminal_key(terminal: &DraftTerminal) -> String {
     }
 }
 
-fn derive(
-    draft: &Draft,
-    resolver: Option<&dyn Resolver>,
-) -> (
-    BTreeMap<String, Placement>,
-    BTreeMap<String, Placement>,
-    BTreeSet<String>,
-) {
-    let units = draft.units;
+/// The placements the document asks for, and the instances it leaves without one.
+struct Derived {
+    schematic: BTreeMap<String, Placement>,
+    layout: BTreeMap<String, Placement>,
+    relatives: BTreeMap<String, RelativePlacement>,
+    unplaced: BTreeSet<String>,
+}
+
+const ORIGIN: Placement = Placement {
+    origin: [0, 0],
+    strans: None,
+};
+
+fn derive(draft: &Draft, resolver: Option<&dyn Resolver>) -> Derived {
     // The schematic facet attaches from the resolver's anchors (symbols), the
     // layout facet from its realizations.
     let mut schematic_anchors: BTreeMap<String, Vec<Anchor>> = BTreeMap::new();
@@ -438,133 +451,19 @@ fn derive(
         }
     }
 
-    let mut schematic: BTreeMap<String, Placement> = BTreeMap::new();
-    let mut layout: BTreeMap<String, Placement> = BTreeMap::new();
-
-    // An explicit placement seeds both facets.
-    for instance in &draft.instances {
-        if let Some(explicit) = draft.explicit.get(&instance.name) {
-            let placement = Placement {
-                origin: [
-                    round_dbu(explicit.position[0] * units),
-                    round_dbu(explicit.position[1] * units),
-                ],
-                strans: Some(strans(explicit.rotation, explicit.mirror)),
-            };
-            schematic.insert(instance.name.clone(), placement);
-            layout.insert(instance.name.clone(), placement);
-        }
-    }
-
-    // A root — never moved by a connection and without an explicit placement —
-    // sits at the origin, unanchored islands overlapping as in gdsfactory.
-    let mut moved: BTreeSet<&str> = BTreeSet::new();
-    for link in draft.links.iter().filter(|link| link.places) {
-        if let Some(instance) = link.moved.instance() {
-            moved.insert(instance);
-        }
-    }
-    for instance in &draft.instances {
-        // A relative placement with coordinates is not a root: the SDK
-        // resolves it against the anchors it names.
-        //
-        let relative = draft
-            .relatives
-            .get(&instance.name)
-            .is_some_and(|relative| !relative.places_nothing());
-        if !instance.skip
-            && !relative
-            && !schematic.contains_key(&instance.name)
-            && !moved.contains(instance.name.as_str())
-        {
-            let placement = Placement {
-                origin: [0, 0],
-                strans: None,
-            };
-            schematic.insert(instance.name.clone(), placement);
-            layout.insert(instance.name.clone(), placement);
-        }
-    }
-
-    // An island whose every link moves one end has no root: gdsfactory leaves
-    // such a component at the origin, so root the anchor there and let the
-    // attach pass place its partner.
-    for link in draft.links.iter().filter(|link| link.places) {
-        let (Some(moved), Some(anchor)) = (link.moved.instance(), link.anchor.instance()) else {
-            continue;
-        };
-        // A link to an undeclared instance places nothing; net lowering
-        // reports it (`Report::unknown_instances`).
-        let declared = |name: &str| {
-            let base = gdsf_types::array_base(name);
-            draft.instances.iter().any(|instance| instance.name == base)
-        };
-        if !declared(anchor) {
-            continue;
-        }
-        if !schematic.contains_key(moved) && !schematic.contains_key(anchor) {
-            let origin = Placement {
-                origin: [0, 0],
-                strans: None,
-            };
-            schematic.insert(anchor.to_owned(), origin);
-            layout.insert(anchor.to_owned(), origin);
-        }
-    }
-
-    // Attach the rest, to a fixpoint: `A,p: B,q` moves A onto B, overriding
-    // A's own placement, and B anchors.
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for link in draft.links.iter().filter(|link| link.places) {
-            let Some(moved_name) = link.moved.instance() else {
-                continue;
-            };
-            let Some(moved_port) = link.moved.port() else {
-                continue;
-            };
-            let Some(anchor_name) = link.anchor.instance() else {
-                continue;
-            };
-            let Some(anchor_port) = link.anchor.port() else {
-                continue;
-            };
-            if !schematic.contains_key(moved_name) {
-                if let Some(placement) = try_attach(
-                    &schematic,
-                    &schematic_anchors,
-                    anchor_name,
-                    anchor_port,
-                    moved_name,
-                    moved_port,
-                    SCHEMATIC_GAP,
-                ) {
-                    schematic.insert(moved_name.to_owned(), placement);
-                    changed = true;
-                }
-            }
-            if !layout.contains_key(moved_name) {
-                if let Some(placement) = try_attach(
-                    &layout,
-                    &layout_anchors,
-                    anchor_name,
-                    anchor_port,
-                    moved_name,
-                    moved_port,
-                    0.0,
-                ) {
-                    layout.insert(moved_name.to_owned(), placement);
-                    changed = true;
-                }
-            }
-        }
-    }
+    let links = Links::new(draft);
+    let mut schematic = Facet::new(draft, &links, &schematic_anchors, SCHEMATIC_GAP);
+    schematic.settle();
+    let mut layout = Facet::new(draft, &links, &layout_anchors, 0.0);
+    layout.settle();
 
     let unplaced: BTreeSet<String> = draft
         .instances
         .iter()
-        .filter(|instance| !instance.skip && !layout.contains_key(&instance.name))
+        .filter(|instance| {
+            let name = &instance.name;
+            !instance.skip && !layout.placed.contains_key(name) && !layout.hung.contains_key(name)
+        })
         .map(|instance| instance.name.clone())
         .collect();
 
@@ -573,58 +472,312 @@ fn derive(
     // reference. A facet only gets it when the resolver supplied anchors for
     // that facet, so an unrealizable definition still stays unplaced.
     for name in &unplaced {
-        let origin = Placement {
-            origin: [0, 0],
-            strans: None,
-        };
-        if schematic_anchors.contains_key(name) {
-            schematic.entry(name.clone()).or_insert(origin);
-        }
-        if layout_anchors.contains_key(name) {
-            layout.entry(name.clone()).or_insert(origin);
+        for facet in [&mut schematic, &mut layout] {
+            if facet.anchors.contains_key(name) {
+                facet.placed.entry(name.clone()).or_insert(ORIGIN);
+            }
         }
     }
 
-    (schematic, layout, unplaced)
+    // A connection replaces a relative placement, of which the mirror stays.
+    let mut relatives = draft.relatives.clone();
+    relatives.retain(|name, relative| {
+        relative.places_nothing() || !links.overridden.contains(name.as_str())
+    });
+    for name in &links.overridden {
+        if !layout.placed.contains_key(*name) {
+            let frame = RelativePlacement {
+                mirror: Mirror::Flag(layout.mirrored(name)),
+                ..RelativePlacement::default()
+            };
+            relatives.entry((*name).to_owned()).or_insert(frame);
+        }
+    }
+    relatives.append(&mut layout.hung);
+
+    Derived {
+        schematic: schematic.placed,
+        layout: layout.placed,
+        relatives,
+        unplaced,
+    }
 }
 
-/// Attaches `moved`'s port behind `anchor`'s port, a quarter turn facing it.
-fn try_attach(
-    placed: &BTreeMap<String, Placement>,
-    anchors: &BTreeMap<String, Vec<Anchor>>,
-    anchor_instance: &str,
-    anchor_port: &str,
-    moved_instance: &str,
-    moved_port: &str,
-    gap: f64,
-) -> Option<Placement> {
-    let anchor_placement = placed.get(anchor_instance)?;
-    let anchor = anchors
-        .get(anchor_instance)?
-        .iter()
-        .find(|anchor| anchor.port == anchor_port)?;
-    let moved = anchors
-        .get(moved_instance)?
-        .iter()
-        .find(|anchor| anchor.port == moved_port)?;
-    let (anchor_world, anchor_angle) = world_port(anchor_placement, anchor);
+/// One link that places an instance, by names.
+struct Attach<'a> {
+    moved: &'a str,
+    moved_port: &'a str,
+    anchor: &'a str,
+    anchor_port: &'a str,
+}
 
-    for quarter in [0.0, 90.0, 180.0, 270.0] {
-        if normalise(moved.angle + quarter) != normalise(anchor_angle + 180.0) {
-            continue;
+/// The links that place an instance, and what they say about each one.
+struct Links<'a> {
+    all: Vec<Attach<'a>>,
+    moved: BTreeSet<&'a str>,
+    /// The instances whose own placement a link wins over.
+    overridden: BTreeSet<&'a str>,
+}
+
+impl<'a> Links<'a> {
+    fn new(draft: &'a Draft) -> Self {
+        let mut links = Self {
+            all: Vec::new(),
+            moved: BTreeSet::new(),
+            overridden: BTreeSet::new(),
+        };
+        for link in draft.links.iter().filter(|link| link.places) {
+            let Some(moved) = link.moved.instance() else {
+                continue;
+            };
+            links.moved.insert(moved);
+            let (Some(moved_port), Some(anchor), Some(anchor_port)) = (
+                link.moved.port(),
+                link.anchor.instance(),
+                link.anchor.port(),
+            ) else {
+                continue;
+            };
+            // A link to an undeclared instance places nothing; net lowering
+            // reports it (`Report::unknown_instances`).
+            let base = gdsf_types::array_base(anchor);
+            if !draft.instances.iter().any(|instance| instance.name == base) {
+                continue;
+            }
+            if link.overrides {
+                links.overridden.insert(moved);
+            }
+            links.all.push(Attach {
+                moved,
+                moved_port,
+                anchor,
+                anchor_port,
+            });
         }
-        let target = [
-            anchor_world[0] + gap * anchor_angle.to_radians().cos(),
-            anchor_world[1] + gap * anchor_angle.to_radians().sin(),
-        ];
-        let rotated = rotate(moved.at, quarter);
-        let origin = [target[0] - rotated[0], target[1] - rotated[1]];
-        return Some(Placement {
-            origin: [round_dbu(origin[0]), round_dbu(origin[1])],
-            strans: Some(strans(quarter, false)),
-        });
+        links
     }
-    None
+}
+
+/// One facet's placements while the links are followed.
+struct Facet<'a> {
+    draft: &'a Draft,
+    links: &'a Links<'a>,
+    anchors: &'a BTreeMap<String, Vec<Anchor>>,
+    gap: f64,
+    placed: BTreeMap<String, Placement>,
+    /// Instances attached behind a relative placement, which is only resolved
+    /// when the cells are composed: they are relative to it in turn.
+    hung: BTreeMap<String, RelativePlacement>,
+}
+
+impl<'a> Facet<'a> {
+    fn new(
+        draft: &'a Draft,
+        links: &'a Links<'a>,
+        anchors: &'a BTreeMap<String, Vec<Anchor>>,
+        gap: f64,
+    ) -> Self {
+        Self {
+            draft,
+            links,
+            anchors,
+            gap,
+            placed: BTreeMap::new(),
+            hung: BTreeMap::new(),
+        }
+    }
+
+    /// Places the instances: those with a placement of their own and the roots,
+    /// then along the links, `A,p: B,q` moving A onto B.
+    fn settle(&mut self) {
+        for instance in &self.draft.instances {
+            let name = instance.name.as_str();
+            if self.links.overridden.contains(name) {
+                continue;
+            }
+            if let Some(explicit) = self.explicit(name) {
+                self.placed.insert(name.to_owned(), explicit);
+            } else if !instance.skip
+                && self.relative(name).is_none()
+                && !self.links.moved.contains(name)
+            {
+                // A root sits at the origin, unanchored islands overlapping as
+                // in gdsfactory.
+                self.placed.insert(name.to_owned(), ORIGIN);
+            }
+        }
+        loop {
+            self.follow();
+            // An instance whose links cannot attach it keeps its own placement.
+            let own = self.links.overridden.iter().find_map(|&name| {
+                let waits = self
+                    .links
+                    .all
+                    .iter()
+                    .any(|link| link.moved == name && !self.is_settled(link.anchor));
+                (!waits && !self.is_settled(name) && !self.is_open(name))
+                    .then(|| self.explicit(name))
+                    .flatten()
+                    .map(|explicit| (name, explicit))
+            });
+            // Links in a circle have no root: gdsfactory9 refuses them, here one
+            // member anchors the rest.
+            let Some((name, placement)) = own.or_else(|| {
+                let name = self.links.all.iter().find_map(|link| self.circle(link))?;
+                Some((name, self.explicit(name).unwrap_or(ORIGIN)))
+            }) else {
+                break;
+            };
+            self.placed.insert(name.to_owned(), placement);
+        }
+    }
+
+    /// Attaches along the links until nothing more can be placed.
+    fn follow(&mut self) {
+        let mut changed = true;
+        while changed {
+            changed = false;
+            let links = self.links;
+            for link in &links.all {
+                if self.is_settled(link.moved) {
+                    continue;
+                }
+                if let Some(&anchor) = self.placed.get(link.anchor) {
+                    if let Some(placement) = self.attach(link, &anchor) {
+                        self.placed.insert(link.moved.to_owned(), placement);
+                        changed = true;
+                    }
+                } else if let Some(relative) = self.hang(link) {
+                    self.hung.insert(link.moved.to_owned(), relative);
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    /// Whether nothing knows the ports that a link of `name` joins, so that it
+    /// is only attached when the cells are composed.
+    fn is_open(&self, name: &str) -> bool {
+        self.gap == 0.0
+            && self.links.all.iter().any(|link| {
+                link.moved == name
+                    && !(self.anchors.contains_key(name) && self.anchors.contains_key(link.anchor))
+            })
+    }
+
+    fn is_settled(&self, name: &str) -> bool {
+        self.placed.contains_key(name) || self.relative(name).is_some()
+    }
+
+    /// The placement the document gives `name` in numbers.
+    fn explicit(&self, name: &str) -> Option<Placement> {
+        let explicit = self.draft.explicit.get(name)?;
+        let units = self.draft.units;
+        Some(Placement {
+            origin: explicit.position.map(|value| round_dbu(value * units)),
+            strans: Some(strans(explicit.rotation, explicit.mirror)),
+        })
+    }
+
+    /// The relative placement that holds for `name`. One with no coordinates
+    /// leaves the instance to its links.
+    fn relative(&self, name: &str) -> Option<&RelativePlacement> {
+        if let Some(hung) = self.hung.get(name) {
+            return Some(hung);
+        }
+        self.draft
+            .relatives
+            .get(name)
+            .filter(|relative| !relative.places_nothing() && !self.links.overridden.contains(name))
+    }
+
+    /// Whether the document mirrors `name`, which a link keeps.
+    fn mirrored(&self, name: &str) -> bool {
+        let explicit = self.draft.explicit.get(name);
+        let relative = self.draft.relatives.get(name);
+        explicit.is_some_and(|explicit| explicit.mirror)
+            || relative.is_some_and(|relative| relative.mirror.is_on())
+    }
+
+    fn port(&self, instance: &str, port: &str) -> Option<&Anchor> {
+        let ports = self.anchors.get(instance)?;
+        ports.iter().find(|anchor| anchor.port == port)
+    }
+
+    /// `link.moved` behind its anchor's port, a quarter turn facing it.
+    fn attach(&self, link: &Attach, anchor: &Placement) -> Option<Placement> {
+        let (at, angle) = world_port(anchor, self.port(link.anchor, link.anchor_port)?);
+        let moved = self.port(link.moved, link.moved_port)?;
+        let strans = self.facing(link.moved, moved, angle)?;
+        let turned = Placement {
+            origin: [0, 0],
+            strans: Some(strans),
+        };
+        let (offset, _) = world_port(&turned, moved);
+        let (sin, cos) = angle.to_radians().sin_cos();
+        Some(Placement {
+            origin: [
+                round_dbu(at[0] + self.gap * cos - offset[0]),
+                round_dbu(at[1] + self.gap * sin - offset[1]),
+            ],
+            strans: Some(strans),
+        })
+    }
+
+    /// `link.moved` with its port on the port of a relatively placed anchor.
+    fn hang(&self, link: &Attach) -> Option<RelativePlacement> {
+        let anchor = self.relative(link.anchor)?;
+        let Mirror::Flag(mirror) = anchor.mirror else {
+            return None;
+        };
+        let turned = Placement {
+            origin: [0, 0],
+            strans: Some(strans(anchor.rotation, mirror)),
+        };
+        let (_, angle) = world_port(&turned, self.port(link.anchor, link.anchor_port)?);
+        let moved = self.port(link.moved, link.moved_port)?;
+        let strans = self.facing(link.moved, moved, angle)?;
+        let at = Coordinate::Anchor {
+            instance: link.anchor.to_owned(),
+            anchor: link.anchor_port.to_owned(),
+        };
+        Some(RelativePlacement {
+            rotation: strans.angle,
+            mirror: Mirror::Flag(strans.reflection),
+            port: Some(link.moved_port.to_owned()),
+            x: Some(at.clone()),
+            y: Some(at),
+            ..RelativePlacement::default()
+        })
+    }
+
+    /// The quarter turn in which `port` of `name` faces the direction `angle`.
+    fn facing(&self, name: &str, port: &Anchor, angle: f64) -> Option<Strans> {
+        let mirror = self.mirrored(name);
+        let own = if mirror { -port.angle } else { port.angle };
+        [0.0, 90.0, 180.0, 270.0]
+            .into_iter()
+            .find(|quarter| normalise(own + quarter) == normalise(angle + 180.0))
+            .map(|quarter| strans(quarter, mirror))
+    }
+
+    /// A member of the circle of unplaced instances that `link` leads into.
+    fn circle(&self, link: &Attach<'a>) -> Option<&'a str> {
+        let mut seen = BTreeSet::new();
+        let mut name = link.anchor;
+        while !self.is_settled(name) {
+            if !seen.insert(name) {
+                return Some(name);
+            }
+            name = self
+                .links
+                .all
+                .iter()
+                .find(|link| link.moved == name)?
+                .anchor;
+        }
+        None
+    }
 }
 
 /// A placed instance's port in world coordinates: `(position, outward angle)`.

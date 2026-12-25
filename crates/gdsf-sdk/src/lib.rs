@@ -3077,51 +3077,57 @@ impl Session<'_> {
                 }
             }
         }
-        for net in module.body.nets.iter().filter(|_| any_unplaced) {
-            let ends: Vec<(&String, &String)> = net
-                .terminals
-                .iter()
-                .filter_map(|terminal| match terminal {
-                    Terminal::Port { instance, port } => Some((instance, port)),
-                    _ => None,
-                })
-                .collect();
-            if ends.len() < 2 {
-                continue;
-            }
-            if virtuals.contains(ends[0].0.as_str()) || virtuals.contains(ends[1].0.as_str()) {
-                continue;
-            }
-            let covered = routed.iter().any(|(a, b)| {
-                let first = (ends[0].0.as_str(), ends[0].1.as_str());
-                let second = (ends[1].0.as_str(), ends[1].1.as_str());
-                (first == *a && second == *b) || (first == *b && second == *a)
-            });
-            if covered {
-                continue;
-            }
-            let placement_of = |name: &str| {
-                module
-                    .instance(name)
-                    .and_then(|instance| instance.layout.as_ref())
-                    .cloned()
-                    .or_else(|| derived.get(name).cloned())
-            };
-            let (unplaced, unplaced_port, placed, placed_port, placed_at) =
-                match (placement_of(ends[0].0), placement_of(ends[1].0)) {
-                    (Some(at), None) => (ends[1].0, ends[1].1, ends[0].0, ends[0].1, at),
-                    (None, Some(at)) => (ends[0].0, ends[0].1, ends[1].0, ends[1].1, at),
-                    _ => continue,
+        // Repeated, as a net may come before the one that places its partner.
+        let mut changed = any_unplaced;
+        while changed {
+            changed = false;
+            for net in &module.body.nets {
+                let ends: Vec<(&String, &String)> = net
+                    .terminals
+                    .iter()
+                    .filter_map(|terminal| match terminal {
+                        Terminal::Port { instance, port } => Some((instance, port)),
+                        _ => None,
+                    })
+                    .collect();
+                if ends.len() < 2 {
+                    continue;
+                }
+                if virtuals.contains(ends[0].0.as_str()) || virtuals.contains(ends[1].0.as_str()) {
+                    continue;
+                }
+                let covered = routed.iter().any(|(a, b)| {
+                    let first = (ends[0].0.as_str(), ends[0].1.as_str());
+                    let second = (ends[1].0.as_str(), ends[1].1.as_str());
+                    (first == *a && second == *b) || (first == *b && second == *a)
+                });
+                if covered {
+                    continue;
+                }
+                let placement_of = |name: &str| {
+                    module
+                        .instance(name)
+                        .and_then(|instance| instance.layout.as_ref())
+                        .cloned()
+                        .or_else(|| derived.get(name).cloned())
                 };
-            if let Some(derivation) = self.connection_placement(
-                module,
-                unplaced,
-                unplaced_port,
-                placed,
-                placed_port,
-                &placed_at,
-            )? {
-                derived.insert(unplaced.clone(), derivation);
+                let (unplaced, unplaced_port, placed, placed_port, placed_at) =
+                    match (placement_of(ends[0].0), placement_of(ends[1].0)) {
+                        (Some(at), None) => (ends[1].0, ends[1].1, ends[0].0, ends[0].1, at),
+                        (None, Some(at)) => (ends[0].0, ends[0].1, ends[1].0, ends[1].1, at),
+                        _ => continue,
+                    };
+                if let Some(derivation) = self.connection_placement(
+                    module,
+                    unplaced,
+                    unplaced_port,
+                    placed,
+                    placed_port,
+                    &placed_at,
+                )? {
+                    derived.insert(unplaced.clone(), derivation);
+                    changed = true;
+                }
             }
         }
         // A **root** — an instance no placing net moves and no placement or

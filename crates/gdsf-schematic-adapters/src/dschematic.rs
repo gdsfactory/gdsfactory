@@ -189,6 +189,7 @@ fn add_chain(draft: &mut Draft, members: &[NetMember]) {
             moved,
             anchor,
             places: true,
+            overrides: false,
         });
     }
 }
