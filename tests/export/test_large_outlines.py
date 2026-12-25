@@ -30,11 +30,11 @@ def _spiral() -> gf.Component:
 
 
 def _plate_with_holes() -> gf.Component:
-    plate = gf.components.rectangle(size=(130, 130), layer=LAYER)
+    plate = gf.components.rectangle(size=(310, 310), layer=LAYER)
     holes = gf.Component()
-    for index in range(144):
+    for index in range(900):
         hole = holes.add_ref(gf.components.circle(radius=3 + index % 3, layer=LAYER))
-        hole.move((10 + 10.007 * (index % 12), 10 + 10.003 * (index // 12)))
+        hole.move((10 + 10.007 * (index % 30), 10 + 10.003 * (index // 30)))
     return gf.boolean(plate, holes, operation="not", layer=LAYER)
 
 
