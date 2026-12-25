@@ -1,6 +1,6 @@
 //! Polygon boundary contours.
 
-use super::{Bbox, Edge, Orientation, Vec2};
+use super::{Bbox, Edge, Orientation, Scalar, Vec2};
 
 /// The ordered vertex cycle of one boundary.
 ///
@@ -100,6 +100,17 @@ impl Contour {
         } else {
             Orientation::Collinear
         }
+    }
+
+    /// Returns a translated copy, or `None` if any vertex overflows `Scalar`
+    /// or leaves the kernel's arithmetic contract (`COORD_MIN..=COORD_MAX`).
+    pub fn moved(&self, dx: Scalar, dy: Scalar) -> Option<Self> {
+        let points = self
+            .0
+            .iter()
+            .map(|point| point.checked_moved(dx, dy))
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self(points))
     }
 }
 
