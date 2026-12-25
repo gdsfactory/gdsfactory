@@ -2558,6 +2558,12 @@ in microns, orientation in degrees, type and cross-section name. An array
 uses one-based `name_row_column` keys to distinguish repeated port names.
 A row without a reference has blank coordinates and an empty port map.
 
+`labels.find_labels` and `labels.write_labels` read a layout file's labels
+through the whole hierarchy: a label inside a referenced cell gives one row per
+placement (every array element included), at its micron position in the top
+cell. A file with several top cells gives the labels of each. The angle is
+always 0.
+
 `gf.grid(components, spacing, shape, align_x, align_y, rotation, mirror,
 flex)` places as kfactory's `grid`/`flexgrid` that gdsfactory 9.51 calls: each
 child is rotated and mirrored, then aligned (`origin`, `xmin`, `x`, `xmax`,

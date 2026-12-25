@@ -113,9 +113,12 @@ len(c.labels())
 def find_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), prefixes: Iterable[str] = ('opt-', 'elec-')) -> Iterator[tuple[str, float, float, float]]
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L47)*
+*Source: [`python/gdsfactory/labels/write_labels.py:55`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L55)*
 
 An iterator of `(text, x, y, angle)` labels, as gdsfactory9's.
+
+A label inside a referenced cell is returned once per placement, at its
+position in the top cell.
 
 Re-modeled: `layer_label` is a `(layer, datatype)` pair, and the angle is
 always 0 (gdsfactory10 labels carry no rotation).
@@ -145,11 +148,12 @@ list(find_labels("labeled.gds", layer_label=(66, 0)))
 def write_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), filepath: PathType | None = None, prefixes: Iterable[str] = ('opt-', 'elec-')) -> Path
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:81`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L81)*
+*Source: [`python/gdsfactory/labels/write_labels.py:92`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L92)*
 
 Write a GDS's labels to a CSV, as gdsfactory9's.
 
-Returns the CSV path; columns are `text`, `x`, `y`, `angle`.
+Returns the CSV path; columns are `text`, `x`, `y`, `angle`. A label inside a
+referenced cell gets one row per placement, at its position in the top cell.
 
 Args:
     gdspath: for the mask.
