@@ -782,6 +782,31 @@ impl Component {
             .map_or_else(String::new, placed_instance_name)
     }
 
+    /// Whether the placed ports two circuit terminals name touch and face each
+    /// other. A port that cannot be resolved counts as touching.
+    pub fn abutting_terminals(&self) -> impl Fn(&Terminal, &Terminal) -> bool + '_ {
+        let ids: HashMap<String, InstanceId> = self
+            .placed
+            .iter()
+            .enumerate()
+            .filter(|(_, placed)| !placed.removed)
+            .map(|(index, placed)| (placed_instance_name(placed), InstanceId(index)))
+            .collect();
+        let world = move |terminal: &Terminal| match terminal {
+            Terminal::Port { instance, port } => self.instance_port(*ids.get(instance)?, port).ok(),
+            _ => None,
+        };
+        move |first, second| {
+            let (Some(one), Some(other)) = (world(first), world(second)) else {
+                return true;
+            };
+            // Each port of an off-grid placement rounds on its own.
+            let near = (0..2).all(|axis| one.position[axis].abs_diff(other.position[axis]) <= 1);
+            let turn = (one.angle - other.angle).rem_euclid(360.0);
+            near && (turn - 180.0).abs() < 1e-3
+        }
+    }
+
     /// The module the recorded body describes: the interface, the placed
     /// instances and the closed nets, plus what a circuit could not carry.
     ///

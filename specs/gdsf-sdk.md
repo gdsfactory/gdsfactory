@@ -226,7 +226,7 @@ units.
   `o[1:4]`) to the member port at that position. They place every instance
   the layout facet gives a placement, and (a connection places its instance)
   derive a placement for an instance the facet omits from its net's
-  already-placed partner, in net order; an instance neither reaches is left
+  first already-placed partner, in net order; an instance neither reaches is left
   unplaced. The composed cell carries the module's interface ports: a **placed**
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward

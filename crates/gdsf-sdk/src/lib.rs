@@ -3090,20 +3090,6 @@ impl Session<'_> {
                         _ => None,
                     })
                     .collect();
-                if ends.len() < 2 {
-                    continue;
-                }
-                if virtuals.contains(ends[0].0.as_str()) || virtuals.contains(ends[1].0.as_str()) {
-                    continue;
-                }
-                let covered = routed.iter().any(|(a, b)| {
-                    let first = (ends[0].0.as_str(), ends[0].1.as_str());
-                    let second = (ends[1].0.as_str(), ends[1].1.as_str());
-                    (first == *a && second == *b) || (first == *b && second == *a)
-                });
-                if covered {
-                    continue;
-                }
                 let placement_of = |name: &str| {
                     module
                         .instance(name)
@@ -3111,22 +3097,44 @@ impl Session<'_> {
                         .cloned()
                         .or_else(|| derived.get(name).cloned())
                 };
-                let (unplaced, unplaced_port, placed, placed_port, placed_at) =
-                    match (placement_of(ends[0].0), placement_of(ends[1].0)) {
-                        (Some(at), None) => (ends[1].0, ends[1].1, ends[0].0, ends[0].1, at),
-                        (None, Some(at)) => (ends[0].0, ends[0].1, ends[1].0, ends[1].1, at),
-                        _ => continue,
-                    };
-                if let Some(derivation) = self.connection_placement(
-                    module,
-                    unplaced,
-                    unplaced_port,
-                    placed,
-                    placed_port,
-                    &placed_at,
-                )? {
-                    derived.insert(unplaced.clone(), derivation);
-                    changed = true;
+                let Some((placed, placed_port, placed_at)) =
+                    ends.iter().find_map(|&(instance, port)| {
+                        if virtuals.contains(instance.as_str()) {
+                            return None;
+                        }
+                        placement_of(instance).map(|at| (instance, port, at))
+                    })
+                else {
+                    continue;
+                };
+                for (unplaced, unplaced_port) in ends {
+                    if virtuals.contains(unplaced.as_str())
+                        || module
+                            .instance(unplaced)
+                            .is_some_and(|instance| instance.layout.is_some())
+                        || derived.contains_key(unplaced)
+                    {
+                        continue;
+                    }
+                    let first = (placed.as_str(), placed_port.as_str());
+                    let second = (unplaced.as_str(), unplaced_port.as_str());
+                    let covered = routed.iter().any(|(a, b)| {
+                        (first == *a && second == *b) || (first == *b && second == *a)
+                    });
+                    if covered {
+                        continue;
+                    }
+                    if let Some(derivation) = self.connection_placement(
+                        module,
+                        unplaced,
+                        unplaced_port,
+                        placed,
+                        placed_port,
+                        &placed_at,
+                    )? {
+                        derived.insert(unplaced.clone(), derivation);
+                        changed = true;
+                    }
                 }
             }
         }

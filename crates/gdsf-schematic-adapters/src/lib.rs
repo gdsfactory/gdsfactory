@@ -33,7 +33,7 @@ mod python;
 
 pub use export::dschematic;
 pub use export::kfnetlist;
-pub use export::{circuit_to_netlist, to_pic_yml, ExportReport};
+pub use export::{circuit_to_netlist, circuit_to_netlist_with, to_pic_yml, ExportReport};
 pub use gdsf_gsch as gsch_format;
 pub use gsch::{from_gsch, GschConversion, GschReport, GschSchema};
 pub use netlist::{

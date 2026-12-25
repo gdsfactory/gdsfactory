@@ -289,6 +289,20 @@ impl Draft {
                     }
                 }
             }
+            // Composing attaches a net's instances to its first placed one, so
+            // the anchors of its connections lead.
+            let connects = |of: fn(&DraftLink) -> &DraftTerminal, terminal: &DraftTerminal| {
+                self.links
+                    .iter()
+                    .any(|link| link.overrides && of(link) == terminal)
+            };
+            component.sort_by_key(|terminal| {
+                if connects(|link| &link.anchor, terminal) {
+                    0
+                } else {
+                    2 - u8::from(connects(|link| &link.moved, terminal))
+                }
+            });
             let terminals: Vec<Terminal> = component
                 .iter()
                 .filter_map(|terminal| terminal.to_terminal(&skipped))
@@ -526,6 +540,7 @@ impl<'a> Links<'a> {
             moved: BTreeSet::new(),
             overridden: BTreeSet::new(),
         };
+        let mut all = Vec::new();
         for link in draft.links.iter().filter(|link| link.places) {
             let Some(moved) = link.moved.instance() else {
                 continue;
@@ -547,13 +562,20 @@ impl<'a> Links<'a> {
             if link.overrides {
                 links.overridden.insert(moved);
             }
-            links.all.push(Attach {
+            let attach = Attach {
                 moved,
                 moved_port,
                 anchor,
                 anchor_port,
-            });
+            };
+            all.push((link.overrides, attach));
         }
+        // Where a connection decides, a net has no say.
+        links.all = all
+            .into_iter()
+            .filter(|(overrides, attach)| *overrides || !links.overridden.contains(attach.moved))
+            .map(|(_, attach)| attach)
+            .collect();
         links
     }
 }

@@ -393,22 +393,28 @@ impl Component {
 
     /// The gdsfactory `.pic.yml` netlist for this component's circuit, as JSON.
     fn netlist_json(&self) -> PyResult<String> {
-        let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (netlist, _report) =
-            gdsf_schematic_adapters::circuit_to_netlist(&circuit, self.inner.units());
-        serde_json::to_string(&netlist).map_err(|error| PyValueError::new_err(error.to_string()))
+        serde_json::to_string(&self.netlist())
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
     /// The `.pic.yml` netlist text.
     fn netlist_yaml(&self) -> PyResult<String> {
-        let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (text, _report) = gdsf_schematic_adapters::to_pic_yml(&circuit, self.inner.units())
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
-        Ok(text)
+        serde_yaml::to_string(&self.netlist())
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 }
 
 impl Component {
+    fn netlist(&self) -> gdsf_picyml::Netlist {
+        let (circuit, _report) = self.inner.circuit(self.inner.name());
+        let (netlist, _report) = gdsf_schematic_adapters::circuit_to_netlist_with(
+            &circuit,
+            self.inner.units(),
+            &self.inner.abutting_terminals(),
+        );
+        netlist
+    }
+
     /// Applies `apply` to this component and to every placed child, each child
     /// through a **modified copy**. A child resolves from the
     /// component's remembered cells, the running build, then the store, like

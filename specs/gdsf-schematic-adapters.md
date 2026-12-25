@@ -120,11 +120,14 @@ These are free functions (not `From` impls) because `CircuitFile` and
 ## Exporting
 
 Both projections are flat (a placed sub-circuit is one instance, not expanded)
-and derived from the `CircuitFile`, never from geometry:
+and derived from the `CircuitFile`; geometry only tells which joined ports of a
+component touch:
 
 - **`.pic.yml`** — one `Instance` per circuit instance, `component` the
   qualified definition and `settings` its parameters; each named `ModuleNet`
-  becomes a chain of `connections` between its instance terminals, an interface
+  becomes a chain of `nets` between its instance terminals, those whose ports
+  touch and face each other also `connections`
+  (`circuit_to_netlist_with(circuit, units, abuts)`), an interface
   terminal becomes a `ports` entry, and the **layout facet** gives
   `placements` in microns (`{x, y, rotation, mirror}`). A net's terminals and
   the nets themselves are **unordered**, so the chain and the `nets`/
@@ -240,7 +243,9 @@ Neither format has a schematic placement, so one source seeds two facets:
   `unplaced`;
 - an attach uses the ports' local anchors. Without a realization the layout
   placement stays open and the composer attaches the instance, repeating its pass
-  over the nets until nothing changes. Without schematic anchors the
+  over the nets until nothing changes. It attaches to the first placed instance
+  of the net, so the anchors of a net's `connections` lead its terminals and what
+  they move comes next. Without schematic anchors the
   schematic placement is absent; without a realization the layout placement is
   absent — geometry is never faked.
 

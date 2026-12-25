@@ -36,6 +36,19 @@ impl ExportReport {
 /// the projection could not carry.
 #[must_use]
 pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, ExportReport) {
+    circuit_to_netlist_with(circuit, units, &|_, _| true)
+}
+
+/// [`circuit_to_netlist`], with `abuts` telling which joined ports touch.
+///
+/// A reader moves one end of a `connections` entry onto the other, so a net
+/// between ports that sit apart (a route) is written to `nets` only.
+#[must_use]
+pub fn circuit_to_netlist_with(
+    circuit: &CircuitFile,
+    units: Units,
+    abuts: &dyn Fn(&Terminal, &Terminal) -> bool,
+) -> (Netlist, ExportReport) {
     // Per-wire consumers see an iterated instance as its copies.
     let blasted = circuit.with_iterated_copies();
     let circuit = &blasted;
@@ -98,14 +111,14 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
     // chain and the list itself, then emit, so two equal circuits write the
     // same netlist.
     let mut port_entries: Vec<(String, InstancePort)> = Vec::new();
-    let mut net_entries: Vec<(InstancePort, InstancePort)> = Vec::new();
+    let mut net_entries: Vec<(InstancePort, InstancePort, bool)> = Vec::new();
     for net in &gdsf_types::bus_nets(&circuit.nets) {
-        let mut members: Vec<InstancePort> = Vec::new();
+        let mut members: Vec<(InstancePort, &Terminal)> = Vec::new();
         let mut interface: Option<String> = None;
         for terminal in &net.terminals {
             match terminal {
                 Terminal::Port { instance, port } => {
-                    members.push(element(instance, port));
+                    members.push((element(instance, port), terminal));
                 }
                 Terminal::Interface(name) if interface.is_none() => interface = Some(name.clone()),
                 Terminal::Interface(_) => {}
@@ -118,22 +131,27 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
         // them and the chain is a chain, and neither depends on the order the
         // circuit happened to walk them. Sort them, so a rebuild that walks the
         // net another way attaches the same terminal and writes the same pairs.
-        members.sort_by_key(|member| member.to_string());
+        members.sort_by_key(|(member, _)| member.to_string());
         // An interface port names the instance terminal it lands on.
         match (interface.as_ref(), members.first()) {
-            (Some(name), Some(first)) => port_entries.push((name.clone(), first.clone())),
+            (Some(name), Some((first, _))) => port_entries.push((name.clone(), first.clone())),
             (Some(_), None) => report.unlinked_ports += 1,
             (None, _) => {}
         }
         // The instance terminals are one chain, as both the connection map and
         // the `nets` list gdsfactory's netlist carries.
         for pair in members.windows(2) {
-            net_entries.push((pair[0].clone(), pair[1].clone()));
+            let [(p1, first), (p2, second)] = pair else {
+                continue;
+            };
+            net_entries.push((p1.clone(), p2.clone(), abuts(first, second)));
         }
     }
-    net_entries.sort_by_key(|(left, _)| left.to_string());
-    for (p1, p2) in &net_entries {
-        netlist.connections.insert(p1.clone(), p2.clone());
+    net_entries.sort_by_key(|(left, _, _)| left.to_string());
+    for (p1, p2, touching) in &net_entries {
+        if *touching {
+            netlist.connections.insert(p1.clone(), p2.clone());
+        }
         netlist.nets.push(Net {
             p1: p1.clone(),
             p2: p2.clone(),
