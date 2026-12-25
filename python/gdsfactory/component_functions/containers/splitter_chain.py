@@ -45,7 +45,7 @@ def splitter_chain(
     upper, lower = [
         port.name
         for port in splitter.ports
-        if port.orientation == 0 and port.port_type != "electrical"
+        if port.orientation == 0 and port.port_type in ("optical", "unspecified")
     ][:2]
     c.add_port("o1", port=ref["o1"])
     c.add_port("o2", port=ref[lower])

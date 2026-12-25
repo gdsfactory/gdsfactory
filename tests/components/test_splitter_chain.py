@@ -19,3 +19,19 @@ def test_the_chain_goes_on_from_the_upper_output(splitter: str) -> None:
         assert c[name].orientation == 0
     x, y = upper.center
     assert c["o5"].center == pytest.approx((x + 2 * step_x, y + 2 * step_y))
+
+
+def test_only_optical_ports_continue_the_chain() -> None:
+    @gf.cell
+    def marked() -> gf.Component:
+        c = gf.Component()
+        splitter = c << gf.components.mmi1x2()
+        c.add_port("mark", 5, 5, 0, "strip", port_type="placement")
+        c.add_ports(splitter.ports)
+        return c
+
+    centers = [
+        [port.center for port in gf.components.splitter_chain(splitter=cell).ports]
+        for cell in (marked, gf.components.mmi1x2)
+    ]
+    assert centers[0] == centers[1]
