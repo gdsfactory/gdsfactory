@@ -97,6 +97,8 @@ def wire_straight(
     if width is not None:
         cross_section = _at_width(cross_section, width)
     c = gf.Component("wire_straight")
+    if snap_to_grid(length) == 0:
+        length = 0
     geometry.sweep(
         c,
         geometry.straight_points(length, npoints),
@@ -186,7 +188,7 @@ def straight_all_angle(
         else gf.get_cross_section(cross_section)
     )
     c = gf.ComponentAllAngle("straight_all_angle")
-    if length:
+    if snap_to_grid(length):
         geometry.sweep(
             c, geometry.straight_points(length, npoints), cross_section, 0, 0
         )
