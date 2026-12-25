@@ -187,9 +187,9 @@ The body receives `(c, spines, **config)` and returns unplaced work. Each config
 def smooth_waveguide(
     c: "gf.Component",
     spines: "list[gf.Spine]",
-    radius: "float" = 10.0,
-    gap: "float" = 2.5,
-    pitch: "float" = gf.expr("gap + 0.5"),
+    radius: float = 10.0,
+    gap: float = 2.5,
+    pitch: float = gf.expr("gap + 0.5"),
 ) -> "list[gf.Spine]":
     """Place a bend at every 90-degree corner, then straights."""
     leftover = []
@@ -316,7 +316,7 @@ corner at the intersection of its entry and exit tangent lines.
 def all_angle_waveguide(
     c: "gf.Component",
     spines: "list[gf.Spine]",
-    radius: "float" = 10.0,
+    radius: float = 10.0,
 ) -> "list[gf.Spine]":
     """Place circular bends at any angle, then straights, off-grid."""
     leftover = []

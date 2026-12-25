@@ -103,7 +103,7 @@ def mirrored(c: gf.Component) -> "int":
 
 @gf.materializer(domain="optical", bend=gf.expr("radius"))
 def plain(
-    c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
+    c: "gf.Component", spines: "list[gf.Spine]", radius: float = 10.0
 ) -> "list[gf.Spine]":
     """Place a handed bend at each corner, then fill the straight runs."""
     out = []
@@ -731,7 +731,7 @@ import gdsfactory as gf
 def waveguide(
     c: "gf.Component",
     spines: "list[gf.Spine]",
-    radius: "float" = 10.0,
+    radius: float = 10.0,
     sbend_max_offset: "float" = 0.0,
     widen_to: "float" = 0.0,
     widen_min_length: "float" = 60.0,
