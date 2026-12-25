@@ -1489,6 +1489,112 @@ def check_helper_fixtures(mismatches):
         if str(km) != str(mm):
             mismatches.append(("polygon_moved", (dx, dy, str(km), str(mm))))
 
+    # Edge.intersects, Edge.intersection_point, Edge.overlap, Edge.moved.
+    def check_edge_pair(tag, a, b, expected_overlap=None):
+        ka = db.Edge(db.Point(*a[0]), db.Point(*a[1]))
+        kb = db.Edge(db.Point(*b[0]), db.Point(*b[1]))
+        ma = K.Edge(a[0], a[1])
+        mb = K.Edge(b[0], b[1])
+        if ka.intersects(kb) != ma.intersects(mb):
+            mismatches.append(
+                ("edge_intersects", (tag, a, b, ka.intersects(kb), ma.intersects(mb)))
+            )
+        ki = ka.intersection_point(kb)
+        ki_t = (ki.x, ki.y) if ki is not None else None
+        mi = ma.intersection_point(mb)
+        if ki_t != mi:
+            mismatches.append(("edge_intersection_point", (tag, a, b, ki_t, mi)))
+        if expected_overlap is not None:
+            exp_edge = (
+                None
+                if expected_overlap == "none"
+                else K.Edge(expected_overlap[0], expected_overlap[1])
+            )
+            if ma.overlap(mb) != exp_edge:
+                mismatches.append(("edge_overlap", (tag, a, b, ma.overlap(mb))))
+
+    # Disjoint, touching, T-junction, crossings, ties, degenerate exact-incidence cases.
+    for tag, a, b, exp_ov in (
+        ("disjoint_collinear", ((0, 0), (2, 0)), ((3, 0), (4, 0)), "none"),
+        ("disjoint_parallel", ((0, 0), (2, 0)), ((0, 1), (2, 1)), "none"),
+        ("disjoint_skew", ((0, 0), (2, 0)), ((3, 1), (3, 5)), "none"),
+        ("touch_collinear", ((0, 0), (2, 0)), ((2, 0), (4, 0)), "none"),
+        ("touch_collinear_rev", ((2, 0), (0, 0)), ((4, 0), (2, 0)), "none"),
+        ("touch_corner", ((0, 0), (2, 0)), ((2, 0), (2, 2)), "none"),
+        ("touch_tee", ((0, 0), (4, 0)), ((2, 0), (2, 4)), "none"),
+        ("cross_exact", ((0, 0), (4, 4)), ((0, 4), (4, 0)), "none"),
+        ("cross_frac_pos", ((0, 0), (3, 1)), ((0, 1), (3, 0)), "none"),
+        ("cross_frac_neg", ((0, 0), (-3, -1)), ((0, -1), (-3, 0)), "none"),
+        ("cross_round", ((-6, -11), (-15, -9)), ((-11, -6), (-6, -20)), "none"),
+        ("cross_tie_pos_half", ((0, 0), (1, 1)), ((0, 1), (1, 0)), "none"),
+        ("cross_tie_neg_half", ((0, 0), (-1, -1)), ((0, -1), (-1, 0)), "none"),
+        ("cross_tie_rev", ((1, 1), (0, 0)), ((1, 0), (0, 1)), "none"),
+        ("cross_tie_neg_rev", ((-1, -1), (0, 0)), ((-1, 0), (0, -1)), "none"),
+        ("deg_on_diag", ((1, 1), (1, 1)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_diag_swap", ((0, 0), (2, 2)), ((1, 1), (1, 1)), "none"),
+        ("deg_on_start", ((0, 0), (0, 0)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_end", ((2, 2), (2, 2)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_horiz", ((1, 0), (1, 0)), ((0, 0), (2, 0)), "none"),
+        ("deg_off", ((1, 1), (1, 1)), ((0, 0), (2, 0)), "none"),
+        ("deg_same_pt", ((1, 1), (1, 1)), ((1, 1), (1, 1)), "none"),
+        ("deg_diff_pt", ((1, 1), (1, 1)), ((2, 2), (2, 2)), "none"),
+    ):
+        check_edge_pair(tag, a, b, exp_ov)
+
+    # Collinear overlap families: horizontal, vertical, positive diagonal,
+    # anti-diagonal, and general slopes across all directions and containments.
+    for family_name, pts in (
+        ("horiz", [(0, 0), (2, 0), (4, 0), (6, 0)]),
+        ("vert", [(0, 0), (0, 2), (0, 4), (0, 6)]),
+        ("diag_pos", [(0, 0), (2, 2), (4, 4), (6, 6)]),
+        ("diag_neg", [(0, 6), (2, 4), (4, 2), (6, 0)]),
+        ("slope_2_1", [(0, 0), (2, 1), (4, 2), (6, 3)]),
+        ("slope_2_neg1", [(0, 3), (2, 2), (4, 1), (6, 0)]),
+    ):
+        p0, p1, p2, p3 = pts
+        for label, a, b, exp_ov in (
+            ("partial_ff", (p0, p2), (p1, p3), (p1, p2)),
+            ("partial_rf", (p2, p0), (p1, p3), (p1, p2)),
+            ("partial_fr", (p0, p2), (p3, p1), (p1, p2)),
+            ("partial_rr", (p2, p0), (p3, p1), (p1, p2)),
+            ("partial_swap_ff", (p1, p3), (p0, p2), (p1, p2)),
+            ("partial_swap_rr", (p3, p1), (p2, p0), (p1, p2)),
+            ("contained_ff", (p0, p3), (p1, p2), (p1, p2)),
+            ("contained_fr", (p0, p3), (p2, p1), (p1, p2)),
+            ("contained_rf", (p3, p0), (p1, p2), (p1, p2)),
+            ("contained_rr", (p3, p0), (p2, p1), (p1, p2)),
+            ("contained_swap_fr", (p2, p1), (p0, p3), (p1, p2)),
+            ("equal_same", (p0, p3), (p0, p3), (p0, p3)),
+            ("equal_opp", (p0, p3), (p3, p0), (p0, p3)),
+            ("shared_start_rev", (p0, p3), (p2, p0), (p0, p2)),
+            ("shared_end_rev", (p0, p3), (p3, p1), (p1, p3)),
+        ):
+            check_edge_pair(f"{family_name}_{label}", a, b, exp_ov)
+
+    # Seeded random non-degenerate crossing/disjoint edge pairs.
+    rng = random.Random(2026)
+    for idx in range(100):
+        a = (
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+        )
+        b = (
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+        )
+        if a[0] == a[1] or b[0] == b[1]:
+            continue
+        check_edge_pair(f"random_{idx}", a, b)
+
+    # Edge.moved.
+    ke = db.Edge(db.Point(1, -2), db.Point(5, 7))
+    me = K.Edge((1, -2), (5, 7))
+    for dx, dy in ((0, 0), (4, -9), (-12, 3)):
+        km = ke.moved(dx, dy)
+        mm = me.moved(dx, dy)
+        if ((km.p1.x, km.p1.y), (km.p2.x, km.p2.y)) != (mm.p1, mm.p2):
+            mismatches.append(("edge_moved", (dx, dy)))
+
 
 def main():
     mismatches = []

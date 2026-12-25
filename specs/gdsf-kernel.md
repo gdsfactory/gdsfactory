@@ -50,7 +50,9 @@ operations expect contract-compatible coordinates.
   coordinate down (`min + (max - min) / 2`) and returns the origin when empty.
   Its `Default` is `EMPTY`.
 - `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
-  `length` and `segments_relation`.
+  `length`, `moved`, `segments_relation`, `intersects`, `overlap` and
+  `intersection_point`. `moved(dx, dy)` returns `None` if either shifted
+  endpoint overflows `Scalar` or leaves `COORD_MIN..=COORD_MAX`.
 - `Contour(pub Vec<Vec2>)` is a boundary cycle. The closing edge from the last
   vertex to the first is implicit. It has `new`, `from_points`, `points`,
   `points_mut`, `len`, `is_empty`, `iter`, `edges`, `signed_area2`, `area`,
@@ -91,6 +93,20 @@ coordinates and returns:
 
 A zero-length edge is treated as a point and is `Touch` when that point is on
 the other segment.
+
+`Edge::intersects(other)` returns `segments_relation(other) != Disjoint`, and
+`Edge::overlap(other)` returns the canonical collinear overlap edge when
+`segments_relation` is `Overlap`. `Edge::intersection_point(other)` returns
+`None` for `Disjoint`, the exact point for `Touch`, and for `Overlap` returns
+the minimum-x (horizontal) or minimum-y (vertical) overlap endpoint or, for
+non-axis-aligned overlaps, checks `other`'s endpoints on `self` then `self`'s
+endpoints on `other`. For `Cross`, the interior intersection is computed in
+exact 256-bit numerator / 128-bit denominator integer arithmetic across the
+full `COORD_MIN..=COORD_MAX` contract and rounded to the nearest integer with
+half-way ties rounded down (toward negative infinity). Because incidence is
+exact (`orient2d == 0`), a zero-length edge only intersects a sloped segment
+when its point lies mathematically on that segment, rather than using an
+approximate distance tolerance.
 
 ## Normalization and validation
 

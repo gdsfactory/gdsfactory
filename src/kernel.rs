@@ -1328,11 +1328,27 @@ impl PyEdge {
     fn swapped(&self) -> Self {
         Self(self.0.reversed())
     }
-    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
-        Self(ModelEdge::new(
-            Vec2::new(self.0.start.x + dx, self.0.start.y + dy),
-            Vec2::new(self.0.end.x + dx, self.0.end.y + dy),
-        ))
+    /// Returns a translated copy, raising `ValueError` if either endpoint would
+    /// overflow or leave the kernel's arithmetic contract.
+    fn moved(&self, dx: i128, dy: i128) -> PyResult<Self> {
+        let dx = to_scalar(dx)?;
+        let dy = to_scalar(dy)?;
+        self.0
+            .moved(dx, dy)
+            .map(Self)
+            .ok_or_else(|| PyValueError::new_err("translated edge coordinate is out of range"))
+    }
+    /// Whether the two closed segments share at least one point.
+    fn intersects(&self, other: &PyEdge) -> bool {
+        self.0.intersects(other.0)
+    }
+    /// The collinear positive-length overlap, or `None` when there is none.
+    fn overlap(&self, other: &PyEdge) -> Option<Self> {
+        self.0.overlap(other.0).map(Self)
+    }
+    /// The intersection point, or `None` if the edges are disjoint.
+    fn intersection_point(&self, other: &PyEdge) -> Option<(Scalar, Scalar)> {
+        self.0.intersection_point(other.0).map(vertex)
     }
     fn to_s(&self) -> String {
         format!(

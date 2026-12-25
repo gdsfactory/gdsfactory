@@ -584,3 +584,122 @@ def test_polygon_bbox_inside_moved_and_is_box() -> None:
     assert not kernel.Polygon([(0, 0), (10, 0)]).is_box()
     assert not kernel.Polygon([]).is_box()
     assert not kernel.Polygon([(0, 0), (10, 10), (10, 0), (0, 10)]).is_box()
+
+
+def test_edge_relations_and_intersection_point() -> None:
+    disjoint_a = kernel.Edge((0, 0), (2, 0))
+    disjoint_b = kernel.Edge((3, 0), (4, 0))
+    assert not disjoint_a.intersects(disjoint_b)
+    assert disjoint_a.overlap(disjoint_b) is None
+    assert disjoint_a.intersection_point(disjoint_b) is None
+
+    touch_a = kernel.Edge((0, 0), (2, 0))
+    touch_b = kernel.Edge((2, 0), (2, 2))
+    assert touch_a.intersects(touch_b)
+    assert touch_a.overlap(touch_b) is None
+    assert touch_a.intersection_point(touch_b) == (2, 0)
+
+    tee_a = kernel.Edge((0, 0), (4, 0))
+    tee_b = kernel.Edge((2, 0), (2, 4))
+    assert tee_a.intersects(tee_b)
+    assert tee_a.overlap(tee_b) is None
+    assert tee_a.intersection_point(tee_b) == (2, 0)
+
+    cross_a = kernel.Edge((0, 0), (4, 4))
+    cross_b = kernel.Edge((0, 4), (4, 0))
+    assert cross_a.intersects(cross_b)
+    assert cross_a.overlap(cross_b) is None
+    assert cross_a.intersection_point(cross_b) == (2, 2)
+
+    frac_a = kernel.Edge((0, 0), (3, 1))
+    frac_b = kernel.Edge((0, 1), (3, 0))
+    assert frac_a.intersection_point(frac_b) == (1, 0)
+    neg_a = kernel.Edge((0, 0), (-3, -1))
+    neg_b = kernel.Edge((0, -1), (-3, 0))
+    assert neg_a.intersection_point(neg_b) == (-2, -1)
+    round_a = kernel.Edge((-6, -11), (-15, -9))
+    round_b = kernel.Edge((-11, -6), (-6, -20))
+    assert round_a.intersection_point(round_b) == (-9, -10)
+
+    # Full-span coordinate-limit crossing.
+    limit_a = kernel.Edge(
+        (kernel.COORD_MIN, kernel.COORD_MIN), (kernel.COORD_MAX, kernel.COORD_MAX)
+    )
+    limit_b = kernel.Edge(
+        (kernel.COORD_MIN, kernel.COORD_MAX), (kernel.COORD_MAX, kernel.COORD_MIN)
+    )
+    assert limit_a.intersection_point(limit_b) == (-1, -1)
+
+    overlap_a = kernel.Edge((0, 0), (4, 0))
+    overlap_b = kernel.Edge((2, 0), (6, 0))
+    assert overlap_a.intersects(overlap_b)
+    assert overlap_a.overlap(overlap_b) == kernel.Edge((2, 0), (4, 0))
+    assert overlap_a.intersection_point(overlap_b) == (2, 0)
+
+    reversed_a = kernel.Edge((4, 0), (0, 0))
+    reversed_b = kernel.Edge((6, 0), (2, 0))
+    assert reversed_a.intersects(reversed_b)
+    assert reversed_a.overlap(reversed_b) == kernel.Edge((2, 0), (4, 0))
+    assert reversed_a.intersection_point(reversed_b) == (2, 0)
+
+    contained_a = kernel.Edge((0, 0), (10, 0))
+    contained_b = kernel.Edge((4, 0), (2, 0))
+    assert contained_a.overlap(contained_b) == kernel.Edge((2, 0), (4, 0))
+    assert contained_a.intersection_point(contained_b) == (2, 0)
+
+    vertical_a = kernel.Edge((0, 4), (0, 0))
+    vertical_b = kernel.Edge((0, 6), (0, 2))
+    assert vertical_a.overlap(vertical_b) == kernel.Edge((0, 2), (0, 4))
+    assert vertical_a.intersection_point(vertical_b) == (0, 2)
+
+    # Positive diagonal and anti-diagonal overlaps (including reversed/contained).
+    diag_a = kernel.Edge((0, 0), (4, 4))
+    diag_b = kernel.Edge((2, 2), (6, 6))
+    assert diag_a.overlap(diag_b) == kernel.Edge((2, 2), (4, 4))
+    assert diag_a.intersection_point(diag_b) == (2, 2)
+    assert diag_b.intersection_point(diag_a) == (4, 4)
+    assert kernel.Edge((0, 0), (10, 10)).intersection_point(
+        kernel.Edge((6, 6), (2, 2))
+    ) == (6, 6)
+    anti_a = kernel.Edge((0, 6), (4, 2))
+    anti_b = kernel.Edge((2, 4), (6, 0))
+    assert anti_a.overlap(anti_b) == kernel.Edge((2, 4), (4, 2))
+    assert anti_a.intersection_point(anti_b) == (2, 4)
+    assert anti_b.intersection_point(anti_a) == (4, 2)
+    assert kernel.Edge((0, 10), (10, 0)).intersection_point(
+        kernel.Edge((6, 4), (2, 8))
+    ) == (6, 4)
+
+    collinear_a = kernel.Edge((0, 0), (2, 0))
+    collinear_b = kernel.Edge((2, 0), (4, 0))
+    assert collinear_a.intersects(collinear_b)
+    assert collinear_a.overlap(collinear_b) is None
+    assert collinear_a.intersection_point(collinear_b) == (2, 0)
+
+    degenerate = kernel.Edge((1, 1), (1, 1))
+    assert degenerate.intersects(kernel.Edge((0, 0), (2, 2)))
+    assert degenerate.overlap(kernel.Edge((0, 0), (2, 2))) is None
+    assert degenerate.intersection_point(kernel.Edge((0, 0), (2, 2))) == (1, 1)
+    assert not degenerate.intersects(kernel.Edge((0, 0), (2, 0)))
+    assert not degenerate.intersects(kernel.Edge((2, 2), (2, 2)))
+    assert degenerate.intersection_point(kernel.Edge((2, 2), (2, 2))) is None
+    assert kernel.Edge((1, 0), (1, 0)).intersects(kernel.Edge((0, 0), (2, 0)))
+    assert kernel.Edge((1, 0), (1, 0)).intersection_point(
+        kernel.Edge((0, 0), (2, 0))
+    ) == (1, 0)
+    # Exact collinearity: near-miss degenerate edge does not intersect.
+    assert not kernel.Edge((1, 0), (1, 0)).intersects(kernel.Edge((0, 0), (3, 1)))
+    assert (
+        kernel.Edge((1, 0), (1, 0)).intersection_point(kernel.Edge((0, 0), (3, 1)))
+        is None
+    )
+
+    # Edge.moved rejects out-of-range translations rather than wrapping.
+    edge_at_max = kernel.Edge((0, 0), (kernel.COORD_MAX, 0))
+    assert edge_at_max.moved(0, 0) == edge_at_max
+    with pytest.raises(ValueError):
+        edge_at_max.moved(1, 0)
+    with pytest.raises(ValueError):
+        kernel.Edge((kernel.COORD_MIN, 0), (0, 0)).moved(-1, 0)
+    with pytest.raises(ValueError):
+        edge_at_max.moved(2**63, 0)
