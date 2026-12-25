@@ -35,7 +35,9 @@ def fanout2x2(
     port3: str = "o3",
     port4: str = "o4",
 ) -> gf.Component:
-    """Fan a 2x2 component's ports out with four S-bends, as `gf.routing.fanout2x2`.
+    """Legacy · gdsfactory9. Fan out a 2x2 component's ports with four S-bends.
+
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     The four S-bends are `bend_s` cells (`size=(bend_length, port_spacing/2 -
     p_e1.y)`), each connected to one of the component's ports; the far ends
@@ -58,6 +60,7 @@ def fanout2x2(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.routing.fanout2x2(gf.components.mmi2x2(), port_spacing=20.0)

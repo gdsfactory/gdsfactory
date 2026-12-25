@@ -438,7 +438,9 @@ def route_bundle_all_angle(
         "gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]"
     ),
 ]:
-    """Route a bundle of ports to another with non-manhattan ports, as gdsfactory9's.
+    """Legacy · gdsfactory9. Route a bundle between non-Manhattan ports.
+
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     A `backbone` is offset into one lane per route, the first leftmost, at a
     pitch of the port width plus `separation` (a float, or one per route);
@@ -468,6 +470,7 @@ def route_bundle_all_angle(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

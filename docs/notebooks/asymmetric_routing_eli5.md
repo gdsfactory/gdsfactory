@@ -11,7 +11,11 @@ import tempfile
 from pathlib import Path
 
 import gdsfactory as gf
-from gdsfactory._materializers import place_bends_at_corners, place_straights
+from gdsfactory._materializers import (
+    place_bends_at_corners,
+    place_extrude,
+    place_straights,
+)
 
 store = tempfile.TemporaryDirectory()
 gf.open_store(str(Path(store.name) / "store"))
@@ -44,7 +48,7 @@ def picture(c: gf.Component, *, corner: bool = False, stripes: int = 1) -> bytes
 
 The pads occupy the first and last 5 µm. Only the middle 12 µm are new. Look **out of each pad into the gap**. The stripe is on your right at the left pad (`False`), but on your left at the right pad (`True`). Neither pad was reflected!
 
-Let's give `gf.Spine` both ports and draw **left → right**.
+Let's give `gf.Spine` both ports and draw **left → right**. Our first materializer, `paint_road`, sweeps the paint recipe along the line. Calling it checks that it painted the whole gap.
 
 ```gdsf
 def gap() -> tuple[gf.Component, gf.Port, gf.Port]:
@@ -54,11 +58,16 @@ def gap() -> tuple[gf.Component, gf.Port, gf.Port]:
     return c, left["o2"], right["o1"]
 
 
+@gf.materializer
+def paint_road(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+    return place_extrude(c, spines)
+
+
 def straight(backwards: bool) -> gf.Component:
     c, left, right = gap()
     p, q = (right, left) if backwards else (left, right)
     print("Start and end mirrors:", p.mirror, q.mirror)
-    gf.route(c, gf.Spine([p.center, q.center], p, q))
+    paint_road(c, gf.Spine([p.center, q.center], p, q))
     return c
 
 
@@ -71,7 +80,7 @@ picture(straight(backwards=False))
 picture(straight(backwards=True))
 ```
 
-**One blue, one orange, both ways.** The default `gf.route` draws polygons. For a mirrored start it reverses the samples used to paint them, not the start and end of your route.
+**One blue, one orange, both ways.** `paint_road` draws polygons. For a mirrored start it reverses the samples used to paint them, not the start and end of your route.
 
 ### What used to go wrong?
 
@@ -79,7 +88,7 @@ Here's the old mistake in miniature. Draw backwards again but give the builder *
 
 ```gdsf
 c, left, right = gap()
-gf.route(c, gf.Spine([right.center, left.center], xs, xs))  # No pad flags.
+paint_road(c, gf.Spine([right.center, left.center], xs, xs))  # No pad flags.
 picture(c, stripes=3)
 ```
 
@@ -111,6 +120,7 @@ left_bend = gf.c.bend_euler(angle=90, radius=10, cross_section=xs)
 right_bend = gf.c.bend_euler(angle=-90, radius=5, cross_section=xs)
 
 
+@gf.materializer
 def road_pieces(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
     runs = place_bends_at_corners(c, spines, left_bend, right_bend)
     return place_straights(c, runs, gf.c.straight)
@@ -135,14 +145,14 @@ for name in ("o1", "o2"):
 
 We're in the last row. From the top, walk down and turn right. Take the **original left bend** and reflect it. Its 10 µm radius takes up 10 µm of each 13 µm leg, leaving two 3 µm straights.
 
-Let's give `gf.route` the two **placed ports**. We won't reverse the points, edit `xs` or flip anything ourselves. We'll inspect what the two passes in `road_pieces` actually placed.
+Let's call `road_pieces(c, [spine])` with the two **placed ports** on the spine. We won't reverse the points, edit `xs` or flip anything ourselves. We'll inspect what the two passes in `road_pieces` actually placed.
 
 ```gdsf
 def corner(backwards: bool) -> gf.Component:
     c, top, left = pads()
     start, end = (top, left) if backwards else (left, top)
     spine = gf.Spine([start.center, (18, 0), end.center], start, end)
-    gf.route(c, spine, road_pieces)
+    road_pieces(c, [spine])
 
     pieces = list(c.insts)[2:]  # Skip the two pads.
     bend = pieces[0]  # The bend pass runs first.
@@ -180,7 +190,7 @@ p, q = left["o2"], right["o1"]
 print("Facing flags:", p.mirror, q.mirror)
 assert p.mirror == q.mirror
 try:
-    gf.route(c, gf.Spine([p.center, q.center], p, q))
+    paint_road(c, gf.Spine([p.center, q.center], p, q))
 except ValueError as error:
     assert "handedness" in str(error)
     print(error)

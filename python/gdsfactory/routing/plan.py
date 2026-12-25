@@ -1,18 +1,12 @@
-"""`gf.routing.plan`: planners that return `gf.Spine` objects.
+"""Compatibility planners for callers of the earlier single-path API.
 
-A planner chooses a polyline between two ports (or endpoints); a materializer
-turns a `Spine` into geometry. These functions wrap the gdsfactory9-style
-planners with that interface: every one returns a `Spine` (or, for a bundle,
-a list of them) ready for `gf.route`, so callers do not have to know whether
-the legacy helper returns points, a `Path`, or waypoints.
-
-The legacy helpers stay public and unchanged. Later the wrapping can be
-inverted: the implementation lives here and the legacy names delegate to it.
+For new designs use `gf.plan`: it takes port pairs, never constructs
+materializer cells, and keeps planning failures in their input slots.
+The helpers here preserve the previous scalar, tuple and pin interfaces.
 """
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -21,6 +15,7 @@ import numpy.typing as npt
 from gdsfactory._materializers import Spine
 from gdsfactory._routes import route_spine
 
+from ._dubins import _dubins_pose, _dubins_spine_points
 from .route_astar import _connect_waypoints_to_ports, route_astar_waypoints
 from .route_dubins import dubins_path
 from .route_loopback import route_loopback
@@ -281,88 +276,6 @@ def plan_bundle(
         start_angles=start_angles,
         end_angles=end_angles,
     ).bundle
-
-
-def _dubins_pose(
-    end: gf.Port | tuple[float, float, float], *, inward: bool
-) -> tuple[float, float, float]:
-    """A port or tuple as dubins `(x, y, travel_angle_degrees)`."""
-    if isinstance(end, tuple):
-        x, y, angle = end
-        return float(x), float(y), float(angle)
-    x, y = (float(value) for value in end.center)
-    angle = float(end.orientation)
-    if inward:
-        angle = (angle + 180.0) % 360.0
-    return x, y, angle
-
-
-def _dubins_spine_points(
-    start: tuple[float, float, float],
-    end: tuple[float, float, float],
-    segments: Sequence[tuple[str, float, float]],
-    *,
-    max_turn: float = math.pi / 2,
-) -> np.ndarray:
-    """Turn Dubins segment instructions into the corners of a sharp spine.
-
-    A circular arc's entry and exit tangent lines meet at its corner; placing
-    an all-angle bend there with the arc's radius draws the arc, and a
-    straight between two corners is the straight leg between their bends.
-    Each arc is split into at most quarter-turn pieces so its turn stays below
-    180 degrees and its tangent lines always meet.
-    """
-    sx, sy, syaw = start
-    ex, ey, _ = end
-    heading = math.radians(syaw)
-    pos = np.array([sx, sy], dtype=np.float64)
-    points: list[np.ndarray] = [pos.copy()]
-
-    def left_normal(angle: float) -> np.ndarray:
-        return np.array([-math.sin(angle), math.cos(angle)], dtype=np.float64)
-
-    def corner(p0: np.ndarray, h0: float, p1: np.ndarray, h1: float) -> np.ndarray:
-        d0 = np.array([math.cos(h0), math.sin(h0)], dtype=np.float64)
-        d1 = np.array([math.cos(h1), math.sin(h1)], dtype=np.float64)
-        det = d0[0] * -d1[1] - d0[1] * -d1[0]
-        if abs(det) < 1e-12:
-            raise ValueError("Dubins arc has parallel end tangents")
-        rhs = p1 - p0
-        t = (rhs[0] * -d1[1] - rhs[1] * -d1[0]) / det
-        return p0 + t * d0
-
-    for mode, length, radius in segments:
-        if length <= 1e-12:
-            continue
-        mode = mode.upper()
-        if mode == "S":
-            pos = pos + length * np.array(
-                [math.cos(heading), math.sin(heading)], dtype=np.float64
-            )
-            continue
-        if mode not in ("L", "R") or radius <= 0:
-            raise ValueError(f"invalid Dubins segment ({mode!r}, {length}, {radius})")
-        sign = 1.0 if mode == "L" else -1.0
-        delta = length / radius
-        pieces = max(1, math.ceil(abs(delta) / max_turn - 1e-12))
-        step = delta / pieces
-        for _ in range(pieces):
-            h0 = heading
-            p0 = pos.copy()
-            center = p0 + sign * radius * left_normal(h0)
-            h1 = h0 + sign * step
-            p1 = center - sign * radius * left_normal(h1)
-            points.append(corner(p0, h0, p1, h1))
-            pos, heading = p1, h1
-
-    points.append(np.array([ex, ey], dtype=np.float64))
-    deduped = [points[0]]
-    for point in points[1:]:
-        if float(np.hypot(*(point - deduped[-1]))) > 1e-9:
-            deduped.append(point)
-    if len(deduped) == 1:
-        deduped.append(deduped[0].copy())
-    return np.asarray(deduped, dtype=np.float64)
 
 
 def plan_dubins(

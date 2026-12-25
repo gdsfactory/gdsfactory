@@ -264,19 +264,7 @@ fn is_rectilinear(polygon: &Polygon) -> bool {
 }
 
 fn is_rectangle(polygon: &Polygon) -> bool {
-    if !polygon.holes.is_empty() {
-        return false;
-    }
-    let Some(normalized) = polygon.normalized() else {
-        return false;
-    };
-    if normalized.outer.len() != 4 {
-        return false;
-    }
-    let bbox = normalized.bounding_box();
-    is_rectilinear(&normalized)
-        && 2 * i128::from(bbox.width()) * i128::from(bbox.height())
-            == normalized.signed_area2().unsigned_abs() as i128
+    polygon.is_box()
 }
 
 fn is_square(polygon: &Polygon) -> bool {

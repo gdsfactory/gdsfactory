@@ -71,7 +71,9 @@ def route_quad(
     width2: float | None = None,
     layer: LayerSpec = (1, 0),
 ) -> None:
-    """Route a quadrilateral polygon between two ports, as `gf.routing.route_quad`.
+    """Legacy · gdsfactory9. Draw a quadrilateral between two ports.
+
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     `layer` is a resolved `(layer, datatype)` pair. Widths default to the ports'
     cross-section widths.
@@ -92,6 +94,7 @@ def route_quad(
 
     Example:
         ```gdsf
+        # Legacy · gdsfactory9
         import gdsfactory as gf
 
         c = gf.Component()

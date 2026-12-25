@@ -1,193 +1,106 @@
 # Electrical routing
 
-A metal trace carrying a low-speed DC signal can turn a sharp corner.
-`gf.routing.route_bundle_electrical` connects one pair of ports or a whole
-bundle. It draws each trace as a single metal polygon with mitered corners.
+A low-speed DC trace can take a sharp turn. Instead of placing bend cells,
+let the materializer sweep a metal cross-section along the spine. The planner
+still sees an ordered pair of ports. Run these examples in order; lengths
+are in µm.
 
-The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
+## Draw one trace
 
-## Electrical cross-sections and ports
-
-An electrical cross-section supplies the layer and width of the trace.
-Here we use `metal_routing`, which is 10 µm wide on layer `(49, 0)`.
+Start with two terminals on the same layer. A band specifies its layer and
+the offsets of its two edges from the centerline. Here the edges at −5 and
++5 µm give a 10 µm trace. For an existing device use its actual instance
+ports instead of constructing new ones.
 
 ```gdsf
 import gdsfactory as gf
+from gdsfactory._materializers import place_extrude
 
-xs = gf.get_cross_section("metal_routing")
-print(f"width: {xs.width} µm on layer {xs.layer}")
+metal = gf.CrossSection("trace", bands=[((49, 0), -5, 5)], domain="electrical")
 
-port = gf.Port(
-    "e1", center=(0, 0), orientation=0, cross_section=xs, port_type="electrical"
-)
-print(port)
-```
+def terminal(x, y, angle, xs=metal):
+    return gf.Port(center=(x, y), orientation=angle, cross_section=xs, port_type="electrical")
 
-A cross-section can be built inline from a list of bands: each band is a layer, a
-start offset and an end offset relative to the centre line.
+@gf.materializer(domain="electrical", spacing=20)
+def wire(c, spines):
+    return place_extrude(c, spines)
 
-```gdsf
-my_metal = gf.CrossSection("my_metal", bands=[((49, 0), -5, 5)], domain="electrical")
-print(f"width: {my_metal.width} µm on layer {my_metal.layer}")
-```
-
-## Choosing a wire corner
-
-`wire_corner` draws a square on the first designated core layer. Its ports
-describe that square. For a symmetric trace with several bands, use
-`wire_corner_sections` to carry them all around the turn. This is the default
-for multiband electrical profiles in `route_bundle`.
-
-For example, a 2 µm core with a centred 4 µm overlayer puts the square's
-ports 1 µm from the origin. The sectioned corner needs room for the
-overlayer, so its ports sit 2 µm from the origin.
-
-## Between two pads
-
-Place two pad arrays facing each other and connect the first port (`e11`)
-of each array. The horizontal offset makes the trace turn twice.
-`start_straight_length=20` keeps it straight for at least 20 µm as it leaves
-the top pad.
-
-```gdsf
-c = gf.Component("pad_pair")
-pt = c << gf.components.pad_array(port_orientation=270, columns=3)
-pb = c << gf.components.pad_array(port_orientation=90, columns=3)
-pt.move((70, 200))
-
-routes = gf.routing.route_bundle_electrical(
-    c,
-    [pt.ports["e11"]],
-    [pb.ports["e11"]],
-    start_straight_length=20,
-    cross_section="metal_routing",
-)
+pairs = [(terminal(0, 0, 0), terminal(150, 50, 180))]
+spines = gf.plan.manhattan(pairs, properties=wire.properties, start_straight=30)
+c = gf.Component("metal_trace")
+wire(c, spines)
 c.plot()
 ```
 
-Each returned `Route` describes the **backbone** of one trace. `route.points`
-gives the vertices of this polyline in microns (µm). The distances between
-consecutive vertices add up to `route.length`, here 170 µm.
+`start_straight` asks for a clear lead out of the first terminal. There is no
+bend cell here, so we don't reserve space for one. `place_extrude` draws
+polygons for the bands and links the endpoints without inserting references.
+The **ports** choose the metal layer and trace width. `spacing=20` is a
+request for lane planning, not a change to what this pass draws.
+
+## Plan several traces together
+
+Move the second bank of terminals up by 80 µm. We want each terminal to
+keep its partner, even if the planner considers the lanes in another order.
 
 ```gdsf
-route = routes[0]
-print(f"backbone: {route.length:g} µm")
-print(f"vertices (µm): {route.points.tolist()}")
+bank = [(terminal(0, y, 0), terminal(180, y + 80, 180)) for y in (0, 25, 50)]
+traces = gf.plan.bundle(bank, properties=wire.properties)
+bus = gf.Component("metal_bus")
+wire(bus, traces)
+bus.plot()
 ```
 
-You can also specify the metal layer and trace width directly.
+For these uniform traces, a 20 µm center pitch leaves 10 µm between edges
+on parallel runs. Check the actual geometry at corners, pads and obstacles.
+A pitch is not a design-rule check. Intersecting metal polygons on the same
+layer connect physically; the planner doesn't insert a bridge or a via.
+
+## Change width near a pad
+
+A wide terminal and a narrow trace need a transition. The previous
+materializer would leave that span unplaced. Add a pass **before** the
+uniform sweep. It draws just the taper and returns the part still to cover.
 
 ```gdsf
-c = gf.Component("bare_trace")
-p1 = c << gf.components.pad()
-p2 = c << gf.components.pad()
-p2.move((300, 150))
+from gdsfactory._materializers import place_taper_polygon
 
-gf.routing.route_bundle_electrical(
-    c, [p1.ports["e3"]], [p2.ports["e1"]], layer=(49, 0), width=10
-)
-c.plot()
+wide = gf.CrossSection("landing", bands=[((49, 0), -15, 15)], domain="electrical")
+
+@gf.materializer(domain="electrical")
+def fanout(c, spines):
+    runs = place_taper_polygon(c, spines, lambda a, b: 2 * abs(a.width - b.width), at="start")
+    return wire.place(c, runs)
+
+pads = [(terminal(0, 0, 0, wide), terminal(160, 0, 180))]
+paths = gf.plan.straight(pads)
+landing = gf.Component("metal_transition")
+fanout(landing, paths)
+landing.plot()
 ```
 
-## Between two groups of pads
+The width changes by 20 µm, so our rule uses 40 µm for the transition and
+leaves 120 µm at the narrow width. `wire.place` is the **partial** form of
+`wire`: the outer `fanout` checks the result. Calling `wire(...)` inside
+instead would require completion immediately and return a component rather
+than the unplaced spans.
 
-Pass the whole group of ports to route them as a bundle. `separation` sets the
-pitch between parallel traces; `sort_ports` matches them by position instead of
-by the order they were given in.
+The polygon taper interpolates corresponding band edges. If the requested
+taper is longer than the path, it uses the whole path. Reject such spans in
+your own pass if the slope is a hard process limit. A different layer or
+band count needs another rule, for example a via cell placed by
+[`place_tapers`](routing-materializers.md#pass-reference).
 
-```gdsf
-c = gf.Component("pad_bundle")
-pt = c << gf.components.pad_array(port_orientation=270, columns=3, centered_ports=False)
-pb = c << gf.components.pad_array(port_orientation=90, columns=3, centered_ports=False)
-pt.move((100, 300))
+## When the turn is a cell
 
-routes = gf.routing.route_bundle_electrical(
-    c,
-    pb.ports,
-    pt.ports,
-    start_straight_length=30,
-    separation=30,
-    cross_section="metal_routing",
-)
-c.plot()
-print(f"{len(routes)} traces")
-```
+For a chamfer, a multiband trace or a foundry-qualified joint, use a corner
+cell instead of a sharp sweep. Measure its **ports**, not its bounding box.
+`wire_corner` draws a square on the first designated core layer;
+`wire_corner_sections` carries every band of a symmetric profile. A 2 µm
+core with a centered 4 µm overlayer can therefore need a 2 µm arm instead of
+1 µm. Advertise the arm lengths on the materializer and supply the electrical
+port names to the [bend pass](routing-materializers.md#pass-reference).
 
-## 45-degree corners
-
-To place individual bends and straights, use the general `route_bundle`
-router. Here `bend="wire_corner45"` gives each right-angle turn a 45-degree
-chamfer.
-
-```gdsf
-c = gf.Component("corner45")
-pt = c << gf.components.pad_array(port_orientation=270, columns=1, centered_ports=False)
-pb = c << gf.components.pad_array(port_orientation=90, columns=1, centered_ports=False)
-pt.move((300, 300))
-
-gf.routing.route_bundle(
-    c,
-    [pt.ports["e11"]],
-    [pb.ports["e11"]],
-    bend="wire_corner45",
-    cross_section="metal_routing",
-)
-c.plot()
-```
-
-## A quadrilateral trace
-
-`route_quad` joins two ports with a single four-sided metal polygon rather than a
-backbone of corners. It takes the layer to draw on and, optionally, the width at
-each end.
-
-```gdsf
-c = gf.Component("quad")
-pt = c << gf.components.pad_array(port_orientation=270, columns=3, centered_ports=False)
-pb = c << gf.components.pad_array(port_orientation=90, columns=3, centered_ports=False)
-pt.move((100, 200))
-
-gf.routing.route_quad(c, pt.ports["e11"], pb.ports["e11"], layer=(49, 0))
-c.plot()
-```
-
-## Routing a device to pads
-
-`add_pads_bot` and `add_pads_top` route a component's electrical ports out to a
-row of pads below or above it. `port_names` selects the ports and `fanout_length`
-controls the fan of transitional traces — with `auto_taper=True`, the row moves
-out automatically if the requested fanout leaves too little room between the
-ends of the tapers.
-
-```gdsf
-c = gf.components.straight_heater_metal(length=110)
-cc = gf.routing.add_pads_bot(component=c, port_names=("l_e4", "r_e4"), fanout_length=80)
-cc.plot()
-```
-
-The top row keeps the device in the same orientation. Choose the two
-north-facing contacts so the wires leave towards the pads.
-
-```gdsf
-cc = gf.routing.add_pads_top(component=c, port_names=("l_e2", "r_e2"), fanout_length=80)
-cc.plot()
-```
-
-A pad fanout works just as well on a bare electrical `nxn` with no optical ports
-at all.
-
-```gdsf
-c = gf.components.nxn(
-    xsize=600, ysize=200, west=0, east=0, north=3, wg_width=10, layer="M3", port_type="electrical"
-)
-cc = gf.routing.add_pads_top(component=c, fanout_length=100)
-cc.plot()
-```
-
-## Next
-
-- [Routing](routing.md) — connect optical ports with smooth bends.
-- [Paths and cross-sections](paths.md) — the profile an electrical trace carries.
-- [The migration guide](../migration/index.md) — how gdsfactory9's electrical
-  routing names map to gdsfactory10's, and what is deliberately different.
+For more examples, run the [electrical notebook](../notebooks/electrical.md).
+For the one-call pad arrays, quadrilateral traces and fanout wrappers, see
+[Legacy · gdsfactory9 electrical routing](routing-electrical-legacy.md).

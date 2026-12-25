@@ -6,12 +6,9 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .route_single import _corner_reserve
-
 if TYPE_CHECKING:
+    from gdsfactory._routes import _BendHands
     from gdsfactory.typings import Port
-
-    from .route_single import _Bend
 
 _TOLERANCE = 5e-4
 """Half a database unit, in um: positions closer than this are the same."""
@@ -90,10 +87,13 @@ def _check_width(port: Port, owner: str, width: float) -> None:
         )
 
 
-def _leg_reserve(chip: Port, corner: _Bend | None, radius: float) -> float:
+def _leg_reserve(hands: _BendHands) -> float:
     """The leg length a bend consumes, with one database unit of margin.
 
-    Ports can lie between grid points, and a corner next to one is rounded to
-    the grid: one more unit keeps the bend from coming out short.
+    The two ends of a bend and its two hands can take different lengths: lanes
+    turn both ways, so the longest one is kept on every leg. Ports can lie
+    between grid points, and a corner next to one is rounded to the grid: one
+    more unit keeps the bend from coming out short.
     """
-    return math.ceil(_corner_reserve(chip, corner, radius) * 1000 - 1e-3) / 1000 + 0.001
+    leg = max(*hands.left.arms, *hands.right.arms)
+    return math.ceil(leg * 1000 - 1e-3) / 1000 + 0.001

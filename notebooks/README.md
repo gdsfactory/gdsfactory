@@ -16,8 +16,8 @@ see plots and measurements.
 | [Quickstart](quickstart.ipynb) | End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering and GDS I/O |
 | [Cross-sections](cross_sections.ipynb) | Band profiles, extrusion, layer-stack cross-section plots and transitions |
 | [Dummy fill](dummy_fill.ipynb) | Tiling a shared fill cell over a region with keep-outs, spacing and array references |
-| [Planners and materializers](planners-and-materializers.ipynb) | Plan `gf.Spine`s with `gf.routing.plan`, then materialize them with built-in materializers, custom passes, and `@gf.materializer` |
-| [Routing: materializers versus `route_bundle*`](routing-materializers-vs-route-bundle.ipynb) | The old one-call routers next to spine planners plus `@gf.materializer` passes: what each style can express, how the old routers fail, and how to mix planners and materializers |
+| [Planners and materializers](planners-and-materializers.ipynb) | Plan batches with `gf.plan`, retry `ErrorSpine`s and place a 10/13 µm bend by calling `mat(c, spines)` |
+| [Mixed profiles, S-bends and crossings](routing-materializers-vs-route-bundle.ipynb) | Plan a batch and call its materializer once; compare with legacy one-call routers |
 | [Routing tour](routing_tour.ipynb) | Single-instance spine materializer passes: bends, tapers, straights, crossings, non-Manhattan turns and handed cells |
 | [Manhattan routing](manhattan.ipynb) | Composing spine passes over a catalogue of Manhattan spines (`spine_catalogue.json`) |
 | [Non-Manhattan routing](nonmanhattan.ipynb) | All-angle bends, tapers, S-bends and off-grid non-Manhattan materialization |
