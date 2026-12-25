@@ -101,6 +101,14 @@ def taper_cross_section(
         c = gf.Component("taper_cross_section")
         gf.extrude(c, cross_section1, [(0, 0), (length, 0)])
         return c
+    layers1, layers2 = (
+        {band[0] for band in profile.bands()}
+        for profile in (cross_section1, cross_section2)
+    )
+    if layers1.isdisjoint(layers2):
+        raise ValueError(
+            f"taper_cross_section found no common layers in {layers1} and {layers2}"
+        )
     kind = "linear" if linear else width_type
     c = gf.Component("taper_cross_section")
     points = [(x, 0.0) for x in np.linspace(0, length, npoints).tolist()]
