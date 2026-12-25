@@ -442,11 +442,24 @@ def get_cell(
     A dict spec reads only `function` for the name — a `component` key
     resolves to nothing, as gdsfactory9's does ([gdsfactory/pdk.py]) — with
     its own settings nested under `settings`. They are bound onto the factory
-    that comes back, and `kwargs` override them.
+    that comes back, and `kwargs` override them. A serialized reference
+    `{"kind": "cell", "definition": ..., "params": {...}}` and a built
+    `Component`, which a cell setting read back from a netlist holds, give the
+    factory at their recorded parameters.
     """
     import functools
 
-    if callable(cell) and not isinstance(cell, (str, Mapping, _gdsf.Component)):
+    if isinstance(cell, _gdsf.Component):
+        built = cell
+        if cell.reference is None:
+            return lambda: built
+        cell = cell.reference
+    if isinstance(cell, Mapping) and "definition" in cell:
+        from gdsfactory._resolve import _resolve_pcell
+
+        factory = _resolve_pcell(dict(cell))
+        return functools.partial(factory, **kwargs) if kwargs else factory
+    if callable(cell) and not isinstance(cell, (str, Mapping)):
         return cell
     if isinstance(cell, Mapping):
         from gdsfactory._resolve import _spec_settings

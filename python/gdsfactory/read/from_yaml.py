@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Protocol
 from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
-from gdsfactory._resolve import _resolve_cell_name
+from gdsfactory._resolve import _rehydrate, _resolve_cell_name
 from gdsfactory._session import _store
 
 if TYPE_CHECKING:
@@ -270,6 +270,9 @@ def from_yaml(
                     GdsfDivergenceWarning,
                 )
             params = {name: value for name, value in params.items() if name in accepted}
+            # A setting that holds a cell or a profile arrives as its serialized
+            # reference, which a factory takes for plain user data.
+            params = {name: _rehydrate(value) for name, value in params.items()}
             realized = factory(**params)
             # The realization is keyed by the factory's canonical params;
             # `compose_circuit` looks it up, so use exactly those. Realizing on

@@ -266,6 +266,9 @@ def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
     """
     import functools
 
+    kind = reference.get("kind", "cell")
+    if kind != "cell":
+        raise ValueError(f"not a cell reference: {kind!r}")
     definition = _definition(reference)
     wrapper = _gdsf.factory(definition, "cell")
     if wrapper is None and "@" not in definition:

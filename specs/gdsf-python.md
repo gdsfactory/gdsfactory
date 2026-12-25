@@ -1793,6 +1793,11 @@ rather than a silent drop. There is one `get_component`:
 `gf.get_cell(spec)` takes the same shape but reads only `function` for the
 name — a `component` key resolves to nothing, as gdsfactory's does — and returns
 the factory with those settings bound (`functools.partial`), not a `Component`.
+It takes the serialized reference and a built `Component` too, and gives the
+factory at their recorded parameters; an anonymous cell gives a callable that
+returns it. `read.from_yaml` decodes the references in an instance's `settings`
+before it calls the factory, so a via stack or a pad array that was given a
+configured cell reads back.
 
 `gf.definitions()` returns the store's definitions as `(name, kind)`: kind is
 `cell`, `circuit`, `xsection`, `materializer` or `abstract`.

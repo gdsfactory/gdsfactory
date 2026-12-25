@@ -5369,6 +5369,42 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
         gf.get_cell({"component": "straight"})
 
 
+def test_get_cell_resolves_references_and_components() -> None:
+    """A cell setting read back is a reference or a built cell; both name a factory."""
+    pad = gf.components.pad(size=(20, 30))
+    reference = dict(pad.reference or {})
+    for spec in (reference, pad):
+        assert gf.get_cell(spec)().bbox == pad.bbox
+        assert gf.get_cell(spec, size=(5, 5))().xsize == 5
+    drawn = gf.Component()
+    drawn.add_polygon([(0, 0), (3, 0), (3, 2)], layer=(1, 0))
+    assert gf.get_cell(drawn)() is drawn
+    with pytest.raises(ValueError, match="not a cell reference"):
+        gf.get_cell(gf.cross_section.strip().port_reference())
+
+
+@pytest.mark.parametrize("name", ["pad_array", "via_stack", "via_stack_with_offset"])
+def test_a_netlist_keeps_the_settings_of_a_nested_cell(name: str) -> None:
+    from functools import partial
+
+    via = partial(gf.components.via, layer=(44, 0), size=(1, 1), pitch=3, enclosure=0.5)
+    settings: dict[str, dict[str, object]] = {
+        "pad_array": {"pad": partial(gf.components.pad, size=(20, 20)), "columns": 2},
+        "via_stack": {"layers": ("M1", "M2"), "vias": (via, None), "size": (20, 20)},
+        "via_stack_with_offset": {
+            "layers": ("M1", "M2"),
+            "vias": (via, None),
+            "size": (20, 20),
+        },
+    }
+    parent = gf.Component()
+    parent.add_ref(getattr(gf.components, name)(**settings[name]))
+    read = gf.read.from_yaml(parent.get_netlist(on_dangling_port="ignore"))
+    assert {layer: read.area(layer) for layer in read.layers} == {
+        layer: parent.area(layer) for layer in parent.layers
+    }
+
+
 def test_get_component_resolves_a_recorded_cell_reference() -> None:
     """gdsfactory10's own serialized cell reference resolves, as a name does.
 
