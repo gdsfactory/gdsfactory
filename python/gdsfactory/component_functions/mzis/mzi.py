@@ -310,8 +310,8 @@ def mzi(
         west = [p for p in cp1_ports if abs(p.orientation - 180.0) < 1e-6]
         add_numbered_ports(c, west + east)
     else:
-        c.add_port(port1, port=b5["o1"])
-        c.add_port(port2, port=b1["o1"])
+        c.add_port("o1", port=b5["o1"])
+        c.add_port("o2", port=b1["o1"])
         add_numbered_ports(c, east, start=3)
     # Electrical ports of the top/bottom straights (a heater), clockwise too,
     # named `e1`... as gdsfactory's `auto_rename_ports` does.

@@ -18,6 +18,11 @@ def test_the_open_arms_are_numbered_clockwise(name: str) -> None:
     assert all(port.orientation == 0 for port in c.ports if port.name > "o2")
 
 
+def test_the_names_of_the_arm_ports_do_not_change_the_numbering() -> None:
+    c = gf.components.mzi(with_splitter=False, port1="o2", port2="o1")
+    assert c["o1"].center[1] < c["o2"].center[1]
+
+
 def test_the_open_arms_keep_their_names_without_renaming() -> None:
     c = gf.components.mzi(with_splitter=False, auto_rename_ports=False)
     # gdsfactory 9.51.
