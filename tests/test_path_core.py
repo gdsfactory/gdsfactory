@@ -901,3 +901,22 @@ def test_along_path_reaches_the_end_of_a_bend() -> None:
         [9 * i for i in range(11)], abs=1
     )
     assert c.insts[-1].origin == pytest.approx((10, 10), abs=1e-3)
+
+
+def test_along_path_dense_curve_does_not_extrapolate_early() -> None:
+    path = gf.path.arc(radius=0.002 / np.pi, angle=180, npoints=100)
+    assert np.linalg.norm(np.diff(path.points, axis=0), axis=1).max() < 1e-3
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(path, via, spacing=path.length() / 2, padding=0)
+    assert len(c.insts) == 3
+    assert c.insts[-1].angle == pytest.approx(180, abs=2)
+    assert c.insts[-1].origin == pytest.approx(tuple(path.points[-1]), abs=5e-4)
+
+
+def test_along_path_ignores_trailing_zero_length_segment() -> None:
+    arc = gf.path.arc(radius=10, angle=90)
+    path = Path(np.vstack([arc.points, arc.points[-1:]]))
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(path, via, spacing=path.length() / 10, padding=0)
+    assert len(c.insts) == 11
+    assert c.insts[-1].origin == pytest.approx((10, 10), abs=1e-3)
