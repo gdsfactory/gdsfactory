@@ -2575,9 +2575,11 @@ the child's bounding box; `labels` must match the children in number.
 
 `gf.pack` labels each child with `text(f"{text_prefix}{n}")` the same way, and
 `csvpath` keeps a `name,x,y,w,h` row per placed child (gdsfactory's units)
-whose saved rows override the packer's slot. A child larger than `max_size`
-raises `ValueError`. gdsfactory10 does not write `info['text_label']`, as a child is an
-immutable store cell.
+whose saved rows override the packer's slot. The number in `name` counts over
+all bins; gdsfactory9 restarts it in each bin, so there a repeated component can
+take a slot from an earlier bin and overlap its neighbours. A child larger than
+`max_size` raises `ValueError`. gdsfactory10 does not write
+`info['text_label']`, as a child is an immutable store cell.
 
 `gdsfactory.gpdk.simulation_settings.si`, `sio2` and `sin(wav, wavelengths,
 refractive_index)` interpolate the index over the given table (the gpdk table

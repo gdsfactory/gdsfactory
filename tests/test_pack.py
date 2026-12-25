@@ -1,5 +1,21 @@
+import csv
+import itertools
+import pathlib
+
 import gdsfactory as gf
 import numpy as np
+
+
+def _boxes(packed: gf.Component) -> list[tuple[float, float, float, float]]:
+    return [(i.xmin, i.ymin, i.xmax, i.ymax) for i in packed.insts]
+
+
+def _overlaps(packed: gf.Component) -> int:
+    """Number of pairs of children whose bounding boxes overlap."""
+    return sum(
+        min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+        for a, b in itertools.combinations(_boxes(packed), 2)
+    )
 
 
 def test_pack() -> None:
@@ -68,3 +84,31 @@ def test_pack_with_settings() -> None:
         precision=1e-3,
     )
     assert isinstance(components_packed_list[0], gf.Component)
+
+
+def test_pack_bins_do_not_overlap() -> None:
+    """A repeated component keeps its own slot in every bin.
+
+    The slots used to be keyed by the order within the bin, so a component in
+    the second bin took the slot of its namesake in the first.
+    """
+    large = gf.components.rectangle(size=(30, 30), port_type=None)
+    small = gf.components.rectangle(size=(10, 10), port_type=None)
+    bins = gf.pack([large] + [small] * 20, spacing=1, max_size=(50, 50))
+    assert len(bins) > 1
+    assert [_overlaps(packed) for packed in bins] == [0] * len(bins)
+
+
+def test_pack_csvpath_keeps_every_bin(tmp_path: pathlib.Path) -> None:
+    """`csvpath` has one row per child over all bins, and reproduces them."""
+    path = tmp_path / "pack.csv"
+    large = gf.components.rectangle(size=(30, 30), port_type=None)
+    small = gf.components.rectangle(size=(10, 10), port_type=None)
+    components = [large] + [small] * 20
+    bins = gf.pack(components, spacing=1, max_size=(50, 50), csvpath=str(path))
+    assert len(bins) > 1
+    with open(path, newline="", encoding="utf-8") as handle:
+        assert len(list(csv.DictReader(handle))) == len(components)
+
+    again = gf.pack(components, spacing=1, max_size=(50, 50), csvpath=str(path))
+    assert [_boxes(packed) for packed in again] == [_boxes(packed) for packed in bins]
