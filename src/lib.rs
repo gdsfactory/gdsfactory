@@ -2324,7 +2324,10 @@ impl Component {
             (None, None) => return Err(missing("orientation")),
         };
         let reference = match (cross_section.as_ref(), width, layer, copied) {
-            (Some(value), _, _, _) => physical_cross_section(slf.py(), value, units)?,
+            (Some(value), width, layer, _) => {
+                let profile = physical_cross_section(slf.py(), value, units)?;
+                edit_aperture(units, &profile, width, layer)?
+            }
             (None, width, layer, Some(port)) => {
                 edit_aperture(units, &port.cross_section, width, layer)?
             }

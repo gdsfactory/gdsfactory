@@ -436,6 +436,8 @@ converts microns to database units and back, and holds no geometry logic:
   gives a mutable tree for preparing that replacement.
   gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
+  A `width` or a `layer` given next to a `cross_section` replaces that of its
+  core, as in gdsfactory9.
 - `gf.c.extend_ports` extends each selected port on its own profile by default,
   preserving its domain override, metadata and mirror bit at the new endpoint.
   Unselected ports retain their mirror too, so a later extension of an
