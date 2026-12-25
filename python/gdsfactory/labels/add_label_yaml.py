@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
+from gdsfactory.read.from_yaml import valid_anchor_point_keywords
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -16,8 +17,8 @@ if TYPE_CHECKING:
 
 __all__ = ["add_label_json", "add_label_yaml"]
 
-# gdsfactory's `valid_anchor_point_keywords`.
-_ANCHORS = ("n", "s", "e", "w", "ne", "nw", "se", "sw", "c", "center")
+# gdsfactory9 takes the keywords and documents the single letters.
+_ANCHORS = (*valid_anchor_point_keywords, "n", "s", "e", "w", "c")
 
 
 def _anchor_point(component: _gdsf.Component, anchor: str) -> tuple[float, float]:
@@ -59,7 +60,7 @@ def add_label_yaml(
         analysis_settings: Extra analysis settings. Defaults to component settings.
         doe: Design of Experiment name. Defaults to component['info']['doe'].
         with_yaml_format: whether to use yaml or json format.
-        anchor: anchor point for the label. Defaults to south-west "sw". Valid options are: "n", "s", "e", "w", "ne", "nw", "se", "sw", "c".
+        anchor: anchor point for the label. Defaults to south-west "sw". Valid options are: "n", "s", "e", "w", "ne", "nw", "se", "sw", "c" and gdsfactory9's "nc", "sc", "ce", "cw", "cc", "center".
 
     Returns:
         Resulting component.

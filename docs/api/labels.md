@@ -10,7 +10,7 @@
 def add_label_yaml(component: Component, layer: LayerSpec = 'TEXT', measurement: str | None = None, measurement_settings: dict[str, object] | None = None, analysis: str | None = None, analysis_settings: dict[str, object] | None = None, doe: str | None = None, with_yaml_format: bool = True, anchor: str = 'sw') -> Component
 ```
 
-*Source: [`python/gdsfactory/labels/add_label_yaml.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L35)*
+*Source: [`python/gdsfactory/labels/add_label_yaml.py:36`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L36)*
 
 Add a measurement label to a component, as gdsfactory9's.
 
@@ -27,7 +27,7 @@ Args:
     analysis_settings: Extra analysis settings. Defaults to component settings.
     doe: Design of Experiment name. Defaults to component['info']['doe'].
     with_yaml_format: whether to use yaml or json format.
-    anchor: anchor point for the label. Defaults to south-west "sw". Valid options are: "n", "s", "e", "w", "ne", "nw", "se", "sw", "c".
+    anchor: anchor point for the label. Defaults to south-west "sw". Valid options are: "n", "s", "e", "w", "ne", "nw", "se", "sw", "c" and gdsfactory9's "nc", "sc", "ce", "cw", "cc", "center".
 
 Returns:
     Resulting component.

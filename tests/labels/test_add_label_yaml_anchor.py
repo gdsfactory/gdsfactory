@@ -13,6 +13,11 @@ from gdsfactory.labels.add_label_yaml import add_label_yaml
         ("ne", (10, 4)),
         ("sw", (0, 0)),
         ("c", (5, 2)),
+        ("nc", (5, 4)),
+        ("sc", (5, 0)),
+        ("ce", (10, 2)),
+        ("cw", (0, 2)),
+        ("cc", (5, 2)),
     ],
 )
 def test_add_label_yaml_anchor(anchor: str, position: tuple[float, float]) -> None:
