@@ -1142,16 +1142,19 @@ def route(
     | Mapping[str, object]
     | None = None,
 ) -> _gdsf.Component:
-    """Materialize spines into `component`.
+    """Materialize spines with a generic pass, configuration or profile sweep.
+
+    If you have a declared materializer, call it directly: `mat(component, spines)`.
+    Use `gf.route` when you need to handle the other representations too.
 
     A `gf.ErrorSpine` in the input rejects the entire batch before placement.
     `spines` is one `gf.Spine` or a list of them; each spine's ends are the
     ports it joins. `materializer` runs **once** over all of them, checked: a
     configured or declared materializer, a serializable config, any
     `(c, spines) -> leftovers` callable such as a `chain` of passes, or `None`
-    for the built-in sweep of each spine's own profile. Build a
-    spine from two ports with a planner, e.g.
-    `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`.
+    for the built-in sweep of each spine's own profile. For example,
+    `gf.route(component, gf.plan.spine([(p1, p2)], waypoints=waypoints))`
+    sweeps the proposed path without placing bend cells.
 
     The passes record each route's connectivity as they place it. A
     materializer that records none (one that calls `gf.extrude` itself, say)

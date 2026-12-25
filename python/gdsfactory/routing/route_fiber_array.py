@@ -262,7 +262,7 @@ def route_fiber_array(
 ) -> Component:
     """Legacy · gdsfactory9. Place and route a fiber array below `component_to_route`.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Returns `component` with the grating couplers placed, the routes drawn and the
     fiber-side ports added. Each grating or pad takes the name of the device

@@ -153,7 +153,7 @@ def route_ports_to_side(
 ]:
     """Legacy · gdsfactory9. Route ports to a given side.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Returns the spines and the new ports as an `(N, 3)` `float64` array of
     `(x, y, angle)` anchors (gdsfactory10 ports are read-only). `side` is one of
@@ -376,7 +376,7 @@ def route_ports_to_x(
 ]:
     """Legacy · gdsfactory9. Route ports to a vertical side.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Args:
         component: component to route.
@@ -643,7 +643,7 @@ def route_ports_to_y(
 ]:
     """Legacy · gdsfactory9. Route ports to a horizontal side.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Args:
         component: component to route.

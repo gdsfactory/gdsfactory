@@ -91,13 +91,16 @@ def materializer(
     handles_junctions: bool | None = None,
     **properties: object,
 ) -> _Materializer | Callable[[Callable[..., list[Spine] | None]], _Materializer]:
-    """Declare a routing materializer factory.
+    """Declare a callable that places a batch of spines.
 
-    The function **is** the implementation, shaped `(c, spines, **config)`: it
-    writes into `c` over the `spines` work-list. The function may take
-    parameters with defaults. A call runs the implementation and requires
-    every spine placed. `.configure(**config)` stages a realization at those
-    parameters without placing anything.
+    Plan with `spines = gf.plan.manhattan(pairs, properties=mat.properties)`,
+    then call `mat(c, spines)`. The call requires complete placement and
+    returns `c`. For a step inside another recipe, use `mat.place(c, spines)`:
+    it writes in place and returns the remaining spans.
+
+    The body receives `(c, spines, **config)` and returns leftovers, or
+    `None` if it placed everything. Give each configuration argument a
+    default. Optionally bind overrides with `.configure(**config)`.
 
     `domain` (`"optical"`/`"electrical"`) and `handles_junctions` are the
     declaration a host reads for selection and to refuse a junction before

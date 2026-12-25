@@ -63,8 +63,9 @@ print("area: ", arm.area())
 ## Routing
 
 Plan ordered port pairs with `gf.plan.manhattan`, even for a single connection.
-The `bend` property reserves 5 µm on each side of a turn. `gf.route` places
-the batch with matching bends and straights. See [Planners and materializers](planners-and-materializers.md)
+The planner reads `optical_route.properties` to reserve 5 µm on each side of a turn.
+Call `optical_route(router, spines)` to place the matching bends and straights.
+The call raises if any spine is left unplaced. See [Planners and materializers](planners-and-materializers.md)
 for custom cells and failed connections.
 
 ```gdsf
@@ -80,8 +81,8 @@ router = gf.Component("router")
 xs = gf.components.straight(length=1).ports["o1"].cross_section
 start = gf.Port(center=(0, 0), orientation=0, cross_section=xs)
 end = gf.Port(center=(30, 20), orientation=180, cross_section=xs)
-results = gf.plan.manhattan([(start, end)], properties=optical_route.properties)
-gf.route(router, results, optical_route)
+spines = gf.plan.manhattan([(start, end)], properties=optical_route.properties)
+optical_route(router, spines)
 print("elements:", router.element_count())
 print("bbox:    ", router.bbox())
 ```

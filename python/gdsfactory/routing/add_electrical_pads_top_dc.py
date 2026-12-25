@@ -114,7 +114,7 @@ def add_electrical_pads_top_dc(
 ) -> Component:
     """Legacy · gdsfactory9. Route electrical ports to a top pad array.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's selector, the ports are
     rebuilt facing 90 (ports are read-only views), and `pads.ports.filter` is

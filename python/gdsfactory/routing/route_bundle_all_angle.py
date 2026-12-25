@@ -440,7 +440,7 @@ def route_bundle_all_angle(
 ]:
     """Legacy · gdsfactory9. Route a bundle between non-Manhattan ports.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     A `backbone` is offset into one lane per route, the first leftmost, at a
     pitch of the port width plus `separation` (a float, or one per route);

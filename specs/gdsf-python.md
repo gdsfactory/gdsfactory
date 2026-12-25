@@ -2053,6 +2053,11 @@ pairs, each with its own route key named by its two ports.
 
 ### Routing (Python)
 
+The normal workflow is `spines = gf.plan.manhattan(pairs, properties=mat.properties)`
+followed by `mat(c, spines)`. A PDK can supply `mat` directly. `gf.route` is
+an adapter for callers that also accept raw passes, serialized configs or the
+built-in polygon sweep.
+
 `@gf.materializer` declares a **routing materializer**: the decorated function **is**
 the implementation, shaped `(c, spines, **config)`, and its parameters with
 defaults are the config. **Calling it runs

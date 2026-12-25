@@ -158,7 +158,7 @@ def add_fiber_single(
 ) -> Component:
     """Legacy · gdsfactory9. Add a grating coupler on each side.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     The component's west-facing ports go to one grating row (rotated a quarter),
     the rest to a second row turned back; with loopback, a straight joins a

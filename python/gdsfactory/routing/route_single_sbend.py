@@ -72,7 +72,7 @@ def route_bundle_sbend(
 ]:
     """Legacy · gdsfactory9. Connect two ports with an S-bend.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: `bend_s`/`straight` come from the project's store.
 

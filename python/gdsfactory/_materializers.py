@@ -41,15 +41,18 @@ them.
 
 HOW TO USE IT
 -------------
-    import demo
-    from gdsfactory._materializers import Spine, place_bends_at_corners
+    import gdsfactory as gf
+    from gdsfactory._materializers import place_bends_at_corners, place_straights
 
-    c = gdsfactory.Component("route")            # the materializer owns this cell
-    spine = Spine([(0, 0), (100, 0), (100, 100)], start=xs, end=xs)
-    leftovers = place_bends_at_corners(c, spine, demo.bends.bend_euler(radius=10.0))
-    # `leftovers` is a list[Spine]: the straight runs no bend claimed, each
-    # carrying the cross-section it must start and end on. `c` now holds the
-    # bend references; the materializer can later copy `c` into its final cell.
+    @gf.materializer(domain="optical", bend=10)
+    def strip_route(c, spines):
+        turn = gf.components.bend_euler(radius=10)
+        runs = place_bends_at_corners(c, spines, turn)
+        return place_straights(c, runs, gf.components.straight)
+
+    # Given a destination c and ordered strip port pairs:
+    spines = gf.plan.manhattan(pairs, properties=strip_route.properties)
+    strip_route(c, spines)
 """
 
 from __future__ import annotations

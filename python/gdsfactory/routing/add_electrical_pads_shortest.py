@@ -34,7 +34,7 @@ def add_electrical_pads_shortest(
 ) -> Component:
     """Legacy · gdsfactory9. Place a pad next to each electrical port.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's selector, `pad`/`component`
     come from the project's store, and `layer` is a `(layer, datatype)` pair.

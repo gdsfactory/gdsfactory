@@ -1,7 +1,7 @@
 """`gdsfactory.routing`: planners and routers.
 
 For new routes, use `gf.plan` to plan port pairs without placing geometry,
-then `gf.route` to materialize the results.
+then call your materializer directly: `mat(c, spines)`.
 
 **Legacy · gdsfactory9** marks supported routers such as `gf.routing.route_single`
 that combine planning and placement. The label indicates compatibility, not

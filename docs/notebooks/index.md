@@ -2,7 +2,7 @@
 
 *Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**17 interactive notebooks** (194 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
+**17 interactive notebooks** (199 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, off-grid geometry, and parameter validation. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
 
 !!! tip "Running locally"
 
@@ -44,13 +44,13 @@ Spine planners and `@gf.materializer` passes, from single-instance placers to Ma
 
     ---
 
-    Plan port pairs with `gf.plan`, retry failed connections, then place the spines with a configured `@gf.materializer`.
+    Plan port pairs with `gf.plan`, retry failed connections, then call your materializer: `mat(c, spines)`.
 
--   **[Routing: materializers versus `route_bundle*`](routing-materializers-vs-route-bundle.md)**
+-   **[Mixed profiles, S-bends and crossings](routing-materializers-vs-route-bundle.md)**
 
     ---
 
-    Compare `gf.plan` and composable placement passes with the Legacy · gdsfactory9 `route_bundle*` routers.
+    Place a whole batch with one call, compose passes and compare with legacy `route_bundle*` routers.
 
 -   **[Routing: the single-instance placers](routing_tour.md)**
 

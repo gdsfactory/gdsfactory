@@ -80,7 +80,7 @@ def route_south(
 ]:
     """Legacy · gdsfactory9. Route a component's ports to the south.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: returns the route spines, and the ports are temporary views.
     `auto_taper` tapers each port whose width differs from `cross_section`'s

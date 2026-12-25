@@ -45,7 +45,7 @@ def route_bundle_sbend(
 ) -> list[gf.Instance]:
     """Legacy · gdsfactory9. Connect two port bundles with S-bends.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: returns the placed sbend references (gdsfactory10 has no kfactory
     route type); `p1.info["cross_section"]` is replaced by the `cross_section`

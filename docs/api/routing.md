@@ -1,8 +1,15 @@
-# routing
+# Legacy · gdsfactory9 routers
 
 *Generated from `@mirrors` docstrings by `scripts/gen_api_docs.py` (`just docs-gen`); do not edit by hand.*
 
 52 mirrored callable(s) · 50 with runnable examples.
+
+For new routes, [plan port pairs](../guide/routing.md) with `gf.plan` and call
+`mat(c, spines)`. See the [planner reference](../guide/routing-planners.md)
+and [materializer passes](../guide/routing-materializers.md).
+
+The supported compatibility functions below combine planning and placement
+or provide low-level helpers. See [one-call examples](../guide/routing-legacy.md).
 
 ## `gdsfactory.routing.add_electrical_pads_shortest.add_electrical_pads_shortest`
 
@@ -14,7 +21,7 @@ def add_electrical_pads_shortest(component: ComponentSpec = 'wire_straight', pad
 
 Legacy · gdsfactory9. Place a pad next to each electrical port.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: `select_ports` defaults to gdsfactory10's selector, `pad`/`component`
 come from the project's store, and `layer` is a `(layer, datatype)` pair.
@@ -50,7 +57,7 @@ def add_electrical_pads_top(component: ComponentSpec, direction: Literal['top', 
 
 Legacy · gdsfactory9. Route electrical ports to a pad array.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: `select_ports` defaults to gdsfactory10's cross-section-keyed selector,
 `pad_array` comes from the project's store, and `layer` is a `(layer,
@@ -86,7 +93,7 @@ def add_electrical_pads_top_dc(component: ComponentSpec, spacing: Float2 = (0.0,
 
 Legacy · gdsfactory9. Route electrical ports to a top pad array.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: `select_ports` defaults to gdsfactory10's selector, the ports are
 rebuilt facing 90 (ports are read-only views), and `pads.ports.filter` is
@@ -168,7 +175,7 @@ def add_fiber_array(component: ComponentSpec = 'straight', grating_coupler: Comp
 
 Legacy · gdsfactory9. Add a fiber array south of the component.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 `component` and `grating_coupler` are `Component`s or resolvable names;
 `cross_section` is a `CrossSection`. The other arguments are the
@@ -266,7 +273,7 @@ def add_fiber_single(component: ComponentSpec = 'straight', grating_coupler: Com
 
 Legacy · gdsfactory9. Add a grating coupler on each side.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 The component's west-facing ports go to one grating row (rotated a quarter),
 the rest to a second row turned back; with loopback, a straight joins a
@@ -362,7 +369,7 @@ def add_pads_bot(component: ComponentSpec = 'interdigitated_electrodes', select_
 
 Legacy · gdsfactory9. Connect a device to pads below it.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: `select_ports` defaults to gdsfactory10's cross-section-keyed
 electrical selector, a pad's **pin** supplies the route and fiber ports when
@@ -445,7 +452,7 @@ def add_pads_top(component: ComponentSpec = 'interdigitated_electrodes', select_
 
 Legacy · gdsfactory9. Connect a device to pads above it without rotating it.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Select north-facing contacts for a direct fanout. Port selection runs
 on the original device before routing in the reflected frame.
@@ -621,7 +628,7 @@ def fanout2x2(component: ComponentSpec = 'mmi2x2', port_spacing: float = 20.0, b
 
 Legacy · gdsfactory9. Fan out a 2x2 component's ports with four S-bends.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 The four S-bends are `bend_s` cells (`size=(bend_length, port_spacing/2 -
 p_e1.y)`), each connected to one of the component's ports; the far ends
@@ -1148,7 +1155,7 @@ def route_bundle_all_angle(component: ComponentSpec, ports1: list[Port], ports2:
 
 Legacy · gdsfactory9. Route a bundle between non-Manhattan ports.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 A `backbone` is offset into one lane per route, the first leftmost, at a
 pitch of the port width plus `separation` (a float, or one per route);
@@ -1417,7 +1424,7 @@ def route_fiber_array(component: Component, component_to_route: Annotated[Compon
 
 Legacy · gdsfactory9. Place and route a fiber array below `component_to_route`.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Returns `component` with the grating couplers placed, the routes drawn and the
 fiber-side ports added. Each grating or pad takes the name of the device
@@ -1513,7 +1520,7 @@ def route_ports_to_side(component: Component, cross_section: CrossSectionSpec, p
 
 Legacy · gdsfactory9. Route ports to a given side.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Returns the spines and the new ports as an `(N, 3)` `float64` array of
 `(x, y, angle)` anchors (gdsfactory10 ports are read-only). `side` is one of
@@ -1609,7 +1616,7 @@ def route_ports_to_x(component: Component, ports: Ports, cross_section: CrossSec
 
 Legacy · gdsfactory9. Route ports to a vertical side.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Args:
     component: component to route.
@@ -1696,7 +1703,7 @@ def route_ports_to_y(component: Component, ports: Ports, cross_section: CrossSec
 
 Legacy · gdsfactory9. Route ports to a horizontal side.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Args:
     component: component to route.
@@ -1783,7 +1790,7 @@ def route_quad(component: Component, port1: Port, port2: Port, width1: float | N
 
 Legacy · gdsfactory9. Draw a quadrilateral between two ports.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 `layer` is a resolved `(layer, datatype)` pair. Widths default to the ports'
 cross-section widths.
@@ -1979,7 +1986,7 @@ def route_bundle_sbend(component: Component, port1: Port, port2: Port, bend_s: C
 
 Legacy · gdsfactory9. Connect two ports with an S-bend.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: `bend_s`/`straight` come from the project's store.
 
@@ -2022,7 +2029,7 @@ def route_south(component: Component, component_to_route: Annotated[Component | 
 
 Legacy · gdsfactory9. Route a component's ports to the south.
 
-For new materializer-based routes, see `gf.plan` and `gf.route`.
+For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
 Re-modeled: returns the route spines, and the ports are temporary views.
 `auto_taper` tapers each port whose width differs from `cross_section`'s

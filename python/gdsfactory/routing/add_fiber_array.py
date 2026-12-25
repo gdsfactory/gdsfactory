@@ -128,7 +128,7 @@ def add_fiber_array(
 ) -> Component:
     """Legacy · gdsfactory9. Add a fiber array south of the component.
 
-    For new materializer-based routes, see `gf.plan` and `gf.route`.
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     `component` and `grating_coupler` are `Component`s or resolvable names;
     `cross_section` is a `CrossSection`. The other arguments are the
