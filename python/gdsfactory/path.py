@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar
+from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -372,46 +372,81 @@ class Path:
         return np.array([self.points.min(axis=0), self.points.max(axis=0)])
 
     def centerpoint_offset_curve(
-        self, points: np.ndarray, offset_distance: float
+        self,
+        points: npt.ArrayLike,
+        offset_distance: npt.ArrayLike,
+        start_angle: float | None = None,
+        end_angle: float | None = None,
     ) -> np.ndarray:
-        """Each point of `points` moved by `offset_distance` along the local
-        normal (right of travel), as gdsfactory9's `centerpoint_offset_curve`."""
+        """`points` offset to the right of travel by `offset_distance` (one
+        value, or one per point), as gdsfactory9's `centerpoint_offset_curve`.
+
+        Each vertex is mitered, so the segments stay parallel. The two ends
+        move square to `start_angle` / `end_angle` in degrees, or to the end
+        segments when None."""
+        from gdsfactory.component_functions import _geometry
+
         points = np.asarray(points, dtype=np.float64)
         count = len(points)
         if count == 0:
             return points.copy()
-        offsets = (
-            np.full(count, float(offset_distance))
-            if np.isscalar(offset_distance)
-            else np.asarray(offset_distance, dtype=np.float64)
-        )
-        if offsets.ndim == 0:
-            offsets = np.full(count, float(offsets))
-        elif offsets.size == 1:
+        offsets = np.asarray(offset_distance, dtype=np.float64)
+        if offsets.size == 1:
             # A one-element list or array broadcasts over the whole path, as
             # gdsfactory's does.
-            offsets = np.full(count, float(offsets.reshape(-1)[0]))
-        moved = []
-        for i in range(count):
-            if count == 1:
-                direction = np.array([1.0, 0.0])
-            elif i == 0:
-                direction = points[1] - points[0]
-            elif i == count - 1:
-                direction = points[i] - points[i - 1]
-            else:
-                direction = points[i + 1] - points[i - 1]
-            length = np.hypot(*direction)
-            tangent = direction / length if length else np.array([1.0, 0.0])
-            moved.append(np.array([tangent[1], -tangent[0]]) * offsets[i])
-        return points + np.array(moved)
+            offsets = np.full(count, offsets.item())
 
-    def offset(self, offset: float = 0) -> Path:
+        # A repeated point (a joined path's can differ by a rounding error) has
+        # no heading of its own: it shares the miter of the vertex it repeats.
+        distinct = np.ones(count, dtype=bool)
+        steps = np.abs(np.diff(points, axis=0))
+        distinct[1:] = np.any(steps > _geometry._DISTINCT_TOLERANCE, axis=1)
+        vertices = points[distinct]
+        if len(vertices) > 1:
+            cos_mid, sin_mid, sin_half = _geometry._offset_axes_array(vertices)
+            # A 180-degree turn has no finite miter: leave its vertex in place.
+            scale = np.zeros_like(sin_half)
+            np.divide(1.0, sin_half, out=scale, where=np.abs(sin_half) > 1e-9)
+            normals = -np.column_stack((cos_mid, sin_mid)) * scale[:, None]
+        else:
+            normals = np.array([[0.0, -1.0]])
+        normals = normals[np.cumsum(distinct) - 1]
+        for index, angle in ((0, start_angle), (-1, end_angle)):
+            if angle is not None:
+                radians = math.radians(angle)
+                normals[index] = math.sin(radians), -math.cos(radians)
+        return points + normals * offsets[:, None]
+
+    def offset(self, offset: float | Callable[..., npt.ArrayLike] = 0) -> Path:
         """Offset the path to the right of travel, in place. `offset` is a
-        distance, or a callable `f(t)` with `t` from 0 to 1, as gdsfactory9's."""
+        distance, or a callable `f(t)` with `t` the fraction of the path's
+        length from 0 to 1, as gdsfactory9's. A callable also turns the end
+        angles by its slope at each end."""
+        start_angle, end_angle = self.start_angle, self.end_angle
+        distance: npt.ArrayLike
         if callable(offset):
-            offset = offset(np.linspace(0, 1, len(self.points)))
-        self.points = self.centerpoint_offset_curve(self.points, offset)
+            function = cast("Callable[..., npt.ArrayLike]", offset)
+            steps = np.hypot(*np.diff(self.points, axis=0).T)
+            lengths = np.concatenate([[0.0], np.cumsum(steps)])
+            length = lengths[-1]
+            if length > 0:
+                distance = function(lengths / length)
+                step = 1e-6
+                rise_start = np.subtract(function(step), function(0.0)).item()
+                rise_end = np.subtract(function(1.0), function(1.0 - step)).item()
+                run = step * length
+                start_angle -= math.degrees(math.atan2(rise_start, run))
+                end_angle -= math.degrees(math.atan2(rise_end, run))
+                start_angle %= 360
+                end_angle %= 360
+            else:
+                distance = function(lengths)
+        else:
+            distance = offset
+        self.points = self.centerpoint_offset_curve(
+            self.points, distance, self.start_angle, self.end_angle
+        )
+        self.start_angle, self.end_angle = start_angle, end_angle
         return self
 
     def plot(self) -> None:

@@ -789,6 +789,14 @@ function/inset arguments are not honored). `gf.path.euler` mirrors both the poin
 exit tangent for a negative turn, so appended segments and extruded ports
 follow the same heading.
 
+`Path.offset(offset)` moves the path to the right of travel, in place. It
+miters each vertex, so the segments stay parallel, and moves the two ends
+square to `start_angle` and `end_angle`. A 180-degree turn has no finite miter,
+so its vertex stays in place. A callable `offset(t)` takes `t` as the fraction
+of the path's length, and turns the end angles by its slope at each end.
+`centerpoint_offset_curve` does the same for given points, with the end
+segments' headings when no end angles are given.
+
 ### Port selection (Python)
 
 `gf.port.select_ports(ports, prefix=None, suffix=None, orientation=None,
