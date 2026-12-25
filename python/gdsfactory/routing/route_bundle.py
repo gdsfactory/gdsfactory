@@ -486,6 +486,10 @@ def _plan_bundle(
             )
         else:
             radius = _default_radius(cross_section, fixed)
+    if config is None and pairs:
+        from .route_single import _route_profile
+
+        cross_section = _route_profile(pairs[0][0], cross_section, bend, straight)
     planning_radius = radius
     resolved, run = bend, straight
     hands = {}
@@ -673,7 +677,7 @@ def route_bundle(
         config: [adds] Optional gdsfactory10 route materializer configuration.
         bend: function for the bend. Defaults to euler.
         straight: function for the straight. Defaults to straight.
-        cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
+        cross_section: CrossSection or function that returns a cross_section. None takes that of the first start port, unless `bend` or `straight` is given.
         radius: bend radius in um. If None, use a pre-built bend's radius or
             10 um raised to the cross-section's minimum if necessary.
         start_straight_length: minimum straight length in um after the start ports.

@@ -164,6 +164,21 @@ def _factory(
     return getattr(module, gf.leaf_of(name))
 
 
+def _route_profile(
+    port: Port | SimpleNamespace,
+    cross_section: gf.cross_section.CrossSectionSpec | None,
+    bend: _Bend | None,
+    straight: gt.ComponentSpecOrComponent | None,
+) -> gf.cross_section.CrossSectionSpec | None:
+    """The profile of a route that names none: that of the port it starts on.
+
+    Named cells keep their own profile.
+    """
+    if cross_section is None and bend is None and straight is None:
+        return getattr(port, "cross_section", None)
+    return cross_section
+
+
 def _default_cells(
     cross_section: gf.cross_section.CrossSectionSpec | None,
     radius: float,
@@ -581,7 +596,7 @@ def route_single(
         config: [adds] Optional gdsfactory10 route materializer configuration.
         bend: bend spec.
         straight: straight spec.
-        cross_section: spec.
+        cross_section: spec. None takes that of `port1`, unless `bend` or `straight` is given.
         radius: bend radius in um. If None, use a pre-built bend's radius or
             10 um raised to the cross-section's minimum if necessary.
         start_straight_length: length of starting straight.
@@ -617,6 +632,8 @@ def route_single(
     """
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
+    if config is None:
+        cross_section = _route_profile(port1, cross_section, bend, straight)
     if radius is None:
         profile = (
             cross_section

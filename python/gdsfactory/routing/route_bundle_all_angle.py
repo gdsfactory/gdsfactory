@@ -111,8 +111,6 @@ class _Cells:
         kwargs: _CellOptions = {}
         if self.cross_section is not None:
             kwargs["cross_section"] = self.cross_section
-        # Like gdsfactory, the cells come from the factory's defaults or the
-        # cross-section; the port width only sets the lane pitch.
         return kwargs
 
     def straight_cell(self, length: float) -> gf.Component:
@@ -463,7 +461,7 @@ def route_bundle_all_angle(
         bend: function to create bends.
         bend_ports: tuple of ports to connect the bends.
         straight_ports: tuple of ports to connect the straights.
-        cross_section: cross_section to use. Overrides the cross_section.
+        cross_section: cross_section to use. Overrides the cross_section. None takes that of each start port, unless `straight` or `bend` is given.
 
     Returns:
         [type_divergence: gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]] Result of type `list[Route]`.
@@ -504,10 +502,19 @@ def route_bundle_all_angle(
     poses1 = [_port_pose(port) for port in ports1]
     poses2 = [_port_pose(port) for port in ports2]
     cells_by_width = {}
+    # A route that names no profile takes that of the port it starts on. Other
+    # cells keep their own.
+    default = straight == "straight_all_angle" and bend == "bend_euler_all_angle"
+    profiles = {}
+    if cross_section is None and default:
+        profiles = {
+            w: getattr(port, "cross_section", None) for w, port in zip(widths, ports1)
+        }
 
     def cells_for(width: float) -> _Cells:
         if width not in cells_by_width:
-            cells_by_width[width] = _Cells(straight, bend, cross_section, width)
+            profile = profiles.get(width, cross_section)
+            cells_by_width[width] = _Cells(straight, bend, profile, width)
         return cells_by_width[width]
 
     plans = None
