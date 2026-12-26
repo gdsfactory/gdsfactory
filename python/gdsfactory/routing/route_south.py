@@ -268,7 +268,7 @@ def route_south(
 
     for port in ports_to_route:
         component.add_port(
-            port.name, x=port.center[0], y=port.center[1], angle=180, cross_section=xs
+            port.name, x=port.center[0], y=port.center[1], angle=270, cross_section=xs
         )
     for port in south_ports:
         component.add_port(names[id(port)], port=port)

@@ -69,3 +69,16 @@ def test_route_south_with_io_gratings() -> None:
         component=c, component_to_route=cr, io_gratings_lines=[gc_line]
     )
     assert len(routes) == 6  # 4 north + 2 east ports
+
+
+@pytest.mark.parametrize("component", ["mmi1x2", "straight"])
+def test_route_south_ports_face_south(component: str) -> None:
+    c = gf.Component()
+    gf.routing.route_south(c, c << gf.get_component(component))
+    assert len(c.ports) == len(gf.get_component(component).ports)
+    assert all(port.orientation == 270 for port in c.ports)
+    # A wire that carries on from a port leaves the routes alone.
+    bottom = c.ymin
+    for port in list(c.ports):
+        (c << gf.components.straight(length=5)).connect("o1", port)
+    assert c.ymin == bottom - 5
