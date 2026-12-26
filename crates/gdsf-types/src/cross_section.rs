@@ -609,7 +609,8 @@ pub fn try_extrude(
             .map_or((far_xy.as_slice(), near_xy.as_slice()), |(f, n)| {
                 (f.as_slice(), n.as_slice())
             });
-        let pieces = if !has_folded_segment(raw_far, raw_near) && is_simple_outline(&outline_points)
+        let pieces = if !has_folded_segment(raw_far, raw_near)
+            && crate::contours::validate::simple_grid(&outline_points)
         {
             vec![outline]
         } else {
@@ -906,17 +907,6 @@ fn rounded_points(points: &[[f64; 2]]) -> Vec<[i32; 2]> {
         .iter()
         .map(|p| [p[0].round() as i32, p[1].round() as i32])
         .collect()
-}
-
-/// Whether the closed outline is one simple polygon, without crossings,
-/// reversals or contacts beyond straight continuations.
-fn is_simple_outline(points: &[[i32; 2]]) -> bool {
-    if points.len() <= 17 {
-        crate::contours::validate::simple_grid(points)
-    } else {
-        let floats: Vec<[f64; 2]> = points.iter().map(|p| p.map(f64::from)).collect();
-        crate::contours::validate::simple(&floats)
-    }
 }
 
 fn has_folded_segment(far: &[[i32; 2]], near: &[[i32; 2]]) -> bool {

@@ -824,6 +824,11 @@ uses the unrounded endpoints within 1e-6 DBU, not just their snapped positions.
 A closed path with only two distinct grid vertices is swept as one open strip
 with its own segment heading and insets. A closed loop needs its sampled band
 offsets to match at the first and last sample; otherwise the extrusion is empty.
+Long snapped outlines are checked for self-contact by sweeping edge boxes
+along the longer axis and testing candidate pairs with integer orientations.
+If too many boxes overlap along that axis, the check switches to the spatial
+index rather than scanning all pairs.
+
 Where a segment quad folds over itself (opposite edges cross strictly or the
 quad inverts to negative area) or the rounded outline crosses itself — because
 the path turns tighter than an edge is far from it or a later part of the path

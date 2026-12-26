@@ -522,14 +522,7 @@ fn push_triangle(shapes: &mut IntShapes<i64>, mut tri: [IntPoint<i64>; 3]) {
 fn is_valid_snapped(g: &Contours) -> bool {
     if g.hole_count() == 0 {
         let exterior = g.exterior();
-        let pts = exterior.points();
-        let simple = if pts.len() <= 17 {
-            crate::contours::validate::simple_grid(pts)
-        } else {
-            let floats: Vec<[f64; 2]> = pts.iter().map(|p| p.map(f64::from)).collect();
-            crate::contours::validate::simple(&floats)
-        };
-        simple && exterior.twice_area() > 0
+        validate::simple_grid(exterior.points()) && exterior.twice_area() > 0
     } else {
         let rings: Vec<Vec<[f64; 2]>> = g
             .contours()
