@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 import gdsfactory as gf
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     place_bends_at_corners,
     place_extrude,
     place_straights,

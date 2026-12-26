@@ -305,7 +305,12 @@ units.
   grid so the child can still resolve its own descendants.
   `reference_component(id)` returns a **new** component holding only that
   reference (its element, placement, parent grid and remembered children),
-  which is what `Instance.to_component` flattens. `remove_instance(id)`, and
+  which is what `Instance.to_component` flattens. `copy_from(&source)` copies
+  every live placed reference (preserving exact placement, magnification,
+  off-grid `exact`, array extents and explicit instance names), all non-reference
+  elements (boundaries, paths, labels), remembered children, imports,
+  dependencies and internal connect intents from `source` into `self`,
+  returning `(source_id, copied_id)` pairs in placement order. `remove_instance(id)`, and
   `absorb`, **tombstone** the reference: its `Placed` slot stays (marked
   `removed`) so every later `Instance` handle keeps its index, and
 the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels

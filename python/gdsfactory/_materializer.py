@@ -32,10 +32,13 @@ from gdsfactory._session import _build, _consume, _Consumed, _relative_source, _
 from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
-    from gdsfactory._materializers import Spine
+    from gdsfactory._materializers import Route, Spine
     from gdsfactory._planning import ErrorSpine
 
     type _Work = Spine | ErrorSpine | Sequence[Spine | ErrorSpine]
+
+
+_UNSET = object()
 
 
 class _Materializer(Protocol):
@@ -48,7 +51,7 @@ class _Materializer(Protocol):
 
     def __call__(
         self, c: _gdsf.Component, spines: _Work, **config: object
-    ) -> _gdsf.Component: ...
+    ) -> list[Route]: ...
     def place[E: ErrorSpine](
         self,
         c: _gdsf.Component,
@@ -57,7 +60,7 @@ class _Materializer(Protocol):
     ) -> list[Spine | E]: ...
     def place_all(
         self, c: _gdsf.Component, spines: _Work, **config: object
-    ) -> _gdsf.Component: ...
+    ) -> list[Route]: ...
     def configure(self, **config: object) -> ConfiguredMaterializer: ...
 
 
@@ -68,6 +71,11 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    bend: object = ...,
+    width: object = ...,
+    spacing: object = ...,
+    bend_model: object = ...,
+    sbend: object = ...,
     **properties: object,
 ) -> _Materializer: ...
 
@@ -79,6 +87,11 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    bend: object = ...,
+    width: object = ...,
+    spacing: object = ...,
+    bend_model: object = ...,
+    sbend: object = ...,
     **properties: object,
 ) -> Callable[[Callable[..., list[Spine] | None]], _Materializer]: ...
 
@@ -89,25 +102,31 @@ def materializer(
     name: str | None = None,
     domain: str | None = None,
     handles_junctions: bool | None = None,
+    bend: object = _UNSET,
+    width: object = _UNSET,
+    spacing: object = _UNSET,
+    bend_model: object = _UNSET,
+    sbend: object = _UNSET,
     **properties: object,
 ) -> _Materializer | Callable[[Callable[..., list[Spine] | None]], _Materializer]:
     """Declare a callable that places a batch of spines.
 
-    Plan with `spines = gf.plan.manhattan(pairs, properties=mat.properties)`,
-    then call `mat(c, spines)`. The call requires complete placement and
-    returns `c`. For a step inside another recipe, use `mat.place(c, spines)`:
-    it writes in place and returns the remaining spans.
+    Call `routes = mat(c, spines)` for checked placement: it stages the work
+    atomically, raises `gf.UnplacedError` if anything is left over or failed
+    to plan, and returns one `gf.Route` per input spine. For a step inside
+    another recipe, use `mat.place(c, spines)`: it writes in place and returns
+    the remaining spans.
 
     The body receives `(c, spines, **config)` and returns leftovers, or
     `None` if it placed everything. Give each configuration argument a
     default. Optionally bind overrides with `.configure(**config)`.
 
-    `domain` (`"optical"`/`"electrical"`) and `handles_junctions` are the
-    declaration a host reads for selection and to refuse a junction before
-    realizing. Other keywords declare JSON
-    metadata. A `gf.expr("radius + 1")` leaf uses configuration parameters
-    in their declared units. `.properties` reads the concrete values without
-    running the materializer.
+    `domain` (`"optical"`/`"electrical"`) and `handles_junctions` are static
+    selection hints. `bend`, `width`, `spacing`, `bend_model` and `sbend` are
+    conventional planning properties, and any other keyword declares open JSON
+    metadata (all supporting nested `gf.expr(...)` over configuration
+    parameters in their declared units). `.properties` reads the concrete
+    values without running the materializer.
     """
     if func is None:
         return lambda inner: materializer(
@@ -115,16 +134,33 @@ def materializer(
             name=name,
             domain=domain,
             handles_junctions=handles_junctions,
+            bend=bend,
+            width=width,
+            spacing=spacing,
+            bend_model=bend_model,
+            sbend=sbend,
             **properties,
         )
+    declared: dict[str, object] = {}
     if domain is not None:
         if not isinstance(domain, str):
             raise TypeError("materializer domain must be a string")
-        properties["domain"] = domain
+        declared["domain"] = domain
     if handles_junctions is not None:
         if not isinstance(handles_junctions, bool):
             raise TypeError("materializer handles_junctions must be a bool")
-        properties["handles_junctions"] = handles_junctions
+        declared["handles_junctions"] = handles_junctions
+    for key, value in (
+        ("bend", bend),
+        ("width", width),
+        ("spacing", spacing),
+        ("bend_model", bend_model),
+        ("sbend", sbend),
+    ):
+        if value is not _UNSET:
+            declared[key] = value
+    declared.update(properties)
+    properties = declared
     func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
@@ -174,11 +210,12 @@ def materializer(
         code_hash = _digest(code_hash.to_bytes(8, "little") + repr(properties).encode())
 
     @functools.wraps(func)
-    def wrapper(c: _gdsf.Component, spines: _Work, **config: object) -> _gdsf.Component:
+    def wrapper(c: _gdsf.Component, spines: _Work, **config: object) -> list[Route]:
         """The function **is** the implementation: calling it
         runs the body over `spines`, writing into `c`, and requires the route
-        complete (the checked face). `.place` returns the leftovers;
-        `.configure(**config)` is the factory face the store and hosts use."""
+        complete (the checked face), returning one `Route` per spine.
+        `.place` returns the leftovers; `.configure(**config)` is the factory
+        face the store and hosts use."""
         return wrapper.place_all(c, spines, **config)
 
     def run_pass(
@@ -207,9 +244,7 @@ def materializer(
 
         return place_pass(c, functools.partial(run_pass, **config), spines)
 
-    def place_all(
-        c: _gdsf.Component, spines: _Work, **config: object
-    ) -> _gdsf.Component:
+    def place_all(c: _gdsf.Component, spines: _Work, **config: object) -> list[Route]:
         """Run the body and require that every spine is placed (checked)."""
         from gdsfactory._materializers import place_all as place_checked
         from gdsfactory._materializers import require_placed
@@ -218,7 +253,7 @@ def materializer(
         # calls still bind, validate and run the implementation in this case.
         if not spines:
             require_placed(place(c, spines, **config))
-            return c
+            return []
         return place_checked(c, functools.partial(run_pass, **config), spines)
 
     source_decl = (_relative_source(source_file), source_line) if source_file else None
@@ -410,12 +445,12 @@ class ConfiguredMaterializer:
 
     def place_all(
         self, c: _gdsf.Component, spines: _Work, **config: object
-    ) -> _gdsf.Component:
+    ) -> list[Route]:
         """Run over `spines`, requiring all of them placed (checked)."""
         return self._declaration.place_all(c, spines, **self._arguments(config))
 
     def __call__(
         self, c: _gdsf.Component, spines: _Work, **config: object
-    ) -> _gdsf.Component:
+    ) -> list[Route]:
         """`mat(c, spines)` is the checked `place_all` face."""
         return self.place_all(c, spines, **config)

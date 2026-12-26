@@ -30,7 +30,7 @@ def grating_coupler_array(
         n: number of grating couplers.
         port_name: port name.
         rotation: rotation angle for each reference.
-        with_loopback: if True, adds a loopback between edge GCs. Requires rotation = -90.
+        with_loopback: if True, adds a loopback between edge GCs. Requires rotation = -90 and n >= 2.
         cross_section: cross_section for the routing.
         straight_to_grating_spacing: spacing between the last grating coupler and the loopback.
         centered: if True, centers the array around the origin.

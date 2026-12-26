@@ -105,7 +105,7 @@ else:
 Call `draw_batch(route, spans, batch_size=...)` to place a complete batch. The batch size must be at least two **and** even. The annotation checks that parameter, not the component or the spines. Use `.place()` instead when you want to pass leftover spans to another batch.
 
 ```gdsf
-from gdsfactory._materializers import place_extrude
+from gdsfactory.materialize import place_extrude
 
 EvenCount = Annotated[int, ">= 2", "% 2 == 0"]
 

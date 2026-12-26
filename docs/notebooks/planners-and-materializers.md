@@ -2,8 +2,8 @@
 
 Let's route a waveguide in two steps:
 
-1. **Plan** with `spines = gf.plan.manhattan(pairs, properties=mat.properties)`. The planner picks a path for each pair of ports without drawing anything.
-2. **Place** with `mat(c, spines)`. The materializer turns those paths into geometry in component `c`.
+1. **Plan** with `spines = gf.plan.manhattan(pairs, bend=10)` (or optionally sync defaults with `properties=mat.properties`). The planner picks a path for each pair of ports without drawing anything.
+2. **Place** with `routes = mat(c, spines)`. The materializer turns those paths into geometry in component `c` and returns one `gf.Route` per spine.
 
 We'll start with one bend, then plan a bundle, inspect unfinished work and retry just the pairs that failed. The last examples build unequal-arm and all-angle bends. All distances are in µm.
 
@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 
 import gdsfactory as gf
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     UnplacedError,
     chain,
     place,
@@ -75,14 +75,15 @@ Reading `mat.properties` doesn't place anything. With the defaults, each turn ne
 
 ```gdsf
 pairs = [(port("a", 0, 0, 0), port("b", 100, 50, 270))]
-spines = gf.plan.manhattan(pairs, properties=mat.properties)
+spines = gf.plan.manhattan(pairs, bend=10)
 (spine,) = spines
 assert isinstance(spine, gf.Spine)
 print("planned points:", spine.points.tolist())
 
 c = gf.Component("first_turn")
-mat(c, spines)
-print("placed cells:", [inst.cell.function_name for inst in c.insts])
+routes = mat(c, spines)
+print("placed cells:", [inst.cell.function_name for inst in routes[0].instances])
+print("physical length:", round(routes[0].physical_length, 2), "µm")
 plot_spines(spine, c)
 ```
 
@@ -94,9 +95,9 @@ Pass a list even for one connection. Each pair gets a `gf.Spine` (a polyline and
 plans = {
     "spine": gf.plan.spine(pairs),
     "spine with waypoints": gf.plan.spine(pairs, waypoints=[(30, 0), (30, 50)]),
-    "manhattan": gf.plan.manhattan(pairs, properties=mat.properties),
+    "manhattan": gf.plan.manhattan(pairs, bend=10),
     "L": gf.plan.L(pairs),
-    "manhattan_shape": gf.plan.manhattan_shape(pairs, properties=mat.properties),
+    "manhattan_shape": gf.plan.manhattan_shape(pairs, bend=10),
 }
 for name, (result,) in plans.items():
     assert isinstance(result, gf.Spine)
@@ -140,7 +141,7 @@ c_bundle.plot()
 What if we draw a 15 µm jog by hand? Two 10 µm bends won't fit. Compare these calls on separate components:
 
 - `mat.place(c, spines)` is **partial**. It places what it can in `c` and returns the leftovers for another pass.
-- `mat(c, spines)` is **checked** (like `mat.place_all(c, spines)`). It returns `c` on success. Leftovers raise `UnplacedError` without copying the partial layout into `c`.
+- `mat(c, spines)` is **checked** (like `mat.place_all(c, spines)`). It returns `list[gf.Route]` on success. Leftovers raise `gf.UnplacedError` without copying the partial layout into `c`.
 
 Include the first, easy route too, so we can see the difference.
 
@@ -250,9 +251,10 @@ def lead_out(
     return place_straights(c, runs, gf.components.straight)
 
 
-print(lead_out.properties)
+measured = gf.materialize.measure_bend(lead_out_bend())
+print("measured arms:", measured, "declared:", lead_out.properties["bend"])
 pair = [(port("in", 20, 0, 0), port("out", 120, 23, 180))]
-(path,) = gf.plan.manhattan(pair, properties=lead_out.properties)
+(path,) = gf.plan.manhattan(pair, bend=measured)
 assert isinstance(path, gf.Spine) and len(path.points) == 4 and path.length == 123
 exact = gf.Component("exact_contact")
 lead_out(exact, [path])
@@ -356,14 +358,15 @@ Compare the cell names with the first plot. For a declared recipe there is no di
 
 | You want | Call |
 | --- | --- |
-| Plan independent connections | `gf.plan.manhattan(pairs, properties=mat.properties)` |
-| Plan lanes together | `gf.plan.bundle(pairs, properties=mat.properties, separation=5)` |
-| A loop or grid search | `gf.plan.loopback(pairs, ...)`, `gf.plan.astar(pairs, blocked_grid=..., ...)` |
+| Plan independent connections | `gf.plan.manhattan(pairs, bend=10)` |
+| Plan lanes together | `gf.plan.bundle(pairs, bend=10, separation=5)` |
+| Measure a 90° bend cell | `gf.materialize.measure_bend(cell)` |
+| A loop or grid search | `gf.plan.loopback(pairs, bend=10, ...)`, `gf.plan.astar(pairs, blocked_grid=..., bend=10)` |
 | A named shape | `gf.plan.straight`, `L`, `U`, `J`, `C`, `Z`, `V`, `manhattan_shape` |
 | Waypoints or a complete polyline | `gf.plan.spine(pairs, waypoints=...)` or `gf.Spine(points, a, b)` |
 | A circular all-angle path | `gf.plan.dubins(pairs, radius=...)` |
-| Place a planned batch | `mat(c, spines)` |
-| Custom geometry | `@gf.materializer(...)` with passes in placement order |
+| Place a planned batch | `routes = mat(c, spines)` |
+| Custom geometry | `@gf.materializer(...)` with `gf.materialize.*` passes |
 | Inspect leftovers in place | `mat.place(c, spines)` |
 
 See [Routing passes and Legacy · gdsfactory9 routers](routing-materializers-vs-route-bundle.md) for mixed profiles, crossings and one-call compatibility examples.

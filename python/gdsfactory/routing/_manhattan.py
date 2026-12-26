@@ -19,7 +19,13 @@ from gdsfactory._planning import NoRoute
 
 from ._trans import _dbu, _is_placement_port, _Trans, _trans_of, _um
 
-__all__ = ["check_ports", "plan_points", "route_manhattan", "validate_points"]
+__all__ = [
+    "check_ports",
+    "plan_handed",
+    "plan_points",
+    "route_manhattan",
+    "validate_points",
+]
 
 _ANGLE_180 = 2
 _ANGLE_270 = 3
@@ -203,7 +209,13 @@ type _Arms = tuple[int, int]
 
 
 def _simple(
-    source: _Trans, target: _Trans, left: _Arms, right: _Arms, start: int, end: int
+    source: _Trans,
+    target: _Trans,
+    left: _Arms,
+    right: _Arms,
+    start: int,
+    end: int,
+    sbend_max_offset: int = 0,
 ) -> list[_Point] | None:
     """Straight, L, Z or U in the source frame. Dimensions are integer dbu."""
     relative = source.inverted() * target
@@ -222,6 +234,17 @@ def _simple(
     first, opposite = (left, right) if y > 0 else (right, left)
     last = opposite if relative.angle == 2 else first
     if abs(y) < first[1] + last[0]:
+        # When an S-bend pass is advertised, emit a centered tight step for
+        # opposing parallel ports rather than detouring around the jog.
+        if (
+            relative.angle == 2
+            and sbend_max_offset > 0
+            and abs(y) < sbend_max_offset
+            and x >= max(2, start + end)
+        ):
+            middle = max(1, start, min(x - max(1, end), x // 2))
+            if middle >= start and x - middle >= end and 0 < middle < x:
+                return [a, source * (middle, 0), source * (middle, y), b]
         return None
     # Even a zero allowance needs a nonempty leg to establish its heading.
     middle = max(1, start + first[0])
@@ -242,6 +265,7 @@ def _validate(
     right: _Arms,
     start: int,
     end: int,
+    sbend_max_offset: int = 0,
 ) -> None:
     """Check the realized path in travel order, including scalar fallbacks."""
     if not points or points[0] != source.disp() or points[-1] != target.disp():
@@ -266,19 +290,37 @@ def _validate(
         return  # Coincident ports.
     if headings[0] != source.angle or headings[-1] != (target.angle + 2) % 4:
         raise NoRoute("Manhattan path does not follow the port headings")
-    turns = [
-        left if (b - a) % 4 == 1 else right for a, b in zip(headings, headings[1:])
+    turn_dirs = [(b - a) % 4 for a, b in zip(headings, headings[1:])]
+    turns = [left if d == 1 else right for d in turn_dirs]
+    leg_lengths = [
+        abs(x1 - x2) + abs(y1 - y2) for (x1, y1), (x2, y2) in zip(corners, corners[1:])
     ]
+    # Identify middle legs that form a forward S-bend step allowed by
+    # `sbend_max_offset`: two consecutive opposite turns separated by a short leg.
+    step_legs: set[int] = set()
+    step_turns: set[int] = set()
+    if sbend_max_offset > 0:
+        for i in range(1, len(leg_lengths) - 1):
+            if (
+                turn_dirs[i - 1] != turn_dirs[i]
+                and 0 < leg_lengths[i] < sbend_max_offset
+                and (i - 1) not in step_turns
+            ):
+                step_legs.add(i)
+                step_turns.add(i - 1)
+                step_turns.add(i)
+
     boxes: list[tuple[int, int, int, int]] = []
     for i, ((x1, y1), (x2, y2)) in enumerate(zip(corners, corners[1:])):
-        before = turns[i - 1][1] if i else start
-        after = turns[i][0] if i < len(turns) else end
-        distance = abs(x1 - x2) + abs(y1 - y2)
-        if distance < before + after:
-            raise NoRoute(
-                f"Leg {i + 1} is {_um(distance):g} µm; needs {_um(before + after):g} µm "
-                f"({_um(before):g} + {_um(after):g}). Short by {_um(before + after - distance):g} µm."
-            )
+        distance = leg_lengths[i]
+        if i not in step_legs:
+            before = (0 if (i - 1) in step_turns else turns[i - 1][1]) if i else start
+            after = (0 if i in step_turns else turns[i][0]) if i < len(turns) else end
+            if distance < before + after:
+                raise NoRoute(
+                    f"Leg {i + 1} is {_um(distance):g} µm; needs {_um(before + after):g} µm "
+                    f"({_um(before):g} + {_um(after):g}). Short by {_um(before + after - distance):g} µm."
+                )
         # Axis-aligned segments intersect iff both projected intervals touch.
         xmin, xmax = sorted((x1, x2))
         ymin, ymax = sorted((y1, y2))
@@ -328,9 +370,42 @@ def plan_points(
     start_straight: float = 0.0,
     end_straight: float = 0.0,
     invert: bool = False,
+    sbend_max_offset: float = 0.0,
 ) -> list[tuple[float, float]]:
     """Plan with an ordered (entry, exit) allowance in microns for either hand."""
-    return _plan_handed(port1, port2, arms, arms, start_straight, end_straight, invert)
+    return _plan_handed(
+        port1,
+        port2,
+        arms,
+        arms,
+        start_straight,
+        end_straight,
+        invert,
+        sbend_max_offset,
+    )
+
+
+def plan_handed(
+    port1: _Endpoint,
+    port2: _Endpoint,
+    left_arms: tuple[float, float],
+    right_arms: tuple[float, float],
+    start_straight: float = 0.0,
+    end_straight: float = 0.0,
+    invert: bool = False,
+    sbend_max_offset: float = 0.0,
+) -> list[tuple[float, float]]:
+    """Plan with distinct ordered ``(entry, exit)`` footprints per turn hand."""
+    return _plan_handed(
+        port1,
+        port2,
+        left_arms,
+        right_arms,
+        start_straight,
+        end_straight,
+        invert,
+        sbend_max_offset,
+    )
 
 
 def _plan_handed(
@@ -341,6 +416,7 @@ def _plan_handed(
     start_straight: float,
     end_straight: float,
     invert: bool = False,
+    sbend_max_offset: float = 0.0,
 ) -> list[tuple[float, float]]:
     check_ports(port1, port2)
     source, target = _trans_of(port1), _trans_of(port2)
@@ -349,20 +425,21 @@ def _plan_handed(
         (_dbu(right_arms[0]), _dbu(right_arms[1])),
     )
     start, end = _dbu(start_straight), _dbu(end_straight)
+    sbend = _dbu(sbend_max_offset)
     points = None
     if source.disp() == target.disp():
         points = [source.disp()]
-    elif left != right or left[0] != left[1] or not left[0]:
+    elif left != right or left[0] != left[1] or not left[0] or sbend > 0:
         if invert:
             # Reversing traversal exchanges hands *and* input/output arms.
-            points = _simple(target, source, right[::-1], left[::-1], end, start)
+            points = _simple(target, source, right[::-1], left[::-1], end, start, sbend)
             if points is not None:
                 points.reverse()
         else:
-            points = _simple(source, target, left, right, start, end)
+            points = _simple(source, target, left, right, start, end, sbend)
     if points is None:
         points = _route_manhattan_dbu(
             source, target, max(1, *left, *right), start, end, invert
         )
-    _validate(source, target, points, left, right, start, end)
+    _validate(source, target, points, left, right, start, end, sbend)
     return [(_um(x), _um(y)) for x, y in points]

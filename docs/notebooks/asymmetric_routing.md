@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 import gdsfactory as gf
-from gdsfactory._materializers import place_bends_at_corners, place_straights
+from gdsfactory.materialize import place_bends_at_corners, place_straights
 
 root = next(
     (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
