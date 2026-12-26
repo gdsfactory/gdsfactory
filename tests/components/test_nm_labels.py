@@ -28,9 +28,9 @@ def test_sweep_is_just_below_whole_nanometres() -> None:
     ],
 )
 def test_text_labels(
-    cell: str, settings: dict[str, tuple[float, ...]], expected: list[str]
+    cell: str, settings: dict[str, object], expected: list[str]
 ) -> None:
-    assert _texts(gf.get_component(cell, **settings)) == expected
+    assert _texts(gf.get_component(cell, settings=settings)) == expected
 
 
 def test_bend180_label() -> None:
