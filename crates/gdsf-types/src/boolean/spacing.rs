@@ -2,7 +2,7 @@
 //! rounds or cuts the ends of acute slots and can erase legal tips. Instead
 //! fill the span of each facing pair that is actually too close.
 
-use super::{grid, union_polygons, Op};
+use super::{grid, Op};
 use crate::Contours;
 use i_overlay::{
     i_float::{float::point::FloatPoint, int::point::IntPoint},
@@ -43,7 +43,11 @@ pub fn fix_spacing(polys: &[Contours], minimum: f64) -> Result<Vec<Contours>, &'
     for pass in 0..=MAX_PATCHES {
         // Merge into polygons with real interiors before looking for
         // edges. Material is on the left of every oriented contour.
-        let region = union_polygons(&result, false);
+        // Not `union_polygons`: it may settle a gap below one DBU as material.
+        let region = grid::material(
+            grid::union(&grid::operand(&result)),
+            result.iter().flat_map(grid::runs),
+        );
         let patches = gaps(&region, minimum);
         if patches.is_empty() {
             return Ok(result);

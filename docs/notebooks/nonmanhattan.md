@@ -87,6 +87,8 @@ spine_step = spine_from_turns([(20.0, 0.0), (3.0, 37.0), (20.0, -37.0)])
 
 The bend adapter is parametric on the turn angle; the straight and taper adapters are the same as the Manhattan notebook. The only extra knob is `off_grid`.
 
+Call a declared `@gf.materializer` directly as `mat(c, spines)`. Here we work one level lower: `partial` binds the adapters to a plain function, so we use `place_all` to check for leftover spans.
+
 ```gdsf
 # The *crossing adapter*: the pass asks for the cell for a given crossing
 # angle. Only right angles are supported here, so it returns the built-in 90-degree

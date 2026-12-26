@@ -95,7 +95,7 @@ pub enum Op {
 #[must_use]
 pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
     let region = grid::overlay(grid::rings(a), grid::rings(b), op);
-    projection::grid(&grid::material(
+    projection::grid(&grid::simple_material(
         region,
         a.iter().chain(b).map(Vec::as_slice),
     ))
@@ -104,7 +104,7 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
 /// The union of `rings`, with holes bridged where possible.
 #[must_use]
 pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
-    projection::grid(&grid::material(
+    projection::grid(&grid::simple_material(
         grid::union(&grid::rings(rings)),
         rings.iter().map(Vec::as_slice),
     ))
@@ -316,7 +316,7 @@ pub fn union_polygons<'a>(
         fractional::exact_union(polys)
     } else {
         let input: Vec<_> = polys.into_iter().collect();
-        grid::material(
+        grid::simple_material(
             grid::union(&grid::operand(input.iter().copied())),
             input.into_iter().flat_map(grid::runs),
         )
@@ -324,6 +324,15 @@ pub fn union_polygons<'a>(
 }
 
 pub fn combine_polygons(a: &[Contours], b: &[Contours], op: Op) -> Vec<Contours> {
+    grid::simple_material(
+        grid::overlay(grid::operand(a), grid::operand(b), op),
+        a.iter().chain(b).flat_map(grid::runs),
+    )
+}
+
+/// `combine_polygons` as it rounds, for a repair that has to see what rounding
+/// did to a thin patch. Its outlines may cross themselves.
+pub fn combine_unsettled(a: &[Contours], b: &[Contours], op: Op) -> Vec<Contours> {
     grid::material(
         grid::overlay(grid::operand(a), grid::operand(b), op),
         a.iter().chain(b).flat_map(grid::runs),

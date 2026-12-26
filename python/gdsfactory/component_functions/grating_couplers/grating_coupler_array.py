@@ -3,6 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.routing as routing
 import gdsfactory.typings as gt
+from gdsfactory.routing.auto_taper import add_auto_tapers
 
 __all__ = ["grating_coupler_array"]
 
@@ -40,6 +41,7 @@ def grating_coupler_array(
     Notes:
         A row of grating couplers, `pitch` apart, each rotated `rotation`; with
         `with_loopback`, the two edge couplers are joined by a loopback route.
+        The loopback needs `rotation = -90` and at least two couplers.
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("grating_coupler_array")
@@ -61,10 +63,15 @@ def grating_coupler_array(
             raise ValueError(
                 f"with_loopback works only with rotation = -90, got {rotation=}"
             )
+        if n < 2:
+            raise ValueError("with_loopback needs at least two grating couplers")
         if not radius:
             radius = 10.0
-        port0 = ports["o0"]
-        port1 = ports[f"o{n - 1}"]
+        # The loop is planned between the wide ends of the tapers, which would
+        # otherwise take up its first and last legs.
+        port0, port1 = add_auto_tapers(
+            c, [ports["o0"], ports[f"o{n - 1}"]], cross_section
+        )
         d_loop = straight_to_grating_spacing + max(gc.ysize, gc.xsize) + radius
         waypoints = routing.route_loopback(port0, port1, radius, d_loop=d_loop)
         routing.route_single(

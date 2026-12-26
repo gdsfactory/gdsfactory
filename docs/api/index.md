@@ -18,9 +18,13 @@
 
 ## Routing
 
+Start with [one connection](../guide/routing.md). For the gdsfactory10 API, see
+[`gf.plan`](../guide/routing-planners.md) and [`@gf.materializer`](../guide/routing-materializers.md).
+The table below covers the gdsfactory9 compatibility API.
+
 | Module | Callables | With examples |
 | --- | ---: | ---: |
-| [routing](routing.md) | 52 | 50 |
+| [Legacy · gdsfactory9 routers](routing.md) | 52 | 50 |
 
 ## Geometry & Layout Utilities
 

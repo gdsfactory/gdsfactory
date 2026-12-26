@@ -119,7 +119,9 @@ def add_pads_bot(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Component:
-    """A component with its ports connected to bottom pads, as gdsfactory9's.
+    """Legacy · gdsfactory9. Connect a device to pads below it.
+
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Re-modeled: `select_ports` defaults to gdsfactory10's cross-section-keyed
     electrical selector, a pad's **pin** supplies the route and fiber ports when
@@ -381,7 +383,9 @@ def add_pads_top(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Component:
-    """Connect a device to pads above it, preserving its orientation.
+    """Legacy · gdsfactory9. Connect a device to pads above it without rotating it.
+
+    For new routes, plan with `gf.plan` and call the materializer: `mat(c, spines)`.
 
     Select north-facing contacts for a direct fanout. Port selection runs
     on the original device before routing in the reflected frame.

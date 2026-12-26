@@ -114,13 +114,13 @@ gf.plot(route, width=680, height=340)
 
 ## Putting it all together
 
-The passes compose into a **materializer**: a plain function that takes a spine,
-places bends, then tapers, then straights, and returns the leftovers.
+Declare a **materializer** with `@gf.materializer`. Its body passes each spine through bends, tapers and straights and returns any leftover spans. Calling `manhattan_materializer(together, [spine])` checks that the passes placed everything. Use `.place()` instead to inspect leftovers.
 
 ```gdsf
 import gdsfactory as gf
 
 
+@gf.materializer
 def manhattan_materializer(
     c: "gf.Component",
     spines: "list[gf.Spine]",
@@ -150,13 +150,8 @@ def manhattan_materializer(
 
 
 together = gf.Component("together")
-leftover = manhattan_materializer(together, [spine])
-print(
-    "placed:",
-    [inst.cell.function_name for inst in together.insts],
-    "| leftover:",
-    len(leftover),
-)
+manhattan_materializer(together, [spine])
+print("placed:", [inst.cell.function_name for inst in together.insts])
 gf.plot(together, width=680, height=340)
 ```
 

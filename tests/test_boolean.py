@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gdsfactory as gf
 import pytest
 
@@ -134,3 +136,85 @@ def test_boolean_normalizes_overlapping_operands() -> None:
     assert gf.boolean(a, union, operation="or", layer=layer).area() == pytest.approx(
         175
     )
+
+
+def test_retracing_cut_is_empty_immediately() -> None:
+    a = gf.Component()
+    a.add_polygon([(0.0, 0.0), (0.001, 0.0), (0.010, 0.001)], layer=layer)
+    b = gf.Component()
+    b.add_rectangle(layer, -0.001, -0.001, 0.002, 0.002)
+
+    out = gf.boolean(a, b, operation="and", layer=layer)
+    assert out.get_polygons(by="tuple", layer=layer) == []
+    assert out.area(layer=layer) == 0
+
+
+def test_narrow_diagonal_slot_round_trips_through_gds_and_oasis(
+    tmp_path: Path,
+) -> None:
+    # A narrow diagonal slot whose snapped cut crosses an adjacent edge if left
+    # unsettled, alongside an unrelated polygon that must pass through intact.
+    a = gf.Component()
+    a.add_polygon(
+        [
+            (2.340, 4.500),
+            (2.555, 4.500),
+            (2.555, 4.587),
+            (2.448, 4.644),
+            (2.340, 4.700),
+        ],
+        layer=layer,
+    )
+    a.add_polygon(
+        [
+            (2.555, 4.500),
+            (2.700, 4.500),
+            (2.700, 4.850),
+            (2.340, 4.850),
+            (2.340, 4.705),
+            (2.555, 4.592),
+        ],
+        layer=layer,
+    )
+    unrelated = [
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (1.0, 0.5),
+        (0.5, 0.5),
+        (0.5, 1.0),
+        (0.0, 1.0),
+    ]
+    a.add_polygon(unrelated, layer=layer)
+
+    b = gf.Component()
+    b.add_polygon(
+        [(2.498, 4.618), (2.388, 4.675), (-2.071, 4.824)],
+        layer=layer,
+    )
+
+    result = gf.boolean(a, b, operation="not", layer=layer)
+    expected_area = result.area(layer=layer)
+    assert expected_area > 0.75
+
+    unrelated_vertices = set(unrelated)
+
+    gds_loaded = gf.import_gds(result.write_gds(tmp_path / "slot.gds"))
+    oas_loaded = gf.import_oas(result.write_oas(tmp_path / "slot.oas"))
+
+    for component in (result, gds_loaded, oas_loaded):
+        polys = component.get_polygons(by="tuple", layer=layer)
+        assert len(polys) >= 2
+        # Every exported/imported outline must validate as simple on re-authoring.
+        checked = gf.Component()
+        rings = []
+        for poly in polys:
+            ring = poly[:-1] if poly[0] == poly[-1] else poly
+            assert len(set(ring)) == len(ring), f"non-simple outline {poly}"
+            checked.add_polygon(ring, layer=layer)
+            rings.append(set(ring))
+        assert component.area(layer=layer) == pytest.approx(expected_area)
+        assert gf.boolean(result, component, "xor", layer=layer).area(
+            layer=layer
+        ) == pytest.approx(0)
+        # The unrelated polygon is preserved unchanged.
+        assert unrelated_vertices in rings, "unrelated polygon was altered"

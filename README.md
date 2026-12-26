@@ -63,6 +63,10 @@ def hello(message="Hello", size=10):
 gf.write_gds([hello()], "hello.gds")
 ```
 
+To connect ports without moving the components, [plan a route and place it](docs/guide/routing.md).
+Start with `spines = gf.plan.manhattan(pairs, properties=mat.properties)`,
+then call your materializer: `mat(c, spines)`.
+
 ## Process design kits
 
 The built-in generic PDK is a starting point for examples. For a specific

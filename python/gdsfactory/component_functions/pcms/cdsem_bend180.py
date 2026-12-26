@@ -2,7 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
+from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH, nm_text
 
 __all__ = ["cdsem_bend180"]
 
@@ -45,7 +45,7 @@ def cdsem_bend180(
     b2 = (c << bend).connect("o2", b1["o1"])
     w1 = (c << wg).connect("o1", b1["o2"])
     w2 = (c << wg).connect("o1", b2["o1"])
-    label = c << gf.get_cell(text)(text=str(int(width * 1e3)), size=text_size)
+    label = c << gf.get_cell(text)(text=nm_text(width), size=text_size)
     label.ymax = b2.ymin - 5
     label.x = 0
     # gdsfactory builds this and places it turned a quarter round in a new

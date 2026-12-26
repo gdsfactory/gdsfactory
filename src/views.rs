@@ -286,6 +286,28 @@ impl Bounds {
         self.bounds.0 .0 >= self.bounds.1 .0 || self.bounds.0 .1 >= self.bounds.1 .1
     }
 
+    /// Returns bounds grown by `dx` horizontally and `dy` vertically.
+    #[pyo3(signature = (dx, dy = None))]
+    fn enlarged(&self, dx: f64, dy: Option<f64>) -> Self {
+        if self.empty() {
+            return Self::new(None, self.bounds);
+        }
+        let dy = dy.unwrap_or(dx);
+        let ((left, bottom), (right, top)) = self.bounds;
+        Self::new(None, ((left - dx, bottom - dy), (right + dx, top + dy)))
+    }
+
+    /// Returns the center as `(x, y)`, or `(0, 0)` when empty.
+    fn center(&self) -> (f64, f64) {
+        if self.empty() {
+            return (0.0, 0.0);
+        }
+        (
+            0.5 * (self.bounds.0 .0 + self.bounds.1 .0),
+            0.5 * (self.bounds.0 .1 + self.bounds.1 .1),
+        )
+    }
+
     fn __getitem__<'py>(
         &self,
         py: Python<'py>,

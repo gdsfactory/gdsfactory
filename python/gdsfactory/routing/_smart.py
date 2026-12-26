@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import Protocol, Self
 
 from gdsfactory._gdsf import Port
+from gdsfactory._planning import NoRoute
 
 from ._trans import _Trans, _trans_of
 
@@ -216,6 +217,7 @@ class _Router:
         self.width = int(width)
         self.start_index = start_index
         self.end_index = end_index
+        self.error: str | None = None
         self.allow_sbends = False
         self.start_transformation = start.dup()
         self.end_transformation = end.dup()
@@ -242,7 +244,7 @@ class _Router:
         if self.finished:
             return self.start.pts
         if max_try <= 0:
-            raise ValueError("the router could not find a route")
+            raise NoRoute("the router could not find a route")
         x, y = self.start.tv
         y_abs = abs(y)
         ta = self.start.ta
@@ -299,7 +301,7 @@ class _Router:
 
     def finish(self) -> list[tuple[int, int]]:
         if self.start.ta != _ANGLE_180:
-            raise ValueError("the route is not finished: the ports do not face")
+            raise NoRoute("the route is not finished: the ports do not face")
         if self.end.pts[-1] != self.start.pts[-1]:
             self.start.pts.extend(reversed(self.end.pts))
         else:
@@ -685,6 +687,35 @@ def _sort_transformations(
     return transformations
 
 
+def _bank_box(bank: list[_Trans]) -> _Box:
+    box = _Box()
+    for ts in bank:
+        box += ts.disp()
+    return box
+
+
+def ordered_banks(
+    starts: list[_Trans],
+    ends: list[_Trans],
+    start_box: _Box | None = None,
+    end_box: _Box | None = None,
+) -> tuple[list[_Trans], list[_Trans]]:
+    """Order the two banks independently, before a route is attempted."""
+    if not ends:
+        return [], []
+    start_box = start_box or _bank_box(starts)
+    end_box = end_box or _bank_box(ends)
+    end_side = ends[0].angle
+    axis = end_side % 2
+    delta = start_box.center()[axis] - end_box.center()[axis]
+    same_side = delta < 0 if end_side < 2 else delta > 0
+    start_side = end_side if same_side else (end_side + 2) % 4
+    return (
+        _sort_transformations(starts, start_side, start_box, 1, True),
+        _sort_transformations(ends, end_side, end_box, 1, False),
+    )
+
+
 def _bundle_block(
     all_routers: list[_Router],
     widths: Sequence[float],
@@ -692,6 +723,7 @@ def _bundle_block(
     bend90_radius: int,
     bbox_routing: str,
     bboxes: Sequence[_Box] = (),
+    collect_errors: bool = False,
 ) -> list[_Router]:
     """The bundle grouping and routing shared by both `route_smart` paths."""
     router_bboxes = [
@@ -717,8 +749,8 @@ def _bundle_block(
                     if not (dbrbox & bundled_bboxes[i]).empty():
                         bundled_routers[i].append(router)
                         bundled_bboxes[i] = bundled_bboxes[i] + bbox
-                        bundle_bbox = bundled_bboxes[i]
-                        bundle = bundled_routers[i]
+                        # The last block is still pending. Replacing it here
+                        # would merge an unrelated block on interleaved input.
                         break
                 else:
                     bundled_bboxes.append(bundle_bbox)
@@ -745,7 +777,7 @@ def _bundle_block(
         del bundled_bboxes[i]
         del bundled_routers[i]
 
-    for router_bundle in bundled_routers:
+    def route_block(router_bundle: list[_Router]) -> None:
         sorted_routers = _sort_routers(router_bundle)
         angle = router_bundle[0].end.t.angle
         r = router_bundle[0]
@@ -764,7 +796,7 @@ def _bundle_block(
                 0, -r.width // 2, 0, r.width // 2
             ).transformed(r.end.t)
             if r.end.t.angle != end_angle:
-                raise ValueError("all end ports must have the same angle")
+                raise NoRoute("all end ports must have the same angle")
         if bbox_routing == "minimal":
             route_to_bbox(
                 (r.start for r in sorted_routers), start_bbox, separation, "full"
@@ -946,6 +978,16 @@ def _bundle_block(
                 end_bbox=end_bbox,
                 bbox_routing=bbox_routing,
             )
+
+    for group in bundled_routers:
+        try:
+            route_block(group)
+        except NoRoute as error:
+            if not collect_errors:
+                raise
+            # The block shares a floorplan; a partial search cannot be used.
+            for router in group:
+                router.error = str(error)
     return all_routers
 
 
@@ -960,6 +1002,7 @@ def route_smart(
     bboxes: Sequence[_Box] | None = None,
     sort_ports: bool = False,
     bbox_routing: str = "minimal",
+    collect_errors: bool = False,
 ) -> list[_Router]:
     """kfactory's `route_smart`, as the spine a router materializes.
 
@@ -1015,10 +1058,7 @@ def route_smart(
             else:
                 default_start.append(ts)
         if default_start:
-            box = _Box()
-            for ts in default_start:
-                box += (ts.x, ts.y)
-            start_bundles.append((box, default_start))
+            start_bundles.append((_bank_box(default_start), default_start))
 
         end_bundles = []
         b = _Box()
@@ -1036,10 +1076,7 @@ def route_smart(
             else:
                 default_end.append(ts)
         if default_end:
-            box = _Box()
-            for ts in default_end:
-                box += (ts.x, ts.y)
-            end_bundles.append((box, default_end))
+            end_bundles.append((_bank_box(default_end), default_end))
 
         allowed = [(box, len(bundle)) for box, bundle in end_bundles]
         matches = []
@@ -1068,29 +1105,11 @@ def route_smart(
                 bundle for box, bundle in start_bundles if box is start_box
             )
             end_bundle = next(bundle for box, bundle in end_bundles if box is end_box)
-            v = (
-                start_box.center()[0] - end_box.center()[0],
-                start_box.center()[1] - end_box.center()[1],
+            starts_in_order, ends_in_order = ordered_banks(
+                start_bundle, end_bundle, start_box, end_box
             )
-            end_angle = end_bundle[0].angle
-            if end_angle == 0:
-                start_side = 0 if v[0] < 0 else 2
-                end_side = 0
-            elif end_angle == 1:
-                start_side = 1 if v[1] < 0 else 3
-                end_side = 1
-            elif end_angle == 2:
-                start_side = 2 if v[0] > 0 else 0
-                end_side = 2
-            else:
-                start_side = 3 if v[1] > 0 else 1
-                end_side = 3
-            ordered_end.extend(
-                _sort_transformations(end_bundle, end_side, end_box, 1, False)
-            )
-            ordered_start.extend(
-                _sort_transformations(start_bundle, start_side, start_box, 1, True)
-            )
+            ordered_start.extend(starts_in_order)
+            ordered_end.extend(ends_in_order)
 
         all_routers = []
         for ts, te, w, ss, es in zip(ordered_start, ordered_end, widths, starts, ends):
@@ -1128,5 +1147,12 @@ def route_smart(
                 )
             )
 
-    _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, bboxes)
-    return all_routers
+    return _bundle_block(
+        all_routers,
+        widths,
+        separation,
+        bend90_radius,
+        bbox_routing,
+        bboxes,
+        collect_errors,
+    )

@@ -5,7 +5,7 @@ use core::fmt;
 use super::edge::SegmentRelation;
 use super::index::BoxTree;
 use super::predicates::Orientation;
-use super::{in_range, Bbox, Contour, Edge, Vec2, COORD_MAX, COORD_MIN};
+use super::{in_range, Bbox, Contour, Edge, Scalar, Vec2, COORD_MAX, COORD_MIN};
 
 /// Where a point lies relative to a polygon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -100,6 +100,41 @@ impl Polygon {
     /// Whether `point` is inside the polygon or on its boundary.
     pub fn contains(&self, point: Vec2) -> bool {
         self.point_in_polygon(point) != PointLocation::Outside
+    }
+
+    /// Whether the polygon is one axis-aligned rectangle without holes.
+    pub fn is_box(&self) -> bool {
+        if !self.holes.is_empty() {
+            return false;
+        }
+        let Some(normalized) = self.normalized() else {
+            return false;
+        };
+        if normalized.outer.len() != 4 {
+            return false;
+        }
+        let rectilinear = normalized
+            .outer
+            .edges()
+            .all(|edge| edge.start.x == edge.end.x || edge.start.y == edge.end.y);
+        let bbox = normalized.bounding_box();
+        let area2 = 2
+            * (i128::from(bbox.max.0.x) - i128::from(bbox.min.0.x))
+            * (i128::from(bbox.max.0.y) - i128::from(bbox.min.0.y));
+        rectilinear && area2 == normalized.signed_area2().unsigned_abs() as i128
+    }
+
+    /// Returns a translated copy, or `None` if any vertex of the outer contour
+    /// or any hole overflows `Scalar` or leaves the kernel's arithmetic
+    /// contract (`COORD_MIN..=COORD_MAX`).
+    pub fn moved(&self, dx: Scalar, dy: Scalar) -> Option<Self> {
+        let outer = self.outer.moved(dx, dy)?;
+        let holes = self
+            .holes
+            .iter()
+            .map(|hole| hole.moved(dx, dy))
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self::new(outer, holes))
     }
 }
 
@@ -778,5 +813,66 @@ mod tests {
             })
             .collect();
         assert_eq!(Polygon::new(outer, holes).validate(), Ok(()));
+    }
+
+    #[test]
+    fn is_box_accepts_rectangles_after_normalization() {
+        assert!(rect(0, 0, 10, 10).is_box());
+        let clockwise = Polygon::from(Contour(vec![v(0, 0), v(0, 10), v(10, 10), v(10, 0)]));
+        assert!(clockwise.is_box());
+        let messy = Polygon::from(Contour(vec![
+            v(0, 0),
+            v(5, 0),
+            v(10, 0),
+            v(10, 10),
+            v(0, 10),
+            v(0, 0),
+        ]));
+        assert!(messy.is_box());
+    }
+
+    #[test]
+    fn is_box_rejects_holes_diagonals_and_degenerate_shapes() {
+        let with_hole = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(2, 2, 4, 4)]);
+        assert!(!with_hole.is_box());
+        let diamond = Polygon::from(Contour(vec![v(0, 5), v(5, 0), v(10, 5), v(5, 10)]));
+        assert!(!diamond.is_box());
+        let triangle = Polygon::from(Contour(vec![v(0, 0), v(10, 0), v(0, 10)]));
+        assert!(!triangle.is_box());
+        assert!(!Polygon::default().is_box());
+        let line = Polygon::from(Contour(vec![v(0, 0), v(10, 0)]));
+        assert!(!line.is_box());
+        let bowtie = Polygon::from(Contour(vec![v(0, 0), v(10, 10), v(10, 0), v(0, 10)]));
+        assert!(!bowtie.is_box());
+    }
+
+    #[test]
+    fn moved_translates_outer_and_holes_and_rejects_out_of_range() {
+        let with_hole = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(2, 2, 6, 6)]);
+        assert_eq!(
+            with_hole.moved(3, -4),
+            Some(Polygon::new(
+                rect_contour(3, -4, 13, 6),
+                vec![rect_contour(5, -2, 9, 2)]
+            ))
+        );
+
+        let at_min = rect(COORD_MIN, COORD_MIN, COORD_MIN + 10, COORD_MIN + 10);
+        assert!(at_min.moved(COORD_MAX - (COORD_MIN + 10), 0).is_some());
+        assert_eq!(at_min.moved(-1, 0), None);
+        assert_eq!(at_min.moved(0, -1), None);
+        assert_eq!(at_min.moved(Scalar::MIN, 0), None);
+
+        let at_max = rect(COORD_MAX - 10, COORD_MAX - 10, COORD_MAX, COORD_MAX);
+        assert_eq!(at_max.moved(1, 0), None);
+        assert_eq!(at_max.moved(0, 1), None);
+        assert_eq!(at_max.moved(Scalar::MAX, 0), None);
+
+        let hole_near_max = Polygon::new(
+            rect_contour(0, 0, 10, 10),
+            vec![rect_contour(COORD_MAX - 2, 0, COORD_MAX, 2)],
+        );
+        assert_eq!(hole_near_max.moved(1, 0), None);
+        assert_eq!(Polygon::default().moved(10, -10), Some(Polygon::default()));
     }
 }

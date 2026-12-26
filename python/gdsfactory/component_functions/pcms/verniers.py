@@ -5,6 +5,7 @@ from collections.abc import Sequence
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+from gdsfactory.component_functions.pcms._helpers import nm_text
 
 __all__ = ["verniers"]
 
@@ -40,6 +41,6 @@ def verniers(
         )
         y += width / 2
         w.y = y
-        c.add_label(get_layer(layer_label), text=str(int(width * 1e3)), position=(0, y))
+        c.add_label(get_layer(layer_label), text=nm_text(width), position=(0, y))
         y += width / 2 + gap
     return c

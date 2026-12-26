@@ -1251,7 +1251,9 @@ def test_cli_declare_then_realize_with_an_imported_materializer(
     (package / "__init__.py").write_text("from . import materializer\n")
     (package / "materializer.py").write_text(
         "import gdsfactory\n"
-        "@gdsfactory.materializer\n"
+        "@gdsfactory.materializer(domain='optical', handles_junctions=True,\n"
+        "    bend=(gdsfactory.expr('width'), gdsfactory.expr('width + 1')),\n"
+        "    custom={'tag': 'width'})\n"
         "def sweep(c, spines, width=0.5):\n"
         "    for spine in spines:\n"
         "        gdsfactory.extrude(c, spine.start.cross_section, spine.points)\n"
@@ -1261,7 +1263,9 @@ def test_cli_declare_then_realize_with_an_imported_materializer(
         "from .materializer import sweep\n"
         "@gdsfactory.cell\n"
         "def straight():\n"
-        "    sweep.configure(width=0.8)\n"
+        "    mat = sweep.configure(width=0.8)\n"
+        "    assert mat.properties['bend'] == [0.8, 1.8]\n"
+        "    assert mat.properties['custom'] == {'tag': 'width'}\n"
         "    return gdsfactory.components.straight(length=10)\n"
     )
     store = str(tmp_path / ".gdsf")
@@ -1491,6 +1495,10 @@ def test_info_and_settings() -> None:
     assert component.settings["width"] == 2.0
     assert "width" in component.settings
     assert component.settings.get("missing", 7) == 7
+    # `default` is optional, as with `dict.get`.
+    assert component.settings.get("width") == 2.0
+    assert component.settings.get("missing") is None
+    assert component.info.get("missing") is None
     # gdsfactory's pydantic settings also answer by attribute, and a missing
     # one is an `AttributeError`.
     assert component.settings.width == 2.0

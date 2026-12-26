@@ -123,17 +123,9 @@ plot_spines(spine)
 ```
 
 ```gdsf
-# A *materializer* is a plain function with the shape
-#
-#     materialize(component, spines) -> leftover
-#
-# It places what it can into the component it is handed and returns what it did
-# not place. It never raises for not-placing: leftovers are its output, so one
-# materializer's leftovers are the next materializer's work-list.
-#
-# `component` comes first, rather than being created here, so passes can compose
-# on one accumulator. The *driver* owns that component -- the real design cell,
-# or a scratch candidate it can throw away.
+# Call a declared materializer as mat(component, spines) to require a complete
+# route. Inside it, each low-level pass places what it can and returns a list
+# of leftover spines for the next pass. The adapters below choose the cells.
 
 
 # The *crossing adapter*: the pass asks for the cell for a given crossing
@@ -231,13 +223,13 @@ def place_manhattan(
 import gdsfactory as gf
 
 
+@gf.materializer
 def bend_and_straight(
-    c: "gf.Component", spines: "gf.Spine | list[gf.Spine]", radius: float = 10.0
+    c: "gf.Component", spines: "list[gf.Spine]", radius: float = 10.0
 ) -> "list[gf.Spine]":
     """A bend per 90-degree corner and a straight on every uniform run."""
-    batch = [spines] if isinstance(spines, Spine) else list(spines)
     leftover = []
-    for spine in batch:
+    for spine in spines:
         xs = spine.start.cross_section
         bends = (
             gf.get_component("bend_euler", radius=radius, angle=90.0, cross_section=xs),
@@ -280,9 +272,8 @@ materializer = partial(
     max_offset=10.0,  # 2 * bend radius
 )
 
-# `place_all` is the strict terminal: it runs the materializer and raises if
-# anything is left. `place` is the non-strict one, whose leftover you can feed
-# to another materializer.
+# Unlike bend_and_straight, this is a plain partial, not a @gf.materializer.
+# Use the low-level place_all helper to check that it leaves nothing behind.
 c = gf.Component("route")
 place_all(c, materializer, spine)
 plot_spines(spine, c)

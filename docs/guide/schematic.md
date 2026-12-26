@@ -188,7 +188,7 @@ print(exported)
 
 - [Components from YAML](yaml-components.md) — the `.pic.yml` dialect in full.
 - [Hierarchy and references](references.md) — how cells compose into cells.
-- [Routing](routing.md) — the strategies a `routes` section can name.
+- [Routing in Python](routing.md) — plan port pairs and call a materializer directly. For one-call strategies, see [legacy routing](routing-legacy.md).
 - [Migrating from gdsfactory9](../migration/index.md) — what differs from
   gdsfactory9's schematic-driven layout.
 

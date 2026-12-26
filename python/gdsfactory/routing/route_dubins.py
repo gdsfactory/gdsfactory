@@ -1,4 +1,4 @@
-"""gdsfactory10's mirror of gdsfactory9's ``routing/route_dubins.py``.
+"""Legacy · gdsfactory9 Dubins path and placement adapters.
 
 The Dubins planner is pure math and ported as-is; placement re-models
 kfactory's all-angle route by placing the bend/straight cell factories the
@@ -13,6 +13,11 @@ from typing import TYPE_CHECKING, Annotated
 
 from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
+from ._dubins import dubins_path as _dubins_path
+from ._dubins import general_planner as general_planner
+from ._dubins import mod_to_pi as mod_to_pi
+from ._dubins import pi_to_pi as pi_to_pi
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
@@ -23,97 +28,13 @@ if TYPE_CHECKING:
 __all__ = ["dubins_path", "place_dubins_path", "route_dubins"]
 
 
-def mod_to_pi(angle: float) -> float:
-    """Normalize an angle to the range `[0, 2*pi)`."""
-    return angle - 2.0 * m.pi * m.floor(angle / 2.0 / m.pi)
-
-
-def pi_to_pi(angle: float) -> float:
-    """Constrain an angle to the range `[-pi, pi]`."""
-    while angle >= m.pi:
-        angle = angle - 2.0 * m.pi
-    while angle <= -m.pi:
-        angle = angle + 2.0 * m.pi
-    return angle
-
-
-def general_planner(
-    planner: str, alpha: float, beta: float, d: float
-) -> tuple[list[float], list[str], float] | None:
-    """The optimal path between two points for one Dubins planner."""
-    sa = m.sin(alpha)
-    sb = m.sin(beta)
-    ca = m.cos(alpha)
-    cb = m.cos(beta)
-    c_ab = m.cos(alpha - beta)
-    mode = list(planner)
-    planner_uc = planner.upper()
-
-    if planner_uc == "LSL":
-        tmp0 = d + sa - sb
-        p_squared = 2 + (d * d) - (2 * c_ab) + (2 * d * (sa - sb))
-        if p_squared < 0:
-            return None
-        tmp1 = m.atan2((cb - ca), tmp0)
-        t = mod_to_pi(-alpha + tmp1)
-        p = m.sqrt(p_squared)
-        q = mod_to_pi(beta - tmp1)
-    elif planner_uc == "RSR":
-        tmp0 = d - sa + sb
-        p_squared = 2 + (d * d) - (2 * c_ab) + (2 * d * (sb - sa))
-        if p_squared < 0:
-            return None
-        tmp1 = m.atan2((ca - cb), tmp0)
-        t = mod_to_pi(alpha - tmp1)
-        p = m.sqrt(p_squared)
-        q = mod_to_pi(-beta + tmp1)
-    elif planner_uc == "LSR":
-        p_squared = -2 + (d * d) + (2 * c_ab) + (2 * d * (sa + sb))
-        if p_squared < 0:
-            return None
-        p = m.sqrt(p_squared)
-        tmp2 = m.atan2((-ca - cb), (d + sa + sb)) - m.atan2(-2.0, p)
-        t = mod_to_pi(-alpha + tmp2)
-        q = mod_to_pi(-mod_to_pi(beta) + tmp2)
-    elif planner_uc == "RSL":
-        p_squared = (d * d) - 2 + (2 * c_ab) - (2 * d * (sa + sb))
-        if p_squared < 0:
-            return None
-        p = m.sqrt(p_squared)
-        tmp2 = m.atan2((ca + cb), (d - sa - sb)) - m.atan2(2.0, p)
-        t = mod_to_pi(alpha - tmp2)
-        q = mod_to_pi(beta - tmp2)
-    elif planner_uc == "RLR":
-        tmp_rlr = (6.0 - d * d + 2.0 * c_ab + 2.0 * d * (sa - sb)) / 8.0
-        if abs(tmp_rlr) > 1.0:
-            return None
-        p = mod_to_pi(2 * m.pi - m.acos(tmp_rlr))
-        t = mod_to_pi(alpha - m.atan2(ca - cb, d - sa + sb) + mod_to_pi(p / 2.0))
-        q = mod_to_pi(alpha - beta - t + mod_to_pi(p))
-    elif planner_uc == "LRL":
-        tmp_lrl = (6.0 - d * d + 2 * c_ab + 2 * d * (-sa + sb)) / 8.0
-        if abs(tmp_lrl) > 1:
-            return None
-        p = mod_to_pi(2 * m.pi - m.acos(tmp_lrl))
-        t = mod_to_pi(-alpha - m.atan2(ca - cb, d + sa - sb) + p / 2.0)
-        q = mod_to_pi(mod_to_pi(beta) - alpha - t + mod_to_pi(p))
-    else:
-        raise ValueError(f"Invalid planner: {planner}")
-
-    path = [t, p, q]
-    for i in [0, 2]:
-        if planner[i].islower():
-            path[i] = (2 * m.pi) - path[i]
-    return (path, mode, sum(map(abs, path)))
-
-
 @mirrors("gdsfactory.routing.route_dubins.dubins_path_length")
 def dubins_path_length(
     start: tuple[float, float, float],
     end: tuple[float, float, float],
     xs: CrossSectionSpec,
 ) -> float:
-    """The length of a Dubins path, as gdsfactory9's.
+    """Legacy · gdsfactory9. The length of a Dubins path.
 
     Args:
         start: Start.
@@ -170,7 +91,7 @@ def dubins_path(
     cross_section: CrossSectionSpec,
     radius: float | None = None,
 ) -> list[tuple[str, float, float]]:
-    """The Dubins path between two points, as gdsfactory9's.
+    """Legacy · gdsfactory9. The Dubins path between two points.
 
     Args:
         start: Start.
@@ -193,38 +114,7 @@ def dubins_path(
     from gdsfactory.pdk import get_cross_section
 
     get_cross_section(cross_section)  # Validate the requested profile.
-    (sx, sy, syaw) = start
-    (ex, ey, eyaw) = end
-    syaw = m.radians(syaw)
-    eyaw = m.radians(eyaw)
-    c = 10.0 if radius is None else radius
-    if c is None:
-        raise ValueError("Cross-section radius is None")
-
-    ex = ex - sx
-    ey = ey - sy
-    lex = m.cos(syaw) * ex + m.sin(syaw) * ey
-    ley = -m.sin(syaw) * ex + m.cos(syaw) * ey
-    leyaw = eyaw - syaw
-    d = m.sqrt(lex**2.0 + ley**2.0) / c
-    theta = mod_to_pi(m.atan2(ley, lex))
-    alpha = mod_to_pi(-theta)
-    beta = mod_to_pi(leyaw - theta)
-
-    bcost = float("inf")
-    best = None
-    for planner in ["LSL", "RSR", "LSR", "RSL", "RLR", "LRL"]:
-        solution = general_planner(planner, alpha, beta, d)
-        if solution is None:
-            continue
-        path, mode, cost = solution
-        if cost < bcost:
-            best = (path, mode)
-            bcost = cost
-    if best is None:
-        raise ValueError("no Dubins path found")
-    path, mode = best
-    return list(zip(mode, [path[0] * c, path[1] * c, path[2] * c], [c] * 3))
+    return _dubins_path(start, end, radius=10.0 if radius is None else radius)
 
 
 @mirrors(
@@ -244,7 +134,7 @@ def place_dubins_path(
         "gdsfactory10 returns list[Instance] instead of gdsfactory9's list[kf.VInstance]"
     ),
 ]:
-    """Place the Dubins path's bends and straights, as gdsfactory9's.
+    """Legacy · gdsfactory9. Place the Dubins path's bends and straights.
 
     Re-modeled: the bend/straight cells come from the project's store, and the
     references are returned (gdsfactory10 has no kfactory `VInstance`).
@@ -319,7 +209,7 @@ def route_dubins(
         "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute"
     ),
 ]:
-    """Route between two ports using Dubins paths, as gdsfactory9's.
+    """Legacy · gdsfactory9. Route between two ports using Dubins paths.
 
     Re-modeled: returns the placed references (gdsfactory10 has no kfactory all-angle
     route type); the bend/straight cells come from the project's store.

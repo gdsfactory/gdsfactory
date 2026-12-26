@@ -108,23 +108,28 @@ Route an S from the **right** pad back to the left. Give the spine the placed
 ports, not just `xs`. The starting `o1` is mirrored, so the materializer
 reflects the new straights **and** bends. Reflection swaps a bend's turn:
 for a left turn it picks the right bend before reflecting it, and vice versa.
-Supply both signed bends so the pass can make both turns.
+Supply both signed bends so the pass can make both turns. Call
+`route_s(routed, [spine])` to run both passes and check that nothing is left.
 
 ```gdsf
+@gf.materializer
+def route_s(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+    runs = place_bends_at_corners(
+        c,
+        spines,
+        gf.c.bend_euler(radius=5.0, angle=90.0, cross_section=xs),
+        gf.c.bend_euler(radius=5.0, angle=-90.0, cross_section=xs),
+    )
+    return place_straights(c, runs, gf.c.straight)
+
+
 routed = gf.Component("materialized")
 pad = gf.c.straight(length=10, cross_section=xs)
 left, right = routed << pad, routed << pad
 right.move((70, 15))
 start, end = right["o1"], left["o2"]
 spine = gf.Spine([start.center, (40, 15), (40, 0), end.center], start, end)
-runs = place_bends_at_corners(
-    routed,
-    spine,
-    gf.c.bend_euler(radius=5.0, angle=90.0, cross_section=xs),
-    gf.c.bend_euler(radius=5.0, angle=-90.0, cross_section=xs),
-)
-leftover = place_straights(routed, runs, gf.c.straight)
-assert not leftover, leftover
+route_s(routed, [spine])
 
 pieces = list(routed.insts)[2:]  # Exclude the fixed pads.
 print("Start mirror:", start.mirror, "  Reflections:", [r.mirrored for r in pieces])

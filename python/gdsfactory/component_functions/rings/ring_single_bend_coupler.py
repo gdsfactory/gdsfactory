@@ -221,17 +221,15 @@ def coupler_bend(
     bend_output_ref = c.add_ref(bend_output_right)
 
     output = gf.get_component(bend_output, angle=angle_outer, cross_section=xo)
-    if follows_inner and (
-        not np.allclose(output["o1"].center, (0, 0)) or output["o1"].angle != 180
-    ):
+    if not np.allclose(output["o1"].center, (0, 0)) or output["o1"].angle != 180:
         raise ValueError("bend_output must start at (0, 0) facing west")
-    # The offset bus has an exact all-angle endpoint. Keep the original
-    # analytic endpoint for circular bends to avoid rounding twice.
-    origin = (
-        bend_output_ref["o2"].center
-        if follows_inner
-        else geometry.arc(radius + spacing, angle_outer)[-1]
-    )
+    # Circular buses keep their analytic arc endpoint to avoid rounding twice;
+    # other bends end where they were built.
+    origin = bend_output_ref["o2"].center
+    if not follows_inner:
+        arc_end = geometry.arc(radius + spacing, angle_outer)[-1]
+        if np.allclose(origin, arc_end, rtol=0, atol=2 * c.kcl.dbu):
+            origin = arc_end
     output_ref = c.add_ref_off_grid(
         output, origin[0], origin[1], angle=angle_outer, reflection=True
     )

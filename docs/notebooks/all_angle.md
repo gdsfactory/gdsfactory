@@ -22,12 +22,11 @@ The rest of this notebook takes those sentences one at a time and shows each in 
 import itertools
 import math
 import tempfile
-from functools import partial
 from pathlib import Path
 
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import Spine, chain, place_bends, place_straights
+from gdsfactory._materializers import place_bends, place_straights
 
 # A disposable store outside the repository, never a project's `.gdsf`.
 _work = tempfile.TemporaryDirectory(prefix="gdsf-all-angle-")
@@ -280,7 +279,7 @@ In practice this stays rare. An all-angle component exports its exact ports, so 
 
 ## 6. Putting it together: an all-angle bundle, measured
 
-The layout: three straights on the left, three straights moved to (150, 60 + 10i) and turned by 30° about the origin, joined by one all-angle bundle. It is built twice: with `route_bundle_all_angle`, and with materializers only (`gf.Spine` + `gf.route` + `place_bends` / `place_straights`).
+The layout: three straights on the left, three straights moved to (150, 60 + 10i) and turned by 30° about the origin, joined by one all-angle bundle. First we draw the spines and call `all_angle_route(c, spines)`. Then we measure the same layout with the legacy bundle router for comparison.
 
 `measure` writes the cell to GDS, reads it back, merges layer (1, 0), and takes the smallest edge-to-edge distance between every pair of merged polygons, in dbu:
 
@@ -353,53 +352,9 @@ def measure(
     return regions, cracks
 ```
 
-### With `route_bundle_all_angle`
+### Place all three spines with one materializer
 
-```gdsf
-import gdsfactory as gf
-import gdsfactory.typings as gt
-
-
-def bundle_route(bend: str) -> "gf.Component":
-    c = gf.Component(f"bundle_route_{bend}")
-    for i in range(3):
-        a = c << gf.components.straight(length=10)
-        a.move((0, 10 * i))
-        b = c << gf.components.straight(length=10)
-        b.dmove((150, 60 + 10 * i))
-        b.rotate(30)
-        c.add_port(f"a{i}", port=a.ports["o2"])
-        c.add_port(f"b{i}", port=b.ports["o1"])
-    gf.routing.route_bundle_all_angle(
-        c,
-        [c.ports[f"a{i}"] for i in range(3)],
-        [c.ports[f"b{i}"] for i in range(3)],
-        bend=bend,
-        cross_section="strip",
-    )
-    return c
-
-
-bundles = {
-    bend: bundle_route(bend)
-    for bend in [
-        "bend_euler_all_angle",
-        "bend_circular_all_angle",
-        "bend_topic_all_angle",
-    ]
-}
-bundles["bend_euler_all_angle"]
-```
-
-```gdsf
-for bend, c in bundles.items():
-    regions, cracks = measure(bend, c)
-    assert regions == 3 and not cracks, (bend, regions, cracks)
-```
-
-### With materializers only
-
-The same six straights, but no `route_bundle_all_angle`. Each route is a hand-written spine: out of the start port, a corner 15 µm along it, a corner 10 µm back from the end port, then the end port. `place_bends` puts an all-angle bend at each corner, sized by the signed turn, and `place_straights` fills the rest with all-angle straights. Both write exact references (`off_grid=True`), so every joint is exact.
+Each route is a hand-written `gf.Spine`: out of the start port, a corner 15 µm along it, a corner 10 µm back from the end port, then the end port. `place_bends` puts an all-angle bend at each corner, sized by the signed turn, and `place_straights` fills the rest with all-angle straights. Both write exact references (`off_grid=True`), so every joint is exact.
 
 ```gdsf
 import gdsfactory as gf
@@ -431,32 +386,28 @@ def spine(
     db = np.array(
         [np.cos(np.radians(p2.orientation)), np.sin(np.radians(p2.orientation))]
     )
-    return Spine(np.array([a0, a0 + out * da, b0 + back * db, b0]), p1, p2)
+    return gf.Spine(np.array([a0, a0 + out * da, b0 + back * db, b0]), p1, p2)
 
 
-def materialized(bend: "gt.ComponentFactory") -> "gf.Component":
-    c, pairs = ends(f"materialized_{bend.__name__}")
-    materializer = chain(
-        partial(
-            place_bends,
-            bend=lambda turn: bend(angle=turn, cross_section="strip"),
-            off_grid=True,
-        ),
-        partial(
-            place_straights, straight=gf.components.straight_all_angle, off_grid=True
-        ),
+@gf.materializer
+def all_angle_route(
+    c: gf.Component, spines: list[gf.Spine], bend: str = "bend_euler_all_angle"
+) -> list[gf.Spine]:
+    runs = place_bends(
+        c,
+        spines,
+        lambda turn: gf.get_component(bend, angle=turn, cross_section="strip"),
+        off_grid=True,
     )
-    gf.route(c, [spine(p1, p2) for p1, p2 in pairs], materializer)
-    return c
+    return place_straights(c, runs, gf.components.straight_all_angle, off_grid=True)
 
 
-routed = {
-    bend.__name__: materialized(bend)
-    for bend in [
-        gf.components.bend_euler_all_angle,
-        gf.components.bend_circular_all_angle,
-    ]
-}
+routed = {}
+for bend in ("bend_euler_all_angle", "bend_circular_all_angle"):
+    c, pairs = ends(f"materialized_{bend}")
+    spines = [spine(p1, p2) for p1, p2 in pairs]
+    all_angle_route(c, spines, bend=bend)
+    routed[bend] = c
 routed["bend_euler_all_angle"]
 ```
 
@@ -464,6 +415,43 @@ routed["bend_euler_all_angle"]
 for name, c in routed.items():
     regions, cracks = measure(name, c)
     assert regions == 3 and not cracks, (name, regions, cracks)
+```
+
+### Legacy · gdsfactory9: `route_bundle_all_angle`
+
+For comparison, give the legacy router the same pairs of ports and let it choose the paths.
+
+```gdsf
+def bundle_route(bend: str) -> gf.Component:
+    c, pairs = ends(f"bundle_route_{bend}")
+    for i, (a, b) in enumerate(pairs):
+        c.add_port(f"a{i}", port=a)
+        c.add_port(f"b{i}", port=b)
+    gf.routing.route_bundle_all_angle(
+        c,
+        [c.ports[f"a{i}"] for i in range(3)],
+        [c.ports[f"b{i}"] for i in range(3)],
+        bend=bend,
+        cross_section="strip",
+    )
+    return c
+
+
+bundles = {
+    bend: bundle_route(bend)
+    for bend in [
+        "bend_euler_all_angle",
+        "bend_circular_all_angle",
+        "bend_topic_all_angle",
+    ]
+}
+bundles["bend_euler_all_angle"]
+```
+
+```gdsf
+for bend, c in bundles.items():
+    regions, cracks = measure(bend, c)
+    assert regions == 3 and not cracks, (bend, regions, cracks)
 ```
 
 Both paths are clean for the same reason: references and ports carry exact coordinates, so no router has to do anything special. The materializer path relies on one more detail: with `off_grid=True`, `place_straights` gives each straight its exact span length. A length snapped to 1 nm would leave the far end up to half a dbu short of its port, which is enough to round to a crack.

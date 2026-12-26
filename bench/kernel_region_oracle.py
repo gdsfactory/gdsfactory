@@ -487,6 +487,43 @@ def check_drc_fixtures(mismatches):
     if str(kb) != str(mb) or repr(mb) != mb.to_s():
         mismatches.append(("bbox_string", (str(kb), str(mb))))
 
+    for x0, y0, x1, y1 in ((0, 0, 9, 19), (-9, -19, 2, 6), (0, 0, 10, 10)):
+        kbox = db.Box(x0, y0, x1, y1)
+        mbox = K.Bbox((x0, y0), (x1, y1))
+        if (kbox.center().x, kbox.center().y) != mbox.center():
+            mismatches.append(("bbox_center", (x0, y0, x1, y1)))
+        for dx, dy in ((1, 1), (1, 2), (-3, -2), (-20, -20)):
+            kenlarged = kbox.enlarged(dx, dy)
+            menlarged = mbox.enlarged(dx, dy)
+            key_enlarged = (
+                kenlarged.p1.x,
+                kenlarged.p1.y,
+                kenlarged.p2.x,
+                kenlarged.p2.y,
+                kenlarged.empty(),
+            )
+            my_enlarged = (
+                menlarged.min[0],
+                menlarged.min[1],
+                menlarged.max[0],
+                menlarged.max[1],
+                menlarged.is_empty(),
+            )
+            if key_enlarged != my_enlarged:
+                mismatches.append(("bbox_enlarged", (x0, y0, x1, y1, dx, dy)))
+
+    for points in (
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [(0, 0), (0, 10), (10, 10), (10, 0)],
+        [(0, 0), (5, 0), (10, 0), (10, 10), (0, 10)],
+        [(0, 5), (5, 0), (10, 5), (5, 10)],
+        [(0, 0), (10, 0), (0, 10)],
+    ):
+        kpoly = db.Polygon([db.Point(x, y) for x, y in points])
+        mpoly = K.Polygon(points)
+        if kpoly.is_box() != mpoly.is_box():
+            mismatches.append(("polygon_is_box", tuple(points)))
+
     # merged(min_wc) overlap-wrap selection.
     wrap_k = db.Region(
         [
@@ -1315,12 +1352,257 @@ def check_geometry_fixtures(mismatches, known_partial):
         mismatches.append(("matrix3d", 0))
 
 
+def check_helper_fixtures(mismatches):
+    # Region(bbox) and Region().insert(bbox), including zero-area and empty boxes.
+    for name, kbox, mbox in (
+        ("normal", db.Box(0, 0, 10, 10), K.Bbox((0, 0), (10, 10))),
+        ("zero_width", db.Box(0, 0, 0, 10), K.Bbox((0, 0), (0, 10))),
+        ("zero_height", db.Box(0, 0, 10, 0), K.Bbox((0, 0), (10, 0))),
+        ("zero_point", db.Box(0, 0, 0, 0), K.Bbox((0, 0), (0, 0))),
+        (
+            "empty",
+            db.Box(0, 0, 0, 0).enlarged(-1, -1),
+            K.Bbox((0, 0), (0, 0)).enlarged(-1, -1),
+        ),
+    ):
+        kr = db.Region(kbox)
+        mr = K.Region(mbox)
+        if (kr.count(), kr.area(), kr.is_empty()) != (
+            mr.count(),
+            mr.area(),
+            mr.is_empty(),
+        ):
+            mismatches.append(
+                (
+                    "region_from_bbox",
+                    (name, kr.count(), kr.area(), mr.count(), mr.area()),
+                )
+            )
+        kr_ins = db.Region()
+        kr_ins.insert(kbox)
+        mr_ins = K.Region()
+        mr_ins.insert(mbox)
+        if (kr_ins.count(), kr_ins.area(), kr_ins.is_empty()) != (
+            mr_ins.count(),
+            mr_ins.area(),
+            mr_ins.is_empty(),
+        ):
+            mismatches.append(
+                (
+                    "region_insert_bbox",
+                    (name, kr_ins.count(), mr_ins.count()),
+                )
+            )
+
+    # Polygon.inside: outer boundaries, corners, hole boundaries, hole interior, exterior.
+    box_kpoly = db.Polygon(db.Box(0, 0, 10, 10))
+    box_mpoly = K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])
+    for pt in (
+        (5, 5),
+        (0, 0),
+        (10, 0),
+        (10, 10),
+        (0, 10),
+        (0, 5),
+        (10, 5),
+        (5, 0),
+        (5, 10),
+        (-1, 5),
+        (11, 5),
+        (5, -1),
+        (5, 11),
+    ):
+        if box_kpoly.inside(db.Point(*pt)) != box_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_box", pt))
+
+    hole_kpoly = kl_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 2), (6, 2), (6, 6), (2, 6)]],
+    )
+    hole_mpoly = my_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 2), (6, 2), (6, 6), (2, 6)]],
+    )
+    for pt in (
+        (1, 1),
+        (0, 0),
+        (0, 5),
+        (10, 5),
+        (5, 0),
+        (5, 10),
+        (10, 10),
+        (2, 2),
+        (6, 2),
+        (6, 6),
+        (2, 6),
+        (2, 4),
+        (6, 4),
+        (4, 2),
+        (4, 6),
+        (4, 4),
+        (3, 3),
+        (5, 5),
+        (11, 5),
+    ):
+        if hole_kpoly.inside(db.Point(*pt)) != hole_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_hole", pt))
+
+    diag_hole_k = kl_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 5), (5, 2), (8, 5), (5, 8)]],
+    )
+    diag_hole_m = my_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        [[(2, 5), (5, 2), (8, 5), (5, 8)]],
+    )
+    for pt in (
+        (1, 1),
+        (2, 5),
+        (5, 2),
+        (8, 5),
+        (5, 8),
+        (3, 4),
+        (4, 3),
+        (7, 4),
+        (6, 7),
+        (4, 4),
+        (5, 5),
+        (6, 5),
+    ):
+        if diag_hole_k.inside(db.Point(*pt)) != diag_hole_m.inside(pt):
+            mismatches.append(("polygon_inside_diag_hole", pt))
+
+    l_pts = [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)]
+    l_kpoly = kl_polygon(l_pts)
+    l_mpoly = my_polygon(l_pts)
+    for pt in ((2, 2), (4, 4), (7, 4), (4, 7), (5, 5), (0, 5), (10, 2), (2, 10)):
+        if l_kpoly.inside(db.Point(*pt)) != l_mpoly.inside(pt):
+            mismatches.append(("polygon_inside_concave", pt))
+
+    if db.Polygon().inside(db.Point(0, 0)) != K.Polygon([]).inside((0, 0)):
+        mismatches.append(("polygon_inside_empty", (0, 0)))
+
+    # Polygon.moved: outer and hole translations.
+    for dx, dy in ((0, 0), (3, -4), (-15, 22)):
+        km = hole_kpoly.moved(dx, dy)
+        mm = hole_mpoly.moved(dx, dy)
+        if str(km) != str(mm):
+            mismatches.append(("polygon_moved", (dx, dy, str(km), str(mm))))
+
+    # Edge.intersects, Edge.intersection_point, Edge.overlap, Edge.moved.
+    def check_edge_pair(tag, a, b, expected_overlap=None):
+        ka = db.Edge(db.Point(*a[0]), db.Point(*a[1]))
+        kb = db.Edge(db.Point(*b[0]), db.Point(*b[1]))
+        ma = K.Edge(a[0], a[1])
+        mb = K.Edge(b[0], b[1])
+        if ka.intersects(kb) != ma.intersects(mb):
+            mismatches.append(
+                ("edge_intersects", (tag, a, b, ka.intersects(kb), ma.intersects(mb)))
+            )
+        ki = ka.intersection_point(kb)
+        ki_t = (ki.x, ki.y) if ki is not None else None
+        mi = ma.intersection_point(mb)
+        if ki_t != mi:
+            mismatches.append(("edge_intersection_point", (tag, a, b, ki_t, mi)))
+        if expected_overlap is not None:
+            exp_edge = (
+                None
+                if expected_overlap == "none"
+                else K.Edge(expected_overlap[0], expected_overlap[1])
+            )
+            if ma.overlap(mb) != exp_edge:
+                mismatches.append(("edge_overlap", (tag, a, b, ma.overlap(mb))))
+
+    # Disjoint, touching, T-junction, crossings, ties, degenerate exact-incidence cases.
+    for tag, a, b, exp_ov in (
+        ("disjoint_collinear", ((0, 0), (2, 0)), ((3, 0), (4, 0)), "none"),
+        ("disjoint_parallel", ((0, 0), (2, 0)), ((0, 1), (2, 1)), "none"),
+        ("disjoint_skew", ((0, 0), (2, 0)), ((3, 1), (3, 5)), "none"),
+        ("touch_collinear", ((0, 0), (2, 0)), ((2, 0), (4, 0)), "none"),
+        ("touch_collinear_rev", ((2, 0), (0, 0)), ((4, 0), (2, 0)), "none"),
+        ("touch_corner", ((0, 0), (2, 0)), ((2, 0), (2, 2)), "none"),
+        ("touch_tee", ((0, 0), (4, 0)), ((2, 0), (2, 4)), "none"),
+        ("cross_exact", ((0, 0), (4, 4)), ((0, 4), (4, 0)), "none"),
+        ("cross_frac_pos", ((0, 0), (3, 1)), ((0, 1), (3, 0)), "none"),
+        ("cross_frac_neg", ((0, 0), (-3, -1)), ((0, -1), (-3, 0)), "none"),
+        ("cross_round", ((-6, -11), (-15, -9)), ((-11, -6), (-6, -20)), "none"),
+        ("cross_tie_pos_half", ((0, 0), (1, 1)), ((0, 1), (1, 0)), "none"),
+        ("cross_tie_neg_half", ((0, 0), (-1, -1)), ((0, -1), (-1, 0)), "none"),
+        ("cross_tie_rev", ((1, 1), (0, 0)), ((1, 0), (0, 1)), "none"),
+        ("cross_tie_neg_rev", ((-1, -1), (0, 0)), ((-1, 0), (0, -1)), "none"),
+        ("deg_on_diag", ((1, 1), (1, 1)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_diag_swap", ((0, 0), (2, 2)), ((1, 1), (1, 1)), "none"),
+        ("deg_on_start", ((0, 0), (0, 0)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_end", ((2, 2), (2, 2)), ((0, 0), (2, 2)), "none"),
+        ("deg_on_horiz", ((1, 0), (1, 0)), ((0, 0), (2, 0)), "none"),
+        ("deg_off", ((1, 1), (1, 1)), ((0, 0), (2, 0)), "none"),
+        ("deg_same_pt", ((1, 1), (1, 1)), ((1, 1), (1, 1)), "none"),
+        ("deg_diff_pt", ((1, 1), (1, 1)), ((2, 2), (2, 2)), "none"),
+    ):
+        check_edge_pair(tag, a, b, exp_ov)
+
+    # Collinear overlap families: horizontal, vertical, positive diagonal,
+    # anti-diagonal, and general slopes across all directions and containments.
+    for family_name, pts in (
+        ("horiz", [(0, 0), (2, 0), (4, 0), (6, 0)]),
+        ("vert", [(0, 0), (0, 2), (0, 4), (0, 6)]),
+        ("diag_pos", [(0, 0), (2, 2), (4, 4), (6, 6)]),
+        ("diag_neg", [(0, 6), (2, 4), (4, 2), (6, 0)]),
+        ("slope_2_1", [(0, 0), (2, 1), (4, 2), (6, 3)]),
+        ("slope_2_neg1", [(0, 3), (2, 2), (4, 1), (6, 0)]),
+    ):
+        p0, p1, p2, p3 = pts
+        for label, a, b, exp_ov in (
+            ("partial_ff", (p0, p2), (p1, p3), (p1, p2)),
+            ("partial_rf", (p2, p0), (p1, p3), (p1, p2)),
+            ("partial_fr", (p0, p2), (p3, p1), (p1, p2)),
+            ("partial_rr", (p2, p0), (p3, p1), (p1, p2)),
+            ("partial_swap_ff", (p1, p3), (p0, p2), (p1, p2)),
+            ("partial_swap_rr", (p3, p1), (p2, p0), (p1, p2)),
+            ("contained_ff", (p0, p3), (p1, p2), (p1, p2)),
+            ("contained_fr", (p0, p3), (p2, p1), (p1, p2)),
+            ("contained_rf", (p3, p0), (p1, p2), (p1, p2)),
+            ("contained_rr", (p3, p0), (p2, p1), (p1, p2)),
+            ("contained_swap_fr", (p2, p1), (p0, p3), (p1, p2)),
+            ("equal_same", (p0, p3), (p0, p3), (p0, p3)),
+            ("equal_opp", (p0, p3), (p3, p0), (p0, p3)),
+            ("shared_start_rev", (p0, p3), (p2, p0), (p0, p2)),
+            ("shared_end_rev", (p0, p3), (p3, p1), (p1, p3)),
+        ):
+            check_edge_pair(f"{family_name}_{label}", a, b, exp_ov)
+
+    # Seeded random non-degenerate crossing/disjoint edge pairs.
+    rng = random.Random(2026)
+    for idx in range(100):
+        a = (
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+        )
+        b = (
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+            (rng.randint(-40, 40), rng.randint(-40, 40)),
+        )
+        if a[0] == a[1] or b[0] == b[1]:
+            continue
+        check_edge_pair(f"random_{idx}", a, b)
+
+    # Edge.moved.
+    ke = db.Edge(db.Point(1, -2), db.Point(5, 7))
+    me = K.Edge((1, -2), (5, 7))
+    for dx, dy in ((0, 0), (4, -9), (-12, 3)):
+        km = ke.moved(dx, dy)
+        mm = me.moved(dx, dy)
+        if ((km.p1.x, km.p1.y), (km.p2.x, km.p2.y)) != (mm.p1, mm.p2):
+            mismatches.append(("edge_moved", (dx, dy)))
+
+
 def main():
     mismatches = []
     known_partial = []
     check_random_boxes(mismatches)
     check_drc_fixtures(mismatches)
     check_geometry_fixtures(mismatches, known_partial)
+    check_helper_fixtures(mismatches)
     print(f"oracle mismatches: {len(mismatches)}")
     print(f"known-partial sizing differences: {len(known_partial)}")
     if mismatches:

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
+from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH, nm_text
 from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["cdsem_straight"]
@@ -28,8 +28,9 @@ def cdsem_straight(
         length: for the line.
         cross_section: for the lines, drawn at each of `widths`.
         text: optional text for labels.
-        spacing: Optional center to center spacing.
-        positions: Optional positions for the text labels.
+        spacing: Vertical pitch in µm when positions are omitted.
+        positions: Bottom y coordinates in µm, one per structure. Zero places
+            it at y = 0; a None entry repeats the previous y (initially 0).
         text_size: in um.
 
     Notes:
@@ -44,10 +45,11 @@ def cdsem_straight(
         line = c << gf.get_cell(straight)(
             length=length, cross_section=at_width(cross_section, width)
         )
-        p = position or p
+        if position is not None:
+            p = position
         line.ymin = p
         if text:
-            label = c << gf.get_cell(text)(text=str(int(width * 1e3)), size=text_size)
+            label = c << gf.get_cell(text)(text=nm_text(width), size=text_size)
             label.xmin = line.xmax + 5
             label.ymin = p
     return c

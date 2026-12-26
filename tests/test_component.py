@@ -79,6 +79,21 @@ def test_flat_trim_clips_labels_by_placed_origin_on_all_layers() -> None:
     assert len(tile.labels()) == 3
 
 
+def test_bounds_enlarged_and_center() -> None:
+    c = gf.Component()
+    c.add_rectangle((1, 0), 0, 0, 10, 8)
+    bounds = c.bbox
+    assert bounds.center() == (5.0, 4.0)
+    assert bounds.enlarged(2) == ((-2.0, -2.0), (12.0, 10.0))
+    assert bounds.enlarged(1, 3) == ((-1.0, -3.0), (11.0, 11.0))
+    collapsed = bounds.enlarged(-20, -20)
+    assert collapsed.empty()
+    assert collapsed.center() == (0.0, 0.0)
+    assert collapsed.enlarged(1) == collapsed
+    with pytest.raises(TypeError):
+        bounds.enlarged(1)((1, 0))
+
+
 def test_trim_flattens_placements_before_clipping() -> None:
     layer = (17, 0)
     tile = gf.c.rectangle(size=(20, 8), layer=layer, port_type=None)

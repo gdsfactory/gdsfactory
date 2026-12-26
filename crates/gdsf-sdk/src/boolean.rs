@@ -13,7 +13,9 @@ use crate::Component;
 
 pub use gdsf_types::boolean::{buffer, combine, merge_elements, union_rings, Layer, Op, Ring};
 pub use gdsf_types::{
-    boolean::{buffer_polygons, combine_polygons, fix_width_polygons, union_polygons},
+    boolean::{
+        buffer_polygons, combine_polygons, combine_unsettled, fix_width_polygons, union_polygons,
+    },
     select::{select_polygons, Relation},
     Contours,
 };

@@ -732,33 +732,35 @@ def along_path(
         component if isinstance(component, Component) else get_component(component)
     )
     length = p.length()
-    number = (length - 2 * padding) // spacing + 1
+    # 3 // 0.1 is 29: allow for the float error of an exact multiple.
+    number = math.floor((length - 2 * padding) / spacing + 1e-9) + 1
     c = Component()
     cum_dist = 0.0
     next_component = (length - (number - 1) * spacing) / 2
-    stop = length - next_component
-    angle_list = [
-        np.rad2deg(
-            np.arctan2(
-                (p.points[i + 1] - p.points[i])[1], (p.points[i + 1] - p.points[i])[0]
-            )
-        )
-        for i in range(len(p.points) - 1)
-    ]
+    placed = 0
+    segment_vectors = np.diff(p.points, axis=0)
+    segment_lengths = np.linalg.norm(segment_vectors, axis=1)
+    nonzero_indices = np.flatnonzero(segment_lengths > 0)
+    if len(nonzero_indices) == 0:
+        return c
+    last_segment_index = int(nonzero_indices[-1])
     for i, start_pt in enumerate(p.points[:-1]):
-        end_pt = p.points[i + 1]
-        segment_vector = end_pt - start_pt
-        segment_length = float(np.linalg.norm(segment_vector))
+        segment_length = float(segment_lengths[i])
+        if segment_length == 0.0:
+            continue
+        segment_vector = segment_vectors[i]
         unit_vector = segment_vector / segment_length
-        while next_component <= cum_dist + segment_length and next_component <= stop:
+        angle = float(np.rad2deg(np.arctan2(segment_vector[1], segment_vector[0])))
+        # `length` is rounded to 1 nm: the last copy can lie past the end.
+        segment_end = math.inf if i == last_segment_index else cum_dist + segment_length
+        while placed < number and next_component <= segment_end:
             added_dist = next_component - cum_dist
             offset = added_dist * unit_vector
             reference = c << component
             destination = start_pt + offset
-            reference.rotate(angle_list[i]).move(
-                (float(destination[0]), float(destination[1]))
-            )
+            reference.rotate(angle).move((float(destination[0]), float(destination[1])))
             next_component += spacing
+            placed += 1
         cum_dist += segment_length
     return c
 

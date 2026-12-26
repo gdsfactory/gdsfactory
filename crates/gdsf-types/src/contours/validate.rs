@@ -87,6 +87,23 @@ fn crosses_grid<T: GridCoord>([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> b
     straddles(orient(a, b, c), orient(a, b, d)) && straddles(orient(c, d, a), orient(c, d, b))
 }
 
+pub(crate) fn edges_meet(e: [[i32; 2]; 2], f: [[i32; 2]; 2]) -> bool {
+    let [low, high] = [i32::min, i32::max].map(|pick| {
+        [0, 1].map(|axis| {
+            e.iter()
+                .chain(&f)
+                .map(|p| p[axis])
+                .reduce(pick)
+                .unwrap_or(0)
+        })
+    });
+    if (0..2).all(|axis| high[axis].abs_diff(low[axis]) <= 1_000_000_000) {
+        crosses_grid::<i64>(e, f)
+    } else {
+        crosses_grid::<i128>(e, f)
+    }
+}
+
 pub(crate) fn rectangle_grid<T: Eq>([p0, p1, p2, p3]: [[T; 2]; 4]) -> bool {
     (p0[0] == p1[0]
         && p1[1] == p2[1]
