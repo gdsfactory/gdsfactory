@@ -502,7 +502,17 @@ impl LayerLevel {
 
     #[getter]
     fn bounds(&self) -> (f64, f64) {
-        (self.inner.zmin, self.inner.zmin + self.inner.thickness)
+        let (start, end) = (self.inner.zmin, self.inner.zmin + self.inner.thickness);
+        (start.min(end), start.max(end))
+    }
+
+    /// Two levels are equal when every field is, as gdsfactory's.
+    ///
+    fn __eq__(&self, other: &Bound<'_, PyAny>) -> bool {
+        match other.cast::<LayerLevel>() {
+            Ok(other) => self.inner == other.borrow().inner,
+            Err(_) => false,
+        }
     }
 }
 
@@ -667,7 +677,7 @@ impl LayerStack {
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let names: Vec<String> = self.inner.levels().map(|(name, _)| name.clone()).collect();
-        Ok(PyList::new(py, names)?.into_any().unbind())
+        Ok(PyList::new(py, names)?.try_iter()?.into_any().unbind())
     }
 
     /// A copy with only the named layers.
@@ -826,16 +836,12 @@ impl LayerStack {
     fn get_layer_to_layername(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let dict = PyDict::new(py);
         for (name, level) in self.inner.levels() {
-            if let Some(key) = level.output_key() {
-                let entry = dict.get_item((key.layer, key.datatype))?;
-                match entry {
-                    Some(list) => {
-                        list.call_method1("append", (name.clone(),))?;
-                    }
-                    None => {
-                        dict.set_item((key.layer, key.datatype), PyList::new(py, [name.clone()])?)?;
-                    }
+            let key = broad_to_py(py, &level.layer)?;
+            match dict.get_item(&key)? {
+                Some(list) => {
+                    list.call_method1("append", (name.clone(),))?;
                 }
+                None => dict.set_item(key, PyList::new(py, [name.clone()])?)?,
             }
         }
         Ok(dict.into_any().unbind())
@@ -891,6 +897,10 @@ impl LayerStackMap {
 
     fn __contains__(&self, py: Python<'_>, key: &str) -> bool {
         self.owner.bind(py).borrow().inner.layers.contains_key(key)
+    }
+
+    fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        Ok(self.keys(py)?.bind(py).try_iter()?.into_any().unbind())
     }
 
     fn __len__(&self, py: Python<'_>) -> usize {

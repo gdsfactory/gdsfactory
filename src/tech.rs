@@ -597,6 +597,10 @@ impl LayerViewsMap {
             .contains_key(key)
     }
 
+    fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        Ok(self.keys(py)?.bind(py).try_iter()?.into_any().unbind())
+    }
+
     fn __len__(&self, py: Python<'_>) -> usize {
         self.owner.bind(py).borrow().inner.len()
     }
