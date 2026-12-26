@@ -20,6 +20,8 @@ The submodule is split into one file per router family:
 - `route_ports_to_side` — `route_ports_to_side`,
 - `route_fiber_array` / `add_fiber_array` / `add_fiber_single` — the fiber
   arrays,
+- `add_fiber_array_group` — one fiber array for several components
+  (gdsfactory10's own name),
 - `_smart`, `_trans` — the internal placement helpers.
 
 Each implemented router that mirrors a gdsfactory9 one carries
@@ -37,6 +39,7 @@ from .add_electrical_pads_shortest import add_electrical_pads_shortest
 from .add_electrical_pads_top import add_electrical_pads_top
 from .add_electrical_pads_top_dc import add_electrical_pads_top_dc
 from .add_fiber_array import add_fiber_array
+from .add_fiber_array_group import add_fiber_array_group
 from .add_fiber_single import add_fiber_single
 from .add_pads import add_pads_bot, add_pads_top
 from .fanout2x2 import fanout2x2
@@ -78,6 +81,7 @@ __all__ = [
     "add_electrical_pads_top",
     "add_electrical_pads_top_dc",
     "add_fiber_array",
+    "add_fiber_array_group",
     "add_fiber_single",
     "add_pads_bot",
     "add_pads_top",

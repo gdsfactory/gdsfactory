@@ -287,6 +287,24 @@ c = gf.routing.add_fiber_array(gf.components.straight(length=100))
 c.plot()
 ```
 
+To measure a set of test structures with one alignment, give the whole group
+one array with `add_fiber_array_group`. The gratings follow the order of the
+components, and port `o1` of the first component becomes `0_o1`.
+
+```gdsf
+spirals = [gf.components.spiral(length=length) for length in (50, 100, 150)]
+c = gf.routing.add_fiber_array_group(spirals)
+c.plot()
+```
+
+Long components stack better than they line up:
+
+```gdsf
+straights = [gf.components.straight(length=length) for length in (300, 400, 500)]
+c = gf.routing.add_fiber_array_group(straights, arrangement="column")
+c.plot()
+```
+
 ## Next
 
 - [Component basics](geometry.md) — ports, connections and references, the
