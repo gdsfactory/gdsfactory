@@ -37,40 +37,68 @@ T = TypeVar("T", bound="AbstractLayer")
 BroadLayer = "LogicalLayer | DerivedLayer | int | str | tuple[int, int]"
 
 
+def _flat(component: gf.Component) -> gf.Component:
+    """The component without references, whose shapes a layer reads."""
+    if not list(component.insts):
+        return component
+    flat = component.copy_anonymous()
+    flat.flatten()
+    return flat
+
+
+def _shapes_layer(spec: object) -> tuple[int, int]:
+    """The layer `get_shapes` draws on: the leftmost one of an expression."""
+    from gdsfactory.pdk import get_layer_tuple
+
+    while isinstance(spec, DerivedLayer):
+        spec = spec.layer1
+    return tuple(get_layer_tuple(getattr(spec, "layer", spec)))
+
+
 def _get_shapes(
     self: LogicalLayer | DerivedLayer, component: gf.Component
 ) -> gf.Component:
     """The layer's geometry in a component, as a `Component`.
 
-    A `LogicalLayer` reads its base layer's polygons; a `DerivedLayer`
-    evaluates its boolean operation over its two operands.
+    A `LogicalLayer` reads its base layer's polygons, those of child cells
+    included; a `DerivedLayer` evaluates its boolean operation over its two
+    operands and draws the result on the leftmost layer of the expression. The
+    sizings of either are applied to the result.
     """
-    from gdsfactory._gdsf import Component, boolean
-    from gdsfactory.pdk import get_layer_tuple
+    from gdsfactory._gdsf import Component, boolean, dbu
 
+    component = _flat(component)
+    layer = _shapes_layer(self)
     if isinstance(self, LogicalLayer):
-        layer = tuple(get_layer_tuple(self.layer))
-        c = Component()
-        c._copy_polygons_from(component, layer, layer)
-        return c
-    if isinstance(self, DerivedLayer):
-        a = self.layer1.get_shapes(component)
-        b = self.layer2.get_shapes(component)
-        from gdsfactory.component import boolean_not, boolean_or
-
-        op = self.operation
-        if op in ("and", "&"):
-            return boolean(a, boolean(a, b, "not"), "not")
-        if op in ("or", "|"):
-            c = Component()
-            c << a
-            c << b
-            return c
-        if op in ("xor", "^"):
-            return boolean_or(boolean_not(a, b), boolean_not(b, a))
-        if op in ("not", "-"):
-            return boolean(a, b, "not")
-    raise ValueError(f"cannot extract shapes from {self!r}")
+        shapes = Component()
+        shapes._copy_polygons_from(component, layer, layer)
+    elif isinstance(self, DerivedLayer):
+        a, b = (
+            operand
+            if isinstance(operand, LogicalLayer | DerivedLayer)
+            else LogicalLayer(layer=operand)
+            for operand in (self.layer1, self.layer2)
+        )
+        shapes = boolean(
+            a.get_shapes(component),
+            b.get_shapes(component),
+            self.operation,
+            layer=layer,
+            layer1=layer,
+            layer2=_shapes_layer(b),
+        )
+    else:
+        raise ValueError(f"cannot extract shapes from {self!r}")
+    for x, y, mode in zip(
+        self.sizings_xoffsets, self.sizings_yoffsets, self.sizings_modes
+    ):
+        if x != y:
+            raise ValueError(
+                f"a layer is sized by the same offset in x and y, got {x} and {y}"
+            )
+        if x:
+            shapes.offset(layer, x * dbu(), corner_mode=mode)
+    return shapes
 
 
 def _sized(
@@ -97,14 +125,16 @@ def _sized(
         m = [2] * len(x)
     else:
         m = [mode] * len(x)
+    sizings = {
+        "sizings_xoffsets": [*self.sizings_xoffsets, *x],
+        "sizings_yoffsets": [*self.sizings_yoffsets, *y],
+        "sizings_modes": [*self.sizings_modes, *m],
+    }
     if isinstance(self, LogicalLayer):
-        return LogicalLayer(
-            layer=self.layer,
-            sizings_xoffsets=list(self.sizings_xoffsets) + x,
-            sizings_yoffsets=list(self.sizings_yoffsets) + y,
-            sizings_modes=list(self.sizings_modes) + m,
-        )
-    return self
+        return LogicalLayer(layer=self.layer, **sizings)
+    return DerivedLayer(
+        layer1=self.layer1, layer2=self.layer2, operation=self.operation, **sizings
+    )
 
 
 LogicalLayer.get_shapes = _get_shapes
@@ -120,20 +150,26 @@ def get_component_with_derived_layers(
 
     Each level's geometry is placed on the derived layer (the level's
     `derived_layer` when it has one, else its own layer), with the boolean
-    operations evaluated over the Rust components.
+    operations evaluated over the Rust components. The ports are kept. A level
+    with a `DerivedLayer` and no `derived_layer` raises a `ValueError`.
     """
     from gdsfactory._gdsf import Component
     from gdsfactory.pdk import get_layer_tuple
 
+    flat = _flat(component)
     out = Component()
-    for level in layer_stack.layers.values():
+    for name, level in layer_stack.layers.items():
         base = level.layer
         if level.derived_layer is not None:
-            shapes = base.get_shapes(component)
             layer = tuple(get_layer_tuple(level.derived_layer.layer))
-            for source in shapes.layer_pairs():
-                out._copy_polygons_from(shapes, source, layer)
-        elif isinstance(base, LogicalLayer):
-            layer = tuple(get_layer_tuple(base.layer))
-            out._copy_polygons_from(component, layer, layer)
+        elif isinstance(base, DerivedLayer):
+            raise ValueError(
+                f"level {name!r}: derived_layer is required when layer is a DerivedLayer"
+            )
+        else:
+            layer = _shapes_layer(base)
+        if not isinstance(base, LogicalLayer | DerivedLayer):
+            base = LogicalLayer(layer=base)
+        out._copy_polygons_from(base.get_shapes(flat), _shapes_layer(base), layer)
+    out.add_ports(component.ports)
     return out

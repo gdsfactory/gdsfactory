@@ -233,11 +233,14 @@ impl DerivedLayer {
 #[pymethods]
 impl DerivedLayer {
     #[new]
-    #[pyo3(signature = (layer1, layer2, operation = None))]
+    #[pyo3(signature = (layer1, layer2, operation = None, sizings_xoffsets = None, sizings_yoffsets = None, sizings_modes = None))]
     fn new(
         layer1: Bound<'_, PyAny>,
         layer2: Bound<'_, PyAny>,
         operation: Option<Bound<'_, PyAny>>,
+        sizings_xoffsets: Option<Vec<i32>>,
+        sizings_yoffsets: Option<Vec<i32>>,
+        sizings_modes: Option<Vec<i32>>,
     ) -> PyResult<Self> {
         Ok(DerivedLayer {
             inner: CoreDerived {
@@ -247,11 +250,44 @@ impl DerivedLayer {
                     Some(operation) => operation_from(&operation)?,
                     None => Operation::And,
                 },
-                sizings_xoffsets: vec![0],
-                sizings_yoffsets: vec![0],
-                sizings_modes: vec![2],
+                sizings_xoffsets: sizings_xoffsets.unwrap_or_else(|| vec![0]),
+                sizings_yoffsets: sizings_yoffsets.unwrap_or_else(|| vec![0]),
+                sizings_modes: sizings_modes.unwrap_or_else(|| vec![2]),
             },
         })
+    }
+
+    #[getter]
+    fn sizings_xoffsets(&self) -> Vec<i32> {
+        self.inner.sizings_xoffsets.clone()
+    }
+
+    #[getter]
+    fn sizings_yoffsets(&self) -> Vec<i32> {
+        self.inner.sizings_yoffsets.clone()
+    }
+
+    #[getter]
+    fn sizings_modes(&self) -> Vec<i32> {
+        self.inner.sizings_modes.clone()
+    }
+
+    /// Two derived layers are equal when their operands, operation and sizings
+    /// are, as gdsfactory's.
+    ///
+    fn __eq__(&self, other: &Bound<'_, PyAny>) -> bool {
+        match other.cast::<DerivedLayer>() {
+            Ok(other) => self.inner == other.borrow().inner,
+            Err(_) => false,
+        }
+    }
+
+    fn __hash__(&self) -> u64 {
+        // Consistent with `__eq__`, which compares the inner model.
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        format!("{:?}", self.inner).hash(&mut hasher);
+        hasher.finish()
     }
 
     #[getter]
@@ -533,17 +569,30 @@ fn render_spec(spec: &LayerSpec) -> String {
 }
 
 fn render_logical(logical: &CoreLogical) -> String {
-    let mut args = vec![format!("layer={}", render_spec(&logical.layer))];
-    if logical.sizings_xoffsets != [0] {
-        args.push(format!("sizings_xoffsets={:?}", logical.sizings_xoffsets));
+    format!(
+        "LogicalLayer(layer={}{})",
+        render_spec(&logical.layer),
+        render_sizings(
+            &logical.sizings_xoffsets,
+            &logical.sizings_yoffsets,
+            &logical.sizings_modes
+        )
+    )
+}
+
+/// The sizing arguments of a layer, the ones at their default left out.
+fn render_sizings(xoffsets: &[i32], yoffsets: &[i32], modes: &[i32]) -> String {
+    let mut args = String::new();
+    for (name, value, default) in [
+        ("sizings_xoffsets", xoffsets, 0),
+        ("sizings_yoffsets", yoffsets, 0),
+        ("sizings_modes", modes, 2),
+    ] {
+        if value != [default] {
+            args.push_str(&format!(", {name}={value:?}"));
+        }
     }
-    if logical.sizings_yoffsets != [0] {
-        args.push(format!("sizings_yoffsets={:?}", logical.sizings_yoffsets));
-    }
-    if logical.sizings_modes != [2] {
-        args.push(format!("sizings_modes={:?}", logical.sizings_modes));
-    }
-    format!("LogicalLayer({})", args.join(", "))
+    args
 }
 
 /// A layer expression as Python source.
@@ -553,10 +602,15 @@ fn render_broad(broad: &BroadLayer) -> String {
         BroadLayer::Spec(spec) => render_spec(spec),
         BroadLayer::Logical(logical) => render_logical(logical),
         BroadLayer::Derived(derived) => format!(
-            "DerivedLayer(layer1={}, layer2={}, operation={})",
+            "DerivedLayer(layer1={}, layer2={}, operation={}{})",
             render_broad(&derived.layer1),
             render_broad(&derived.layer2),
-            crate::py_repr(&format!("{:?}", derived.operation).to_lowercase())
+            crate::py_repr(&format!("{:?}", derived.operation).to_lowercase()),
+            render_sizings(
+                &derived.sizings_xoffsets,
+                &derived.sizings_yoffsets,
+                &derived.sizings_modes
+            )
         ),
     }
 }

@@ -14,7 +14,8 @@ def to_3d(component: Component, layer_views: LayerViews | str | PathType | None 
 
 A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
-Each level's own polygons are extruded; a `background` level fills the
+Each level's polygons are extruded, those of a derived level after its
+boolean operations. A `background` level fills the
 component's bounding box. `exclude_layers` are names or `(layer, datatype)`
 pairs. A stack that yields no geometry raises `ValueError`.
 

@@ -115,16 +115,16 @@ def to_stl(
 
         layer_stack = get_layer_stack()
     from gdsfactory.pdk import get_layer_tuple
+    from gdsfactory.technology.layer_stack import get_component_with_derived_layers
 
     filepath = pathlib.Path(filepath)
     exclude = {get_layer_tuple(layer) for layer in (exclude_layers or ())}
 
-    flat = component.copy_anonymous()
-    flat.flatten()
+    derived = get_component_with_derived_layers(component, layer_stack)
+    # Levels that share a layer would overlap.
+    derived.flatten(merge=True)
     wrote = False
     for level in layer_stack.layers.values():
-        # A derived level (e.g. `core` = WG minus the etches) is read through the
-        # real layer it derives from, as `to_3d` does.
         spec = getattr(level, "derived_layer", None) or level.layer
         if hasattr(spec, "layer"):
             spec = spec.layer
@@ -135,13 +135,13 @@ def to_stl(
             continue  # a derived level that names no real layer
         if layer_tuple in exclude:
             continue
-        if level.zmin is None or not flat.polygon_contours(layer_tuple):
+        if level.zmin is None or not derived.polygon_contours(layer_tuple):
             continue
         wrote = True
         height = level.thickness
         name = level.name or f"{layer_tuple[0]}_{layer_tuple[1]}"
         out = filepath.parent / f"{filepath.stem}_{name}{filepath.suffix}"
-        _write_stl(out, flat, layer_tuple, level.zmin, height, name, scale or 1)
+        _write_stl(out, derived, layer_tuple, level.zmin, height, name, scale or 1)
 
     if not wrote:
         raise ValueError(

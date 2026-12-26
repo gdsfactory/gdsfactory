@@ -1982,9 +1982,14 @@ stack (`AbstractLayer`/`LogicalLayer`/`DerivedLayer`, `LayerLevel`,
 (`NormalVariation`, `UniformVariation`, `AsymmetricVariation`), and a project's
 material constants (`MaterialLibrary`, `LibraryMaterial`). gdsfactory's
 pydantic models are re-modeled as dataclasses (gdsfactory10 does not depend on
-pydantic). The layer boolean/sizing declarations are ported; the
-KLayout-dependent parts (`.lyp`/`.lyt` reading, `KLayoutTechnology`, shape
-extraction) and the PyYAML representers stay in review (the mirror's only
+pydantic). A layer expression evaluates with `get_shapes(component)`: the
+operands meet whatever layers they are on, child cells count, the result is on
+the leftmost layer of the expression, and `sized` applies to the result. The
+offsets of a sizing have to be the same in x and y, else a `ValueError`.
+`get_component_with_derived_layers` draws every level's result on its
+`derived_layer` and keeps the ports. `to_3d`, `to_stl` and `to_svg` export that
+component. The
+KLayout-dependent parts (`.lyt` reading, `KLayoutTechnology`) and the PyYAML representers stay in review (the mirror's only
 dependency is numpy).
 
 `gf.technology.materials` is gdsfactory10's own, with no gdsfactory counterpart. A `MaterialLibrary` is a name-keyed dict of `LibraryMaterial`

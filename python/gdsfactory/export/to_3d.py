@@ -145,7 +145,8 @@ def to_3d(
 ) -> trimesh.Scene:
     """A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
-    Each level's own polygons are extruded; a `background` level fills the
+    Each level's polygons are extruded, those of a derived level after its
+    boolean operations. A `background` level fills the
     component's bounding box. `exclude_layers` are names or `(layer, datatype)`
     pairs. A stack that yields no geometry raises `ValueError`.
 
@@ -185,10 +186,13 @@ def to_3d(
     def polygons_of(layer_tuple: tuple[int, int]) -> list[PolygonContours]:
         return flat.polygon_contours(layer_tuple)
 
+    from gdsfactory.technology.layer_stack import get_component_with_derived_layers
+
+    derived = get_component_with_derived_layers(flat, layer_stack)
+    # Levels that share a layer would overlap.
+    derived.flatten(merge=True)
     geometry = {}
     for name, level in layer_stack.layers.items():
-        # A derived level (e.g. `core` = WG minus the etches) is read through the
-        # real layer it derives from.
         spec = getattr(level, "derived_layer", None) or level.layer
         try:
             layer_tuple = _layer_tuple(spec)
@@ -202,7 +206,7 @@ def to_3d(
             mesh = _background_mesh(flat, level, polygons_of)
         else:
             mesh = _extrude_polygons(
-                polygons_of(layer_tuple), level.zmin, level.thickness
+                derived.polygon_contours(layer_tuple), level.zmin, level.thickness
             )
         if mesh is not None and len(mesh.faces):
             geometry[name] = mesh
