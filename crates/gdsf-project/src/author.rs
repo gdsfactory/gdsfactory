@@ -658,22 +658,23 @@ fn cross_section_template(gdsf: &str, name: &str) -> String {
 fn materializer_template(gdsf: &str, name: &str, template: &str) -> String {
     match template {
         "bends_and_straights" => format!(
-            "@{gdsf}.materializer\n\
+            "@{gdsf}.materializer(domain=\"optical\", bend={gdsf}.expr(\"radius\"))\n\
              def {name}(c, spines, radius=10.0):\n    \
                  \"\"\"Place floorplan bends and straights: a starting point to edit.\"\"\"\n    \
-                 from functools import partial\n    \
-                 from {gdsf}._materializers import place_bends_at_corners, place_straights\n    \
+                 leftover = []\n    \
                  for spine in spines:\n        \
                      bend = {gdsf}.components.bend_euler(radius=radius)\n        \
-                     leftover = place_bends_at_corners(c, spine, bend)\n        \
-                     place_straights(c, leftover, partial({gdsf}.components.straight, length=10))"
+                     runs = {gdsf}.materialize.place_bends_at_corners(c, spine, bend)\n        \
+                     leftover.extend(\n            \
+                         {gdsf}.materialize.place_straights(c, runs, {gdsf}.components.straight)\n        \
+                     )\n    \
+                 return leftover"
         ),
         _ => format!(
             "@{gdsf}.materializer\n\
              def {name}(c, spines, width=0.5):\n    \
                  \"\"\"Sweep a `width`-wide polygon: a catch-all starting point to edit.\"\"\"\n    \
-                 for spine in spines:\n        \
-                     {gdsf}.extrude(c, spine.start.cross_section, spine.points)"
+                 return {gdsf}.materialize.place_extrude(c, spines)"
         ),
     }
 }
@@ -753,7 +754,7 @@ mod tests {
             .contains("@gf.materializer\ndef m1(c, spines, width=0.5):"));
         assert!(authored
             .source
-            .contains("gf.extrude(c, spine.start.cross_section, spine.points)"));
+            .contains("gf.materialize.place_extrude(c, spines)"));
         assert!(!authored.name_range.is_empty());
     }
 
@@ -767,13 +768,14 @@ mod tests {
             Some("bends_and_straights"),
         )
         .unwrap();
+        assert!(authored.source.contains("bend=gf.expr(\"radius\")"));
         assert!(authored.source.contains("def b1(c, spines, radius=10.0):"));
         assert!(authored
             .source
             .contains("gf.components.bend_euler(radius=radius)"));
         assert!(authored
             .source
-            .contains("partial(gf.components.straight, length=10)"));
+            .contains("gf.materialize.place_straights(c, runs, gf.components.straight)"));
     }
 
     #[test]
