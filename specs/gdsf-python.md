@@ -1204,6 +1204,9 @@ the module the reference's qualified name names (the reference is data).
 - **`export.to_svg` takes its colours from the layer views**: `layer_views`, or
   else the technology's. A level is filled with the `fill_color` of the view of
   its layer, grey without one, and left out if the view is not visible.
+- **`export.to_3d` reads the layer views in the same way**: a level takes the
+  `fill_color` at half opacity, grey without a hex one, and is left out if the
+  view is not visible. A `background` level is always drawn.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
