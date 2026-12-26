@@ -150,7 +150,7 @@ def test_bboxes_reach_the_planner_in_dbu(
 ) -> None:
     import importlib
 
-    module = importlib.import_module("gdsfactory.routing.route_bundle")
+    module = importlib.import_module("gdsfactory.routing._bundle")
 
     from unittest.mock import Mock
 

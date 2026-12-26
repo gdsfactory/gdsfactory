@@ -4,8 +4,7 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
 from gdsfactory.component_functions.layers import layer_name
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width, core
 
 __all__ = ["dbr_tapered"]
 
@@ -69,14 +68,15 @@ def dbr_tapered(
         tapered to `w2` over `taper_length` at both ends, under a row of `w2`
         teeth `period` apart (duty cycle `dc`), with optional fins at the ends.
     """
-    cross_section = gf.get_cross_section(cross_section)
     fin_size_x, fin_size_y = fin_size
     c = gf.Component("dbr_tapered")
     layer, _ = core(cross_section)
     taper_in = c << gf.get_cell(taper)(
         length=taper_length, width1=w2, width2=w1, cross_section=cross_section
     )
-    middle = c << gf.get_cell(straight)(length=length, cross_section=strip(width=w1))
+    middle = c << gf.get_cell(straight)(
+        length=length, cross_section=at_width(cross_section, w1)
+    )
     middle.x = 0
     middle.y = 0
     taper_out = c << gf.get_cell(taper)(

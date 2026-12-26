@@ -1452,9 +1452,7 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
         config: Materializer {
             name: gdsf_types::BUILTIN_MATERIALIZER.to_owned(),
             params: "{}".to_owned(),
-            radius: None,
-            route_spacing: None,
-            width: None,
+            properties: Default::default(),
             domain: None,
             handles_junctions: true,
         },
@@ -1545,7 +1543,7 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
     let name = cell_name(&meta.name, child);
     request.config.name = "test.bend".to_owned();
     request.config.params = "{}".to_owned();
-    request.config.radius = Some(20);
+    request.config.properties.insert("bend".into(), 20.into());
     request.is_builtin = false;
     let placed = Element::Sref(Sref {
         elflags: None,

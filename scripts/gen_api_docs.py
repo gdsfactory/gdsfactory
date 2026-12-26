@@ -70,7 +70,7 @@ PAGE_TITLES: dict[str, str] = {
     "pdk": "pdk",
     "port": "port",
     "read": "read",
-    "routing": "routing",
+    "routing": "Legacy · gdsfactory9 routers",
     "schematic": "schematic",
     "serialization": "serialization",
     "snap": "snap",
@@ -350,6 +350,19 @@ def _render_page(page_key: str, items: list[_ApiItem]) -> str:
         "",
     ]
 
+    if page_key == "routing":
+        lines.extend(
+            [
+                "For new routes, [plan port pairs](../guide/routing.md) with `gf.plan` and call",
+                "`mat(c, spines)`. See the [planner reference](../guide/routing-planners.md)",
+                "and [materializer passes](../guide/routing-materializers.md).",
+                "",
+                "The supported compatibility functions below combine planning and placement",
+                "or provide low-level helpers. See [one-call examples](../guide/routing-legacy.md).",
+                "",
+            ]
+        )
+
     for it in items:
         lines.append(f"## `{it['path']}`")
         lines.append("")
@@ -428,6 +441,15 @@ def _render_index(by_page: dict[str, list[_ApiItem]]) -> str:
             continue
         lines.append(f"## {group_title}")
         lines.append("")
+        if "routing" in present:
+            lines.extend(
+                [
+                    "Start with [one connection](../guide/routing.md). For the gdsfactory10 API, see",
+                    "[`gf.plan`](../guide/routing-planners.md) and [`@gf.materializer`](../guide/routing-materializers.md).",
+                    "The table below covers the gdsfactory9 compatibility API.",
+                    "",
+                ]
+            )
         lines.append("| Module | Callables | With examples |")
         lines.append("| --- | ---: | ---: |")
         for page_key in present:

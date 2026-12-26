@@ -1,7 +1,8 @@
 """gdsfactory10's mirror of gdsfactory9's ``labels/write_labels.py``.
 
-gdsfactory9 reads labels with KLayout; gdsfactory10 reads the component's own text
-elements through the Rust `Component.labels()`.
+gdsfactory9 walks the top cell with KLayout; gdsfactory10 reads the file with
+`read_gds`, flattens each top cell and reads its text elements through the Rust
+`Component.labels()`.
 """
 
 from __future__ import annotations
@@ -33,11 +34,18 @@ def _collect(
     filters = tuple(prefixes)
     from gdsfactory._gdsf import read_gds
     from gdsfactory.pdk import get_layer_tuple
+    from gdsfactory.read.import_gds import _top_cells
 
-    layer = get_layer_tuple(layer_label)
-    for component in read_gds(str(gdspath)):
+    layer = tuple(get_layer_tuple(layer_label))
+    cells = read_gds(str(gdspath))
+    # Only the labels are read, so drop the geometry before flattening: a mask
+    # repeats its cells many times and baking every polygon would be slow.
+    geometry = {pair for cell in cells for pair in cell.layer_pairs()} - {layer}
+    for component in _top_cells(cells):
+        component.remove_layers(sorted(geometry))
+        component.flatten()
         for text, x, y, layer_number, datatype in component.labels():
-            if (layer_number, datatype) != tuple(layer):
+            if (layer_number, datatype) != layer:
                 continue
             if filters and not any(text.startswith(prefix) for prefix in filters):
                 continue
@@ -51,6 +59,9 @@ def find_labels(
     prefixes: Iterable[str] = ("opt-", "elec-"),
 ) -> Iterator[tuple[str, float, float, float]]:
     """An iterator of `(text, x, y, angle)` labels, as gdsfactory9's.
+
+    A label inside a referenced cell is returned once per placement, at its
+    position in the top cell.
 
     Re-modeled: `layer_label` is a `(layer, datatype)` pair, and the angle is
     always 0 (gdsfactory10 labels carry no rotation).
@@ -87,7 +98,8 @@ def write_labels(
 ) -> Path:
     """Write a GDS's labels to a CSV, as gdsfactory9's.
 
-    Returns the CSV path; columns are `text`, `x`, `y`, `angle`.
+    Returns the CSV path; columns are `text`, `x`, `y`, `angle`. A label inside a
+    referenced cell gets one row per placement, at its position in the top cell.
 
     Args:
         gdspath: for the mask.

@@ -97,19 +97,37 @@ these pages — no server and no KLayout.
 
 <div class="grid cards" markdown>
 
--   **[Optical routing](routing.md)**
+-   **[Plan and place a route](routing.md)**
 
     ---
 
-    Connect ports with bends and straights, and route bundles.
+    Start with two ports. Plan a path with `gf.plan`, inspect it and call
+    `mat(c, spines)` to place it.
+
+-   **[Choose a planner](routing-planners.md)**
+
+    ---
+
+    Compare lanes, obstacles, loops, waypoints and arbitrary angles.
+    Retry only the connections that failed.
+
+-   **[Write a materializer](routing-materializers.md)**
+
+    ---
+
+    Combine bends, tapers, straights and crossings. Declare planning
+    properties and see why a tight corner fits or fails.
 
 -   **[Electrical routing](routing-electrical.md)**
 
     ---
 
-    Route electrical nets between pads with width-aware bundles.
+    Sweep traces, set a minimum pitch and taper between different widths.
 
 </div>
+
+Maintaining a gdsfactory9 design? See the legacy [one-call routers](routing-legacy.md)
+and [electrical and pad routers](routing-electrical-legacy.md).
 
 ## Composition and mask assembly
 

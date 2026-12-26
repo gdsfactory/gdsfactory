@@ -140,14 +140,27 @@ print("area: ", arm.area())
 
 ## Routing
 
-`gf.routing` turns a pair of ports into a spine and materializes it with the
-bend and straight factories you name (or the active PDK's defaults).
+Plan ordered port pairs with `gf.plan.manhattan`, even for a single connection.
+The planner reads `optical_route.properties` to reserve 5 µm on each side of a turn.
+Call `optical_route(router, spines)` to place the matching bends and straights.
+The call raises if any spine is left unplaced. See [Planners and materializers](planners-and-materializers.md)
+for custom cells and failed connections.
 
 ```gdsf
-from gdsfactory import routing
+from gdsfactory._materializers import bends_and_straights
+
+
+@gf.materializer(bend=gf.expr("radius"))
+def optical_route(c: gf.Component, spines: list[gf.Spine], radius: float = 5.0) -> None:
+    bends_and_straights(c, spines, radius=radius)
+
 
 router = gf.Component("router")
-routing.route_single(router, (0, 0, 0.0), (30, 20, 180.0), radius=5)
+xs = gf.components.straight(length=1).ports["o1"].cross_section
+start = gf.Port(center=(0, 0), orientation=0, cross_section=xs)
+end = gf.Port(center=(30, 20), orientation=180, cross_section=xs)
+spines = gf.plan.manhattan([(start, end)], properties=optical_route.properties)
+optical_route(router, spines)
 print("elements:", router.element_count())
 print("bbox:    ", router.bbox())
 ```
@@ -224,7 +237,7 @@ print("ports:    ", sorted(netlist["ports"]))
 
 ## Next
 
-- Explore `gf.routing`, `gf.cross_section`, `gf.add_pins`,
+- Explore `gf.plan`, `gf.cross_section`, `gf.add_pins`,
   `gf.components` and `gf.get_component`.
 - Open the project in a host application to see the same cells realized from the
   store.

@@ -25,7 +25,7 @@ def coupler_bent_half(
         width2: width2.
         length_straight: input and output straight length.
         length_straight_exit: length straight exit.
-        cross_section: cross_section.
+        cross_section: the profile of both guides, at `width1` and `width2`.
 
     Notes:
         Half of a bent directional coupler: an outer guide of `width1` and an
@@ -66,7 +66,7 @@ def coupler_bent(
         width1: width1.
         width2: width2.
         length_straight: input and output straight length.
-        cross_section: cross_section.
+        cross_section: the profile of both guides, at `width1` and `width2`.
 
     Notes:
         A bent directional coupler: two `coupler_bent_half`s joined back to

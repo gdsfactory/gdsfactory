@@ -17,7 +17,7 @@ v9.51.0. The pages here describe version 10.
 
     ---
 
-    Step-by-step tutorials covering components, paths, routing, YAML, PDKs, and
+    Step-by-step tutorials covering components, paths, [routing](guide/routing.md), YAML, PDKs, and
     mask assembly — with code blocks that **run in your browser** against the
     real SDK compiled to WebAssembly.
 

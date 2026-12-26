@@ -50,3 +50,17 @@ def test_export_derived_layer(tmp_path: pathlib.Path) -> None:
     assert min(z for _, _, z in vertices) == 0
     assert max(z for _, _, z in vertices) == 0.22
     assert (tmp_path / "heater_47_0.stl").exists()
+
+
+def test_export_scale_applies_to_all_axes(tmp_path: pathlib.Path) -> None:
+    """The pad is 20 x 10 um and spans z = 3.2 to 5.2 um before scaling."""
+    component = gf.components.pad(size=(20, 10))
+    gf.export.to_stl(component, tmp_path / "pad.stl", scale=10)
+    vertices = [
+        [float(v) for v in line.split()[1:]]
+        for line in (tmp_path / "pad_49_0.stl").read_text().splitlines()
+        if line.split()[0] == "vertex"
+    ]
+    axes = list(zip(*vertices))
+    assert [min(axis) for axis in axes] == pytest.approx([-100, -50, 32])
+    assert [max(axis) for axis in axes] == pytest.approx([100, 50, 52])

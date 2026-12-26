@@ -295,7 +295,7 @@ arr.shape
 def to_stl(component: Component, filepath: PathType, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, hull_invalid_polygons: bool = False, scale: float | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_stl.py:74`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L74)*
+*Source: [`python/gdsfactory/export/to_stl.py:75`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L75)*
 
 Write each layer's geometry as an ASCII STL, as gdsfactory9's.
 
@@ -331,7 +331,7 @@ any(pathlib.Path(".").glob("slab*.stl"))
 def to_svg(component: Component, layer_views: LayerViews | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, filename: str = 'component.svg', scale: float = 1.0) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_svg.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L27)*
+*Source: [`python/gdsfactory/export/to_svg.py:26`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L26)*
 
 Write a 2D SVG file from a component, as gdsfactory9's.
 
