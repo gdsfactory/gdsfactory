@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions.pcms._helpers import nm_text
 
 __all__ = ["cdsem_straight_density", "gaps", "widths"]
 
@@ -36,7 +37,7 @@ def cdsem_straight_density(
 
     c = gf.Component("cdsem_straight_density")
     width, gap = widths[0], gaps[0]
-    label = label or f"{int(width * 1e3)} {int(gap * 1e3)}"
+    label = label or f"{nm_text(width)} {nm_text(gap)}"
     ymin = 0.0
     ref = None
     for width, gap in zip(widths, gaps):

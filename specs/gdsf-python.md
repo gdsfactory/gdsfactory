@@ -177,6 +177,10 @@ sweep reports.
   written, so `-90` reads as `270` and `450` as `90`. A sweep also rounds it to
   8 decimal places (`_geometry.port_orientation`), so a full turn that floating
   point left a sliver short reads as `0`, as kfactory stores one.
+- `cdsem_straight`, `cdsem_straight_density`, `cdsem_bend180`, `cdsem_coupler`
+  and `verniers` round automatic width and gap labels to the nearest whole
+  nanometre. Truncation would print `329` for a 330 nm width computed as
+  `0.3 + 3 * 0.01` µm. This affects the label, not the specified dimensions.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend

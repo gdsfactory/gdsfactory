@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions.pcms._helpers import nm_text
 from gdsfactory.component_functions.xsections import strip
 
 __all__ = ["cdsem_coupler"]
@@ -51,7 +52,7 @@ def cdsem_coupler(
         p = position or p
         line.ymin = p
         if text:
-            label = c << gf.get_cell(text)(text=str(int(gap * 1e3)), size=text_size)
+            label = c << gf.get_cell(text)(text=nm_text(gap), size=text_size)
             label.xmin = line.xmax + 5
             label.ymin = p
     return c
