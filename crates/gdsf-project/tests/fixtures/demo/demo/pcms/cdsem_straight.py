@@ -21,7 +21,7 @@ def cdsem_straight(
     Args:
         widths: for the sweep.
         length: for the line.
-        cross_section: for the lines.
+        cross_section: for the lines, drawn at each of `widths`.
         text: optional text for labels.
         spacing: Optional center to center spacing.
         positions: Optional positions for the text labels.

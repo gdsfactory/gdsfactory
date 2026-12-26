@@ -10,7 +10,7 @@ import inspect
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, NamedTuple, NotRequired, TypedDict, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     import gdsfactory.typings as gt
     from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
     from gdsfactory._materializers import Spine
+    from gdsfactory._planning import ErrorSpine
 
 
 class _Function(TypedDict):
@@ -181,22 +182,27 @@ def _accepts_angle(bend: gt.ComponentFactory | Component) -> bool:
     return parameters is not None and "angle" in parameters
 
 
-def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
-    """Route port names and the leg length a Manhattan bend's ports reserve.
+class _MeasuredBend(NamedTuple):
+    cell: Component
+    pin: str
+    pout: str
+    arms: tuple[float, float]
+
+
+def _measure_bend(cell: Component) -> _MeasuredBend:
+    """Measure a Manhattan bend in the order its route ports are traversed.
 
     A router needs two things from a bend, and only two: where each port is, and
     which way it points. The cell between them is never inspected -- it may be an
     arc, a squared corner with no curve at all, or a cell whose ports do not sit
     on its own centreline. What the planner derives from the two ports is the
     distance from each one to the crossing of the two port lines: the amount of
-    each leg the bend consumes, and the only number a Manhattan corner needs.
+    each leg the bend consumes.
 
     For a circular arc that distance is `R*tan(angle/2)`, the geometric tangent
     length, which is why a radius looked like the thing to plan with. `radius` is
     not part of the contract: it picks and builds a bend factory, nothing more.
-    Both ports must be the same distance from the crossing, because the planner
-    reserves a single length per corner; a cell whose ports are not equidistant
-    is refused (see the follow-up on asymmetric bends).
+    The two distances may differ, as for a cell with a taper built into one end.
     """
     ports = _route_ports(cell)
     if len(ports) != 2:
@@ -211,11 +217,17 @@ def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
         return _snap(sign * (port.center[axis] - other.center[axis]))
 
     entry, exit_length = tangent(pin, pout), tangent(pout, pin)
-    if entry <= 0 or entry != exit_length:
+    if not all(math.isfinite(arm) and arm > 0 for arm in (entry, exit_length)):
         raise ValueError(
-            f"expected equal positive bend tangent lengths, got {entry} and {exit_length}"
+            f"expected positive bend tangent lengths, got {entry} and {exit_length}"
         )
-    return pin.name, pout.name, entry
+    return _MeasuredBend(cell, pin.name, pout.name, (entry, exit_length))
+
+
+def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
+    """Conservative projection for scalar planners such as the bundle router."""
+    measured = _measure_bend(cell)
+    return measured.pin, measured.pout, max(measured.arms)
 
 
 def _straight_transform(
@@ -250,7 +262,7 @@ def _straight_transform(
 def _route_is_asymmetric(
     straight: gt.ComponentFactory,
     bend: gt.ComponentFactory | Component,
-    from_: gt.CrossSectionSpec,
+    from_: gt.CrossSectionSpec | None,
 ) -> bool:
     """Whether the profile materialized by `straight`/`bend` (or `from_`) is
     asymmetric."""
@@ -282,6 +294,45 @@ def _bend_at(bend: gt.ComponentFactory | Component, radius: float) -> Component:
     if isinstance(bend, Component):
         return bend
     return bend(radius=radius) if _accepts_radius(bend) else bend()
+
+
+class _BendHands:
+    """Resolve each local hand once, shared by search and placement."""
+
+    def __init__(
+        self,
+        straight: gt.ComponentFactory,
+        bend: gt.ComponentFactory | Component,
+        bend_right: gt.ComponentFactory | Component | None,
+        radius: float,
+        from_: gt.CrossSectionSpec | None,
+    ) -> None:
+        self.asymmetric = _route_is_asymmetric(straight, bend, from_)
+        if (
+            bend_right is None
+            and self.asymmetric
+            and not isinstance(bend, Component)
+            and _accepts_angle(bend)
+        ):
+            bend_right = functools.partial(bend, angle=-90.0)
+        self.bend = bend
+        self.bend_right = bend_right
+        self.radius = _snap(radius)
+
+    @functools.cached_property
+    def left(self) -> _MeasuredBend:
+        return _measure_bend(_bend_at(self.bend, self.radius))
+
+    @functools.cached_property
+    def right(self) -> _MeasuredBend:
+        if self.bend_right is None:
+            return self.left
+        return _measure_bend(_bend_at(self.bend_right, self.radius))
+
+    def for_turn(self, turn: float, start_mirror: bool) -> _MeasuredBend:
+        if self.asymmetric and start_mirror:
+            turn = -turn
+        return self.left if turn > 0 else self.right
 
 
 _Placements = list[tuple[Component, tuple[float, float, float, bool]]]
@@ -327,6 +378,7 @@ def _plan_bends(
     bend_right: gt.ComponentFactory | Component | None = None,
     start_mirror: bool = False,
     radius_profile: _gdsf.CrossSection | None,
+    hands: _BendHands | None = None,
 ) -> _Placements:
     """Plan `straight` / `bend` along an axis-aligned polyline.
 
@@ -347,8 +399,6 @@ def _plan_bends(
     Points and `radius` are microns. Every computed length and position is
     snapped to the grid, so floating-point noise never reaches a cache key.
     """
-    import functools
-
     radius = _snap(radius)
     spine = []
     for x, y in points:
@@ -357,15 +407,9 @@ def _plan_bends(
             spine.append(point)
     if len(spine) < 2:
         return []
-    asymmetric = _route_is_asymmetric(straight, bend, from_)
-    if (
-        bend_right is None
-        and asymmetric
-        and not isinstance(bend, Component)
-        and _accepts_angle(bend)
-    ):
-        bend_right = functools.partial(bend, angle=-90.0)
-    mirror_route = bool(start_mirror) and asymmetric
+    if hands is None:
+        hands = _BendHands(straight, bend, bend_right, radius, from_)
+    mirror_route = bool(start_mirror) and hands.asymmetric
     # A bend that **has** a radius needs a positive one; radius 0 is only
     # meaningful for a bend that turns sharply and takes no radius at all (a
     # wire corner), which a 90 degree route whose middle segment is shorter than
@@ -404,11 +448,8 @@ def _plan_bends(
     from gdsfactory._materializers import _plan_corners
 
     def bend_for(turn: float) -> tuple[Component, str, str]:
-        effective_turn = -turn if mirror_route else turn
-        spec = bend if effective_turn > 0 else (bend_right or bend)
-        cell = _bend_at(spec, radius)
-        pin, pout, _ = _bend_leg_reserve(cell)
-        return cell, pin, pout
+        measured = hands.for_turn(turn, start_mirror)
+        return measured.cell, measured.pin, measured.pout
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
         raise ValueError("expected a Manhattan quarter turn")
@@ -419,7 +460,7 @@ def _plan_bends(
         off_grid=False,
         profile=radius_profile,
         strict=True,
-        reflection=mirror_route if asymmetric else None,
+        reflection=mirror_route if hands.asymmetric else None,
     )
     if plan.declined:
         raise ValueError("the bend radius does not fit the polyline")
@@ -1094,44 +1135,46 @@ def _record_routes(
 
 def route(
     component: _gdsf.Component,
-    spines: Spine | list[Spine],
+    spines: Spine | ErrorSpine | Sequence[Spine | ErrorSpine],
     materializer: _Materializer
     | ConfiguredMaterializer
     | Callable[..., list[Spine] | None]
     | Mapping[str, object]
     | None = None,
 ) -> _gdsf.Component:
-    """Materialize spines into `component`.
+    """Materialize spines with a generic pass, configuration or profile sweep.
 
+    If you have a declared materializer, call it directly: `mat(component, spines)`.
+    Use `gf.route` when you need to handle the other representations too.
+
+    A `gf.ErrorSpine` in the input rejects the entire batch before placement.
     `spines` is one `gf.Spine` or a list of them; each spine's ends are the
     ports it joins. `materializer` runs **once** over all of them, checked: a
     configured or declared materializer, a serializable config, any
     `(c, spines) -> leftovers` callable such as a `chain` of passes, or `None`
-    for the built-in sweep of each spine's own profile. Build a
-    spine from two ports with a planner, e.g.
-    `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`.
+    for the built-in sweep of each spine's own profile. For example,
+    `gf.route(component, gf.plan.spine([(p1, p2)], waypoints=waypoints))`
+    sweeps the proposed path without placing bend cells.
 
     The passes record each route's connectivity as they place it. A
     materializer that records none (one that calls `gf.extrude` itself, say)
     gets it from geometry instead: coincident ports along each spine. Returns
     `component`.
     """
-    from gdsfactory._materializers import Spine, _links_on, link
+    from gdsfactory._materializers import (
+        Spine,
+        _checked_batch,
+        _links_on,
+        _placed_hint,
+        link,
+    )
+    from gdsfactory._planning import ErrorSpine
 
-    batch = [spines] if isinstance(spines, Spine) else spines
-    if not isinstance(batch, (list, tuple)) or not all(
-        isinstance(one, Spine) for one in batch
-    ):
-        placed = [spines] if not isinstance(spines, (list, tuple)) else spines
-        if any(isinstance(getattr(one, "spine", None), Spine) for one in placed):
-            raise TypeError(
-                "gf.route takes a gf.Spine or a list of them, and a Route is "
-                "already placed; pass its `.spine` to place the same polyline again"
-            )
+    if not isinstance(spines, (Spine, ErrorSpine, list, tuple)):
         raise TypeError(
-            "gf.route takes a gf.Spine or a list of them; build one with "
-            "gf.Spine(points, from_, to)"
+            f"gf.route takes a gf.Spine or a list of them: {_placed_hint(spines)}"
         )
+    batch = _checked_batch(spines)
     # A spine of no length (two coincident ports) has nothing to place: its
     # ends are simply joined. The join is recorded only once the rest of the
     # batch placed, so a batch that fails leaves no connection behind either --

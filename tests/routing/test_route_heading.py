@@ -58,7 +58,7 @@ def _route_waypoints(
 def test_optical_route_against_its_port_raises(
     router: str, first: dict[str, float]
 ) -> None:
-    second = {"dy": 40} if "dx" in first else {"dx": 20}
+    second = {"dy": 40.0} if "dx" in first else {"dx": 20.0}
     with pytest.raises(ValueError, match="but the port faces 0 degrees"):
         _route(router, [first, second], "strip")
 
@@ -80,6 +80,25 @@ def test_optical_route_against_the_end_port_raises(router: str) -> None:
 @pytest.mark.parametrize("router", ROUTERS)
 def test_optical_route_along_its_port_is_placed(router: str) -> None:
     assert _route(router, [{"dx": 20}, {"dy": 40}], "strip") > 0
+
+
+def test_heading_tolerance_wraps_at_zero() -> None:
+    # 0.001 radians is about 0.0573 degrees. Both start angles face nearly east.
+    xs = gf.get_cross_section("strip")
+    end = gf.Port(center=(50, 0), orientation=180, cross_section=xs)
+    c = gf.Component()
+
+    def route(angle: float) -> None:
+        start = gf.Port(center=(0, 0), orientation=angle, cross_section=xs)
+        gf.routing.route_single(
+            c, start, end, cross_section=xs, waypoints=[(0.0, 0.0), (50.0, 0.0)]
+        )
+
+    with pytest.raises(ValueError, match=HEADING):
+        route(359.94)
+    assert not list(c.insts)
+    route(359.95)
+    assert len(list(c.insts)) == 1
 
 
 def test_reversed_waypoints_still_place() -> None:

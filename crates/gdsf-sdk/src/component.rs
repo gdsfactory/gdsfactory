@@ -29,6 +29,15 @@ pub type LayerMapping = ((i16, i16), (i16, i16));
 /// A placed label: its text, origin, layer and text type.
 pub type InstanceLabel = (String, [i32; 2], i16, i16);
 
+/// Computed hulls of stored cells, shared across lookup hits and keyed by content key.
+#[derive(Default)]
+pub struct HullCache {
+    revision: u64,
+    leaves: HashMap<u64, HullSlot>,
+}
+
+type HullSlot = Arc<std::sync::OnceLock<Vec<[i32; 2]>>>;
+
 /// A cell under construction: its shapes, ports and references to child
 /// components, plus the identity it is stored under.
 #[derive(Clone, Debug, Default)]
@@ -85,6 +94,8 @@ pub struct Component {
     /// database-unit array pitches to microns with it.
     ///
     units: Units,
+    /// Only this leaf’s slot, never the entire store cache.
+    stored_hull: Option<HullSlot>,
 }
 
 /// A placed reference: which element it is, what it places, and where.
@@ -199,6 +210,14 @@ struct Child {
     /// the instance's definition name and parameters in the recorded circuit.
     /// A raw or imported child has none, and is reported.
     reference: Option<Reference>,
+}
+
+/// What a placed reference needs from its child after loading it.
+struct ChildSummary {
+    ports: Vec<Port>,
+    bbox: Bbox,
+    hull: Vec<[i32; 2]>,
+    labels: Vec<(String, [i32; 2], i16, i16)>,
 }
 
 /// A handle to a reference placed in a [`Component`], returned by
@@ -445,6 +464,7 @@ impl Component {
             imports: Vec::new(),
             origin: None,
             units: Units::default(),
+            stored_hull: None,
         };
         component.reconstruct_placed();
         component
@@ -517,23 +537,48 @@ impl Component {
     /// silently keeps one.
     ///
     pub fn resolve_display_names(&mut self, mut display: impl FnMut(&str) -> Option<String>) {
+        if self.placed.is_empty() {
+            return;
+        }
+        // Repeated references to one cell share its name; ask once per name.
+        let mut resolved: HashMap<String, Option<String>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
             if placed.child.display_name.is_some() {
                 continue;
             }
-            if let Some(name) = display(&placed.child.cell_name) {
-                placed.child.display_name = Some(name);
+            let cell_name = &placed.child.cell_name;
+            if !resolved.contains_key(cell_name) {
+                let name = display(cell_name);
+                resolved.insert(cell_name.clone(), name);
+            }
+            if let Some(Some(name)) = resolved.get(cell_name) {
+                placed.child.display_name = Some(name.clone());
             }
         }
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
+        if self.placed.is_empty() {
+            return;
+        }
+        // A cell may be placed many times (an array or a repeated bend); load
+        // and summarize it once per call, then share the summary.
+        let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
-            if let Some(cell) = load(&placed.child.cell_name) {
-                placed.child.hull = cell_hull(&cell);
-                placed.child.ports = cell.ports;
-                placed.child.bbox = cell.bbox;
-                placed.child.labels = element_labels(&cell.elements);
+            if !summaries.contains_key(&placed.child.cell_name) {
+                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
+                    hull: cell_hull(&cell),
+                    ports: cell.ports,
+                    bbox: cell.bbox,
+                    labels: element_labels(&cell.elements),
+                });
+                summaries.insert(placed.child.cell_name.clone(), summary);
+            }
+            if let Some(summary) = &summaries[&placed.child.cell_name] {
+                placed.child.hull.clone_from(&summary.hull);
+                placed.child.ports.clone_from(&summary.ports);
+                placed.child.bbox = summary.bbox;
+                placed.child.labels.clone_from(&summary.labels);
             }
         }
     }
@@ -1012,6 +1057,9 @@ impl Component {
 
     /// Sets the key the component is stored under.
     pub fn set_key(&mut self, key: u64) {
+        if self.key != key {
+            self.stored_hull = None;
+        }
         self.key = key;
     }
 
@@ -1147,11 +1195,30 @@ impl Component {
         bbox
     }
 
+    /// Shares a stored leaf's hull with other hits from this store snapshot.
+    /// Parents depend on which children were resolved, not just their own key.
+    pub fn share_stored_hull(&mut self, cache: &mut HullCache, revision: u64) {
+        if cache.revision != revision {
+            cache.leaves.clear();
+            cache.revision = revision;
+        }
+        if self.key != 0 && self.stored_bbox.is_some() && self.placed.is_empty() {
+            self.stored_hull = Some(cache.leaves.entry(self.key).or_default().clone());
+        }
+    }
+
     /// The convex hull of the component's geometry, its references' placed
     /// (issue #29): what a parent turning it off the quarter turns bounds
     /// it by.
     #[must_use]
     pub fn hull(&self) -> Vec<[i32; 2]> {
+        if let Some(slot) = &self.stored_hull {
+            return slot.get_or_init(|| self.compute_hull()).clone();
+        }
+        self.compute_hull()
+    }
+
+    fn compute_hull(&self) -> Vec<[i32; 2]> {
         let mut points = Vec::new();
         for element in &self.elements {
             match element {
@@ -1175,6 +1242,7 @@ impl Component {
     /// Marks the component changed: its stored bounds no longer hold.
     fn changed(&mut self) {
         self.stored_bbox = None;
+        self.stored_hull = None;
     }
 
     /// A rectangle between two corners on `layer`, a `(layer, datatype)` pair.
@@ -1205,7 +1273,7 @@ impl Component {
             copy.dependencies.push(self.key);
         }
         copy.name = self.name().to_owned();
-        copy.key = 0;
+        copy.set_key(0);
         copy.display = None;
         copy.reference = None;
         copy.revision = 0;
@@ -1688,6 +1756,14 @@ impl Component {
     pub fn has_off_grid_placements(&self) -> bool {
         self.placed.iter().any(|placed| {
             !placed.removed && (!placed.placement.is_grid() || !array_is_grid(&placed.array))
+        })
+    }
+
+    /// Whether any boundary still carries unrounded exact points.
+    #[must_use]
+    pub fn has_exact_boundaries(&self) -> bool {
+        self.elements.iter().any(|element| {
+            matches!(element, Element::Boundary(boundary) if boundary.geometry.has_exact())
         })
     }
 
@@ -3552,6 +3628,7 @@ fn array_xy(placement: &Placement, array: &Array) -> Vec<i32> {
 mod tests {
     use super::*;
     use gdsf_types::InfoValue;
+    use quickcheck_macros::quickcheck;
 
     fn profile() -> gdsf_types::Profile {
         gdsf_types::Profile::rectangle(1, 0, 500)
@@ -4323,6 +4400,91 @@ mod tests {
     }
 
     #[test]
+    fn stored_hulls_follow_snapshot_not_mutations_or_previous_stores() {
+        fn publish(project: &crate::Project, cache: &mut HullCache, width: i32) -> Component {
+            let mut tile = Component::new("tile");
+            tile.add_rectangle((1, 0), [0, 0], [width, 100]);
+            let meta = gdsf_types::DefinitionMeta::new(
+                "tile",
+                gdsf_types::DefinitionKind::Primitive,
+                Vec::new(),
+                gdsf_types::CodeHash(1),
+            );
+            project.register(std::slice::from_ref(&meta)).unwrap();
+            let mut build = crate::Build::new();
+            let id = project
+                .session()
+                .unwrap()
+                .stage(
+                    &mut build,
+                    &meta,
+                    &Params::new(),
+                    crate::Output::Cell(tile.to_cell()),
+                    &[],
+                    &HashMap::new(),
+                )
+                .unwrap();
+            project.publish(&build).unwrap();
+            tile.set_key(id.0);
+            let read = project.session().unwrap();
+            let mut hit = read.component(&tile.cell_name()).unwrap().unwrap();
+            hit.share_stored_hull(cache, read.snapshot_revision().unwrap());
+            assert_eq!(hit.hull(), tile.hull());
+            hit
+        }
+        let project = crate::Project::open_memory().unwrap();
+        let mut cache = HullCache::default();
+        let hit = publish(&project, &mut cache, 100);
+        let mut edited = hit.clone();
+        edited.add_rectangle((1, 0), [0, 0], [200, 100]);
+        assert_ne!(edited.hull(), hit.hull());
+        assert!(hit.detached_copy().stored_hull.is_none());
+        let mut rekeyed = hit.clone();
+        rekeyed.set_key(8);
+        assert!(rekeyed.stored_hull.is_none());
+        let other = crate::Project::open_memory().unwrap();
+        let other_hit = publish(&other, &mut HullCache::default(), 300);
+        assert_ne!(other_hit.hull(), hit.hull());
+        project.reset().unwrap();
+        let rebuilt = publish(&project, &mut cache, 400);
+        assert_eq!(rebuilt.key(), hit.key());
+        assert_ne!(rebuilt.hull(), hit.hull());
+        assert_eq!(Arc::strong_count(hit.stored_hull.as_ref().unwrap()), 1);
+    }
+
+    #[test]
+    fn resolve_instances_loads_each_cell_once() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 500]);
+        tile.add_port("o1", [0, 0], 0.0, profile());
+        let mut parent = Component::new("parent");
+        parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent.add_ref(&tile, [2000, 0], 0.0, false, 1.0);
+        let tile_name = tile.cell_name();
+        let tile_cell = tile.to_cell();
+        let mut loaded = Component::from_cell(parent.to_cell());
+        let mut loaded_names = Vec::new();
+        loaded.resolve_instances(|name| {
+            loaded_names.push(name.to_owned());
+            (name == tile_name).then(|| tile_cell.clone())
+        });
+        assert_eq!(loaded_names.as_slice(), std::slice::from_ref(&tile_name));
+        assert_eq!(loaded.placed[0].child.ports.len(), 1);
+        assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
+        assert!(!loaded.placed[0].child.hull.is_empty());
+        assert!(loaded.placed[0].child.labels.is_empty());
+
+        let mut exact = Component::new("exact");
+        exact.add_ref_exact(&tile, Placement::rotation(30.0));
+        assert!(!exact.placed[0].child.hull.is_empty());
+        let mut reread = Component::from_cell(exact.to_cell());
+        reread.resolve_instances(|name| (name == tile_name).then(|| tile_cell.clone()));
+        assert!(!reread.placed[0].child.hull.is_empty());
+        assert_eq!(reread.placed[0].child.hull, tile.hull());
+    }
+
+    #[test]
     fn exact_sref_round_trips_through_cell_and_rounds_once_in_parent() {
         let mut tile = Component::new("tile");
         tile.set_key(7);
@@ -4996,6 +5158,14 @@ mod tests {
         let (circuit, report) = top.circuit("top");
         assert_eq!(circuit.nets.len(), 1, "the net is kept, not dropped");
         assert_eq!(report.stale_nets, vec!["a,o2".to_owned()]);
+
+        // Stored connectivity replaces live intents. A removed endpoint also
+        // drops the intent rather than reporting a separated pair.
+        let mut adopted = top.clone();
+        adopted.adopt_recorded(top.recorded_circuit());
+        assert!(adopted.circuit("top").1.stale_nets.is_empty());
+        top.remove_instance(b).unwrap();
+        assert!(top.circuit("top").1.stale_nets.is_empty());
     }
 
     #[test]
@@ -5122,6 +5292,125 @@ mod tests {
         assert_eq!(component.pins().len(), 1);
         component.add_pin("q", &["o2".to_owned()]).unwrap();
         assert_eq!(component.pins().len(), 2);
+    }
+    /// Resolving a re-read component must restore every child summary the
+    /// live references carry, loading each distinct child cell once.
+    #[quickcheck]
+    fn qc_resolve_instances_matches_live_child_summaries(
+        children: Vec<(i16, i16, i16, i16, i16, i16)>,
+        refs: Vec<(u8, i16, i16, u8)>,
+    ) -> bool {
+        let specs: Vec<_> = children.into_iter().take(3).collect();
+        let specs = if specs.is_empty() {
+            vec![(1, 0, 0, 0, 500, 300)]
+        } else {
+            specs
+        };
+        let mut tiles = Vec::new();
+        for (index, &(layer, datatype, x0, y0, x1, y1)) in specs.iter().enumerate() {
+            let x0 = x0 % 1000;
+            let y0 = y0 % 1000;
+            let x1 = x0 + 1 + i16::try_from(x1.unsigned_abs() % 500).unwrap();
+            let y1 = y0 + 1 + i16::try_from(y1.unsigned_abs() % 500).unwrap();
+            let mut tile = Component::new(format!("tile{index}"));
+            tile.set_key(index as u64 + 1);
+            tile.add_rectangle(
+                (layer, datatype),
+                [i32::from(x0), i32::from(y0)],
+                [i32::from(x1), i32::from(y1)],
+            );
+            tile.add_port("o1", [i32::from(x0), i32::from(y0)], 0.0, profile());
+            tile.add_port("o2", [i32::from(x1), i32::from(y1)], 90.0, profile());
+            tile.add_label(
+                (layer, datatype),
+                [i32::from(x0), i32::from(y0)],
+                &format!("t{index}"),
+            );
+            tiles.push(tile);
+        }
+        let refs: Vec<_> = {
+            let refs: Vec<_> = refs.into_iter().take(6).collect();
+            if refs.is_empty() {
+                vec![(0, 0, 0, 0)]
+            } else {
+                refs
+            }
+        };
+        let mut live = Component::new("parent");
+        let mut ids = Vec::new();
+        for &(index, x, y, flags) in &refs {
+            let tile = &tiles[usize::from(index) % tiles.len()];
+            let exact = flags & 1 != 0;
+            let mirror = flags & 2 != 0;
+            let array = flags & 4 != 0;
+            let angle = if exact && flags & 8 != 0 {
+                45.0
+            } else {
+                90.0 * f64::from((flags >> 4) % 4)
+            };
+            let origin = [
+                f64::from(x % 5000) + if exact && flags & 64 != 0 { 0.25 } else { 0.0 },
+                f64::from(y % 5000),
+            ];
+            let id = if exact {
+                live.add_ref_exact(
+                    tile,
+                    Placement {
+                        origin,
+                        angle,
+                        mirror,
+                        mag: 1.0,
+                    },
+                )
+            } else if array {
+                live.add_ref_array(
+                    tile,
+                    [i32::from(x % 5000), i32::from(y % 5000)],
+                    angle,
+                    mirror,
+                    1.0,
+                    2,
+                    1,
+                    1000.0,
+                    0.0,
+                )
+            } else {
+                live.add_ref(
+                    tile,
+                    [i32::from(x % 5000), i32::from(y % 5000)],
+                    angle,
+                    mirror,
+                    1.0,
+                )
+            };
+            ids.push(id);
+        }
+        let cells: HashMap<String, Cell> = tiles
+            .iter()
+            .map(|tile| (tile.cell_name(), tile.to_cell()))
+            .collect();
+        let mut loaded = Component::from_cell(live.to_cell());
+        let mut calls: HashMap<String, usize> = HashMap::new();
+        loaded.resolve_instances(|name| {
+            *calls.entry(name.to_owned()).or_default() += 1;
+            cells.get(name).cloned()
+        });
+        let distinct: std::collections::HashSet<_> = refs
+            .iter()
+            .map(|&(index, _, _, _)| tiles[usize::from(index) % tiles.len()].cell_name())
+            .collect();
+        if calls.len() != distinct.len()
+            || calls.values().any(|&count| count != 1)
+            || calls.keys().any(|name| !distinct.contains(name.as_str()))
+        {
+            return false;
+        }
+        ids.iter().all(|&id| {
+            loaded.instance_ports(id).ok() == live.instance_ports(id).ok()
+                && loaded.instance_labels(id).ok() == live.instance_labels(id).ok()
+                && loaded.instance_bbox(id).ok() == live.instance_bbox(id).ok()
+        }) && loaded.hull() == live.hull()
+            && loaded.bbox() == live.bbox()
     }
 }
 

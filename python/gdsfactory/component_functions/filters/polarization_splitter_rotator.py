@@ -7,7 +7,7 @@ from gdsfactory.component_functions._geometry import (
     bezier,
     transition_sweep,
 )
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["polarization_splitter_rotator", "polarization_splitter_rotator_bend"]
 
@@ -54,7 +54,6 @@ def polarization_splitter_rotator(
         narrow one leaves through an S-bend widening linearly to `width_out`
         (`o3`). The third input taper's length follows from the first's slope.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("polarization_splitter_rotator")
     w0, w1, w2 = width_taper_in
     w3, w4 = width_coupler
@@ -80,7 +79,11 @@ def polarization_splitter_rotator(
         length=length_out, width1=w3, width2=width_out, cross_section=cross_section
     )
     bend = c << gf.get_cell(polarization_splitter_rotator_bend)(
-        length_out=length_out, dy=dy, width1=w4, width2=width_out
+        length_out=length_out,
+        dy=dy,
+        width1=w4,
+        width2=width_out,
+        cross_section=cross_section,
     )
     in3.connect("o2", coupler["o1"])
     in2.connect("o2", in3["o1"])
@@ -98,6 +101,7 @@ def polarization_splitter_rotator_bend(
     dy: float = 5.0,
     width1: float = 0.404,
     width2: float = 0.54,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:
     """`polarization_splitter_rotator`'s S-bend: a 201-point Bezier whose
     width grows linearly with its length from `width1` to `width2`.
@@ -107,12 +111,20 @@ def polarization_splitter_rotator_bend(
         dy: vertical offset of the S-bend.
         width1: width at the input.
         width2: width at the output.
+        cross_section: spec of the guide, drawn at `width1` and `width2`.
     """
     c = gf.Component("polarization_splitter_rotator_bend")
     points = bezier(
         ((0, 0), (length_out / 2, 0), (length_out / 2, dy), (length_out, dy)), 201
     )
     transition_sweep(
-        c, points, strip(width=width1), strip(width=width2), "linear", "linear", 0, 0
+        c,
+        points,
+        at_width(cross_section, width1),
+        at_width(cross_section, width2),
+        "linear",
+        "linear",
+        0,
+        0,
     )
     return c

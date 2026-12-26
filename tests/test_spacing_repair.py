@@ -217,6 +217,76 @@ def test_a_thin_fill_is_written_back_as_material(place_child: bool) -> None:
     assert c.get_polygons(by="tuple", layer=LAYER) == written
 
 
+@gf.cell
+def _two_polygons(points: tuple[tuple[tuple[int, int], ...], ...]) -> gf.Component:
+    """The rings `points`, in database units."""
+    c = gf.Component()
+    for ring in points:
+        c.add_polygon([(x / 1000, y / 1000) for x, y in ring], layer=LAYER)
+    return c
+
+
+@pytest.mark.parametrize(
+    ("minimum", "points"),
+    [
+        pytest.param(
+            10,
+            (
+                ((0, 0), (60, 0), (48, 85), (0, 85)),
+                ((61, -13), (130, -13), (130, 81), (53, 81)),
+            ),
+            id="each round snaps again and needs another one",
+        ),
+        pytest.param(
+            5,
+            (
+                ((0, 0), (60, 0), (48, 23), (0, 23)),
+                ((61, -9), (130, -9), (130, 37), (51, 37)),
+            ),
+            id="what is missing lies outside the first repair",
+        ),
+        pytest.param(
+            5,
+            (
+                ((0, 0), (60, 0), (58, 40), (0, 40)),
+                ((68, -1), (130, -1), (130, 25), (62, 25)),
+            ),
+            id="what is missing snaps to a contour with no area",
+        ),
+    ],
+)
+def test_a_fill_that_the_grid_moves_is_written_until_the_gap_is_closed(
+    minimum: int, points: tuple[tuple[tuple[int, int], ...], ...]
+) -> None:
+    c = gf.Component()
+    c << _two_polygons(points=points)
+    c.fix_spacing(LAYER, min_space=minimum / 1000)
+    written = c.polygons(LAYER)
+    assert written
+    c.fix_spacing(LAYER, min_space=minimum / 1000)
+    assert c.polygons(LAYER) == written, "the first call left a gap open"
+
+
+def test_a_spiral_with_a_wide_cladding_is_repaired_through_its_placements() -> None:
+    """The arcs leave many slivers of less than one database unit (#5333)."""
+    xs = gf.cross_section.strip(
+        width=0.45, radius=10, cladding_layers=[LAYER], cladding_offsets=[2.0]
+    )
+    c = gf.components.spiral_racetrack(
+        cross_section=xs, min_radius=10, straight_length=20, spacings=(2, 2, 3, 3, 2, 2)
+    ).copy()
+    direct = gf.Component()
+    for polygon in c.get_polygons(by="tuple", layer=LAYER):
+        direct.add_polygon(polygon, layer=LAYER)
+    direct.fix_spacing(LAYER, min_space=1, recursive=False)
+
+    c.fix_spacing(LAYER, min_space=1)
+    assert c.area(layer=LAYER) == pytest.approx(direct.area(layer=LAYER), abs=1e-4)
+    written = c.polygons(LAYER)
+    c.fix_spacing(LAYER, min_space=1)
+    assert c.polygons(LAYER) == written, "the first call left a gap open"
+
+
 def test_nested_geometry_is_repaired_without_flattening_the_child() -> None:
     child = _narrow_gap_child()
     held = child.area(layer=LAYER)
@@ -239,3 +309,37 @@ def test_nested_geometry_is_repaired_without_flattening_the_child() -> None:
     own.fix_spacing(LAYER, min_space=0.1, recursive=False)
     assert not own.polygons(LAYER), "the own-shapes read stops at this cell"
     assert own.area(layer=LAYER) == held
+
+
+_REVERSED_HOLE_POLYGONS = (
+    ((-5, -5), (15, -5), (15, 2), (10, 1), (0, 0), (-5, 2)),
+    ((-5, 0), (0, 0), (8, 1), (8, 6), (-5, 6)),
+    ((-1, 0), (10, 1), (15, 1), (15, 6), (-1, 6)),
+)
+
+
+@pytest.mark.parametrize("place_child", [False, True])
+def test_narrow_triangular_hole_winding_reversal_closes_and_is_idempotent(
+    place_child: bool,
+) -> None:
+    # The three polygons leave the CW hole [(0, 0), (8/3, 1/3), (10, 1)] on the
+    # fine grid; snapping moves (8/3, 1/3) to (3, 0), reversing the hole's
+    # winding on the grid. Keep the gap visible until repair, close it on the
+    # first repair, and leave the result unchanged on a second repair.
+    c = gf.Component()
+    if place_child:
+        c << _two_polygons(points=_REVERSED_HOLE_POLYGONS)
+    else:
+        for ring in _REVERSED_HOLE_POLYGONS:
+            c.add_polygon([(x / 1000, y / 1000) for x, y in ring], layer=LAYER)
+
+    full_area = 220 * 1e-6
+    assert c.area(layer=LAYER) == pytest.approx((440 - 3) / 2 * 1e-6)
+    assert c.area(layer=LAYER) < full_area
+
+    c.fix_spacing(LAYER, min_space=0.002)
+    assert c.area(layer=LAYER) == pytest.approx(full_area)
+
+    written = c.polygons(LAYER)
+    c.fix_spacing(LAYER, min_space=0.002)
+    assert c.polygons(LAYER) == written, "a second repair changed the result"

@@ -3,8 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.tapers._helpers import profile
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width, profile
 
 __all__ = ["mmi_90degree_hybrid"]
 
@@ -74,7 +73,6 @@ def mmi_90degree_hybrid(
         `LO_in` and outputs `I_out1`, `Q_out1`, `Q_out2`, `I_out2`, each port
         tapered from `width` to `width_taper`.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("mmi_90degree_hybrid")
     gap_mmi = snap2(gap_mmi)
     port_taper = gf.get_cell(taper)(
@@ -83,7 +81,9 @@ def mmi_90degree_hybrid(
         width2=width_taper,
         cross_section=cross_section,
     )
-    c << gf.get_cell(straight)(length=length_mmi, cross_section=strip(width=width_mmi))
+    c << gf.get_cell(straight)(
+        length=length_mmi, cross_section=at_width(cross_section, width_mmi)
+    )
     y_signal = gap_mmi * 3 / 2 + width_taper * 3 / 2
     y_lo = -gap_mmi / 2 - width_taper / 2
     edge = profile(cross_section, width_taper)

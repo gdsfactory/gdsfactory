@@ -3,8 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width, core
 
 __all__ = ["coupler_full"]
 
@@ -52,11 +51,10 @@ def coupler_full(
         profile taper past each other over `coupling_length`, `gap` apart, with
         S-bends fanning in and out to `dy`.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("coupler_full")
     _, width = core(cross_section) if width is None else (None, width)
     wide, narrow = width + dw, width - dw
-    xs_wide, xs_narrow = strip(width=wide), strip(width=narrow)
+    xs_wide, xs_narrow = at_width(cross_section, wide), at_width(cross_section, narrow)
     taper_top = c << gf.get_cell(taper)(
         length=coupling_length, width1=wide, width2=narrow, cross_section=cross_section
     )

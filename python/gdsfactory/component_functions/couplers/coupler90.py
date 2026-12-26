@@ -16,7 +16,7 @@ def coupler90(
     radius: float | None = 10.0,
     length_straight: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
     bend: gt.ComponentSpecOrComponent = "bend_euler",
     straight: gt.ComponentSpecOrComponent = "straight",
     *,
@@ -29,7 +29,7 @@ def coupler90(
         radius: um.
         length_straight: optional length of the straight waveguide.
         cross_section: cross_section spec.
-        cross_section_bend: optional bend cross_section spec.
+        cross_section_bend: optional bend cross_section spec. `None` uses `cross_section`.
         bend: bend spec.
         straight: for straight.
 
@@ -53,8 +53,10 @@ def coupler90(
         bend, and a caller may hand a resolved bend component (cspdk's `ring_single`
         passes a `p=0` one) so the coupler is drawn in that cell's geometry.
     """
+    cross_section_bend = gf.get_cross_section(
+        cross_section_bend if cross_section_bend is not None else cross_section
+    )
     cross_section = gf.get_cross_section(cross_section)
-    cross_section_bend = gf.get_cross_section(cross_section_bend)
 
     if isinstance(bend, str) and bend == "bend_euler":
         bend = gf.get_cell(_bend_euler)(
@@ -79,7 +81,7 @@ def coupler90circular(
     radius: float = 10.0,
     length_straight: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
     *,
     bend_circular: gt.ComponentSpecOrComponent,
     straight: gt.ComponentSpecOrComponent,
@@ -91,7 +93,7 @@ def coupler90circular(
         radius: um.
         length_straight: optional length of the straight waveguide.
         cross_section: cross_section spec.
-        cross_section_bend: optional bend cross_section spec.
+        cross_section_bend: optional bend cross_section spec. `None` uses `cross_section`.
 
     ```text
             o3
@@ -102,8 +104,10 @@ def coupler90circular(
        o1___o4
     ```
     """
+    cross_section_bend = gf.get_cross_section(
+        cross_section_bend if cross_section_bend is not None else cross_section
+    )
     cross_section = gf.get_cross_section(cross_section)
-    cross_section_bend = gf.get_cross_section(cross_section_bend)
     return _coupler90(
         "coupler90circular",
         gf.get_cell(bend_circular)(radius=radius, cross_section=cross_section_bend),

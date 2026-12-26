@@ -19,7 +19,8 @@ def terminator_spiral(
         number_of_loops: number of loops in the spiral.
         npoints: points for the spiral.
         min_bend_radius: minimum bend radius for the spiral.
-        cross_section: input cross-section.
+        cross_section: input cross-section, which the tip narrows to `width_tip`
+            with its slab or cladding following.
 
     Notes:
         A termination wound into an Archimedean spiral that narrows linearly

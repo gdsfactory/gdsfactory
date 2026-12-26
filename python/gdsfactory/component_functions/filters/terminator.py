@@ -3,7 +3,7 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["terminator"]
 
@@ -23,7 +23,7 @@ def terminator(
 
     Args:
         length: distance between input and narrow tapered end.
-        tapered_width: width of the default cross-section at the end of the termination. Only used if cross_section_tip is not None.
+        tapered_width: width of the tip, on the input cross-section. Only used if cross_section_tip is None.
         doping_layers: doping layers to superimpose on the taper. Default N++.
         doping_offset: offset of the doping layer beyond the bbox
         cross_section:
@@ -36,17 +36,14 @@ def terminator(
         under a doping rectangle on each of `doping_layers` `doping_offset` wider on
         each side.
     """
-    cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("terminator")
     cross_section1 = (
-        cross_section
-        if cross_section_input is None
-        else gf.get_cross_section(cross_section_input)
+        cross_section if cross_section_input is None else cross_section_input
     )
     cross_section2 = (
-        strip(width=tapered_width)
+        at_width(cross_section1, tapered_width)
         if cross_section_tip is None
-        else gf.get_cross_section(cross_section_tip)
+        else cross_section_tip
     )
     taper = c << gf.get_cell(taper_cross_section)(
         cross_section1=cross_section1, cross_section2=cross_section2, length=length

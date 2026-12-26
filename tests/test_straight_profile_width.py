@@ -35,8 +35,10 @@ def test_straight_width_respects_the_profile(name: str, resolved: bool) -> None:
     assert settings["width"] == 0.5
 
 
+@pytest.mark.parametrize("name", ["straight", "straight_all_angle", "wire_straight"])
 @pytest.mark.parametrize("factory_first", [False, True])
 def test_bound_reference_and_value_have_the_same_fixed_bands(
+    name: str,
     factory_first: bool,
 ) -> None:
     # These inputs have the same canonical reference. They must produce
@@ -51,8 +53,22 @@ def test_bound_reference_and_value_have_the_same_fixed_bands(
     for spec in (ref, value) if factory_first else (value, ref):
         # Separate lengths prevent a previous test case from supplying a hit.
         length = 8 if factory_first else 9
-        c = gf.c.straight(length=length, cross_section=spec, width=1.0)
+        c = getattr(gf.c, name)(length=length, cross_section=spec, width=1.0)
         assert c.area(layer=CLAD) == pytest.approx(2.5 * length)
+
+
+def test_literal_profile_keeps_its_spanning_band() -> None:
+    xs = gf.CrossSection(
+        "fixed",
+        [(CLAD, -1.25, 1.25), (CORE, -0.25, 0.25)],
+        core_bands=[1],
+        domain="optical",
+    )
+    c = gf.c.straight(length=8, cross_section=xs, width=1)
+    assert c.area(CORE) == pytest.approx(8)
+    assert c.area(CLAD) == pytest.approx(20)
+    for port in c.ports:
+        assert port.cross_section.auxiliary_bands == xs.auxiliary_bands
 
 
 @pytest.mark.parametrize("name", ["straight", "straight_all_angle"])

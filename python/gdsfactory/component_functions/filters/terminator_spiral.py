@@ -4,7 +4,7 @@ import numpy as np
 
 import gdsfactory as gf
 from gdsfactory.component_functions._geometry import transition_sweep
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["terminator_spiral"]
 
@@ -25,7 +25,8 @@ def terminator_spiral(
         number_of_loops: number of loops in the spiral.
         npoints: points for the spiral.
         min_bend_radius: minimum bend radius for the spiral.
-        cross_section: input cross-section.
+        cross_section: input cross-section, which the tip narrows to `width_tip`
+            with its slab or cladding following.
 
     Notes:
         A termination wound into an Archimedean spiral that narrows linearly
@@ -33,7 +34,6 @@ def terminator_spiral(
         centre. `min_bend_radius` defaults to the generic strip's minimum
         radius.
     """
-    cross_section = gf.get_cross_section(cross_section)
     theta = np.linspace(0, number_of_loops * 2 * np.pi, int(npoints))
     r = (separation / 2) / np.pi * theta + min_bend_radius
     points = list(zip((r * np.sin(theta)).tolist(), (r * np.cos(theta)).tolist()))
@@ -41,7 +41,7 @@ def terminator_spiral(
     transition_sweep(
         c,
         points,
-        strip(width=width_tip),
+        at_width(cross_section, width_tip),
         cross_section,
         "linear",
         "sine",

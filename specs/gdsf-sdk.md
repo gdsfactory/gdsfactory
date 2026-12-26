@@ -389,7 +389,11 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   placements, arrays and dependency keys — so `instances()`/`instance(name)`
   work on it; the child's ports and bounds need the store, so
   `Component::resolve_instances(load)` fills them (and `Session::component(name)`
-  does both), while a name alone never needs the store.
+  does both), while a name alone never needs the store. Each distinct child
+  is loaded once per resolution. Python lookup hits share stored leaf hulls
+  per store and `Session::snapshot_revision()`. Staged cells and parents
+  with potentially unresolved children bypass that cache. A component holds
+  only its own slot, which it drops on mutation or rekeying.
 - **Transform operations** (`move_instance`, `rotate_instance`, …) follow
   gdsfactory's instance (kfactory's `DInstance` in the pinned
   `v9.51.0`), quirks included, and each composes a transform on the left,
@@ -570,8 +574,12 @@ destroy the exact samples needed by a subsequent placement.
 component's own shapes (no references), which is what an operand must be.
 
 The component operations use `Contours` in database units. `polygons_on`
-collects local boundaries and stroked paths. `combine_polygons` unions
-each operand before applying the operation; `buffer_polygons` offsets
+collects local boundaries and stroked paths. `combine_polygons` unions each
+operand before applying the operation and settles outlines whose rounded
+vertices cross or double back (dropping complete retracings while keeping
+zero-signed-area material and holes); `combine_unsettled` skips that extra
+overlay, for `fix_spacing` and its write-back where a gap below one database
+unit must not become material. `buffer_polygons` offsets
 material with miter joins, shrinking holes as exteriors grow. The legacy
 `Ring` functions project to single walks on demand. The buffer is also a component op over a layer:
 `boolean::buffer_layers(component, layers, outward, inward, replace)` rebakes

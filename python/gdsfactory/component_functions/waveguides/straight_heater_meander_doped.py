@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.xsections import strip
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["straight_heater_meander_doped"]
 
@@ -53,7 +53,7 @@ def straight_heater_meander_doped(
         A doped meander heater: three straights of `straight_widths`, each tapered
         to the profile and looped back, over a doped heater with a via stack at each end.
     """
-    cross_section = gf.get_cross_section(cross_section)
+    spec, cross_section = cross_section, gf.get_cross_section(cross_section)
     import gdsfactory.routing as routing
 
     def snap2(value: float) -> float:
@@ -80,7 +80,7 @@ def straight_heater_meander_doped(
 
     ports = {}
     for row, straight_width in enumerate(straight_widths):
-        cross_section1 = strip(width=straight_width)
+        cross_section1 = at_width(spec, straight_width)
         _straight = c << gf.get_cell(straight)(
             length=straight_length - 2 * taper_length, cross_section=cross_section1
         )

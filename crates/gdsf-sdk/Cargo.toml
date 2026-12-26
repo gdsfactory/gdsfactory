@@ -25,6 +25,8 @@ serde_json = "1"
 [dev-dependencies]
 gdsf-types = { path = "../gdsf-types", features = ["projection-trace"] }
 heed = "0.22"
+quickcheck = "1.1.0"
+quickcheck_macros = "1.2.0"
 tempfile = "3"
 
 # A canonical path without the Windows `\\?\` verbatim prefix, for the Klive

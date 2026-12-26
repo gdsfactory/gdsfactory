@@ -716,12 +716,20 @@ impl Params {
     /// A stable byte encoding of the set, used in content keys.
     #[must_use]
     pub fn canonical_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.write_canonical(&mut out);
+        out
+    }
+
+    /// Appends the stable byte encoding to `out`.
+    pub fn write_canonical(&self, out: &mut Vec<u8>) {
         // The count first, so a nested parameter set (inside a reference) is
         // prefix-free and cannot shift into its neighbours.
-        let mut out = u32::try_from(self.0.len())
-            .expect("parameter count fits u32")
-            .to_le_bytes()
-            .to_vec();
+        out.extend_from_slice(
+            &u32::try_from(self.0.len())
+                .expect("parameter count fits u32")
+                .to_le_bytes(),
+        );
         for (name, value) in &self.0 {
             out.extend_from_slice(
                 &u32::try_from(name.len())
@@ -729,9 +737,8 @@ impl Params {
                     .to_le_bytes(),
             );
             out.extend_from_slice(name.as_bytes());
-            value.canonical(&mut out);
+            value.canonical(out);
         }
-        out
     }
 }
 
@@ -1088,7 +1095,7 @@ pub fn provisional_key(
     bytes.extend_from_slice(&definition.0.to_le_bytes());
     bytes.extend_from_slice(&code_hash.0.to_le_bytes());
     bytes.extend_from_slice(&context.0.to_le_bytes());
-    bytes.extend_from_slice(&params.canonical_bytes());
+    params.write_canonical(&mut bytes);
     CellKey(fnv1a(&bytes))
 }
 
@@ -1108,7 +1115,7 @@ pub fn content_key(
     bytes.extend_from_slice(&definition.0.to_le_bytes());
     bytes.extend_from_slice(&code_hash.0.to_le_bytes());
     bytes.extend_from_slice(&context.0.to_le_bytes());
-    bytes.extend_from_slice(&params.canonical_bytes());
+    params.write_canonical(&mut bytes);
     let mut keys: Vec<u64> = dependencies.iter().map(|key| key.0).collect();
     keys.sort_unstable();
     for key in keys {

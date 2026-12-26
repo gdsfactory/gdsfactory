@@ -1,7 +1,6 @@
 """Bundle conveniences: `route_bundle` and `route_bundle_electrical`.
 
-A bundle is a loop of single routes: each pair of ports gets a
-`route_single` (or `route_single_electrical`) backbone. With a `config`, the
+The lane planner is shared with `gf.plan.bundle`. With a `config`, the
 bundle's port-ended spines are materialized together through one `gf.route`
 call. No multi-route type is introduced.
 
@@ -11,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Annotated, TypedDict, TypeGuard, cast
 
@@ -18,7 +18,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 import gdsfactory as gf
-from gdsfactory._gdsf import Bounds
 from gdsfactory._materializers import Spine
 from gdsfactory._migration import (
     MirrorAdded,
@@ -28,8 +27,9 @@ from gdsfactory._migration import (
 )
 from gdsfactory._routes import _default_radius
 
-from ._smart import _Box, _Router, route_smart
-from ._trans import _dbu, _trans_of, _um
+from ._bundle import lane_points, plan_lanes
+from ._smart import _Router, route_smart
+from ._trans import _dbu, _um
 from .route_single import _bend_radius, _spine_between, _without_collinear
 
 if TYPE_CHECKING:
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
+    from gdsfactory._routes import _BendHands
     from gdsfactory.typings import (
         BoundingBox,
         ComponentSpec,
@@ -220,59 +221,6 @@ def _pairs(
     return list(zip(first, second))
 
 
-def _boxes(
-    bboxes: Sequence[
-        gt.BoundingBox | Bounds | _Box | tuple[tuple[float, float], tuple[float, float]]
-    ]
-    | None,
-) -> list[_Box]:
-    """Obstacle boxes in µm (a `Bounds`, `((x0, y0), (x1, y1))` or
-    `(x0, y0, x1, y1)`) as the planner's dbu boxes."""
-
-    boxes = []
-    for box in bboxes or ():
-        if isinstance(box, _Box):
-            boxes.append(box)
-            continue
-        if (
-            hasattr(box, "left")
-            and hasattr(box, "right")
-            and hasattr(box, "bottom")
-            and hasattr(box, "top")
-        ):
-            box = (box.left, box.bottom, box.right, box.top)
-        flat = np.asarray(box, dtype=np.float64).ravel()
-        if flat.shape != (4,):
-            raise ValueError(
-                f"bbox {box!r} is not (x0, y0, x1, y1) or ((x0, y0), (x1, y1))"
-            )
-        boxes.append(
-            _Box((_dbu(flat[0]), _dbu(flat[1])), (_dbu(flat[2]), _dbu(flat[3])))
-        )
-    return boxes
-
-
-def _angled(
-    ports: list[gf.Port], angles: float | Sequence[float] | None, name: str
-) -> list:
-    """Each port's transform, its exit direction overridden by `angles` (a
-    single angle for every port, or one per port), as kfactory's
-    `start_angles`/`end_angles`."""
-    from ._trans import _Trans
-
-    trans = [_trans_of(port) for port in ports]
-    if angles is None:
-        return trans
-    if isinstance(angles, (int, float)):
-        angles = [angles] * len(trans)
-    angles = list(angles)
-    if len(angles) != len(trans):
-        raise ValueError(f"{name} has {len(angles)} values for {len(trans)} ports")
-    return [
-        _Trans(t.x, t.y, round(float(angle) / 90.0)) for t, angle in zip(trans, angles)
-    ]
-
-
 def _with_angle(
     port: gf.Port | SimpleNamespace, angle: float | None
 ) -> gf.Port | SimpleNamespace:
@@ -318,7 +266,7 @@ def _join_ends(
     never doubles back over the waypoints. A single waypoint has no leg: it
     is crossed along the axis of its larger offset from `port1`.
     """
-    from .route_manhattan import route_manhattan
+    from ._manhattan import route_manhattan
 
     points = [np.asarray(point, dtype=np.float64) for point in given]
     ends = [np.asarray(port.center, dtype=np.float64) for port in (port1, port2)]
@@ -454,6 +402,12 @@ def _label_lengths(
         )
 
 
+def _bend_key(
+    port: gf.Port | SimpleNamespace,
+) -> tuple[str | None, gf.CrossSection | None]:
+    return getattr(port, "domain", None), getattr(port, "cross_section", None)
+
+
 @dataclass(eq=False)
 class _PlannedBundle:
     """The planning half of `route_bundle`, shared with `gf.routing.plan`."""
@@ -475,6 +429,7 @@ class _PlannedBundle:
     )
     run: gt.ComponentSpecOrComponent | None
     radius: float
+    hands: dict[tuple[str | None, gf.CrossSection | None], _BendHands]
 
 
 def _plan_bundle(
@@ -499,8 +454,6 @@ def _plan_bundle(
     layer_marker: LayerSpec | None = None,
 ) -> _PlannedBundle:
     """Compute a bundle's port-ended spines without placing any geometry."""
-    from ._trans import _dbu, _um
-
     if ports1 is None:
         raise TypeError(
             "route_bundle() missing 1 required positional argument: 'ports1'"
@@ -535,29 +488,39 @@ def _plan_bundle(
             radius = _default_radius(cross_section, fixed)
     planning_radius = radius
     resolved, run = bend, straight
+    hands = {}
     if config is None:
-        from .route_single import _corner_reserve, _default_cells, _require_bend_radius
+        from .route_single import (
+            _default_cells,
+            _require_bend_radius,
+            _resolve_bend_hands,
+        )
 
         resolved, run = _default_cells(cross_section, radius, bend, straight)
         _require_bend_radius(cross_section, radius, resolved)
-        # The reserve depends only on the bend and the port's domain, so
-        # measure one sample per domain rather than once per port.
-        samples = {getattr(port, "domain", None): port for port, _ in pairs}
+        # One shared floorplan has to fit both local hands of every profile.
+        # Keep the measured cells for preflight even if the banks are re-paired.
+        samples = {_bend_key(port): port for port, _ in pairs}
+        hands = {
+            key: _resolve_bend_hands(port, run, resolved, radius, cross_section)
+            for key, port in samples.items()
+        }
         planning_radius = max(
-            _corner_reserve(port, resolved, radius) for port in samples.values()
+            max(*pair.left.arms, *pair.right.arms) for pair in hands.values()
         )
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
-    routers = route_smart(
-        _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
-        _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
-        widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
-        bend90_radius=_dbu(planning_radius),
-        separation=_dbu(separation),
-        starts=[_dbu(start_straight_length)] * len(pairs),
-        ends=[_dbu(end_straight_length)] * len(pairs),
-        bboxes=_boxes(bboxes),
+    routers = plan_lanes(
+        pairs,
+        widths=[getattr(port1, "width", 0.0) for port1, _ in pairs],
+        radius=planning_radius,
+        gap=separation,
+        start_straight_length=start_straight_length,
+        end_straight_length=end_straight_length,
+        bboxes=bboxes,
         sort_ports=sort_ports,
+        start_angles=start_angles,
+        end_angles=end_angles,
     )
     # A caller's `waypoints` is the corridor each route follows (gdsfactory's
     # `waypoints`), the route still starting and ending at its ports; without one
@@ -600,9 +563,7 @@ def _plan_bundle(
                 planning_radius,
             )
             if given is not None
-            else np.asarray(
-                [(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64
-            )
+            else lane_points(router)
         )
         planned.append((endpoint1, endpoint2, spine))
     bundle = [
@@ -624,6 +585,7 @@ def _plan_bundle(
         resolved=resolved,
         run=run,
         radius=radius,
+        hands=hands,
     )
 
 
@@ -704,7 +666,7 @@ def route_bundle(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
 ]:
-    """Route a bundle of port pairs, as `gf.routing.route_bundle`.
+    """Legacy · gdsfactory9. Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
     `ports1`/`ports2` are two sequences of ports, or (with `ports2=None`)
     `ports1` is a sequence of `(start, end)` pairs. The pairs are one
@@ -821,14 +783,21 @@ def route_bundle(
         from .route_single import _plan_builtin
 
         assert result.run is not None and result.resolved is not None
-        # Validate every lane before committing the first placement.
-        plans = _plan_builtin(
-            bundle,
-            result.run,
-            result.resolved,
-            result.radius,
-            result.cross_section,
-        )
+        # Preflight every lane before committing the first placement. Group
+        # only adjacent lanes so the caller's order survives mixed profiles.
+        plans = []
+        lanes = zip(result.planned, bundle, strict=True)
+        for key, group in groupby(lanes, key=lambda lane: _bend_key(lane[0][0])):
+            plans.extend(
+                _plan_builtin(
+                    [one for _, one in group],
+                    result.run,
+                    result.resolved,
+                    result.radius,
+                    result.cross_section,
+                    hands=result.hands[key],
+                )
+            )
         placements = [
             _place_run(component, one, pieces)
             for one, pieces in zip(bundle, plans, strict=True)
@@ -996,7 +965,7 @@ def route_bundle_from_waypoints(
     show_waypoints: bool = False,
     layer_marker: gt.LayerSpec | None = None,
 ) -> list[Route]:
-    """A bundle routed through an explicit corridor.
+    """Legacy · gdsfactory9. A bundle routed through an explicit corridor.
 
     The strategy a `.pic.yml` names when its routes carry `waypoints` (gdsfactory10's
     own name: gdsfactory9 has no such entry point — it passes `waypoints` to its
@@ -1104,7 +1073,7 @@ def route_bundle_electrical(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
 ]:
-    """Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
+    """Legacy · gdsfactory9. Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
     The pairs are one `route_smart` bundle (bend radius 0), each a mitered metal
     polygon. `width`/`route_width` is the wire width and `layer` a resolved
@@ -1217,25 +1186,20 @@ def route_bundle_electrical(
     waypoints = _steps_waypoints(steps, waypoints, first[0], second[0])
     _check_markers(show_waypoints, layer_marker)
     if waypoints is None:
-        routers = route_smart(
-            _angled(first, start_angles, "start_angles"),
-            _angled(second, end_angles, "end_angles"),
-            widths=[_dbu(line_width)] * len(pairs),
-            bend90_radius=0,
-            separation=_dbu(separation),
-            starts=[_dbu(start_straight_length)] * len(pairs),
-            ends=[_dbu(end_straight_length)] * len(pairs),
-            bboxes=_boxes(bboxes),
+        routers = plan_lanes(
+            list(zip(first, second)),
+            widths=[cast(float, line_width)] * len(pairs),
+            radius=0.0,
+            gap=separation,
+            start_straight_length=start_straight_length,
+            end_straight_length=end_straight_length,
+            bboxes=bboxes,
             sort_ports=sort_ports,
+            start_angles=start_angles,
+            end_angles=end_angles,
         )
         routed = [
-            (
-                first[router.start_index],
-                second[router.end_index],
-                np.asarray(
-                    [(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64
-                ),
-            )
+            (first[router.start_index], second[router.end_index], lane_points(router))
             for router in routers
         ]
     else:

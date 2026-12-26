@@ -136,7 +136,8 @@ does not change publication, stdout or error handling.
 
 Every length crossing the Python boundary is in **microns**: coordinates and
 points, widths, a cross-section's band extents and radius, port positions,
-reference origins, routing points and a routing config's radius, in and out. Python
+reference origins and routing points, in and out. Materializer properties
+retain their declared units until interpreted by a consumer. Python
 floats and ints are accepted. Angles are degrees, magnification is unitless and
 a layer is a `(layer, datatype)` pair. The Rust model is `i32` database units;
 the extension converts once at the boundary with `gdsf-types`' `Units::um_to_dbu`
@@ -248,9 +249,11 @@ sweep reports.
   in (0, 180] degrees. The gap check compares corresponding vertices and
   the clipped end against the inner edge on the database grid. A closed
   gap or a deviation over two grid units raises an error.
-  The circular construction keeps its concentric arcs. The component
-  function defaults the new bus factory to its name so existing direct
-  calls to `coupler_bend` still work.
+  The circular construction keeps its concentric arcs. Any other bend
+  attaches `bend_output` at the exit of the bend that was built, keeping
+  the analytic arc endpoint when that exit lies within two database units of
+  it. The component function defaults the new bus factory to its name so
+  existing direct calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
@@ -384,14 +387,18 @@ converts microns to database units and back, and holds no geometry logic:
   geometry is copied into the parent. `recursive=False` reads the component's
   own shapes only, so a gap inside a placed child stays open.
   What the repair adds is read back the way the next reader sees it before the
-  write is kept, and added again if it still shows the gap: taking a patch out
+  write is kept, and added again if it still shows the gap. The read-back
+  flattens only that layer without merging and unions with `combine_unsettled`,
+  so a gap narrower than one database unit is not settled into material before
+  the repair checks it: taking a patch out
   of the read region and unioning it onto the cell's own shapes rounds it to
   the grid twice, and a patch thinner than those rounds cancels against the
-  material it joins instead of filling it. Such a patch is widened one
-  database unit into that material and clipped back to the repair, so the
-  region written matches the computed repair with the grid's own tolerance. A
-  write that still shows the gap after four rounds is an error, not a
-  successful call on a layout that violates the rule.
+  material it joins instead of filling it. The edges of such a patch are grown
+  one database unit into that material, so a patch that snaps to no area is
+  widened too, and clipped back to the repair of what was just read. Each round
+  snaps again and can leave a new sliver, so there are as many rounds as passes
+  in the repair. A write that still shows the gap after sixteen rounds is an
+  error, not a successful call on a layout that violates the rule.
   `size_bias` and `smooth_factor` are gdsfactory9's knobs: both are accepted
   and validated, and neither changes the result. They shaped a repair built
   from violation edges; this one fills the span between the facing pair
@@ -678,7 +685,8 @@ converts microns to database units and back, and holds no geometry logic:
   or store-loaded component reports it as the circuit's `derived_from`.
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
-  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
+  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`
+  (`get`'s default is `None`, also on `settings`, as with `dict`). Reads
   and writes go to the component (a write to a keyed component raises
   `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
@@ -788,6 +796,14 @@ re-model onto gdsfactory10's Rust `extrude` and return a component (the layer/wi
 function/inset arguments are not honored). `gf.path.euler` mirrors both the points and the
 exit tangent for a negative turn, so appended segments and extruded ports
 follow the same heading.
+
+`Path.offset(offset)` moves the path to the right of travel, in place. It
+miters each vertex, so the segments stay parallel, and moves the two ends
+square to `start_angle` and `end_angle`. A 180-degree turn has no finite miter,
+so its vertex stays in place. A callable `offset(t)` takes `t` as the fraction
+of the path's length, and turns the end angles by its slope at each end.
+`centerpoint_offset_curve` does the same for given points, with the end
+segments' headings when no end angles are given.
 
 ### Port selection (Python)
 
@@ -1166,6 +1182,9 @@ the module the reference's qualified name names (the reference is data).
   extension sees it, which takes a `CrossSection`/`Component`, a factory or a
   stored kind-tagged reference; `Component.to_dict` cleans `info` with
   `clean_value_json`; `Component.to_3d` is `export.to_3d`.
+- **`export.to_svg` takes its colours from the layer views**: `layer_views`, or
+  else the technology's. A level is filled with the `fill_color` of the view of
+  its layer, grey without one, and left out if the view is not visible.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
@@ -1293,6 +1312,30 @@ and other dependent bands. A realized value, a bound factory reference or
 a profile without a width parameter instead keeps its auxiliary bands and
 changes only the core width. The all-angle variant keeps the requested
 profile and treats its default zero width as no override.
+
+Built-in cells that vary the guide width internally draw every band of the
+profile at each width (`tapers._helpers.at_width`), so a rib keeps its slab
+and a nitride cell draws no silicon. A width-aware factory receives its
+bound settings whether passed as a callable or as its recorded result.
+Unlike a straight's explicit width override, these cells resize a literal
+profile like a linear taper: bands spanning the spine follow the core width
+change and side bands stay fixed.
+That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
+`coupler_straight_asymmetric`, `coupler_full`, `dbr`, `dbr_cell`, `dbr_tapered`,
+`mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
+`polarization_splitter_rotator` (and its bend) and the doped meander heater's
+straights. `taper_from_csv` follows the CSV core width and moves a band that
+its factory ties to the core width with it, as the linear `taper` does. For
+the built-in `"strip"` only, it snaps each sample directly rather than building
+a profile per row. A PDK override of the same name still runs its factory. The
+ports of `coupler_straight_asymmetric`, `dbr_cell` and `taper_from_csv` use
+the same profiles as their drawn faces, including single offset cores. The
+west-facing port mirrors an asymmetric profile, not the cross-section itself.
+Die frames, grating couplers, `taper_sc_nc` and the doped
+heaters keep the layers they are built for. `coupler90` and `coupler90circular`
+default `cross_section_bend` to `None`, meaning the bend uses `cross_section`,
+unlike gdsfactory9's `"strip"` default, and passing a separate bend profile
+still works.
 
 `gf.cross_section.cross_sections` is gdsfactory's registry of decorated
 profile factories as a **read-only view**, not a dict: it reads the
@@ -2020,6 +2063,11 @@ pairs, each with its own route key named by its two ports.
 
 ### Routing (Python)
 
+The normal workflow is `spines = gf.plan.manhattan(pairs, properties=mat.properties)`
+followed by `mat(c, spines)`. A PDK can supply `mat` directly. `gf.route` is
+an adapter for callers that also accept raw passes, serialized configs or the
+built-in polygon sweep.
+
 `@gf.materializer` declares a **routing materializer**: the decorated function **is**
 the implementation, shaped `(c, spines, **config)`, and its parameters with
 defaults are the config. **Calling it runs
@@ -2029,7 +2077,29 @@ face, returning the leftover work-list so it composes; `.place_all(...)` is the
 checked one. `.configure(**config)` is the factory/staging face — it stages the
 config at those parameters and returns a `ConfiguredMaterializer` (`.config()`,
 `.reference`, `.revision`, and the same `.place`/`.place_all`), without running
-the body. The spine passes (`chain`, `place`/`place_all`, the
+the body. Both the declaration and a configured materializer accept the
+same calls and further `.configure(**config)` overrides. Each new configuration
+retains explicitly supplied arguments, not the evaluated defaults: changing
+`width` recomputes `pitch=gf.expr("width + gap")` unless the caller supplied
+`pitch`. A placement override changes that call only.
+
+Decorator keywords other than the factory name declare **properties**. The
+declaration exposes `.properties` at default arguments; each configuration
+exposes the corresponding resolved map. Reading either does not run the
+placement body. Use JSON values (tuples become arrays) and explicit `gf.expr`
+leaves nested anywhere in them. A string is always literal. Expressions use
+the same arithmetic, unit checks and configuration arguments as derived
+defaults, not the component, spines, other properties or future geometry.
+For example, `@gf.materializer(domain="optical", bend=(gf.expr("r"),
+gf.expr("r + lead")))` with `r=10` and `lead=3` advertises
+`{"domain": "optical", "bend": [10, 13]}`. The pair gives incoming and
+outgoing distances of a quarter turn; an equal-arm turn can use a scalar.
+A planner may understand only some of a materializer's properties; they do
+not forbid placing a tighter hand-drawn spine. Only `domain` and
+`handles_junctions` also have dedicated static declaration fields so hosts
+can select a materializer before realizing it.
+
+The spine passes (`chain`, `place`/`place_all`, the
 bend/S-bend/taper/straight/crossing passes, and the polygon `extrude`/taper)
 live in `gf._materializers`, so a project's materializer calls them;
 `gf.Polygons` and `gf.BendsAndStraights` no longer exist; a pass returns
@@ -2050,6 +2120,15 @@ changing the exported port. A host can supply `frames` (two `{angle, mirror}`
 objects or nulls for unconstrained ends) alongside `from` and `to` in
 `materialize_routes`. Through-junction frames carry the remote terminal's
 hand at the junction's own angle.
+
+A failed search has a distinct, frozen result:
+`gf.ErrorSpine(start, end, message)`. It carries the original ports and no
+points. Partial placement (including individual passes and `chain`) sends
+all valid paths together to the implementation, appending the unchanged
+failures in their original order to the returned leftovers. A failures-only
+batch never calls the body. Checked calls, `.place_all` and `gf.route` report
+all failed pair indices and messages in `UnplacedError` before drawing or
+linking anything, even for a batch containing coincident ports.
 
 A **spine** is `gf.Spine(points, start, end)`: an
 `(N, 2)` polyline in microns and the two **ports** it joins, and nothing else —
@@ -2098,13 +2177,15 @@ grid when the scratch instance was (`add_ref_off_grid`), because `add_ref`
 snaps. The copy's box is then compared with its source's to within the grid
 precision: a transform neither placement reproduces (a magnified reference,
 whose scale the instance does not expose) raises `ValueError` instead of
-silently covering a different area. A spine of no length is a join and is
+silently covering a different area. Every instance is checked before any is
+copied, so that refusal also leaves the caller's component untouched. A spine of no length is a join and is
 recorded only once the rest of the batch placed, so a failed batch leaves no
 connection behind either. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
-key; the stored config holds the radius in database units and
-`Session.materializers()` returns it in microns. `gf.materialize_routes(routes)` is the batch entry point: it imports the
+key. A materializer's `properties` map passes through the store and
+`Session.materializers()` in declared units. The binding does not infer
+planning data from `radius`, `width`, `route_spacing` or any other parameter. `gf.materialize_routes(routes)` is the batch entry point: it imports the
 modules the specs name, then materializes every route inside one
 `gf.build()` and stores each content-addressed, returning, per route, the
 `(cell, (x, y, angle, mirror))` placements of the cells it places. When a
@@ -2141,7 +2222,44 @@ ports lie on it (within 0.01 µm). A spine is planned separately, e.g.
 `gf.Spine(gf.route_spine(p1, p2, waypoints), p1, p2)`. It returns `component`.
 
 `gf.routing` exposes **planners** that compute paths without placing geometry.
-The materializer-facing namespace is `gf.routing.plan`: each `plan_*` returns a
+The Manhattan, loopback, sharp shape, A* and Dubins algorithms live in
+private planning modules below the placement adapters. They need neither
+factories nor a destination component. The directional Manhattan kernel
+checks port headings, intersections and ordered bend footprints on the
+project grid. Its equal-arm scalar backbone remains the implementation of
+`route_manhattan`. The shared A* and Dubins searches distinguish infeasible
+connections from invalid settings; the gdsfactory9 adapters retain their own
+error and result contracts.
+
+The public planning namespace is **`gf.plan`**. Pass an ordered sequence of
+`(start, end)` ports and optionally `properties=mat.properties`. A planner
+returns a list of `Spine | ErrorSpine` in the same order with the original
+port objects, including when the search runs backwards. Only the explicit,
+pure `gf.plan.sort_ports(pairs)` independently sorts the two banks to make
+new connections. Configuration and programming errors raise. An infeasible
+connection remains in its own slot for inspection or retry.
+
+- `manhattan` reads a scalar or ordered `bend` pair; without one it reserves
+  no corner space. `start_straight` and `end_straight` add clear leads.
+  `loopback` and `manhattan_shape` use the larger arm for scalar search.
+- `bundle` plans lanes together. `separation` and declared `spacing` are
+  minimum centre pitches (3 µm if neither is supplied). The run width is
+  `width` or the widest involved port; bank boxes are not general obstacles.
+- `astar` searches a supplied boolean occupancy grid, independently per pair.
+  Each blocked cell forbids the centerline; the caller includes clearance.
+  It checks the final port connections as well as the grid path.
+- `dubins` uses an explicit solver `radius` or the radius of a circular
+  `bend_model` property, never inferring curvature from a footprint.
+- `spine` joins ports through authored waypoints. `straight`, `L`, `U`,
+  `J`, `C`, `Z` and `V` construct the named shapes. They do not resolve a
+  materializer or change an authored shape to accommodate a cell.
+
+Each planner reads only its own property conventions. Missing optional keys
+fall back silently. Incompatible shapes warn once per batch and fall back;
+invalid supported lengths raise. Each bend arm may be zero, but width,
+pitch and model radius must be positive on the active grid.
+
+The earlier `gf.routing.plan` namespace remains for compatibility. Each `plan_*` returns a
 `gf.Spine` (or a list of `Spine`s) ready for `gf.route`. `plan_spine` wraps
 `route_spine`; `plan_manhattan` and `plan_loopback` wrap the `route_*`
 backbones; `plan_straight`, `plan_L`, `plan_U`, `plan_J`, `plan_C`, `plan_Z`,
@@ -2230,9 +2348,8 @@ arc-floorplan bend. A bend is otherwise a black box: the router reads its two
 ports and nothing else - where each port is and which way it points - so the
 cell may be an arc, a squared corner with no curve at all, an imported cell, or a
 cell whose ports do not sit on its own centreline. From the two ports it derives
-one number per corner, the distance from each port to the crossing of the two
-port lines: how much of the leg the bend consumes, and the only number a
-Manhattan corner needs. For a circular arc that distance is `R·tan(angle/2)`,
+the distance from each port to the crossing of the two port lines: how much of
+that leg the bend consumes. For a circular arc that distance is `R·tan(angle/2)`,
 the geometric tangent length, which is why the radius looked like the quantity to
 plan with, while `wire_corner` consumes half its width and has no tangent to
 anything. `radius` is therefore a construction argument: when the route places
@@ -2245,8 +2362,8 @@ itself, so a caller may hand in a bend built at a different radius than the
 route's without it being rebuilt. The built-in routers pass live factories
 and their bound keywords to the planner rather than encoding and resolving
 references as a serialized config does. A bend factory is still built at the
-route's `radius`. A bundle measures the shared bend reserve once per start
-port domain, checking compatibility with each domain; the choice of hand
+route's `radius`. A bundle measures both hands once per distinct start
+domain and profile, checking compatibility with each domain; the choice of hand
 and reflection remains per spine. The cell that is placed is the one that
 was measured, so the plan and the geometry agree by
 construction, a bend whose ports reach past the requested radius is not refused,
@@ -2256,11 +2373,19 @@ cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
 cached bend returns without running its body. The built-in Manhattan
-materializer expects perpendicular cardinal ports, both the same distance from
-the crossing of their lines, because it reserves one length per corner; a cell
-whose ports are not equidistant is refused. Placement aligns that crossing with
-the spine corner and trims each adjacent straight by the derived distance,
-independent of the cell origin. Geometry enters a route in one other place and
+materializer expects perpendicular cardinal ports, each ahead of the crossing of
+their lines. The two distances may differ, as for a cell with a taper built into
+one end. Automatic single routing first tries direct, L, Z and U paths
+for asymmetric footprints. The first leg pays the incoming arm, the final
+leg pays the outgoing arm and shared legs pay the previous exit plus the
+next entry. Equality fits without a zero-length straight. Reflection changes
+the selected hand, not travel order. Reverse search exchanges hands and arm
+order. The scalar fallback and joint bundle search reserve the longest
+arm. Strict placement reports the leg, actual exit and entry charges and
+signed remainder when transformed ports overlap. Partial passes instead
+leave the unfitted corner for another pass. Placement
+aligns that crossing with the spine corner and trims each adjacent straight by
+its own port's distance, independent of the cell origin. Geometry enters a route in one other place and
 only there: a route that must avoid something is a separate pass, and
 `routing/obstacles.py` turns a component into obstacle boxes and a grid from the
 **placed** cells - a bend's real bounding box or polygons, not the leg its ports
@@ -2534,6 +2659,12 @@ in microns, orientation in degrees, type and cross-section name. An array
 uses one-based `name_row_column` keys to distinguish repeated port names.
 A row without a reference has blank coordinates and an empty port map.
 
+`labels.find_labels` and `labels.write_labels` read a layout file's labels
+through the whole hierarchy: a label inside a referenced cell gives one row per
+placement (every array element included), at its micron position in the top
+cell. A file with several top cells gives the labels of each. The angle is
+always 0.
+
 `gf.grid(components, spacing, shape, align_x, align_y, rotation, mirror,
 flex)` places as kfactory's `grid`/`flexgrid` that gdsfactory 9.51 calls: each
 child is rotated and mirrored, then aligned (`origin`, `xmin`, `x`, `xmax`,
@@ -2545,9 +2676,11 @@ the child's bounding box; `labels` must match the children in number.
 
 `gf.pack` labels each child with `text(f"{text_prefix}{n}")` the same way, and
 `csvpath` keeps a `name,x,y,w,h` row per placed child (gdsfactory's units)
-whose saved rows override the packer's slot. A child larger than `max_size`
-raises `ValueError`. gdsfactory10 does not write `info['text_label']`, as a child is an
-immutable store cell.
+whose saved rows override the packer's slot. The number in `name` counts over
+all bins; gdsfactory9 restarts it in each bin, so there a repeated component can
+take a slot from an earlier bin and overlap its neighbours. A child larger than
+`max_size` raises `ValueError`. gdsfactory10 does not write
+`info['text_label']`, as a child is an immutable store cell.
 
 `gdsfactory.gpdk.simulation_settings.si`, `sio2` and `sin(wav, wavelengths,
 refractive_index)` interpolate the index over the given table (the gpdk table
@@ -3075,8 +3208,10 @@ Python data. In particular, a nested `xs.to_literal()` dictionary and a frozen
 `xs` have distinct keys: the body can distinguish their types. Only a profile
 consumer or an explicit decoding step interprets the dictionary as a profile.
 
-The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, `p2`, `to_s`, `str`, and `repr` behavior in addition to `min`/`max`.
+The kernel `Bbox` binding exposes KLayout Box-compatible `left`, `bottom`, `right`, `top`, `p1`, `p2`, `to_s`, `str`, and `repr` behavior in addition to `min`/`max`, plus `enlarged(dx[, dy])` and `center()`. `enlarged` clamps to the kernel's `COORD_MIN..=COORD_MAX` contract.
 
-Python `Region.swap()` returns self after mutating both regions. Python `Region.to_s()`/`str()`/`repr()` serialize raw polygons using KLayout canonical contour orientation (outer clockwise, holes counter-clockwise, starting at the lowest-y/leftmost vertex).
+Python `Region.swap()` returns self after mutating both regions. Python `Region(...)` accepts a `Polygon`, `Contour`, `Bbox`, `Region` or polygon sequence; a copied `Region` keeps its raw/merged state, and empty or zero-area `Bbox` inputs (`width == 0` or `height == 0`) contribute no polygon (matching KLayout). Python `Region.to_s()`/`str()`/`repr()` serialize raw polygons using KLayout canonical contour orientation (outer clockwise, holes counter-clockwise, starting at the lowest-y/leftmost vertex).
 
-Python `Polygon.to_s()`/`str()`/`repr()` use KLayout canonical contour text (outer clockwise, holes counter-clockwise, lowest-y/leftmost start).
+Python `Polygon.to_s()`/`str()`/`repr()` use KLayout canonical contour text (outer clockwise, holes counter-clockwise, lowest-y/leftmost start). Python `Polygon` also has `bbox()`, `inside(point)`, `moved(dx, dy)` and `is_box()`. `inside(point)` includes outer and hole boundaries and excludes strict hole interiors (matching KLayout's `Polygon.inside`, equivalent to `contains(point)`). `moved(dx, dy)` delegates to `gdsf-kernel`'s checked translation and raises `ValueError` if any translated vertex overflows or leaves `COORD_MIN..=COORD_MAX`, rather than wrapping.
+
+Python `Edge` exposes thin wrappers for `gdsf-kernel`'s `intersects(other)`, `overlap(other)`, `intersection_point(other)` and range-checked `moved(dx, dy)`. `overlap` is a kernel convenience (not present on KLayout's `Edge`) returning the canonical collinear overlap edge or `None`. `intersection_point` returns the exact shared point on touches, KLayout's endpoint choice on collinear overlaps (minimum x/y for axis-aligned overlaps, `other` endpoints on `self` then `self` endpoints on `other` for diagonal overlaps), and the nearest integer with half-way ties rounded down on crossings. Deliberate differences from KLayout: incidence is exact (`orient2d == 0`), so a zero-length edge only intersects a sloped segment when its point lies mathematically on that segment (KLayout accepts points within a grid tolerance); interior crossings use exact 256-bit widened integer arithmetic across `COORD_MIN..=COORD_MAX` rather than floating-point division; and `moved(dx, dy)` rejects out-of-range translations with `ValueError` rather than wrapping.

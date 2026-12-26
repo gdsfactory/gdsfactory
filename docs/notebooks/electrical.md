@@ -19,6 +19,8 @@ x10 = gf.get_cross_section("strip", width=1.0)
 
 ## Adapters and the materializer
 
+Call `metal_route(c, spines)` to place the whole batch. It supplies the taper rule to `place_electrical`, a low-level pass that returns any spans it cannot draw. The direct materializer call raises if any remain.
+
 ```gdsf
 from collections.abc import Callable
 
@@ -51,6 +53,11 @@ def place_electrical(
     leftover = place_taper_polygon(c, spine, taper, prefer=prefer, at=at)
     # Pass 2 -- sweep the uniform runs as polygons.
     return place_extrude(c, leftover)
+
+
+@gf.materializer(domain="electrical")
+def metal_route(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+    return place_electrical(c, spines, metal_taper)
 ```
 
 ## A uniform run becomes a polygon, not an instance
@@ -58,7 +65,7 @@ def place_electrical(
 ```gdsf
 wire = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), x05, x05)
 c = gf.Component("wire")
-place_electrical(c, wire, metal_taper)
+metal_route(c, wire)
 print("instances:", len(list(c.insts)), "| polygons:", c.element_count())
 plot_spines(wire, c)
 ```
@@ -84,7 +91,7 @@ def widths(component: "gf.Component") -> "list[tuple[float, float]]":
 
 taper = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), x05, x10)
 c = gf.Component("taper")
-place_electrical(c, taper, metal_taper)
+metal_route(c, taper)
 print("polygons:", c.element_count(), "| (x, width):", widths(c))
 plot_spines(taper, c)
 ```
@@ -97,13 +104,13 @@ A multi-band profile sweeps one polygon per band (a signal plus a ground here); 
 shield = gf.CrossSection("shield", [((1, 0), -0.5, 0.5), ((2, 0), -2.0, 2.0)])
 sig = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), shield, shield)
 c = gf.Component("shield")
-place_electrical(c, sig, metal_taper)
+metal_route(c, sig)
 print("multi-band polygons:", c.element_count())
 
 ang = np.radians(37.0)
 diag = Spine(np.array([[0.0, 0.0], [20.0 * np.cos(ang), 20.0 * np.sin(ang)]]), x05, x05)
 d = gf.Component("diag")
-place_electrical(d, diag, metal_taper)
+metal_route(d, diag)
 print("diagonal: instances", len(list(d.insts)), "| polygons", d.element_count())
 plot_spines(diag, d)
 ```
@@ -116,7 +123,7 @@ Two overlapping same-net pieces sweep as two polygons; `gf.merge` unions them in
 a = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), x05, x05)
 b = Spine(np.array([[10.0, 0.0], [30.0, 0.0]]), x05, x05)
 c = gf.Component("stitch")
-place_electrical(c, [a, b], metal_taper)
+metal_route(c, [a, b])
 print("before merge:", c.element_count())
 print("after merge: ", gf.merge(c).element_count())
 ```

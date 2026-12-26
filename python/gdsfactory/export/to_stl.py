@@ -54,6 +54,7 @@ def _write_stl(
     zmin: float,
     height: float,
     name: str,
+    scale: float,
 ) -> None:
     lines = [f"solid {name}"]
     for a, b, c in _triangles(component, layer, zmin, height):
@@ -63,7 +64,7 @@ def _write_stl(
             normal = normal / length
         lines.append(f"facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}")
         lines.append("  outer loop")
-        for vertex in (a, b, c):
+        for vertex in (a * scale, b * scale, c * scale):
             lines.append(f"    vertex {vertex[0]:.6e} {vertex[1]:.6e} {vertex[2]:.6e}")
         lines.append("  endloop")
         lines.append("endfacet")
@@ -137,10 +138,10 @@ def to_stl(
         if level.zmin is None or not flat.polygon_contours(layer_tuple):
             continue
         wrote = True
-        height = level.thickness * (scale or 1)
+        height = level.thickness
         name = level.name or f"{layer_tuple[0]}_{layer_tuple[1]}"
         out = filepath.parent / f"{filepath.stem}_{name}{filepath.suffix}"
-        _write_stl(out, flat, layer_tuple, level.zmin, height, name)
+        _write_stl(out, flat, layer_tuple, level.zmin, height, name, scale or 1)
 
     if not wrote:
         raise ValueError(
