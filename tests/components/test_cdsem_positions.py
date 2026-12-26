@@ -13,7 +13,7 @@ import pytest
         ("cdsem_coupler", {"gaps": (0.15, 0.2, 0.25, 0.3)}),
     ],
 )
-def test_zero_is_a_position(cell: str, sweep: dict[str, tuple[float, ...]]) -> None:
+def test_zero_is_a_position(cell: str, sweep: dict[str, object]) -> None:
     """0 places a line at y = 0; only None repeats the position before it."""
-    c = gf.get_component(cell, **sweep, positions=(20, 0, None, 40), text=None)
+    c = gf.get_component(cell, settings=sweep, positions=(20, 0, None, 40), text=None)
     assert [inst.ymin for inst in c.insts] == pytest.approx([20, 0, 0, 40])
