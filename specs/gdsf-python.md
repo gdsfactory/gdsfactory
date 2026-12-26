@@ -1907,7 +1907,12 @@ is gdsfactory's:
 `to_yaml`/`from_yaml` speak KLayout's capitalised spelling of the same body. The
 `LayerViews` **constructor** also takes a path (a `str` or `os.PathLike`) and
 detects the format from it — YAML, JSON or KLayout `.lyp` — so gdsfactory 9's
-`LayerViews(path)` works unchanged, with no `from_yaml`/`from_lyp` rewrite. The
+`LayerViews(path)` works unchanged, with no `from_yaml`/`from_lyp` rewrite. A
+`.lyp` keeps every property of a view: colours, brightness, pattern and line
+style by name (custom ones too), visibility, width and the members of a group. A
+layer pair in a name is cut off and sets `layer_in_name`, and an unnamed entry is
+named by its source or left out. `get_layer_views` lists the members of groups
+too. The `color` of a YAML view reads back as both its fill and its frame. The
 canonical model is **`gdsf_types::tech`**, exposed through PyO3
 (`gf._gdsf.LayerMap`/`LayerStack`/`LayerViews`/`LayerLevel`/`LogicalLayer`/
 `DerivedLayer`/`HatchPattern`/`LineStyle`/`Material`); the `gf.technology`

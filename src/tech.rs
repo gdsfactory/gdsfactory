@@ -6,6 +6,8 @@
 //! `views.layer_views[name] = LayerView(...)` idiom keeps working.
 //!
 
+use std::collections::BTreeMap;
+
 use gdsf_sdk::gdsf_types::tech::{LayerView as CoreView, LayerViews as CoreViews};
 use pyo3::exceptions::{PyFileNotFoundError, PyKeyError, PyOSError, PyValueError};
 use pyo3::prelude::*;
@@ -352,7 +354,12 @@ impl LayerView {
 
     #[getter]
     fn frame_color(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        match &self.inner.frame_color {
+        match self
+            .inner
+            .frame_color
+            .as_ref()
+            .or_else(|| self.inner.extra.get("color"))
+        {
             Some(value) => py_value(py, value),
             None => Ok(py.None()),
         }
@@ -369,7 +376,12 @@ impl LayerView {
 
     #[getter]
     fn fill_color(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        match &self.inner.fill_color {
+        match self
+            .inner
+            .fill_color
+            .as_ref()
+            .or_else(|| self.inner.extra.get("color"))
+        {
             Some(value) => py_value(py, value),
             None => Ok(py.None()),
         }
@@ -648,23 +660,25 @@ impl LayerViewsMap {
     }
 }
 
-/// Parse `layer/datatype` out of a KLayout `.lyp` source string (`1/0@1`).
-fn parse_lyp_layer(source: &str) -> Option<[i32; 2]> {
-    let mut parts = source.split('/');
-    let layer: String = parts
-        .next()?
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect();
-    let datatype: String = parts
-        .next()?
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect();
-    if layer.is_empty() || datatype.is_empty() {
-        return None;
-    }
-    Some([layer.parse().ok()?, datatype.parse().ok()?])
+/// The first `layer/datatype` in a KLayout `.lyp` text (`1/0@1`, `M1 41/0`): its
+/// byte range, and the pair unless either side is a `*`.
+fn find_lyp_layer(text: &str) -> Option<(std::ops::Range<usize>, Option<[i32; 2]>)> {
+    text.match_indices('/').find_map(|(slash, _)| {
+        let digits = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
+        let (left, right) = (&text[..slash], &text[slash + 1..]);
+        let before = left.bytes().rev().take_while(u8::is_ascii_digit).count();
+        let start = slash - before.max(usize::from(left.ends_with('*')));
+        let end = slash + 1 + digits(right).max(usize::from(right.starts_with('*')));
+        if start == slash || end == slash + 1 {
+            return None;
+        }
+        let pair = text[start..slash]
+            .parse()
+            .ok()
+            .zip(text[slash + 1..end].parse().ok())
+            .map(|(layer, datatype)| [layer, datatype]);
+        Some((start..end, pair))
+    })
 }
 
 /// A JSON value as Python source: the literal that rebuilds it.
@@ -1204,6 +1218,197 @@ fn views_from_yaml(text: &str) -> Result<CoreViews, String> {
     Ok(inner)
 }
 
+/// The names of the dither patterns a `.lyp` numbers `I0`, `I1`, ..., as
+/// gdsfactory's.
+const LYP_DITHER_PATTERNS: [&str; 47] = [
+    "solid",
+    "hollow",
+    "dotted",
+    "coarsely dotted",
+    "left-hatched",
+    "lightly left-hatched",
+    "strongly left-hatched dense",
+    "strongly left-hatched sparse",
+    "right-hatched",
+    "lightly right-hatched",
+    "strongly right-hatched dense",
+    "strongly right-hatched sparse",
+    "cross-hatched",
+    "lightly cross-hatched",
+    "checkerboard 2px",
+    "strongly cross-hatched sparse",
+    "heavy checkerboard",
+    "hollow bubbles",
+    "solid bubbles",
+    "pyramids",
+    "turned pyramids",
+    "plus",
+    "minus",
+    "22.5 degree down",
+    "22.5 degree up",
+    "67.5 degree down",
+    "67.5 degree up",
+    "22.5 degree cross hatched",
+    "zig zag",
+    "sine",
+    "heavy unordered",
+    "light unordered",
+    "vertical dense",
+    "vertical",
+    "vertical thick",
+    "vertical sparse",
+    "vertical sparse, thick",
+    "horizontal dense",
+    "horizontal",
+    "horizontal thick",
+    "horizontal sparse",
+    "horizontal sparse, thick",
+    "grid dense",
+    "grid",
+    "grid thick",
+    "grid sparse",
+    "grid sparse, thick",
+];
+
+/// The names of the line styles a `.lyp` numbers `I0`, `I1`, ....
+const LYP_LINE_STYLES: [&str; 8] = [
+    "solid",
+    "dotted",
+    "dashed",
+    "dash-dotted",
+    "short dashed",
+    "short dash-dotted",
+    "long dashed",
+    "dash-double-dotted",
+];
+
+/// The text of a `.lyp` element's child, none when it is empty.
+fn lyp_text<'a>(node: roxmltree::Node<'a, '_>, tag: &str) -> Option<&'a str> {
+    node.children()
+        .find(|child| child.has_tag_name(tag))
+        .and_then(|child| child.text())
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
+/// A layer name as an identifier, as gdsfactory's `clean_name(name, remove_dots=True)`.
+fn clean_lyp_name(name: &str) -> String {
+    name.chars()
+        .filter_map(|letter| match letter {
+            '_' | 'a'..='z' | 'A'..='Z' | '0'..='9' => Some(letter),
+            ' ' | '#' | '%' | '*' | ',' | '/' | ':' | '@' => Some('_'),
+            '-' => Some('m'),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The custom patterns under `tag`: their names in file order, which `C0`,
+/// `C1`, ... count, and their values by name.
+fn lyp_customs(
+    root: roxmltree::Node<'_, '_>,
+    tag: &str,
+    value: &str,
+    fallback: &str,
+) -> (Vec<String>, BTreeMap<String, Value>) {
+    let mut names = Vec::new();
+    let mut customs = BTreeMap::new();
+    for node in root.descendants().filter(|node| node.has_tag_name(tag)) {
+        let name = lyp_text(node, "name")
+            .map_or_else(|| format!("{fallback}_{}", names.len()), str::to_owned);
+        let order = lyp_text(node, "order").and_then(|text| text.parse::<i32>().ok());
+        let pattern = node.children().find(|child| child.has_tag_name("pattern"));
+        let lines: Vec<&str> = pattern
+            .iter()
+            .flat_map(|pattern| pattern.children())
+            .filter(|child| child.has_tag_name("line"))
+            .map(|child| child.text().unwrap_or("").trim())
+            .collect();
+        let text = if lines.is_empty() {
+            pattern
+                .and_then(|pattern| pattern.text())
+                .unwrap_or("")
+                .trim()
+                .to_owned()
+        } else {
+            lines.join("\n")
+        };
+        let mut custom = serde_json::Map::new();
+        custom.insert("name".to_owned(), Value::from(name.clone()));
+        custom.insert("order".to_owned(), Value::from(order));
+        custom.insert(value.to_owned(), Value::from(text));
+        customs.entry(name.clone()).or_insert(Value::Object(custom));
+        names.push(name);
+    }
+    (names, customs)
+}
+
+/// One `<properties>` or `<group-members>` element, with the views below it.
+/// None without a name.
+fn view_from_lyp(
+    node: roxmltree::Node<'_, '_>,
+    dithers: &[String],
+    styles: &[String],
+) -> Option<(String, CoreView)> {
+    let source = lyp_text(node, "source").unwrap_or("");
+    let (mut name, layer_in_name) = match lyp_text(node, "name") {
+        Some(name) => match find_lyp_layer(name) {
+            Some((range, _)) => (
+                format!("{}{}", &name[..range.start], &name[range.end..]),
+                true,
+            ),
+            None => (name.to_owned(), false),
+        },
+        // An unnamed entry is named by its source, as `WG 1/0@1`.
+        None => (source[..find_lyp_layer(source)?.0.start].to_owned(), false),
+    };
+    name = clean_lyp_name(name.trim());
+    if name.is_empty() {
+        return None;
+    }
+    let numbered = |tag: &str, builtin: &[&str], custom: &[String]| {
+        lyp_text(node, tag).map(|text| {
+            let known = text.get(1..).and_then(|index| index.parse::<usize>().ok());
+            let found = match (text.as_bytes()[0], known) {
+                (b'I', Some(index)) => builtin.get(index).copied(),
+                (b'C', Some(index)) => custom.get(index).map(String::as_str),
+                _ => None,
+            };
+            Value::from(found.unwrap_or(text))
+        })
+    };
+    let flag = |tag: &str, default: bool| {
+        lyp_text(node, tag).map_or(default, |text| matches!(text, "true" | "1"))
+    };
+    let number = |tag: &str| lyp_text(node, tag).and_then(|text| text.parse().ok());
+    let mut view = CoreView {
+        layer: find_lyp_layer(source).and_then(|(_, pair)| pair),
+        layer_in_name,
+        frame_color: lyp_text(node, "frame-color").map(Value::from),
+        fill_color: lyp_text(node, "fill-color").map(Value::from),
+        frame_brightness: number("frame-brightness").unwrap_or(0),
+        fill_brightness: number("fill-brightness").unwrap_or(0),
+        hatch_pattern: numbered("dither-pattern", &LYP_DITHER_PATTERNS, dithers),
+        line_style: numbered("line-style", &LYP_LINE_STYLES, styles),
+        valid: flag("valid", true),
+        visible: flag("visible", true),
+        transparent: flag("transparent", false),
+        width: number("width"),
+        marked: flag("marked", false),
+        xfill: flag("xfill", false),
+        animation: number("animation").unwrap_or(0),
+        group_members: node
+            .children()
+            .filter(|child| child.has_tag_name("group-members"))
+            .filter_map(|child| view_from_lyp(child, dithers, styles))
+            .collect(),
+        ..CoreView::default()
+    };
+    view.extra
+        .insert("name".to_owned(), Value::String(name.clone()));
+    Some((name, view))
+}
+
 /// KLayout layer properties, as gdsfactory's.
 ///
 fn views_from_lyp(text: &str) -> Result<CoreViews, String> {
@@ -1212,28 +1417,22 @@ fn views_from_lyp(text: &str) -> Result<CoreViews, String> {
     if root.tag_name().name() != "layer-properties" {
         return Err("Layer properties file incorrectly formatted, cannot read.".to_owned());
     }
-    let mut inner = CoreViews::default();
-    for (count, properties) in root
-        .descendants()
-        .filter(|node| node.has_tag_name("properties"))
-        .enumerate()
-    {
-        let name = properties
-            .children()
-            .find(|node| node.has_tag_name("name"))
-            .and_then(|node| node.text());
-        let source = properties
-            .children()
-            .find(|node| node.has_tag_name("source"))
-            .and_then(|node| node.text());
-        let key = name
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("layer_{count}"));
-        let mut view = CoreView::default();
-        view.extra
-            .insert("name".to_owned(), Value::String(key.clone()));
-        view.layer = source.and_then(parse_lyp_layer);
-        inner.layer_views.insert(key, view);
-    }
-    Ok(inner)
+    let (dithers, custom_dither_patterns) = lyp_customs(
+        root,
+        "custom-dither-pattern",
+        "custom_pattern",
+        "custom_pattern",
+    );
+    let (styles, custom_line_styles) =
+        lyp_customs(root, "custom-line-style", "custom_style", "custom_style");
+    Ok(CoreViews {
+        layer_views: root
+            .descendants()
+            .filter(|node| node.has_tag_name("properties"))
+            .filter_map(|node| view_from_lyp(node, &dithers, &styles))
+            .collect(),
+        custom_dither_patterns,
+        custom_line_styles,
+        ..CoreViews::default()
+    })
 }

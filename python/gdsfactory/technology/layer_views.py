@@ -31,9 +31,20 @@ Layer = tuple[int, int]
 IncEx = set[int] | set[str] | Mapping[int, object] | Mapping[str, object] | bool
 
 
-def _get_layer_views(self: LayerViews) -> dict[str, LayerView]:
-    """The layer views by name (the live mapping)."""
-    return self.layer_views
+def _get_layer_views(
+    self: LayerViews, exclude_groups: bool = False
+) -> dict[str, LayerView]:
+    """The layer views by name, the members of a group before the group.
+
+    Args:
+        exclude_groups: leave out the members of groups.
+    """
+    views: dict[str, LayerView] = {}
+    for name, view in self.layer_views.items():
+        if not exclude_groups:
+            views.update(view.group_members)
+        views[name] = view
+    return views
 
 
 LayerViews.get_layer_views = _get_layer_views
