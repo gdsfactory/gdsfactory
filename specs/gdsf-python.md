@@ -249,9 +249,11 @@ sweep reports.
   in (0, 180] degrees. The gap check compares corresponding vertices and
   the clipped end against the inner edge on the database grid. A closed
   gap or a deviation over two grid units raises an error.
-  The circular construction keeps its concentric arcs. The component
-  function defaults the new bus factory to its name so existing direct
-  calls to `coupler_bend` still work.
+  The circular construction keeps its concentric arcs. Any other bend
+  attaches `bend_output` at the exit of the bend that was built, keeping
+  the analytic arc endpoint when that exit lies within two database units of
+  it. The component function defaults the new bus factory to its name so
+  existing direct calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
@@ -683,7 +685,8 @@ converts microns to database units and back, and holds no geometry logic:
   or store-loaded component reports it as the circuit's `derived_from`.
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
-  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
+  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`
+  (`get`'s default is `None`, also on `settings`, as with `dict`). Reads
   and writes go to the component (a write to a keyed component raises
   `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
@@ -1179,6 +1182,9 @@ the module the reference's qualified name names (the reference is data).
   extension sees it, which takes a `CrossSection`/`Component`, a factory or a
   stored kind-tagged reference; `Component.to_dict` cleans `info` with
   `clean_value_json`; `Component.to_3d` is `export.to_3d`.
+- **`export.to_svg` takes its colours from the layer views**: `layer_views`, or
+  else the technology's. A level is filled with the `fill_color` of the view of
+  its layer, grey without one, and left out if the view is not visible.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any

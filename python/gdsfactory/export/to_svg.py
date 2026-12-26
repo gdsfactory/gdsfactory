@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
-    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
@@ -60,7 +59,7 @@ def to_svg(
         out.exists()
         ```
     """
-    from gdsfactory.pdk import get_layer_stack, get_layer_tuple
+    from gdsfactory.pdk import get_layer_stack, get_layer_tuple, get_technology
     from gdsfactory.technology.layer_stack import (
         LogicalLayer,
         get_component_with_derived_layers,
@@ -82,14 +81,7 @@ def to_svg(
     height = (ymax - ymin) * scale
     filename = pathlib.Path(filename)
 
-    def color_for(layer: gt.LayerSpec) -> str:
-        if layer_views is None:
-            return "#808080"
-        view = getattr(layer_views, "layer_views", {}).get(str(layer))
-        fill = getattr(view, "fill_color", None) if view is not None else None
-        if fill is None:
-            return "#808080"
-        return fill.as_hex() if hasattr(fill, "as_hex") else str(fill)
+    layer_views = layer_views or get_technology().layer_views
 
     lines = [
         '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
@@ -110,10 +102,11 @@ def to_svg(
         if layer in exclude or layer in written:
             continue
         polygons = polygons_per_layer.get(layer)
-        if not polygons:
+        view = layer_views.get_from_tuple(layer) if layer_views else None
+        if not polygons or (view and not view.visible):
             continue
         written.add(layer)
-        color = color_for(layer)
+        color = (view and view.fill_color) or "#808080"
         # A layer group, as gdsfactory's SVG: `id="layer{layer:03d}_datatype{datatype:03d}"`.
         lines.append(f'<g id="layer{layer[0]:03d}_datatype{layer[1]:03d}">')
         for polygon in polygons:

@@ -1495,6 +1495,10 @@ def test_info_and_settings() -> None:
     assert component.settings["width"] == 2.0
     assert "width" in component.settings
     assert component.settings.get("missing", 7) == 7
+    # `default` is optional, as with `dict.get`.
+    assert component.settings.get("width") == 2.0
+    assert component.settings.get("missing") is None
+    assert component.info.get("missing") is None
     # gdsfactory's pydantic settings also answer by attribute, and a missing
     # one is an `AttributeError`.
     assert component.settings.width == 2.0
