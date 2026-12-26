@@ -25,21 +25,10 @@ pub struct Materializer {
     pub name: String,
     /// The bound parameters, as a JSON object string.
     pub params: String,
-    /// The **floorplan** bend radius the materializer names, in database units, when it names one. The planner reserves the circular
-    /// arc's footprint, `radius·tan(θ/2)`; a materializer without a radius is
-    /// planned as a bend-less sweep.
-    ///
-    pub radius: Option<i32>,
-    /// The center-to-center route **spacing** the materializer names, in
-    /// database units, when it names one: the first choice of the spacing
-    /// cascade.
-    ///
-    pub route_spacing: Option<i32>,
-    /// The swept **width** the materializer names, in database units, when it
-    /// names one: the route's spacing is `width × 1.1` when no `route_spacing`
-    /// is given.
-    ///
-    pub width: Option<i32>,
+    /// Resolved decorator properties, not factory arguments. The consumer
+    /// interprets each key and converts lengths from microns on its own grid.
+    #[serde(with = "property_map")]
+    pub properties: std::collections::BTreeMap<String, serde_json::Value>,
     /// The routing domain the declaration names (`"optical"`/`"electrical"`),
     /// for default selection.
     ///
@@ -50,6 +39,30 @@ pub struct Materializer {
     /// it rather than on a kind.
     ///
     pub handles_junctions: bool,
+}
+
+// Postcard cannot decode serde_json::Value (it needs deserialize_any).
+// Keep the map structured in JSON and encode it as one JSON string in the cache.
+mod property_map {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    type Properties = std::collections::BTreeMap<String, serde_json::Value>;
+
+    pub(super) fn serialize<S: Serializer>(values: &Properties, s: S) -> Result<S::Ok, S::Error> {
+        if s.is_human_readable() {
+            values.serialize(s)
+        } else {
+            s.serialize_str(&serde_json::to_string(values).map_err(serde::ser::Error::custom)?)
+        }
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Properties, D::Error> {
+        if d.is_human_readable() {
+            Properties::deserialize(d)
+        } else {
+            serde_json::from_str(&String::deserialize(d)?).map_err(serde::de::Error::custom)
+        }
+    }
 }
 
 impl Materializer {
@@ -86,9 +99,7 @@ pub fn builtin_materializer(reference: &Reference) -> Option<Materializer> {
     (reference.definition == BUILTIN_MATERIALIZER).then(|| Materializer {
         name: BUILTIN_MATERIALIZER.to_owned(),
         params: "{}".to_owned(),
-        radius: None,
-        route_spacing: None,
-        width: None,
+        properties: Default::default(),
         domain: None,
         handles_junctions: true,
     })
@@ -317,6 +328,27 @@ pub fn profile_width(profile: &CrossSection) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn materializer_properties_round_trip_in_declared_units() {
+        let mut config = builtin_materializer(&builtin_materializer_reference()).unwrap();
+        config
+            .properties
+            .insert("bend".into(), serde_json::json!([10.0, 13.5]));
+        config.properties.insert(
+            "custom".into(),
+            serde_json::json!({"enabled": true, "note": null}),
+        );
+        let bytes = postcard::to_allocvec(&config).unwrap();
+        let restored: Materializer = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(restored, config);
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json["properties"]["bend"][1], 13.5);
+        assert_eq!(
+            serde_json::from_value::<Materializer>(json).unwrap(),
+            config
+        );
+    }
 
     #[test]
     fn the_builtin_materializer_is_a_polygons_fallback() {

@@ -1,6 +1,6 @@
 //! Axis-aligned integer bounding boxes.
 
-use super::{Scalar, Vec2};
+use super::{Scalar, Vec2, COORD_MAX, COORD_MIN};
 
 /// An inclusive, axis-aligned bounding box.
 ///
@@ -115,6 +115,46 @@ impl Bbox {
             self.max.0.y - self.min.0.y
         }
     }
+
+    /// Grows the box by `dx` horizontally and `dy` vertically.
+    ///
+    /// Each side moves out by the matching distance, so a negative distance
+    /// shrinks the box and shrinking past the opposite side leaves it empty.
+    /// An empty box stays empty. Coordinates are clamped to the kernel's
+    /// arithmetic contract.
+    pub fn enlarged(self, dx: Scalar, dy: Scalar) -> Self {
+        if self.is_empty() {
+            return self;
+        }
+        Self {
+            min: Vec2::new(
+                clamp_coord(i128::from(self.min.0.x) - i128::from(dx)),
+                clamp_coord(i128::from(self.min.0.y) - i128::from(dy)),
+            ),
+            max: Vec2::new(
+                clamp_coord(i128::from(self.max.0.x) + i128::from(dx)),
+                clamp_coord(i128::from(self.max.0.y) + i128::from(dy)),
+            ),
+        }
+    }
+
+    /// The center point rounded down on each axis, or the origin if empty.
+    pub fn center(&self) -> Vec2 {
+        if self.is_empty() {
+            return Vec2::ZERO;
+        }
+        let axis = |min: Scalar, max: Scalar| -> Scalar {
+            clamp_coord((i128::from(min) + i128::from(max)).div_euclid(2))
+        };
+        Vec2::new(
+            axis(self.min.0.x, self.max.0.x),
+            axis(self.min.0.y, self.max.0.y),
+        )
+    }
+}
+
+fn clamp_coord(value: i128) -> Scalar {
+    value.clamp(i128::from(COORD_MIN), i128::from(COORD_MAX)) as Scalar
 }
 
 impl Default for Bbox {
@@ -196,5 +236,87 @@ mod tests {
         grown.include(v(2, 2));
         assert_eq!(grown.min, v(2, 2));
         assert_eq!(grown.max, v(2, 2));
+    }
+
+    #[test]
+    fn enlarged_grows_shrinks_and_empties() {
+        let bounds = Bbox::from_points([v(0, 0), v(9, 19)]);
+        assert_eq!(
+            bounds.enlarged(1, 1),
+            Bbox {
+                min: v(-1, -1),
+                max: v(10, 20)
+            }
+        );
+        assert_eq!(
+            bounds.enlarged(1, 2),
+            Bbox {
+                min: v(-1, -2),
+                max: v(10, 21)
+            }
+        );
+        assert_eq!(
+            bounds.enlarged(-3, -3),
+            Bbox {
+                min: v(3, 3),
+                max: v(6, 16)
+            }
+        );
+
+        let shrunk_x = bounds.enlarged(-6, -2);
+        assert!(shrunk_x.is_empty());
+        assert_eq!(shrunk_x.min, v(6, 2));
+        assert_eq!(shrunk_x.max, v(3, 17));
+
+        let emptied = bounds.enlarged(-10, -10);
+        assert!(emptied.is_empty());
+        assert_eq!(emptied.enlarged(5, 5), emptied);
+
+        let empty = Bbox::EMPTY.enlarged(5, 5);
+        assert!(empty.is_empty());
+        assert_eq!(empty, Bbox::EMPTY);
+
+        let contract = Bbox {
+            min: v(COORD_MIN, COORD_MIN),
+            max: v(COORD_MAX, COORD_MAX),
+        };
+        assert_eq!(contract.enlarged(COORD_MAX, COORD_MAX), contract);
+        assert_eq!(
+            contract.enlarged(-1, -1),
+            Bbox {
+                min: v(COORD_MIN + 1, COORD_MIN + 1),
+                max: v(COORD_MAX - 1, COORD_MAX - 1)
+            }
+        );
+    }
+
+    #[test]
+    fn center_rounds_down_like_klayout() {
+        assert_eq!(Bbox::from_points([v(0, 0), v(9, 19)]).center(), v(4, 9));
+        assert_eq!(
+            Bbox {
+                min: v(-9, -19),
+                max: v(2, 6)
+            }
+            .center(),
+            v(-4, -7)
+        );
+        assert_eq!(
+            Bbox {
+                min: v(0, 0),
+                max: v(10, 10)
+            }
+            .center(),
+            v(5, 5)
+        );
+        assert_eq!(Bbox::EMPTY.center(), Vec2::ZERO);
+        assert_eq!(
+            Bbox {
+                min: v(COORD_MIN, COORD_MIN),
+                max: v(COORD_MAX, COORD_MAX)
+            }
+            .center(),
+            v(-1, -1)
+        );
     }
 }

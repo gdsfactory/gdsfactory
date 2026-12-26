@@ -10,7 +10,7 @@
 def cell(_func: Callable[..., Component] | None = None, /, *, check_ports: bool = True, symbol: Annotated[str | None, MirrorAdded] = None, schematic: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None, check_instances: str | bool | None = None, basename: str | None = None, register_factory: bool = True, post_process: Iterable[Callable[[Component], None]] | None = None, tags: Sequence[str] | None = (), ports: dict[str, list[str]] | None = None) -> Callable[..., Component] | Callable[[Callable[..., Component]], Callable[..., Component]]
 ```
 
-*Source: [`python/gdsfactory/_cell.py:171`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_cell.py#L171)*
+*Source: [`python/gdsfactory/_cell.py:172`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_cell.py#L172)*
 
 Declare a parametric cell.
 

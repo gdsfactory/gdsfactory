@@ -11,7 +11,7 @@ def coupler90(
     radius: float | None = 10.0,
     length_straight: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
     bend: gt.ComponentSpecOrComponent = "bend_euler",
     straight: gt.ComponentSpecOrComponent = "straight",
 ) -> gf.Component:
@@ -22,7 +22,7 @@ def coupler90(
         radius: um.
         length_straight: optional length of the straight waveguide.
         cross_section: cross_section spec.
-        cross_section_bend: optional bend cross_section spec.
+        cross_section_bend: optional bend cross_section spec. `None` uses `cross_section`.
         bend: bend spec.
         straight: for straight.
 
@@ -64,7 +64,7 @@ def coupler90circular(
     radius: float = 10.0,
     length_straight: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
 ) -> gf.Component:
     """`coupler90` with a circular bend.
 
@@ -73,7 +73,7 @@ def coupler90circular(
         radius: um.
         length_straight: optional length of the straight waveguide.
         cross_section: cross_section spec.
-        cross_section_bend: optional bend cross_section spec.
+        cross_section_bend: optional bend cross_section spec. `None` uses `cross_section`.
 
     ```text
             o3

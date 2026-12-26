@@ -781,7 +781,8 @@ def test_an_atomic_run_copies_an_array_reference() -> None:
 
 def test_an_atomic_run_refuses_a_transform_it_cannot_copy() -> None:
     """A magnified reference carries a scale the instance does not expose, so
-    the copy cannot reproduce it: refuse instead of shrinking the geometry."""
+    the copy cannot reproduce it: refuse instead of shrinking the geometry,
+    and copy none of the run, not even the instances before it."""
     _open_store()
     xs = gf.get_cross_section("strip")
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
@@ -789,12 +790,15 @@ def test_an_atomic_run_refuses_a_transform_it_cannot_copy() -> None:
 
     def magnified(c: gf.Component, spines: list[Spine]) -> list[Spine]:
         for _ in spines:
+            c.add_ref(straight(length=8.0), 0, 0)
             c.add_ref(straight(length=8.0), 0, 0, mag=2.0)
         return []
 
     component = gf.Component("magnified")
     with pytest.raises(ValueError, match="cannot copy the instance"):
         place_all(component, magnified, [spine])
+    # The copyable instance before the refused one is not copied either.
+    assert list(component.insts) == []
 
 
 def test_a_failed_batch_leaves_no_connection_behind() -> None:

@@ -36,7 +36,8 @@ def dbr_cell(
     ```
 
     Notes:
-        One Bragg period: `l1` of width `w1`, then `l2` of width `w2`.
+        One Bragg period: `l1` of width `w1`, then `l2` of width `w2`, both on
+        `cross_section` at that width.
     """
     return cf.dbr_cell(w1=w1, w2=w2, l1=l1, l2=l2, cross_section=cross_section)
 

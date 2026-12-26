@@ -1,6 +1,7 @@
 info: {}
-name: polarization_splitter_r_dc85bbb5
+name: polarization_splitter_r_d1f2d7f2
 settings:
+  cross_section: strip
   dy: 5
   length_out: 14.33
   width1: 0.404

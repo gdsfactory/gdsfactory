@@ -1,6 +1,6 @@
 """Orthogonal transforms and the dbu/micron boundary for the routers.
 
-The backbone arithmetic is integer dbu on the default 1 nm grid, as kfactory's
+The backbone arithmetic is integer dbu on the active project grid, as kfactory's
 is; ports cross in microns. Kept here so every router shares
 one transform model.
 
@@ -22,11 +22,16 @@ _NM = 1000
 
 
 def _dbu(value: float) -> int:
-    return round(float(value) * _NM)
+    grid = _gdsf.dbu()
+    # Preserve the kfactory reference rounding on the default grid.
+    if grid == 0.001:
+        return round(float(value) * _NM)
+    return round(_gdsf.snap(float(value)) / grid)
 
 
 def _um(value: int) -> float:
-    return value / _NM
+    grid = _gdsf.dbu()
+    return value / _NM if grid == 0.001 else value * grid
 
 
 def _rotate(angle: int, x: int, y: int) -> tuple[int, int]:

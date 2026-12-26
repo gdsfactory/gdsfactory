@@ -141,9 +141,13 @@ def get_import_gds_script(dirpath: PathType, module: str | None = None) -> str:
     return "\n".join(script)
 
 
-def _write_each(gdspath: PathType, dirpath: PathType | None) -> dict[str, pathlib.Path]:
-    """Write every cell of `gdspath` into its own GDS, returning the paths."""
+def _write_each(
+    gdspath: PathType, dirpath: PathType | None, top_only: bool = False
+) -> dict[str, pathlib.Path]:
+    """Write every cell, or every top cell, of `gdspath` into its own GDS,
+    returning the paths."""
     from gdsfactory._gdsf import Session, read_gds, write_gds
+    from gdsfactory.read.import_gds import _top_cells
 
     try:
         components = read_gds(str(gdspath))
@@ -151,6 +155,8 @@ def _write_each(gdspath: PathType, dirpath: PathType | None) -> dict[str, pathli
         # gdsfactory wraps a read failure in a `RuntimeError` after cleaning up
         # its temp layout; gdsfactory10 reads all cells at once and has no temp layout.
         raise RuntimeError(f"failed to read {gdspath}: {error}") from error
+    if top_only:
+        components = _top_cells(components)
     dirpath = pathlib.Path(dirpath or pathlib.Path.cwd()).absolute()
     dirpath.mkdir(exist_ok=True, parents=True)
     session = Session(tempfile.mkdtemp() + "/write_cells.gdsf")
@@ -184,7 +190,7 @@ def write_cells(gdspath: PathType, dirpath: PathType | None = None) -> dict[str,
         len(write_cells("top.gds", dirpath=out))
         ```
     """
-    return _write_each(gdspath, dirpath)
+    return _write_each(gdspath, dirpath, top_only=True)
 
 
 @mirrors("gdsfactory.write_cells.write_cells_recursively")

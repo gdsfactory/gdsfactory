@@ -3269,6 +3269,7 @@ impl InfoView {
         Ok(list.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,
@@ -3408,6 +3409,7 @@ impl SettingsView {
         Ok(dict.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,
@@ -6043,6 +6045,28 @@ fn declared(
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The settings-bearing display name of a realization from its declared schema,
+/// avoiding a store read when this process declared the factory.
+fn declared_display_name(
+    factory: DefinitionId,
+    revision: CodeHash,
+    params: &Params,
+) -> Option<String> {
+    if factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL) {
+        if let Some(ParamValue::Str(name)) = params.get("name") {
+            return Some(name.clone());
+        }
+    }
+    let revisions = REVISIONS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let meta = revisions.get(&(factory, revision))?;
+    let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
+    Some(gdsf_sdk::gdsf_types::export::parameterized_name(
+        &meta.name, params, &order, None, None,
+    ))
+}
+
 /// Every revision this process declared, by factory and fingerprint: a
 /// wrapper stages under the revision it was declared with, even after a newer
 /// declaration of the same factory.
@@ -6139,6 +6163,8 @@ struct Session {
     units: Units,
     /// The store's directory, as opened.
     path: String,
+    /// Computed hulls of immutable stored cells, shared by lookup hits.
+    hull_cache: std::sync::Mutex<gdsf_sdk::HullCache>,
 }
 
 /// A declared process binding the store does not hold yet: the binding and
@@ -6173,6 +6199,7 @@ impl Session {
             display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
             units,
             path: path.to_owned(),
+            hull_cache: Default::default(),
         }
     }
 
@@ -6448,6 +6475,42 @@ impl Session {
         if let Some(frame) = self.building().bindings.last_mut() {
             frame.push(binding);
         }
+    }
+
+    /// The gdsfactory name for a realization whose artifact is already in hand.
+    fn display_name_for(
+        &self,
+        key: u64,
+        factory: DefinitionId,
+        revision: CodeHash,
+        params: &Params,
+    ) -> PyResult<Option<String>> {
+        if let Some(name) = self
+            .display_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&key)
+        {
+            return Ok(Some(name.clone()));
+        }
+        let name = match declared_display_name(factory, revision, params) {
+            Some(name) => Some(name),
+            None => {
+                let session = self.project.session().map_err(to_py)?;
+                let name = session.display_name(CellKey(key)).map_err(to_py)?;
+                match name {
+                    Some(name) => Some(name),
+                    None => self.staged_display_name(key)?,
+                }
+            }
+        };
+        if let Some(name) = &name {
+            self.display_names
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(key, name.clone());
+        }
+        Ok(name)
     }
 
     fn lookup_hit(
@@ -7072,28 +7135,54 @@ impl Session {
         params: Vec<(String, ParamInput)>,
         context: u64,
     ) -> PyResult<Option<Component>> {
-        let Some(hit) = self.lookup_hit(name, code_hash, params, context)? else {
-            return Ok(None);
+        let session = self.session_for(name, code_hash, context)?;
+        let (hit, snapshot) = {
+            let building = self.building();
+            let Some(hit) = session
+                .lookup(&building.build, definition_id(name), &params_from(params))
+                .map_err(to_py)?
+            else {
+                return Ok(None);
+            };
+            let snapshot = if building.build.get(hit.id).is_none() {
+                Some(session.snapshot_revision().map_err(to_py)?)
+            } else {
+                None
+            };
+            (hit, snapshot)
         };
+        drop(session);
         let id = hit.id;
-        let circuit = hit.artifact.circuit.clone();
         let Some(cell) = hit.cell else {
             return Ok(None);
         };
+        let mut artifact = hit.artifact;
+        let circuit = artifact.circuit.take();
+        let factory = artifact.factory;
+        let settings = artifact.params;
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
         component.inner.set_units(self.units);
         let tech = Python::attach(|py| current::component_technology(py, None))?;
         component.technology = Some(std::sync::Arc::new(tech));
         component.inner.set_key(id.0);
-        component.settings = hit.artifact.params;
+        if let Some(revision) = snapshot {
+            let mut cache = self
+                .hull_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            component.inner.share_stored_hull(&mut cache, revision);
+        }
         component
             .inner
-            .set_reference(Some(Reference::new(name, component.settings.clone())));
+            .set_reference(Some(Reference::new(name, settings.clone())));
+        component.settings = settings;
         component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
-        if let Ok(Some(display)) = self.display_name(id.0) {
+        if let Ok(Some(display)) =
+            self.display_name_for(id.0, factory, artifact.revision, &component.settings)
+        {
             component.inner.set_display_name(Some(display));
         }
         if let Some(circuit) = circuit {
@@ -7210,18 +7299,25 @@ impl Session {
         // placements). An off-grid component keeps its exact boundary points;
         // any other drops them (issue #29).
         let off_grid = component.inner.is_off_grid();
-        let mut component = if component.inner.has_settled_off_grid_placements() {
+        let mut owned = if component.inner.has_settled_off_grid_placements() {
             let session = self.session_for(name, code_hash, context)?;
             let building = self.building();
-            session
-                .flatten_to_grid(&building.build, &component.inner, true)
-                .map_err(to_py)?
+            Some(
+                session
+                    .flatten_to_grid(&building.build, &component.inner, true)
+                    .map_err(to_py)?,
+            )
+        } else if !off_grid && component.inner.has_exact_boundaries() {
+            Some(component.inner.clone())
         } else {
-            component.inner.clone()
+            None
         };
-        if !off_grid {
-            component.drop_exact_unless_off_grid();
+        if let Some(component) = &mut owned {
+            if !off_grid {
+                component.drop_exact_unless_off_grid();
+            }
         }
+        let component = owned.as_ref().unwrap_or(&component.inner);
         // The bare children this component placed are published with the
         // build, in its one write.
         for (child_name, cell) in component.in_memory() {
@@ -7479,26 +7575,14 @@ impl Session {
             return Ok(None);
         };
         let artifact = &staged.artifact;
-        if artifact.factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL)
-        {
-            if let Some(ParamValue::Str(name)) = artifact.params.get("name") {
-                return Ok(Some(name.clone()));
-            }
-        }
         // The **declared** schema, not a store read: a session opened here would
         // be a second reader while the build's own transaction is open (LMDB
         // refuses the slot), and the process already holds the declaration.
-        let Some(meta) = declared().get(&artifact.factory).cloned() else {
-            return Ok(None);
-        };
-        let order: Vec<String> = meta.params.iter().map(|param| param.name.clone()).collect();
-        Ok(Some(gdsf_sdk::gdsf_types::export::parameterized_name(
-            &meta.name,
+        Ok(declared_display_name(
+            artifact.factory,
+            artifact.revision,
             &artifact.params,
-            &order,
-            None,
-            None,
-        )))
+        ))
     }
 
     /// Reads a project circuit file into a `Circuit`, for its flat exports.
@@ -8316,7 +8400,43 @@ fn flat_region(
 }
 
 /// Rounds allowed for the write-back to land as closed as the repair it carries.
-const WRITE_BACK_ROUNDS: usize = 4;
+/// Each round snaps to the grid as a pass of the repair does, so it needs as many.
+const WRITE_BACK_ROUNDS: usize = 16;
+
+/// Every edge of `region`, grown by one database unit on all sides. A gap
+/// narrower than the grid snaps to a contour with no area, which has edges but
+/// nothing for an offset to widen.
+fn grown_edges(region: &[gdsf_sdk::boolean::Contours]) -> Vec<gdsf_sdk::boolean::Contours> {
+    region
+        .iter()
+        .flat_map(gdsf_sdk::boolean::Contours::real_edges)
+        .map(|(a, b)| {
+            let ([x0, y0], [x1, y1]) = if a[0] <= b[0] { (a, b) } else { (b, a) };
+            let ring = if y0 <= y1 {
+                vec![
+                    [x0 - 1, y0 - 1],
+                    [x0 + 1, y0 - 1],
+                    [x1 + 1, y1 - 1],
+                    [x1 + 1, y1 + 1],
+                    [x1 - 1, y1 + 1],
+                    [x0 - 1, y0 + 1],
+                    [x0 - 1, y0 - 1],
+                ]
+            } else {
+                vec![
+                    [x0 - 1, y0 - 1],
+                    [x1 - 1, y1 - 1],
+                    [x1 + 1, y1 - 1],
+                    [x1 + 1, y1 + 1],
+                    [x0 + 1, y0 + 1],
+                    [x0 - 1, y0 + 1],
+                    [x0 - 1, y0 - 1],
+                ]
+            };
+            ring.into_iter().flatten().collect::<Vec<i32>>().into()
+        })
+        .collect()
+}
 
 /// The material a spacing repair adds, unioned onto the cell's own shapes and
 /// checked on the region that write leaves behind.
@@ -8336,36 +8456,42 @@ fn spacing_write_back(
     repaired: &[gdsf_sdk::boolean::Contours],
     minimum: f64,
 ) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
-    use gdsf_sdk::boolean::{buffer_polygons, combine_polygons, Contours, Op};
+    use gdsf_sdk::boolean::{combine_unsettled, Contours, Op};
     let local = gdsf_sdk::boolean::polygons_on(inner, layer);
-    let patch = combine_polygons(repaired, rings, Op::Not);
-    let mut written: Vec<Contours> = combine_polygons(&local, &patch, Op::Or);
+    let patch = combine_unsettled(repaired, rings, Op::Not);
+    let mut written: Vec<Contours> = combine_unsettled(&local, &patch, Op::Or);
     // Read back from a copy: a candidate that never lands must leave the
     // component, and its revision, untouched.
     let mut probe = inner.clone();
     for round in 0..WRITE_BACK_ROUNDS {
         probe.replace_region(layer, written.clone());
-        let read = flat_region(py, &probe, layer)?;
+        // A merging flatten would settle a gap below one DBU as material.
+        let flat = flatten_layers_in(py, &probe, false, None, Some(&[layer]))?;
+        let read = combine_unsettled(&gdsf_sdk::boolean::polygons_on(&flat, layer), &[], Op::Or);
         let closed = gdsf_sdk::gdsf_types::boolean::fix_spacing(&read, minimum)
             .map_err(PyValueError::new_err)?;
         // The repair hands its input back unchanged when nothing is left to
         // fill, and re-snaps what it touches otherwise, so compare the regions
         // rather than the walks that spell them.
-        if closed == read || combine_polygons(&closed, &read, Op::Xor).is_empty() {
+        if closed == read || combine_unsettled(&closed, &read, Op::Xor).is_empty() {
             return Ok(written);
         }
-        let missing = combine_polygons(&closed, &read, Op::Not);
+        let missing = combine_unsettled(&closed, &read, Op::Not);
         // A patch that meets its neighbours only along a shared boundary
         // cancels against them when the region is merged again, and the gap
         // comes back as a hole. After the first attempt, widen what is still
         // missing one database unit into the material it joins, clipped back
-        // to the repair so nothing lands outside it.
+        // so nothing lands outside the repair. Clip to the repair of what was
+        // just read: its vertices snapped again, and the first repair can
+        // leave out part of what is missing now.
         let missing = if round == 0 {
             missing
         } else {
-            combine_polygons(&buffer_polygons(&missing, 1.0), repaired, Op::And)
+            let mut wide = grown_edges(&missing);
+            wide.extend(missing);
+            combine_unsettled(&wide, &closed, Op::And)
         };
-        written = combine_polygons(&written, &missing, Op::Or);
+        written = combine_unsettled(&written, &missing, Op::Or);
     }
     Err(PyValueError::new_err(
         "fix_spacing could not write the repaired region back without leaving the gap open",
@@ -8789,22 +8915,6 @@ struct ReferenceInput {
     params: std::collections::HashMap<String, ParamInput>,
 }
 
-/// The floorplan bend radius a function materializer's parameters name, in
-/// database units: a planning-relevant default stays literal. `None` when it names no radius.
-///
-fn radius_from_params(params: &str) -> Option<i32> {
-    dbu_param(params, "radius")
-}
-
-/// A materializer's `route_spacing` or `width` parameter, in database units,
-/// when it names one: the route's spacing cascade reads them.
-///
-fn dbu_param(params: &str, key: &str) -> Option<i32> {
-    let values: std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CircuitParam> =
-        serde_json::from_str(params).ok()?;
-    dbu_of(grid(), key, values.get(key)?.0.as_f64()?).ok()
-}
-
 /// A Python routing config as a `Materializer`.
 fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
     let dict = value.cast::<pyo3::types::PyDict>()?;
@@ -8836,9 +8946,19 @@ fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
         Some(value) if !value.is_none() => value.extract::<bool>()?,
         _ => false,
     };
-    let radius = radius_from_params(&params);
-    let route_spacing = dbu_param(&params, "route_spacing");
-    let width = dbu_param(&params, "width");
+    // Properties are metadata, not coordinates. Only their consumers know
+    // whether a particular number is a length at all.
+    let properties = match dict.get_item("properties")? {
+        None => std::collections::BTreeMap::new(),
+        Some(values) => {
+            let json: String = value
+                .py()
+                .import("json")?
+                .call_method1("dumps", (values,))?
+                .extract()?;
+            serde_json::from_str(&json).map_err(|err| PyValueError::new_err(err.to_string()))?
+        }
+    };
     let domain = match dict.get_item("domain")? {
         Some(value) if !value.is_none() => Some(value.extract::<String>()?),
         _ => None,
@@ -8846,9 +8966,7 @@ fn config_from_py(value: &Bound<'_, PyAny>) -> PyResult<Materializer> {
     Ok(Materializer {
         name,
         params,
-        radius,
-        route_spacing,
-        width,
+        properties,
         domain,
         handles_junctions,
     })
@@ -8871,6 +8989,12 @@ fn config_to_py(py: Python<'_>, config: &Materializer) -> PyResult<Py<PyAny>> {
     dict.set_item("kind", kind)?;
     dict.set_item("handles_junctions", config.handles_junctions)?;
     dict.set_item("domain", config.domain.clone())?;
+    let properties = serde_json::to_string(&config.properties)
+        .map_err(|err| PyValueError::new_err(err.to_string()))?;
+    dict.set_item(
+        "properties",
+        py.import("json")?.call_method1("loads", (properties,))?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 

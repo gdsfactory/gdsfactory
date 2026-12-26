@@ -914,6 +914,8 @@ dependencies = [
  "gdsf-types",
  "gdsf-units",
  "heed",
+ "quickcheck",
+ "quickcheck_macros",
  "serde",
  "serde_json",
  "tempfile",

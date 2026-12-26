@@ -25,8 +25,9 @@ def cdsem_coupler(
         gaps: list of gaps for the sweep.
         cross_section: for the lines.
         text: optional text for labels.
-        spacing: Optional center to center spacing.
-        positions: Optional positions for the text labels.
+        spacing: Vertical pitch in µm when positions are omitted.
+        positions: Bottom y coordinates in µm, one per structure. Zero places
+            it at y = 0; a None entry repeats the previous y (initially 0).
         width: width of the waveguide. If None, it will use the width of the cross_section.
         text_size: size of the text.
 

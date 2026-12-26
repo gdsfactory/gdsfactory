@@ -4,7 +4,7 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._gdsf import _snap_width
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import core
+from gdsfactory.component_functions.tapers._helpers import core, resize_bands
 
 __all__ = [
     "taper",
@@ -16,41 +16,6 @@ __all__ = [
     "taper_strip_to_slab150",
     "taper_terminator",
 ]
-
-
-def _face(xs: gf.CrossSection, width: float, layer: tuple[int, int]) -> gf.CrossSection:
-    """Resize the primary and spanning bands about their own centres.
-
-    Split the change in integer grid steps so an odd width stays odd. Put
-    the spare step on the positive edge, as for a rectangular port.
-    """
-    dbu = gf.kcl.dbu
-    delta = round(gf.snap.snap(width) / dbu) - round(xs.width / dbu)
-    if delta == 0 and layer == xs.layer:
-        return xs
-    primary = xs.core_bands[0]
-    bands = xs.bands()
-    for i, (band_layer, lo, hi) in enumerate(bands):
-        if i == primary or lo < 0 < hi:
-            # Keep the centre fixed when possible. For a half-step centre,
-            # favour the positive edge only if the new width is odd.
-            steps = round((hi - lo) / dbu)
-            if steps + delta < 0:
-                raise ValueError(f"taper would invert band {i}")
-            left = (steps + delta) // 2 - steps // 2
-            bands[i] = (
-                layer if i == primary else band_layer,
-                lo - left * dbu,
-                hi + (delta - left) * dbu,
-            )
-    return gf.CrossSection(
-        xs.name,
-        bands,
-        xs.core_bands,
-        xs.radius_min,
-        domain=xs.domain,
-        simplify=xs.simplify,
-    )
 
 
 def taper(
@@ -93,8 +58,8 @@ def taper(
     width2 = _snap_width(width2) if width2 else width1
     core_layer, _ = core(cross_section)
     lay = get_layer(layer) if layer else core_layer
-    start = _face(cross_section, width1, lay)
-    end = _face(cross_section, width2, lay)
+    start = resize_bands(cross_section, width1, lay)
+    end = resize_bands(cross_section, width2, lay)
     c = gf.Component("taper")
     if length:
         # A positive band offset is to the right of the +x spine, i.e. -y.

@@ -28,7 +28,9 @@ def taper_from_csv(
     Notes:
         An adiabatic taper whose profile follows gdsfactory9's CSV table `name`
         (position and width in metres, embedded in `demo._taper_data`), or the
-        CSV at `filepath` when given.
+        CSV at `filepath` when given. The table gives the core width. A band
+        whose factory derives it from `width`, such as a slab, follows it, and
+        the ports sit on `cross_section` at the end widths.
     """
     return cf.taper_from_csv(name=name, cross_section=cross_section, filepath=filepath)
 

@@ -258,6 +258,55 @@ def test_path_offset() -> None:
     )
 
 
+def test_path_offset_miters_corners() -> None:
+    """Every segment stays parallel at the offset distance."""
+    path = Path([(0, 0), (10, 0), (10, 10)]).offset(1)
+    np.testing.assert_allclose(path.points, [(0, -1), (11, -1), (11, 10)], atol=1e-9)
+
+    path = Path([(0, 0), (10, 0), (10, 10)]).offset(-1)
+    np.testing.assert_allclose(path.points, [(0, 1), (9, 1), (9, 10)], atol=1e-9)
+
+
+def test_path_offset_ends_are_square_to_the_end_angles() -> None:
+    """An arc's offset ends on the exact concentric arc, not half a step off."""
+    path = gf.path.arc(radius=10, angle=90).offset(2)
+    np.testing.assert_allclose(path.points[[0, -1]], [(0, -2), (12, 10)], atol=1e-9)
+    assert (path.start_angle, path.end_angle) == (0, 90)
+
+
+def test_path_offset_callable_follows_length_and_turns_the_ends() -> None:
+    """`t` is the fraction of the length, however the points are spaced."""
+    path = Path([(0, 0), (1, 0), (10, 0)]).offset(lambda t: 5 * t)
+    np.testing.assert_allclose(path.points, [(0, 0), (1, -0.5), (10, -5)], atol=1e-9)
+    expected = -np.degrees(np.arctan(0.5)) % 360
+    np.testing.assert_allclose(
+        [path.start_angle, path.end_angle], [expected, expected], atol=1e-6
+    )
+
+    # A constant callable matches the scalar and leaves the ends alone.
+    points = [(0, 0), (10, 0), (10, 10)]
+    constant = Path(points).offset(lambda t: 1)
+    np.testing.assert_allclose(constant.points, Path(points).offset(1).points)
+    assert (constant.start_angle, constant.end_angle) == (0, 90)
+
+
+def test_path_offset_repeated_point_and_reversal_stay_finite() -> None:
+    path = Path([(0, 0), (10, 0), (10, 0), (10, 10)]).offset(1)
+    np.testing.assert_allclose(
+        path.points, [(0, -1), (11, -1), (11, -1), (11, 10)], atol=1e-9
+    )
+
+    # A repeat that differs by a rounding error, as at a joint of two paths.
+    path = Path([(0, 0), (10, 0), (10 - 1e-14, 1e-14), (10, 10)]).offset(1)
+    np.testing.assert_allclose(
+        path.points, [(0, -1), (11, -1), (11, -1), (11, 10)], atol=1e-9
+    )
+
+    # A 180-degree turn has no finite miter, so its vertex stays in place.
+    path = Path([(0, 0), (10, 0), (0, 0)]).offset(1)
+    np.testing.assert_allclose(path.points, [(0, -1), (10, 0), (0, 1)], atol=1e-9)
+
+
 def test_rotate() -> None:
     path = Path([(i, 0) for i in range(10)])
     path.rotate(90)
@@ -826,3 +875,48 @@ def test_dynamic_taper_can_end_at_zero_without_a_port() -> None:
     )
     assert c.area((831, 0)) == 5
     assert len(c.ports) == 0
+
+
+@pytest.mark.parametrize(
+    "length, spacing, padding, count",
+    [(10, 0.4, 0.43, 23), (7, 0.7, 0, 11), (3, 0.1, 0, 31), (10, 0.8, 0.2, 13)],
+)
+def test_along_path_places_every_copy_that_fits(
+    length: float, spacing: float, padding: float, count: int
+) -> None:
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(
+        gf.path.straight(length), via, spacing=spacing, padding=padding
+    )
+    first = (length - (count - 1) * spacing) / 2
+    xs = [reference.x for reference in c.insts]
+    assert xs == pytest.approx([first + i * spacing for i in range(count)], abs=1e-3)
+
+
+def test_along_path_reaches_the_end_of_a_bend() -> None:
+    path = gf.path.arc(radius=10, angle=90)
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(path, via, spacing=path.length() / 10, padding=0)
+    assert [reference.angle for reference in c.insts] == pytest.approx(
+        [9 * i for i in range(11)], abs=1
+    )
+    assert c.insts[-1].origin == pytest.approx((10, 10), abs=1e-3)
+
+
+def test_along_path_dense_curve_does_not_extrapolate_early() -> None:
+    path = gf.path.arc(radius=0.002 / np.pi, angle=180, npoints=100)
+    assert np.linalg.norm(np.diff(path.points, axis=0), axis=1).max() < 1e-3
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(path, via, spacing=path.length() / 2, padding=0)
+    assert len(c.insts) == 3
+    assert c.insts[-1].angle == pytest.approx(180, abs=2)
+    assert c.insts[-1].origin == pytest.approx(tuple(path.points[-1]), abs=5e-4)
+
+
+def test_along_path_ignores_trailing_zero_length_segment() -> None:
+    arc = gf.path.arc(radius=10, angle=90)
+    path = Path(np.vstack([arc.points, arc.points[-1:]]))
+    via = gf.components.rectangle(size=(0.01, 0.01), centered=True)
+    c = gf.path.along_path(path, via, spacing=path.length() / 10, padding=0)
+    assert len(c.insts) == 11
+    assert c.insts[-1].origin == pytest.approx((10, 10), abs=1e-3)

@@ -20,7 +20,8 @@ def coupler_straight_asymmetric(
         cross_section: cross_section spec.
 
     Notes:
-        Two straights of different widths, `gap` apart edge to edge.
+        Two straights of different widths, `gap` apart edge to edge, each on
+        `cross_section` at its own width.
     """
     return cf.coupler_straight_asymmetric(
         length=length,

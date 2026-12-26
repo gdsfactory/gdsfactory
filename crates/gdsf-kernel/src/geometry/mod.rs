@@ -191,6 +191,19 @@ impl From<Vec2> for [Scalar; 2] {
 }
 
 impl Vec2 {
+    /// Translates the point by `(dx, dy)`, returning `None` if either
+    /// coordinate overflows `Scalar` or leaves the kernel's arithmetic
+    /// contract (`COORD_MIN..=COORD_MAX`).
+    pub fn checked_moved(self, dx: Scalar, dy: Scalar) -> Option<Self> {
+        let x = self.x.checked_add(dx)?;
+        let y = self.y.checked_add(dy)?;
+        if in_range(x) && in_range(y) {
+            Some(Self::new(x, y))
+        } else {
+            None
+        }
+    }
+
     /// Whether this point and `b` and `c` are collinear.
     pub fn is_collinear(self, b: Vec2, c: Vec2) -> bool {
         Orientation::orient2d(self, b, c).is_collinear()
@@ -248,5 +261,20 @@ mod tests {
         assert_eq!(Vec2::from([1, 2]), a);
         assert_eq!(Vec2::from((1, 2)), a);
         assert_eq!(<[Scalar; 2]>::from(a), [1, 2]);
+    }
+
+    #[test]
+    fn vec2_checked_moved_enforces_contract_and_overflow() {
+        assert_eq!(v(1, -2).checked_moved(3, 5), Some(v(4, 3)));
+        assert_eq!(
+            v(COORD_MIN, COORD_MAX).checked_moved(COORD_MAX - COORD_MIN, COORD_MIN - COORD_MAX),
+            Some(v(COORD_MAX, COORD_MIN))
+        );
+        assert_eq!(v(COORD_MAX, 0).checked_moved(1, 0), None);
+        assert_eq!(v(0, COORD_MAX).checked_moved(0, 1), None);
+        assert_eq!(v(COORD_MIN, 0).checked_moved(-1, 0), None);
+        assert_eq!(v(0, COORD_MIN).checked_moved(0, -1), None);
+        assert_eq!(v(COORD_MAX, 0).checked_moved(Scalar::MAX, 0), None);
+        assert_eq!(v(COORD_MIN, 0).checked_moved(Scalar::MIN, 0), None);
     }
 }
