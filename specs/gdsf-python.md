@@ -2409,7 +2409,9 @@ fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in
 does, while the optical `route_single` uses `place_manhattan`. Lanes whose
 port-to-port boxes do not interact are planned apart; when a detour makes two
 such groups overlap they are planned again together, up to five times, so the
-lanes nest. A `.pic.yml`
+lanes nest. Lanes that leave the same obstacle box are one group, also when
+their ports sit on different sides of it, so every lane clears the box by
+`separation` plus half its width. A `.pic.yml`
 bundle resolves its `routing_strategy` through the caller's
 `routing_strategies` map first, then the PDK's routing strategies, then
 `gf.routing`, and when the bundle names no `cross_section` the

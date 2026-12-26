@@ -578,6 +578,7 @@ def route_loosely(
         if y == 0:
             if group:
                 (reverse_groups if s == -1 else forward_groups).append(group)
+                group = []
             router.auto_route()
             s = 0
         elif y > 0:
@@ -747,10 +748,37 @@ def _overlap(a: list[_Box], b: list[_Box]) -> _Box:
     return shared
 
 
+def _reach_obstacles(box: _Box, bboxes: Sequence[_Box]) -> _Box:
+    """`box` extended by the obstacles it touches and those connected to them."""
+    result = box.dup()
+    pending = list(bboxes)
+    reached = [box]
+    while reached:
+        touched = [b for b in pending if any(not (b & r).empty() for r in reached)]
+        pending = [b for b in pending if not any(b is t for t in touched)]
+        for obstacle in touched:
+            result += obstacle
+        reached = touched
+    return result
+
+
+def _with_obstacles(box: _Box, bboxes: Sequence[_Box]) -> _Box:
+    """As `_reach_obstacles`, but only if `box` overlaps one, touching aside."""
+    if _overlap([box], list(bboxes)).empty():
+        return box.dup()
+    return _reach_obstacles(box, bboxes)
+
+
 def _group_lanes(
-    all_routers: list[_Router], router_bboxes: list[_Box], separation: int
+    all_routers: list[_Router],
+    router_bboxes: list[_Box],
+    separation: int,
+    bboxes: Sequence[_Box],
 ) -> list[list[_Router]]:
-    """Split the lanes into the groups whose boxes interact."""
+    """Split the lanes into the groups whose boxes interact.
+
+    Lanes that leave one obstacle on different sides interact through it.
+    """
     complete_bbox = router_bboxes[0].dup()
     bundled_bboxes = []
     bundled_routers = [[all_routers[0]]]
@@ -762,7 +790,7 @@ def _group_lanes(
         if overlap_box.empty():
             if (dbrbox & complete_bbox).empty():
                 bundled_bboxes.append(bundle_bbox)
-                bundle_bbox = bbox.dup()
+                bundle_bbox = _with_obstacles(bbox, bboxes)
                 bundle = [router]
                 bundled_routers.append(bundle)
             else:
@@ -775,7 +803,7 @@ def _group_lanes(
                         break
                 else:
                     bundled_bboxes.append(bundle_bbox)
-                    bundle_bbox = bbox.dup()
+                    bundle_bbox = _with_obstacles(bbox, bboxes)
                     bundle = [router]
                     bundled_routers.append(bundle)
                     continue
@@ -848,11 +876,8 @@ def _bundle_block(
             )
             route_to_bbox((r.end for r in sorted_routers), end_bbox, separation, "full")
         if bboxes:
-            for box in bboxes:
-                if not (box & start_bbox).empty():
-                    start_bbox += box
-                if not (box & end_bbox).empty():
-                    end_bbox += box
+            start_bbox = _reach_obstacles(start_bbox, bboxes)
+            end_bbox = _reach_obstacles(end_bbox, bboxes)
         route_to_bbox(
             (r.start for r in sorted_routers), start_bbox, separation, bbox_routing
         )
@@ -900,7 +925,7 @@ def _bundle_block(
             current_group.append(router)
         if group_angle is not None:
             router_groups.append(((group_angle - target_angle) % 4, current_group))
-        total_bbox = start_bbox
+        total_bbox = start_bbox.dup()
 
         if len(router_groups) > 1:
             rg_angles = [group[0] for group in router_groups]
@@ -1033,7 +1058,7 @@ def _bundle_block(
                 router.end.t, router.end.pts = end, end_pts[:]
                 router.finished = False
                 router.error = None
-        groups = _group_lanes(all_routers, router_bboxes, separation)
+        groups = _group_lanes(all_routers, router_bboxes, separation, bboxes)
         for group in groups:
             try:
                 route_block(group)
