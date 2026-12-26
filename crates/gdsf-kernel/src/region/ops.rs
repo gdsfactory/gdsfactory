@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 use crate::geometry::boolean::{self, BooleanRule, FillRule};
 use crate::geometry::{Bbox, Contour, Edge, PointLocation, Polygon, Scalar, SegmentRelation, Vec2};
 
-use super::shape::InteractionIndex;
+use super::shape::{PolygonIndex, Relation};
 use super::Region;
 
 fn bbox_overlap(a: Bbox, b: Bbox) -> bool {
@@ -67,7 +67,9 @@ fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
                     }
                     match ea.segments_relation(eb) {
                         SegmentRelation::Cross => return true,
-                        SegmentRelation::Overlap(_) => boundary_overlap = true,
+                        SegmentRelation::Overlap(_) | SegmentRelation::Touch(_) => {
+                            boundary_overlap = true
+                        }
                         _ => {}
                     }
                 }
@@ -117,29 +119,14 @@ fn polygon_inside_single(a: &Polygon, b: &Polygon) -> bool {
     if !bbox.contains(abox.min) || !bbox.contains(abox.max) {
         return false;
     }
-    for contour in a.contours() {
-        for point in contour.iter() {
-            if b.point_in_polygon(*point) == PointLocation::Outside {
-                return false;
-            }
-        }
-    }
-    for ca in a.contours() {
-        for ea in ca.edges() {
-            let ab = ea.bounding_box();
-            for cb in b.contours() {
-                for eb in cb.edges() {
-                    if !ab.overlaps(&eb.bounding_box()) {
-                        continue;
-                    }
-                    if matches!(ea.segments_relation(eb), SegmentRelation::Cross) {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    true
+    // Independent reference for the indexed selector, including boundaries
+    // shared with an exclusion rather than the outside of a polygon.
+    boolean::difference(
+        std::slice::from_ref(a),
+        std::slice::from_ref(b),
+        FillRule::NonZero,
+    )
+    .is_empty()
 }
 
 /// Whether polygon `a` is completely inside one of `others`.
@@ -154,6 +141,7 @@ fn polygon_inside(a: &Polygon, others: &[Polygon]) -> bool {
 /// Counts polygons of `others` completely covered by `a`, or `None` if a
 /// polygon only partially overlaps `a` (KLayout's `covering` excludes an
 /// operand that overlaps another polygon without covering it).
+#[cfg(test)]
 fn polygon_covers(a: &Polygon, others: &[Polygon]) -> Option<usize> {
     let mut count = 0;
     for other in others {
@@ -166,6 +154,7 @@ fn polygon_covers(a: &Polygon, others: &[Polygon]) -> Option<usize> {
     Some(count)
 }
 
+#[cfg(test)]
 fn polygon_overlapping_count(a: &Polygon, others: &[Polygon]) -> usize {
     let abox = polygon_bbox(a);
     others
@@ -183,7 +172,7 @@ fn polygon_interacting_count(a: &Polygon, others: &[Polygon]) -> usize {
         .count()
 }
 
-/// How far `InteractionIndex::count` has to count to decide membership of the
+/// How far `PolygonIndex::count` has to count to decide membership of the
 /// range `min..=max`.
 fn count_cap(min_count: usize, max_count: usize) -> usize {
     if max_count == usize::MAX {
@@ -841,9 +830,10 @@ impl Region {
 
     fn inside_polygons(&self, other: &Region) -> Vec<Polygon> {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         self.selected_effective()
             .into_iter()
-            .filter(|polygon| polygon_inside(polygon, &others))
+            .filter(|polygon| index.contains(polygon))
             .collect()
     }
 
@@ -856,9 +846,10 @@ impl Region {
     pub fn not_inside(&self, other: &Region) -> Region {
         region_from_selected({
             let others = other.selected_effective();
+            let index = PolygonIndex::new(&others);
             self.selected_effective()
                 .into_iter()
-                .filter(|polygon| !polygon_inside(polygon, &others))
+                .filter(|polygon| !index.contains(polygon))
                 .collect()
         })
     }
@@ -866,10 +857,11 @@ impl Region {
     /// Split by `inside`.
     pub fn split_inside(&self, other: &Region) -> (Region, Region) {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            if polygon_inside(&polygon, &others) {
+            if index.contains(&polygon) {
                 yes.push(polygon);
             } else {
                 no.push(polygon);
@@ -882,14 +874,10 @@ impl Region {
     pub fn outside(&self, other: &Region) -> Region {
         region_from_selected({
             let others = other.selected_effective();
+            let index = PolygonIndex::new(&others);
             self.selected_effective()
                 .into_iter()
-                .filter(|polygon| {
-                    let bbox = polygon_bbox(polygon);
-                    !others.iter().any(|o| {
-                        bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(polygon, o)
-                    })
-                })
+                .filter(|polygon| index.count(polygon, 1, Relation::Overlap) == 0)
                 .collect()
         })
     }
@@ -898,14 +886,10 @@ impl Region {
     pub fn not_outside(&self, other: &Region) -> Region {
         region_from_selected({
             let others = other.selected_effective();
+            let index = PolygonIndex::new(&others);
             self.selected_effective()
                 .into_iter()
-                .filter(|polygon| {
-                    let bbox = polygon_bbox(polygon);
-                    others.iter().any(|o| {
-                        bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(polygon, o)
-                    })
-                })
+                .filter(|polygon| index.count(polygon, 1, Relation::Overlap) > 0)
                 .collect()
         })
     }
@@ -913,14 +897,11 @@ impl Region {
     /// Split by `outside`.
     pub fn split_outside(&self, other: &Region) -> (Region, Region) {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let bbox = polygon_bbox(&polygon);
-            let interacting = others
-                .iter()
-                .any(|o| bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(&polygon, o));
-            if interacting {
+            if index.count(&polygon, 1, Relation::Overlap) > 0 {
                 no.push(polygon);
             } else {
                 yes.push(polygon);
@@ -937,11 +918,13 @@ impl Region {
     /// Polygons overlapping at least `min_count` times with `other`.
     pub fn overlapping_range(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_overlapping_count(polygon, &others);
+                    let n = index.count(polygon, cap, Relation::Overlap);
                     n >= min_count && n <= max_count
                 })
                 .collect(),
@@ -961,11 +944,13 @@ impl Region {
         max_count: usize,
     ) -> Region {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_overlapping_count(polygon, &others);
+                    let n = index.count(polygon, cap, Relation::Overlap);
                     !(n >= min_count && n <= max_count)
                 })
                 .collect(),
@@ -980,10 +965,12 @@ impl Region {
         max_count: usize,
     ) -> (Region, Region) {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
+        let cap = count_cap(min_count, max_count);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let n = polygon_overlapping_count(&polygon, &others);
+            let n = index.count(&polygon, cap, Relation::Overlap);
             if n >= min_count && n <= max_count {
                 yes.push(polygon);
             } else {
@@ -1001,13 +988,13 @@ impl Region {
     /// Polygons interacting in the given count range with `other`.
     pub fn interacting_range(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
         let others = other.selected_effective();
-        let index = InteractionIndex::new(&others);
+        let index = PolygonIndex::new(&others);
         let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = index.count(polygon, cap);
+                    let n = index.count(polygon, cap, Relation::Interact);
                     n >= min_count && n <= max_count
                 })
                 .collect(),
@@ -1027,13 +1014,13 @@ impl Region {
         max_count: usize,
     ) -> Region {
         let others = other.selected_effective();
-        let index = InteractionIndex::new(&others);
+        let index = PolygonIndex::new(&others);
         let cap = count_cap(min_count, max_count);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = index.count(polygon, cap);
+                    let n = index.count(polygon, cap, Relation::Interact);
                     !(n >= min_count && n <= max_count)
                 })
                 .collect(),
@@ -1048,12 +1035,12 @@ impl Region {
         max_count: usize,
     ) -> (Region, Region) {
         let others = other.selected_effective();
-        let index = InteractionIndex::new(&others);
+        let index = PolygonIndex::new(&others);
         let cap = count_cap(min_count, max_count);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let n = index.count(&polygon, cap);
+            let n = index.count(&polygon, cap, Relation::Interact);
             if n >= min_count && n <= max_count {
                 yes.push(polygon);
             } else {
@@ -1066,11 +1053,13 @@ impl Region {
     /// Polygons completely covering polygons of `other`.
     pub fn covering(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    polygon_covers(polygon, &others)
+                    index
+                        .covered_count(polygon)
                         .is_some_and(|n| n >= min_count && n <= max_count)
                 })
                 .collect(),
@@ -1080,11 +1069,13 @@ impl Region {
     /// Polygons not covering `other` in the given count range.
     pub fn not_covering(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         region_from_selected(
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    polygon_covers(polygon, &others)
+                    index
+                        .covered_count(polygon)
                         .is_none_or(|n| !(n >= min_count && n <= max_count))
                 })
                 .collect(),
@@ -1099,11 +1090,13 @@ impl Region {
         max_count: usize,
     ) -> (Region, Region) {
         let others = other.selected_effective();
+        let index = PolygonIndex::new(&others);
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let covered =
-                polygon_covers(&polygon, &others).is_some_and(|n| n >= min_count && n <= max_count);
+            let covered = index
+                .covered_count(&polygon)
+                .is_some_and(|n| n >= min_count && n <= max_count);
             if covered {
                 yes.push(polygon);
             } else {
@@ -1812,17 +1805,40 @@ mod extra_tests {
     }
 
     fn assert_counts_match(queries: &[Polygon], others: &[Polygon]) {
-        let index = InteractionIndex::new(others);
+        let index = PolygonIndex::new(others);
         for query in queries {
-            let expected = polygon_interacting_count(query, others);
-            assert_eq!(index.count(query, usize::MAX), expected, "{query:?}");
+            let interacting = polygon_interacting_count(query, others);
+            let overlapping = polygon_overlapping_count(query, others);
+            assert_eq!(
+                index.count(query, usize::MAX, Relation::Interact),
+                interacting
+            );
+            assert_eq!(
+                index.count(query, usize::MAX, Relation::Overlap),
+                overlapping
+            );
             for cap in [0, 1, 2, 5] {
                 assert_eq!(
-                    index.count(query, cap),
-                    expected.min(cap),
+                    index.count(query, cap, Relation::Interact),
+                    interacting.min(cap),
+                    "{query:?} cap {cap}"
+                );
+                assert_eq!(
+                    index.count(query, cap, Relation::Overlap),
+                    overlapping.min(cap),
                     "{query:?} cap {cap}"
                 );
             }
+            assert_eq!(
+                index.contains(query),
+                polygon_inside(query, others),
+                "{query:?}"
+            );
+            assert_eq!(
+                index.covered_count(query),
+                polygon_covers(query, others),
+                "{query:?}"
+            );
         }
     }
 
@@ -1835,8 +1851,9 @@ mod extra_tests {
                 .map(|_| random_rect(&mut rng, extent, 8))
                 .collect();
             let queries: Vec<Polygon> = (0..30).map(|_| random_rect(&mut rng, extent, 8)).collect();
-            let others = Region::from_raw(others).selected_effective();
             assert_counts_match(&queries, &others);
+            let merged = Region::from_raw(others).selected_effective();
+            assert_counts_match(&queries, &merged);
         }
     }
 
@@ -1903,5 +1920,139 @@ mod extra_tests {
         let (yes, no) = region.split_interacting(&others, 1, 1);
         assert_eq!(yes.each(), pick(&[&small, &touching]));
         assert_eq!(no.each(), pick(&[&far, &spanning]));
+    }
+
+    #[test]
+    fn selectors_match_the_pairwise_path_for_raw_and_merged_regions() {
+        let mut rng = Rng(0x1234_5678_9abc_def1);
+        let plane = mesh(5, 12, 7);
+        for round in 0..300 {
+            let extent = 16 + 8 * (round % 4) as u64;
+            let mut mine: Vec<Polygon> = (0..1 + rng.below(25))
+                .map(|_| random_rect(&mut rng, extent, 9))
+                .collect();
+            let mut theirs: Vec<Polygon> = (0..1 + rng.below(25))
+                .map(|_| random_rect(&mut rng, extent, 9))
+                .collect();
+            if round % 3 == 0 {
+                theirs.push(plane.clone());
+                mine.extend(
+                    plane
+                        .holes
+                        .iter()
+                        .map(|h| Polygon::new(h.clone(), Vec::new())),
+                );
+            }
+            for merged in [true, false] {
+                let mut region = Region::from_raw(mine.clone());
+                let mut other = Region::from_raw(theirs.clone());
+                region.set_merged_semantics(merged);
+                other.set_merged_semantics(merged);
+                let own = region.selected_effective();
+                let others = other.selected_effective();
+                let keep = |predicate: &dyn Fn(&Polygon) -> bool| -> Vec<Polygon> {
+                    own.iter().filter(|p| predicate(p)).cloned().collect()
+                };
+                let range = |lo: usize, hi: usize| move |n: usize| n >= lo && n <= hi;
+                assert_eq!(
+                    region.inside(&other).each(),
+                    keep(&|p| polygon_inside(p, &others))
+                );
+                assert_eq!(
+                    region.not_inside(&other).each(),
+                    keep(&|p| !polygon_inside(p, &others))
+                );
+                let overlaps = |p: &Polygon| others.iter().any(|o| polygons_overlap(p, o));
+                assert_eq!(region.outside(&other).each(), keep(&|p| !overlaps(p)));
+                assert_eq!(region.not_outside(&other).each(), keep(&overlaps));
+                let (yes, no) = region.split_outside(&other);
+                assert_eq!(
+                    (yes.each(), no.each()),
+                    (&keep(&|p| !overlaps(p))[..], &keep(&overlaps)[..])
+                );
+                for (lo, hi) in [(1, usize::MAX), (0, 0), (2, 3), (1, 1), (0, usize::MAX)] {
+                    let counted =
+                        |p: &Polygon| range(lo, hi)(polygon_overlapping_count(p, &others));
+                    assert_eq!(
+                        region.overlapping_range(&other, lo, hi).each(),
+                        keep(&counted)
+                    );
+                    assert_eq!(
+                        region.not_overlapping_range(&other, lo, hi).each(),
+                        keep(&|p| !counted(p))
+                    );
+                    let (yes, no) = region.split_overlapping(&other, lo, hi);
+                    assert_eq!(
+                        (yes.each(), no.each()),
+                        (&keep(&counted)[..], &keep(&|p| !counted(p))[..])
+                    );
+                    let covered =
+                        |p: &Polygon| polygon_covers(p, &others).is_some_and(range(lo, hi));
+                    assert_eq!(region.covering(&other, lo, hi).each(), keep(&covered));
+                    let not_covered =
+                        |p: &Polygon| polygon_covers(p, &others).is_none_or(|n| !range(lo, hi)(n));
+                    assert_eq!(
+                        region.not_covering(&other, lo, hi).each(),
+                        keep(&not_covered)
+                    );
+                    let (yes, no) = region.split_covering(&other, lo, hi);
+                    assert_eq!(
+                        (yes.each(), no.each()),
+                        (&keep(&covered)[..], &keep(&|p| !covered(p))[..])
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn touching_a_hole_does_not_imply_containment() {
+        let hole = rect(4, 4, 8, 8);
+        let ring = Polygon::new(rect(0, 0, 12, 12).outer, vec![hole.outer.clone()]);
+        let diamond = Polygon::from(Contour(vec![v(4, 6), v(6, 4), v(8, 6), v(6, 8)]));
+        for merged in [true, false] {
+            let mut donut = Region::from_raw(vec![ring.clone()]);
+            donut.set_merged_semantics(merged);
+            for query in [hole.clone(), diamond.clone()] {
+                let mut region = Region::from_raw(vec![query.clone()]);
+                region.set_merged_semantics(merged);
+                assert!(!Region::polygon_contains_polygon(&ring, &query));
+                assert!(region.inside(&donut).each().is_empty());
+                assert_eq!(region.not_inside(&donut).count(), 1);
+                assert!(donut.covering(&region, 1, usize::MAX).each().is_empty());
+                assert!(region.overlapping(&donut).each().is_empty());
+                assert_eq!(region.interacting(&donut).count(), 1);
+            }
+            assert_eq!(donut.inside(&donut).count(), 1);
+            let adjacent = Region::from_raw(vec![rect(2, 4, 4, 8)]);
+            assert_eq!(adjacent.inside(&donut).count(), 1);
+            let solid = Region::from_raw(vec![hole.clone()]);
+            let inset = Region::from_raw(vec![diamond.clone()]);
+            assert_eq!(inset.inside(&solid).count(), 1);
+            assert_eq!(inset.overlapping(&solid).count(), 1);
+        }
+    }
+
+    #[test]
+    fn inside_and_covering_respect_holes() {
+        let donut = Polygon::new(rect(0, 0, 10, 10).outer, vec![rect(4, 4, 6, 6).outer]);
+        let cover = rect(3, 3, 7, 7);
+        let cover_region = Region::from_raw(vec![cover.clone()]);
+        let donut_region = Region::from_raw(vec![donut.clone()]);
+        assert!(cover_region.inside(&donut_region).each().is_empty());
+        assert_eq!(cover_region.not_inside(&donut_region).each(), &[cover]);
+        assert!(cover_region
+            .covering(&donut_region, 1, usize::MAX)
+            .each()
+            .is_empty());
+        assert!(donut_region
+            .covering(&cover_region, 1, usize::MAX)
+            .each()
+            .is_empty());
+        let big = Region::from_raw(vec![rect(0, 0, 10, 10)]);
+        assert_eq!(
+            donut_region.inside(&big).each(),
+            &[donut.normalized().unwrap()]
+        );
     }
 }
