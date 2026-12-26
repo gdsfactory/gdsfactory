@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
+from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH, nm_text
 from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["cdsem_straight"]
@@ -47,7 +47,7 @@ def cdsem_straight(
         p = position or p
         line.ymin = p
         if text:
-            label = c << gf.get_cell(text)(text=str(int(width * 1e3)), size=text_size)
+            label = c << gf.get_cell(text)(text=nm_text(width), size=text_size)
             label.xmin = line.xmax + 5
             label.ymin = p
     return c
