@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
+    from typing_extensions import TypeIs
+
     import gdsfactory as gf
 
 type BendArms = tuple[float, float]
@@ -46,7 +48,7 @@ def pairs_list(
     return result
 
 
-def _number(value: object) -> bool:
+def _number(value: object) -> TypeIs[int | float]:
     return isinstance(value, (float, int)) and not isinstance(value, bool)
 
 
@@ -105,15 +107,13 @@ def _arm_pair(value: object, key: str) -> BendArms | None:
     if _number(value):
         arm = length(value, key, allow_zero=True)
         return arm, arm
-    if (
-        isinstance(value, (tuple, list))
-        and len(value) == 2
-        and all(map(_number, value))
-    ):
-        return (
-            length(value[0], key, allow_zero=True),
-            length(value[1], key, allow_zero=True),
-        )
+    if isinstance(value, (tuple, list)) and len(value) == 2:
+        first, second = value[0], value[1]
+        if _number(first) and _number(second):
+            return (
+                length(first, key, allow_zero=True),
+                length(second, key, allow_zero=True),
+            )
     return None
 
 

@@ -61,11 +61,11 @@ def test_unknown_top_level_decorator_keyword_raises() -> None:
         pass
 
     with pytest.raises(TypeError, match="bend_radius"):
-        gf.materializer(draw, bend_radius=10)  # type: ignore[call-overload]
+        gf.materializer(draw, bend_radius=10)  # ty: ignore[no-matching-overload]
     with pytest.raises(TypeError, match="pitch"):
-        gf.materializer(draw, pitch=5)  # type: ignore[call-overload]
+        gf.materializer(draw, pitch=5)  # ty: ignore[no-matching-overload]
     with pytest.raises(TypeError, match="meta must be a mapping"):
-        gf.materializer(draw, meta=[1, 2])  # type: ignore[arg-type]
+        gf.materializer(draw, meta=[1, 2])  # ty: ignore[no-matching-overload]
 
 
 def test_no_inference_or_cell_build_on_property_access() -> None:
@@ -138,7 +138,7 @@ def test_invalid_properties() -> None:
     with pytest.raises(TypeError, match="JSON"):
         gf.materializer(draw, meta={"rules": object()})
     with pytest.raises(TypeError, match="keys must be strings"):
-        gf.materializer(draw, meta={1: "invalid"})  # type: ignore[dict-item]
+        gf.materializer(draw, meta={1: "invalid"})  # ty: ignore[no-matching-overload]
 
     def mixed(
         c: gf.Component,
