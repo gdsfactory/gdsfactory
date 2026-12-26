@@ -67,13 +67,13 @@ def array(
     component = gf.get_component(component)
 
     if size is not None:
-        columns = int(size[0] / column_pitch)
-        rows = int(size[1] / row_pitch)
+        columns = max(int(size[0] / column_pitch), 1)
+        rows = max(int(size[1] / row_pitch), 1)
     if isinstance(component, str) or callable(component):
         component = gf.get_component(component)
-    if rows > 1 and row_pitch <= 0:
+    if rows > 1 and row_pitch == 0:
         raise ValueError(f"rows = {rows} > 1 require row_pitch={row_pitch:g} > 0")
-    if columns > 1 and column_pitch <= 0:
+    if columns > 1 and column_pitch == 0:
         raise ValueError(f"columns = {columns} > 1 require {column_pitch:g} > 0")
     c = gf.Component("array")
     # **One array reference**, as gdsfactory places one: the array is a property
