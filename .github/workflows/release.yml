@@ -4,7 +4,7 @@ name: Release
 # may publish the exact tested artifacts after approval in the pypi environment.
 #
 # Pull requests build and smoke-test only the Linux x86_64 wheel with Python
-# 3.12; `main`, tags and manual runs build all six wheels and smoke-test each
+# 3.12; `main`, tags and manual runs build all five wheels and smoke-test each
 # native one with 3.12 and 3.14. `verify` chooses the matrices.
 on:
   # Only protected branch pushes can populate the release-profile cache.
@@ -77,12 +77,13 @@ jobs:
         run: |
           import json, os
 
-          # (target, build runner, smoke runner, smoke architecture). Both
-          # macOS wheels build on Apple Silicon; Intel is smoke-tested natively.
+          # (target, build runner, smoke runner, smoke architecture). The
+          # macOS wheel targets Apple Silicon only: Blacksmith's macOS runners
+          # are Apple Silicon, and GitHub's `macos-15-intel` runner often went
+          # unassigned.
           platforms = [
               ("x86_64-unknown-linux-gnu", "blacksmith-4vcpu-ubuntu-2404", "blacksmith-4vcpu-ubuntu-2404", "x64"),
               ("aarch64-unknown-linux-gnu", "blacksmith-8vcpu-ubuntu-2404-arm", "blacksmith-8vcpu-ubuntu-2404-arm", "arm64"),
-              ("x86_64-apple-darwin", "blacksmith-6vcpu-macos-15", "macos-15-intel", "x64"),
               ("aarch64-apple-darwin", "blacksmith-6vcpu-macos-15", os.environ["MACOS_ARM_SMOKE"], "arm64"),
               ("x86_64-pc-windows-msvc", "blacksmith-8vcpu-windows-2025", "blacksmith-8vcpu-windows-2025", "x64"),
           ]
@@ -229,11 +230,11 @@ jobs:
           pattern: wheels-*
           path: dist
           merge-multiple: true
-      - &require-six
-        name: Require five native wheels and one PyEmscripten wheel
+      - &require-five
+        name: Require four native wheels and one PyEmscripten wheel
         run: |
           wheels=(dist/*.whl)
-          test "${#wheels[@]}" -eq 6
+          test "${#wheels[@]}" -eq 5
           test -f dist/*-pyemscripten_*_wasm32.whl
       - uses: actions/setup-python@v5
         with:
@@ -257,7 +258,7 @@ jobs:
     steps:
       # Reuse the immutable artifacts tested above; never rebuild at publish.
       - *download-wheels
-      - *require-six
+      - *require-five
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
 
@@ -271,7 +272,7 @@ jobs:
       group: release-notes
     steps:
       - *download-wheels
-      - *require-six
+      - *require-five
       - name: Publish only the matching verified tag after PyPI
         env:
           GH_TOKEN: ${{ github.token }}
