@@ -180,3 +180,21 @@ connections:
     assert _center(b1.ports["o2"]) == (20.0, 30.0)
     nets = [sorted(n.values()) for n in c.get_netlist()["nets"]]
     assert ["b1,o1", "sa<0.1>,o2"] in nets
+
+
+def test_instance_bounds_of_one_layer() -> None:
+    inner = gf.Component()
+    inner.add_polygon([(0, 0), (4, 0), (4, 2), (0, 2)], layer=(1, 0))
+    inner.add_polygon([(-10, -10), (10, -10), (10, 10), (-10, 10)], layer=(2, 0))
+    child = gf.Component()
+    child.add_ref(inner)
+
+    parent = gf.Component()
+    ref = parent.add_ref(child, x=100, y=50, angle=90)
+    assert ref.bbox((1, 0))._bf() == ((98, 50), (100, 54))
+    assert ref.dbbox((2, 0))._bf() == ((90, 40), (110, 60))
+    assert ref.bbox()._bf() == ref.dbbox()._bf() == ((90, 40), (110, 60))
+
+    array = parent.add_ref(child, columns=3, column_pitch=30)
+    assert array.bbox((1, 0))._bf() == ((0, 0), (64, 2))
+    assert parent.insts[0].bbox((1, 0))._bf() == ((98, 50), (100, 54))

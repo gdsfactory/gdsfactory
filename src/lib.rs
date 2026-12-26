@@ -1901,7 +1901,11 @@ impl Component {
     #[getter]
     fn bbox(slf: Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let bounds = bbox_um(slf.borrow().inner.units(), slf.borrow().inner.bbox());
-        Ok(Py::new(py, views::Bounds::new(Some(slf.unbind()), bounds))?.into_any())
+        Ok(Py::new(
+            py,
+            views::Bounds::new(Some(slf.into_any().unbind()), bounds),
+        )?
+        .into_any())
     }
 
     /// gdsfactory's `Component.dbbox(layer=None)`: the bounds of the shapes on
@@ -1923,7 +1927,11 @@ impl Component {
         )?);
         drop(owner);
         let bounds = flat.dbbox_bounds(layer);
-        Ok(Py::new(py, views::Bounds::new(Some(slf.unbind()), bounds))?.into_any())
+        Ok(Py::new(
+            py,
+            views::Bounds::new(Some(slf.into_any().unbind()), bounds),
+        )?
+        .into_any())
     }
 
     fn dbbox_bounds(&self, layer: Option<Layer>) -> ((f64, f64), (f64, f64)) {
@@ -4389,11 +4397,39 @@ impl Instance {
     }
 
     /// The child's bounds, placed: `((xmin, ymin), (xmax, ymax))` in microns,
-    /// callable as gdsfactory's `reference.bbox()`.
+    /// callable as gdsfactory's `reference.bbox()` and `reference.bbox(layer)`.
     #[getter]
-    fn bbox(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let bounds = self.placed_bbox(py)?;
-        Ok(Py::new(py, views::Bounds::new(None, bounds))?.into_any())
+    fn bbox(slf: Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let bounds = slf.borrow().placed_bbox(py)?;
+        Ok(Py::new(
+            py,
+            views::Bounds::new(Some(slf.into_any().unbind()), bounds),
+        )?
+        .into_any())
+    }
+
+    /// gdsfactory's `Instance.dbbox(layer=None)`: the placed bounds of the
+    /// child's shapes on `layer` (every layer when None), in microns.
+    #[pyo3(signature = (layer = None))]
+    fn dbbox(
+        slf: Bound<'_, Self>,
+        py: Python<'_>,
+        layer: Option<ComponentLayer>,
+    ) -> PyResult<Py<PyAny>> {
+        let bounds = match layer {
+            None => slf.borrow().placed_bbox(py)?,
+            Some(layer) => {
+                let layer = layer.resolve(&slf.borrow().parent.borrow(py))?;
+                let placed = Self::to_component(slf.borrow(), py, 0)?;
+                let bounds = placed.borrow(py).dbbox_bounds(Some(layer));
+                bounds
+            }
+        };
+        Ok(Py::new(
+            py,
+            views::Bounds::new(Some(slf.into_any().unbind()), bounds),
+        )?
+        .into_any())
     }
 
     /// `ref["o1"]` or `ref[0]`: one of its ports, as `ref.ports[...]`.

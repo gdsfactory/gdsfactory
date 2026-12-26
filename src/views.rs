@@ -209,17 +209,19 @@ fn link_kfactory_metadata(py: Python<'_>, name: &str, provider: Py<PyAny>) -> Py
 
 type BoxUm = ((f64, f64), (f64, f64));
 
-/// A component's bounds, gdsfactory-shaped: tuple-like, and callable with a
-/// layer, so both `c.bbox` and `c.bbox(layer)` read as gdsfactory's.
+/// The bounds of a component or a reference, gdsfactory-shaped: tuple-like,
+/// and callable with a layer, so both `c.bbox` and `c.bbox(layer)` read as
+/// gdsfactory's.
 #[pyclass(module = "gdsfactory", name = "Bounds", frozen)]
 pub(crate) struct Bounds {
-    component: Option<Py<Component>>,
+    owner: Option<Py<PyAny>>,
     bounds: BoxUm,
 }
 
 impl Bounds {
-    pub(crate) fn new(component: Option<Py<Component>>, bounds: BoxUm) -> Self {
-        Bounds { component, bounds }
+    /// `owner` answers `dbbox(layer)`; bounds computed from others have none.
+    pub(crate) fn new(owner: Option<Py<PyAny>>, bounds: BoxUm) -> Self {
+        Bounds { owner, bounds }
     }
 
     fn as_tuple<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -241,10 +243,12 @@ impl Bounds {
         let Some(layer) = layer.filter(|layer| !layer.is_none()) else {
             return Ok(slf.into_any().unbind());
         };
-        let Some(component) = slf.get().component.as_ref() else {
-            return Err(PyTypeError::new_err("these bounds belong to no component"));
+        let Some(owner) = slf.get().owner.as_ref() else {
+            return Err(PyTypeError::new_err(
+                "these bounds belong to no component or reference",
+            ));
         };
-        Ok(component
+        Ok(owner
             .bind(slf.py())
             .call_method1("dbbox", (layer,))?
             .unbind())

@@ -528,7 +528,8 @@ converts microns to database units and back, and holds no geometry logic:
   the stored properties, and their child `ports`/`bbox` are resolved from the
   store (or the file's own cells). An `Instance`
   reads `name` (the explicit name, or the derived one when none was set),
-  `ports` (a `Ports`, placed), `bbox` and `xmin` … `ysize`, `origin`
+  `ports` (a `Ports`, placed), `bbox` (called with a layer, `ref.bbox(layer)`
+  or `ref.dbbox(layer)`, the bounds of the shapes on it) and `xmin` … `ysize`, `origin`
   (microns), `angle` and `mirrored`, and `to_component(levels=0)` (this
   reference as a new flat component, the parent untouched). It moves like
   gdsfactory's instance,
