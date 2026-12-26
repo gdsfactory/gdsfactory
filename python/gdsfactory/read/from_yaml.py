@@ -283,29 +283,29 @@ def from_yaml(
     # The circuit schema has no `name` field: the file name carries it.
     circuit_name = name or netlist_name or data.pop("name", None) or "from_yaml"
     circuit_json = json.dumps(data)
-    root = tempfile.mkdtemp()
-    pathlib.Path(root, f"{circuit_name}.json").write_text(
-        circuit_json, encoding="utf-8"
-    )
     from gdsfactory._context import compose_context
 
-    component = session.compose_circuit(root, circuit_name, compose_context(root))
-    # A netlist's routes are **run**, as gdsfactory's are, and the composed cell
-    # then references each route's own materialized cell. The netlist's instance names are matched to the composed
-    # instances by order: the composition places the module's instances in the
-    # order the lowering produced them.
-    #
-    cells, routes = _run_routes(
-        component,
-        [instance["name"] for instance in data.get("instances", [])],
-        yaml_str,
-        routing_strategies,
-    )
-    if cells:
-        component = session.compose_circuit_with(
-            root, circuit_name, cells, compose_context(root)
+    with tempfile.TemporaryDirectory() as root:
+        pathlib.Path(root, f"{circuit_name}.json").write_text(
+            circuit_json, encoding="utf-8"
         )
-        component.routes = routes
+        component = session.compose_circuit(root, circuit_name, compose_context(root))
+        # A netlist's routes are **run**, as gdsfactory's are, and the composed cell
+        # then references each route's own materialized cell. The netlist's instance names are matched to the composed
+        # instances by order: the composition places the module's instances in the
+        # order the lowering produced them.
+        #
+        cells, routes = _run_routes(
+            component,
+            [instance["name"] for instance in data.get("instances", [])],
+            yaml_str,
+            routing_strategies,
+        )
+        if cells:
+            component = session.compose_circuit_with(
+                root, circuit_name, cells, compose_context(root)
+            )
+            component.routes = routes
     _label_instances(
         component,
         [instance["name"] for instance in data.get("instances", [])],

@@ -62,7 +62,8 @@ def test_load_lyp() -> None:
         properties = ET.SubElement(root, "properties")
         ET.SubElement(properties, "name").text = f"L{index}"
         ET.SubElement(properties, "source").text = f"{index + 1}/0@1"
-    path = pathlib.Path(tempfile.mkdtemp()) / "layers.lyp"
-    path.write_text(ET.tostring(root, encoding="unicode"), encoding="utf-8")
-    lys = LayerViews.from_lyp(path)
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "layers.lyp"
+        path.write_text(ET.tostring(root, encoding="unicode"), encoding="utf-8")
+        lys = LayerViews.from_lyp(path)
     assert len(lys.layer_views) > 10, len(lys.layer_views)
