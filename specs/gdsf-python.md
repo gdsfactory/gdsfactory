@@ -1180,6 +1180,9 @@ the module the reference's qualified name names (the reference is data).
   extension sees it, which takes a `CrossSection`/`Component`, a factory or a
   stored kind-tagged reference; `Component.to_dict` cleans `info` with
   `clean_value_json`; `Component.to_3d` is `export.to_3d`.
+- **`export.to_svg` takes its colours from the layer views**: `layer_views`, or
+  else the technology's. A level is filled with the `fill_color` of the view of
+  its layer, grey without one, and left out if the view is not visible.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
