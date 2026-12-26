@@ -303,7 +303,7 @@ def add_edge_couplers(
         edge_coupler_port_name: name of the edge coupler port the route connects to.
         edge_coupler_port_name_facet: name of the edge coupler port on the facet.
         separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the component and the couplers, in um.
-        bend: bend spec. If None, the default bend of the cross_section.
+        bend: bend spec. If None, the default bend of the cross_section. One that cuts its corner deeper than a quarter circle, such as a chamfer, can pass the corner of a component closer than separation.
         straight: straight spec.
         radius: bend radius in um. If None, as `route_single`.
 

@@ -44,8 +44,9 @@ class _Rules:
         """The same distance for a lane that also turns at a corner of the box.
 
         A bend cuts its corner, so the lane has to pass both edges further out
-        to stay `clearance` away from the box's corner itself. A quarter circle
-        cuts deepest: Euler and square bends stay outside it.
+        to stay `clearance` away from the box's corner itself. This is enough for
+        a bend that cuts no deeper than a quarter circle, as the built-in ones.
+        A deeper one, such as a 45 degree chamfer, passes closer.
         """
         diagonal = self.clearance + (math.sqrt(2) - 1) * self.leg
         return max(self.clearance, diagonal / math.sqrt(2))
