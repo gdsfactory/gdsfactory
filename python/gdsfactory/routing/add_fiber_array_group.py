@@ -265,7 +265,7 @@ def add_fiber_array_group(
         with_loopback: if True, adds a grating at each end of the array, connected to each other.
         with_loopback_inside: if True, the loopback runs down between its gratings and the others, else outside the array.
         separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the components and the gratings, in um.
-        bend: bend spec. If None, the default bend of the cross_section.
+        bend: bend spec. If None, the default bend of the cross_section. One that cuts its corner deeper than a quarter circle, such as a chamfer, can pass the corner of a component closer than separation.
         straight: straight spec.
         radius: bend radius in um. If None, as `route_single`.
 
