@@ -92,7 +92,7 @@ def floorplan_with_block_letters(
     (txmin, tymin), (txmax, tymax) = text.bbox
     tw, th = txmax - txmin, tymax - tymin
     scale = min((width * 0.8) / tw if tw else 1.0, (height * 0.8) / th if th else 1.0)
-    reference = sym << text_freetype(component.name, size=10 * scale)
+    reference = sym << text_freetype(component.name, size=10 * scale, layer=text_layer)
     reference.center = (cx, cy)
     sym.add_ports(component.ports)
     if copy_layers:
