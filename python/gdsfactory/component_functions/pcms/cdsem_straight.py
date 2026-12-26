@@ -28,8 +28,9 @@ def cdsem_straight(
         length: for the line.
         cross_section: for the lines, drawn at each of `widths`.
         text: optional text for labels.
-        spacing: Optional center to center spacing.
-        positions: Optional positions for the text labels.
+        spacing: Vertical pitch in µm when positions are omitted.
+        positions: Bottom y coordinates in µm, one per structure. Zero places
+            it at y = 0; a None entry repeats the previous y (initially 0).
         text_size: in um.
 
     Notes:
@@ -44,7 +45,8 @@ def cdsem_straight(
         line = c << gf.get_cell(straight)(
             length=length, cross_section=at_width(cross_section, width)
         )
-        p = position or p
+        if position is not None:
+            p = position
         line.ymin = p
         if text:
             label = c << gf.get_cell(text)(text=nm_text(width), size=text_size)

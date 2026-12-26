@@ -177,6 +177,10 @@ sweep reports.
   written, so `-90` reads as `270` and `450` as `90`. A sweep also rounds it to
   8 decimal places (`_geometry.port_orientation`), so a full turn that floating
   point left a sliver short reads as `0`, as kfactory stores one.
+- In `cdsem_straight` and `cdsem_coupler`, `positions` sets each structure's
+  `ymin` in µm. Zero is a coordinate, not a missing value. A `None` entry
+  repeats the previous position (initially zero); omitting the sequence uses
+  the regular `spacing` pitch.
 - `cdsem_straight`, `cdsem_straight_density`, `cdsem_bend180`, `cdsem_coupler`
   and `verniers` round automatic width and gap labels to the nearest whole
   nanometre. Truncation would print `329` for a 330 nm width computed as
