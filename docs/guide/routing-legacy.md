@@ -287,6 +287,25 @@ c = gf.routing.add_fiber_array(gf.components.straight(length=100))
 c.plot()
 ```
 
+`add_edge_couplers` does the same for edge coupling. It centres the device
+between two facets `width` apart and routes each port to an edge coupler on the
+facet it faces, `pitch` apart like the fibers.
+
+```gdsf
+c = gf.routing.add_edge_couplers(gf.components.mmi2x2(), width=600, pitch=50)
+c.plot()
+```
+
+Pass `facet="west"` or `facet="east"` to bring every port to one side, as for a
+single fiber array.
+
+```gdsf
+c = gf.routing.add_edge_couplers(
+    gf.components.ring_double(), width=600, pitch=50, facet="east"
+)
+c.plot()
+```
+
 ## Next
 
 - [Component basics](geometry.md) — ports, connections and references, the

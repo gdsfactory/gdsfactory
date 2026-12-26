@@ -20,6 +20,7 @@ The submodule is split into one file per router family:
 - `route_ports_to_side` — `route_ports_to_side`,
 - `route_fiber_array` / `add_fiber_array` / `add_fiber_single` — the fiber
   arrays,
+- `add_edge_couplers` — edge couplers on the facets (gdsfactory10's own name),
 - `_smart`, `_trans` — the internal placement helpers.
 
 Each implemented router that mirrors a gdsfactory9 one carries
@@ -33,6 +34,7 @@ from gdsfactory._routes import route_spine
 from gdsfactory.kf import LoopPosition, LoopSide, PathLengthConfig
 
 from . import plan, sort_ports, utils
+from .add_edge_couplers import add_edge_couplers
 from .add_electrical_pads_shortest import add_electrical_pads_shortest
 from .add_electrical_pads_top import add_electrical_pads_top
 from .add_electrical_pads_top_dc import add_electrical_pads_top_dc
@@ -74,6 +76,7 @@ __all__ = [
     "LoopPosition",
     "LoopSide",
     "PathLengthConfig",
+    "add_edge_couplers",
     "add_electrical_pads_shortest",
     "add_electrical_pads_top",
     "add_electrical_pads_top_dc",

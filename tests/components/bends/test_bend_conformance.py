@@ -233,6 +233,14 @@ def add_fiber_array(bend: ComponentSpec) -> Result:
     return Result(c, None)
 
 
+def add_edge_couplers(bend: ComponentSpec) -> Result:
+    # facet leads two ports around the device: turns of both hands
+    c = gf.routing.add_edge_couplers(
+        gf.components.mmi2x2(), width=600, facet="east", bend=bend
+    )
+    return Result(c, 1)
+
+
 def spiral(bend: ComponentSpec) -> Result:
     # spacing is center to center
     return Result(gf.components.spiral(bend=bend, spacing=3), 1, spacing=2.5)
@@ -432,6 +440,7 @@ MANHATTAN_USES: list[Callable[[ComponentSpec], Result]] = [
     route_ports_to_side,
     route_astar,
     add_fiber_array,
+    add_edge_couplers,
     spiral,
     spiral_double,
     spiral_racetrack,

@@ -2492,6 +2492,23 @@ grating coupler at each side (with loopback), as gdsfactory's does; and
 argument explicitly and forward it (to both passes for `add_fiber_single`), as
 gdsfactory forwards its `**kwargs`, and raise `ValueError` when the selected
 ports are empty.
+`add_edge_couplers` is gdsfactory10's own container, the facet counterpart of
+`add_fiber_array`: it centres the component on the origin between a west and an
+east facet `width` apart and routes each selected port (the optical ones by
+default) to an edge coupler on the facet it faces, with the coupler's facet
+port on the facet line; west couplers are mirrored. The couplers of a facet are
+`pitch` apart in the order of the ports, centred on the middle of them, and the
+row moves by the least that leaves each port straight or two bends from its
+coupler. With `facet` ("west" or "east") every port goes to that facet: those
+facing another way are led over or under the component, and keep `separation`
+from its corners although a bend cuts them. It plans all lanes of a facet
+before it places them, `separation` apart and from the bounding boxes of the
+component and the couplers. Beside the component, lanes run as close together as
+its ports until their first bend. Each facet port takes the name of its device port
+and the ports not selected are exported unchanged. It raises `ValueError` when
+a port or the coupler is not as wide as the cross-section, when a port faces
+neither facet and no `facet` is given, and when the component, routes and
+couplers do not fit in `width`, naming the width that does.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
