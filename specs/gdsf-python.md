@@ -2323,8 +2323,8 @@ existing component terminals, links and mirrors stay in place.
 A route on a non-electrical profile that touches a port but leaves it more than
 0.001 radians away from the direction the port faces raises `ValueError` before
 anything is placed, in `route_single`, `route_bundle` and
-`gf.routing.plan_bundle`, for `waypoints`, `steps` or a taper that takes up the
-whole first leg. `start_angles` skips the check at the start port and
+`gf.routing.plan.plan_bundle`, for `waypoints`, `steps` or a taper that takes
+up the whole first leg. `start_angles` skips the check at the start port and
 `end_angles` at the end port. Electrical routes are not checked.
 
 Every router that places routes — `route_single_electrical`, `route_bundle`,
