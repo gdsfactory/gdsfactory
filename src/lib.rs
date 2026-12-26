@@ -3269,6 +3269,7 @@ impl InfoView {
         Ok(list.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,
@@ -3408,6 +3409,7 @@ impl SettingsView {
         Ok(dict.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,

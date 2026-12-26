@@ -177,6 +177,10 @@ sweep reports.
   written, so `-90` reads as `270` and `450` as `90`. A sweep also rounds it to
   8 decimal places (`_geometry.port_orientation`), so a full turn that floating
   point left a sliver short reads as `0`, as kfactory stores one.
+- `cdsem_straight`, `cdsem_straight_density`, `cdsem_bend180`, `cdsem_coupler`
+  and `verniers` round automatic width and gap labels to the nearest whole
+  nanometre. Truncation would print `329` for a 330 nm width computed as
+  `0.3 + 3 * 0.01` µm. This affects the label, not the specified dimensions.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
@@ -249,9 +253,11 @@ sweep reports.
   in (0, 180] degrees. The gap check compares corresponding vertices and
   the clipped end against the inner edge on the database grid. A closed
   gap or a deviation over two grid units raises an error.
-  The circular construction keeps its concentric arcs. The component
-  function defaults the new bus factory to its name so existing direct
-  calls to `coupler_bend` still work.
+  The circular construction keeps its concentric arcs. Any other bend
+  attaches `bend_output` at the exit of the bend that was built, keeping
+  the analytic arc endpoint when that exit lies within two database units of
+  it. The component function defaults the new bus factory to its name so
+  existing direct calls to `coupler_bend` still work.
 - `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
   both scalar widths to that grid, but a recorded input width is already
   physical. Taper layer and width selection uses the first designated
@@ -289,6 +295,11 @@ sweep reports.
   `gf.get_cell(via)`: a PDK's own via name (`via12`) or
   the cell function itself fills the stack, with no private table of allowed via
   names (`via_stack`, `via_stack_with_offset`).
+- `seal_ring_segmented` spaces rows and neighbouring segments by the built
+  segment dimensions, not the requested size: a via stack can grow to fit
+  its vias. Each row counts from its own staggered start. Consecutive
+  segments have `spacing_segment` between them. A segment can abut a
+  corner box, as the outer vertical rows do, but cannot extend into it.
 - `via_stack` and `via_stack_corner45` accept one via entry per gap or
   one per layer. Omitting the final `None` leaves the top plate unchanged.
   Other via counts and mismatched layer offset counts still warn.
@@ -683,7 +694,8 @@ converts microns to database units and back, and holds no geometry logic:
   or store-loaded component reports it as the circuit's `derived_from`.
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
-  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
+  `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`
+  (`get`'s default is `None`, also on `settings`, as with `dict`). Reads
   and writes go to the component (a write to a keyed component raises
   `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
@@ -1179,6 +1191,9 @@ the module the reference's qualified name names (the reference is data).
   extension sees it, which takes a `CrossSection`/`Component`, a factory or a
   stored kind-tagged reference; `Component.to_dict` cleans `info` with
   `clean_value_json`; `Component.to_3d` is `export.to_3d`.
+- **`export.to_svg` takes its colours from the layer views**: `layer_views`, or
+  else the technology's. A level is filled with the `fill_color` of the view of
+  its layer, grey without one, and left out if the view is not visible.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
@@ -2314,6 +2329,13 @@ without a `cross_section` reads a missing layer or width from `metal_routing`,
 and reads a `None` straight length as zero. They extrude without ports so
 existing component terminals, links and mirrors stay in place.
 
+A route on a non-electrical profile that touches a port but leaves it more than
+0.001 radians away from the direction the port faces raises `ValueError` before
+anything is placed, in `route_single`, `route_bundle` and
+`gf.routing.plan.plan_bundle`, for `waypoints`, `steps` or a taper that takes
+up the whole first leg. `start_angles` skips the check at the start port and
+`end_angles` at the end port. Electrical routes are not checked.
+
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
 `route_bundle_all_angle`, `route_ports_to_side`/`_x`/`_y` and `route_south` —
@@ -3000,7 +3022,7 @@ page is the minimal `README.md`.
 
 `.github/workflows/release.yml` publishes it. A `v*` tag that names the
 `pyproject.toml` version (`v10.0.0rc2`) builds one abi3 wheel per platform
-with maturin (x86_64 and aarch64 manylinux Linux, x86_64 and aarch64 macOS,
+with maturin (x86_64 and aarch64 manylinux Linux, aarch64 macOS,
 x86_64 Windows) and uploads them to PyPI with `pypa/gh-action-pypi-publish`,
 authenticated by OIDC through the `gdsfactory` project's PyPI Trusted Publisher
 registration for this workflow and the `pypi` environment. Any other tag fails

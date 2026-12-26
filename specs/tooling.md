@@ -39,15 +39,16 @@ commit. Pull requests and `main` pushes run that workflow separately. The concur
 groups keep reusable release calls separate from standalone correctness runs.
 
 Native wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
-ARM64, macOS Intel and ARM64, and Windows x86_64. All wheel builds use
-Blacksmith. Linux builds run natively on each architecture with Zig targeting
-manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
-without the host's mbx shim. Both macOS wheels build on Apple Silicon.
-Each native wheel is tested on its target architecture with Python 3.12 and 3.14;
-Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
+ARM64, macOS ARM64, and Windows x86_64. All wheel builds use Blacksmith. Linux
+builds run natively on each architecture with Zig targeting manylinux2014
+(glibc 2.17), rather than hiding Cargo inside a container without the host's
+mbx shim. The macOS wheel targets Apple Silicon only: there is no Intel macOS
+wheel, because Blacksmith's macOS runners are Apple Silicon and GitHub's
+`macos-15-intel` runner often went unassigned. Each native wheel is tested on
+its target architecture with Python 3.12 and 3.14. `BLACKSMITH_MACOS=true`
 selects Blacksmith for Apple Silicon smoke tests as well. Pull requests build
 and smoke-test only the Linux x86_64 wheel with Python 3.12, and skip the
-Pyodide wheel and the six-wheel check; the `verify` job chooses the matrices.
+Pyodide wheel and the five-wheel check; the `verify` job chooses the matrices.
 A newer push cancels an older PR or `main` run, never a tag run.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
 installs exactly the downloaded wheel and its runtime dependencies, runs
@@ -55,16 +56,16 @@ installs exactly the downloaded wheel and its runtime dependencies, runs
 straight component's GDS export. No development dependencies or editable
 checkout are installed.
 
-The sixth wheel targets Pyodide (`pyemscripten_2026_0_wasm32`). The release
+The fifth wheel targets Pyodide (`pyemscripten_2026_0_wasm32`). The release
 uses the guide's `scripts/python-wasm.sh` on Blacksmith Linux, independently
 of Pages, so a docs deployment failure cannot prevent a release.
 `scripts/smoke_wasm.mjs` installs the local wheel with micropip in Pyodide
 314.0.7 under Node, checks the platform tag and version, builds a straight
 and verifies the GDS header before the artifact is uploaded.
 
-Off pull requests, the release workflow assembles the six wheels and runs
+Off pull requests, the release workflow assembles the five wheels and runs
 `twine check --strict`. The PyPI and GitHub publishers download the same immutable
-artifacts and require all six; neither rebuilds them. No sdist is published.
+artifacts and require all five; neither rebuilds them. No sdist is published.
 
 Publication requires successful verification, correctness, all wheel builds,
 and all smoke jobs, followed by approval in the GitHub `pypi` environment.
@@ -88,7 +89,7 @@ Release Drafter maintains categorized stable notes on pushes to main and
 manual dispatch from main. During prerelease development the target is
 the package version without its prerelease suffix, not a bump from the
 previous stable major. After a successful tag-only PyPI upload, a separate
-job attaches all six wheels to the matching GitHub draft before publishing
+job attaches all five wheels to the matching GitHub draft before publishing
 it, or creates a release for that exact tag with generated notes and wheels.
 A retry may replace partial draft assets but not published ones. Alpha, beta and RC tags are prereleases and leave the stable draft
 alone. Normal draft updates never publish.
@@ -152,13 +153,11 @@ Blacksmith runners and the mbx Cargo shim backed by the Actions cache
 which Blacksmith serves from its colocated cache with no S3 egress. Each build
 family passes a `scope` into `cache-generation` so unrelated targets do not
 evict or restore each other's objects. Only protected branch pushes save cache
-entries; wheel builds on `main` populate release-profile entries for all six
+entries; wheel builds on `main` populate release-profile entries for all five
 targets, while PRs, merge groups, tags and manual runs read only. Post-merge
 pushes to `main` in the test, docs/benchmark and wheel-validation workflows use
 Blacksmith flex scheduling (`;scheduling=flex`). Every CI job runs on
-Blacksmith apart from the `x86_64-apple-darwin` wheel smoke test, which needs
-GitHub's `macos-15-intel` because Blacksmith's macOS runners are Apple Silicon
-only.
+Blacksmith.
 
 Benchmark JSON publication and history sync remain on S3 (`BENCH_S3_PREFIX`):
 the `bench` job in `docs.yml` assumes the S3 writer role only on protected

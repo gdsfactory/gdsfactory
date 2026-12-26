@@ -8,6 +8,7 @@ mitered path, as kfactory's `place_single_wire`).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Annotated, cast
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
 
 
 __all__ = ["route_single", "route_single_electrical"]
+
+_HEADING_TOLERANCE = 1e-3
 
 
 if TYPE_CHECKING:
@@ -353,6 +356,9 @@ def _spine_between(
     port2: gf.Port | SimpleNamespace | _Anchor,
     points: np.ndarray | Sequence[tuple[float, float]],
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    *,
+    check_start: bool = False,
+    check_end: bool = False,
 ) -> gf.Spine:
     """The port-ended spine of one route.
 
@@ -361,8 +367,14 @@ def _spine_between(
     a port the polyline does not reach -- caller `waypoints` that stop short of
     it: the route is drawn where
     the polyline goes, and is not recorded as joining a port it does not touch.
+
+    With `check_start` or `check_end`, a route on a non-electrical profile that
+    touches that port but leaves it more than `_HEADING_TOLERANCE` radians away
+    from the direction the port faces raises: a waveguide cannot turn inside
+    the port, so the two would only meet at a corner. A wire can leave a pad on
+    any side.
     """
-    from gdsfactory._materializers import _END_TOLERANCE, _is_port
+    from gdsfactory._materializers import _END_TOLERANCE, _heading, _is_port
 
     points = np.asarray(points, dtype=np.float64)
     profile = cross_section
@@ -380,18 +392,42 @@ def _spine_between(
         d_rev = float(np.hypot(*(c2 - points[0]))) + float(np.hypot(*(c1 - points[-1])))
         if d_rev + 1e-6 < d_fwd:
             port1, port2 = port2, port1
+            check_start, check_end = check_end, check_start
+
+    # Unlike the cardinal Manhattan kernel, a caller's waypoints can be
+    # oblique. Compare the actual end leg to the port without snapping it.
+    check_heading = (
+        (check_start or check_end)
+        and profile is not None
+        and gf.get_cross_section(profile).domain != "electrical"
+    )
 
     def end(
-        port: gf.Port | SimpleNamespace | _Anchor, point: tuple[float, float]
+        port: gf.Port | SimpleNamespace | _Anchor,
+        outward: np.ndarray,
+        check: bool,
     ) -> gf.Port | gf.cross_section.CrossSectionSpec | None:
         if not _is_port(port):
             return profile
         center = np.asarray(port.center, dtype=np.float64)
-        if float(np.hypot(*(center - point))) > _END_TOLERANCE:
+        if float(np.hypot(*(center - outward[0]))) > _END_TOLERANCE:
             return port.cross_section
+        if not check or not check_heading or len(outward) < 2:
+            return port
+        leg = outward[1] - outward[0]
+        if leg.any():
+            delta = math.remainder(_heading(leg) - port.orientation, 360)
+            if abs(math.radians(delta)) > _HEADING_TOLERANCE:
+                x, y = center
+                raise ValueError(
+                    f"the route touches port {port.name!r} at ({x:g}, {y:g}), "
+                    f"but the port faces {port.orientation:g} degrees"
+                )
         return port
 
-    return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
+    return gf.Spine(
+        points, end(port1, points, check_start), end(port2, points[::-1], check_end)
+    )
 
 
 def _check_bend_domain(sample: gf.Component, required: str | None) -> None:
@@ -572,7 +608,9 @@ def route_single(
     interior hint; `steps` are lowered to the interior of that polyline, as
     gdsfactory9's. With `auto_taper` and a `cross_section`, a port whose width
     differs from the route's takes a taper first (`add_auto_tapers`), and the
-    route starts at the taper's far end. Returns the spine.
+    route starts at the taper's far end. An optical route whose first or last
+    leg leaves its port more than 0.001 radians off the port orientation raises
+    `ValueError`. Returns the spine.
 
     Args:
         component: to place the route into.
@@ -685,7 +723,9 @@ def route_single(
     from .auto_taper import _attach
     from .route_bundle import Route
 
-    routed = _spine_between(port1, port2, spine, cross_section)
+    routed = _spine_between(
+        port1, port2, spine, cross_section, check_start=True, check_end=True
+    )
     pieces = []
     if config is None and routed.length >= 5e-4:
         assert resolved_straight is not None and resolved_bend is not None
@@ -697,6 +737,7 @@ def route_single(
             _attach(component, port, cell)
             for port, cell in zip(original, tapers, strict=True)
         )
+        # The planned taper ends were checked before either cell was placed.
         routed = _spine_between(port1, port2, spine, cross_section)
     if config is None:
         placed = _place_run(component, routed, pieces)
