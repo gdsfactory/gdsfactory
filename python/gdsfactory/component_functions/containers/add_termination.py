@@ -16,7 +16,7 @@ def add_termination(
 
     Args:
         component: to add terminator.
-        port_names: ports to add terminator.
+        port_names: ports to add terminator. None or empty for all of them.
         terminator: factory for the terminator.
         terminator_port_name: for the terminator to connect to the component ports.
 
@@ -29,7 +29,7 @@ def add_termination(
     term = gf.get_component(terminator)
     terminator_port_name = terminator_port_name or term.ports[0].name
     ref = c << comp
-    names_to_terminate = list(port_names) or [port.name for port in comp.ports]
+    names_to_terminate = port_names or [port.name for port in comp.ports]
     for port in comp.ports:
         if port.name in names_to_terminate:
             (c << term).connect(terminator_port_name, ref[port.name])

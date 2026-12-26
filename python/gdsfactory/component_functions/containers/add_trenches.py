@@ -37,7 +37,7 @@ def add_trenches(
         `component` inverted: a `bbox` grown by the trench widths on
         `layer_trench` minus the component on `layer_component`. gdsfactory9's
         component default is `coupler`; here it is a component-reference
-        parameter, flattened before the boolean. A `top`/`bot` of None means
+        parameter, flattened before the boolean. A side of None means
         `width_trench`. `cross_section` is accepted and **deprecated**: gdsfactory9
         uses it only for `cross_section.add_bbox(c)` (a slab rectangle around the
         cell), which gdsfactory10 does not model — a profile's slab is a swept section
@@ -55,6 +55,8 @@ def add_trenches(
         )
     top = width_trench if top is None else top
     bot = width_trench if bot is None else bot
+    right = width_trench if right is None else right
+    left = width_trench if left is None else left
 
     core = gf.get_component(component).copy()
     core.flatten()

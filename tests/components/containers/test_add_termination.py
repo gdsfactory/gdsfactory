@@ -19,3 +19,9 @@ def test_add_termination_custom_terminator() -> None:
     custom_terminator = gf.components.taper(width2=0.2)
     cc = gf.components.add_termination(component=c, terminator=custom_terminator)
     assert len(cc.ports) == 0
+
+
+def test_add_termination_none_is_every_port() -> None:
+    c = gf.components.add_termination("straight", port_names=None)
+    assert len(c.ports) == 0
+    assert len(c.insts) == 3

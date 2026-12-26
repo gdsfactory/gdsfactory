@@ -17,7 +17,7 @@ def add_termination(
 
     Args:
         component: to add terminator.
-        port_names: ports to add terminator.
+        port_names: ports to add terminator. None or empty for all of them.
         terminator: factory for the terminator.
         terminator_port_name: for the terminator to connect to the component ports.
 
