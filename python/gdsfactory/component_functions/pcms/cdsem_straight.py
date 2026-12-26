@@ -44,7 +44,8 @@ def cdsem_straight(
         line = c << gf.get_cell(straight)(
             length=length, cross_section=at_width(cross_section, width)
         )
-        p = position or p
+        if position is not None:
+            p = position
         line.ymin = p
         if text:
             label = c << gf.get_cell(text)(text=str(int(width * 1e3)), size=text_size)

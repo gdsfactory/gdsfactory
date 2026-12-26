@@ -48,7 +48,8 @@ def cdsem_coupler(
         line = c << gf.get_cell(coupler_straight)(
             length=length, cross_section=xs, gap=gap
         )
-        p = position or p
+        if position is not None:
+            p = position
         line.ymin = p
         if text:
             label = c << gf.get_cell(text)(text=str(int(gap * 1e3)), size=text_size)
