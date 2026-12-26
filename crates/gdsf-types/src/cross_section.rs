@@ -3,8 +3,8 @@
 //! A [`CrossSection`] is a pure transverse profile: an ordered list of
 //! [`Band`]s (a layer pair and a signed transverse extent, in database units),
 //! with the first band the core. [`extrude`] sweeps a profile along a polyline
-//! path, producing one boundary polygon per band plus a port at each end of the
-//! core band. The only extrusion policy a profile carries is its per-band
+//! path, producing one or more boundary polygons per band plus a port at each
+//! end of the core band. The only extrusion policy a profile carries is its per-band
 //! simplification tolerances (gdsfactory's `cladding_simplify`); port maps,
 //! insets and transitions stay the caller's.
 
@@ -301,7 +301,8 @@ pub fn unify_route_profile(profiles: &[CrossSection], lenient: bool) -> Option<C
 /// What [`extrude`] produced: boundary polygons and ports.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Extrusion {
-    /// One boundary per band, on the band's own layer pair, in database units.
+    /// One or more boundaries per band, on the band's own layer pair, in
+    /// database units.
     pub elements: Vec<Element>,
     /// The core group's ports first, then each `extra_ports` band's.
     pub ports: Vec<Port>,
@@ -404,7 +405,7 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 }
 
 /// Sweeps `cross_section` along `path` (a polyline of database-unit points),
-/// one boundary polygon per band.
+/// one or more boundary polygons per band.
 ///
 /// `ports` names the core group's port at each end (`None` omits it). Each
 /// `extra_ports` entry `(band, start, end)` adds a port on that band at each
@@ -432,6 +433,7 @@ pub fn extrude(
     exact: Option<&[[f64; 2]]>,
     band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
     profiles: Option<(&crate::Profile, &crate::Profile)>,
+    keep_exact: bool,
 ) -> Extrusion {
     // A sample belongs to an input vertex. Keep the same projection for
     // both edges when snapping merges consecutive vertices. Otherwise a
@@ -536,24 +538,57 @@ pub fn extrude(
                     .find(|(band, _)| *band == index)
                     .map(|(_, tolerance)| *tolerance as f64)
             });
+        let raw = tolerance
+            .is_some()
+            .then(|| (rounded_points(&far), rounded_points(&near)));
         if let Some(tolerance) = tolerance {
             far = crate::simplify(&far, tolerance);
             near = crate::simplify(&near, tolerance);
         }
-        let mut xy: Vec<i32> = Vec::with_capacity((far.len() + near.len() + 1) * 2);
-        for point in far.iter().chain(near.iter().rev()) {
-            xy.push(point[0].round() as i32);
-            xy.push(point[1].round() as i32);
+        let far_xy = rounded_points(&far);
+        let near_xy = rounded_points(&near);
+        let mut outline_points: Vec<[i32; 2]> =
+            Vec::with_capacity(far_xy.len() + near_xy.len() + 1);
+        outline_points.extend_from_slice(&far_xy);
+        outline_points.extend(near_xy.iter().rev().copied());
+        outline_points.push(outline_points[0]);
+        let xy: Vec<i32> = outline_points.iter().flatten().copied().collect();
+        let mut outline: crate::Contours = xy.into();
+        if keep_exact {
+            let mut outline_exact: Vec<[f64; 2]> = Vec::with_capacity(far.len() + near.len() + 1);
+            outline_exact.extend_from_slice(&far);
+            outline_exact.extend(near.iter().rev().copied());
+            outline_exact.push(outline_exact[0]);
+            if !outline_exact
+                .iter()
+                .flatten()
+                .all(|&value| (value - value.round()).abs() < 1e-6)
+            {
+                outline.set_exact(Some(outline_exact));
+            }
         }
-        xy.push(far[0][0].round() as i32);
-        xy.push(far[0][1].round() as i32);
-        elements.push(Element::Boundary(Boundary {
-            elflags: None,
-            plex: None,
-            layer: band.layer,
-            datatype: band.datatype,
-            geometry: xy.into(),
-            props: Vec::new(),
+        // Standard GDSII/OASIS software rejects an outline that crosses itself,
+        // and a single-segment fold can stay simple while dropping a swept lobe.
+        let (raw_far, raw_near) = raw
+            .as_ref()
+            .map_or((far_xy.as_slice(), near_xy.as_slice()), |(f, n)| {
+                (f.as_slice(), n.as_slice())
+            });
+        let pieces = if !has_folded_segment(raw_far, raw_near) && is_simple_outline(&outline_points)
+        {
+            vec![outline]
+        } else {
+            swept_pieces(raw_far, raw_near)
+        };
+        elements.extend(pieces.into_iter().map(|geometry| {
+            Element::Boundary(Boundary {
+                elflags: None,
+                plex: None,
+                layer: band.layer,
+                datatype: band.datatype,
+                geometry,
+                props: Vec::new(),
+            })
         }));
     }
 
@@ -561,8 +596,8 @@ pub fn extrude(
     let mut core_ports = 0;
     if let (Some(_), Some((start, end))) = (cross_section.core(), ports) {
         let (spine, a, b) = path_for(cross_section.core_bands[0]);
-        let (start_at, start_angle) = band_end(spine, false, 0.0, a);
-        let (end_at, end_angle) = band_end(spine, true, 0.0, b);
+        let (start_at, start_exact, start_angle) = band_end(spine, false, 0.0, a);
+        let (end_at, end_exact, end_angle) = band_end(spine, true, 0.0, b);
         let (mut start_reference, mut end_reference) = if let Some((a, b)) = profiles {
             (a.clone(), b.clone())
         } else {
@@ -605,7 +640,7 @@ pub fn extrude(
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
-            exact: None,
+            exact: keep_exact.then_some(start_exact).flatten(),
             angle: start_angle,
             domain: start_reference.value().domain,
             mirror: start_reference.value().is_asymmetric(),
@@ -616,7 +651,7 @@ pub fn extrude(
         port_list.push(Port {
             name: end.to_owned(),
             position: end_at,
-            exact: None,
+            exact: keep_exact.then_some(end_exact).flatten(),
             angle: end_angle,
             domain: end_reference.value().domain,
             cross_section: end_reference,
@@ -653,12 +688,12 @@ pub fn extrude(
         let (start_centre, start_reference) = face(false);
         let (end_centre, end_reference) = face(true);
         let (spine, a, b) = path_for(index);
-        let (start_at, start_angle) = band_end(spine, false, start_centre, a);
-        let (end_at, end_angle) = band_end(spine, true, end_centre, b);
+        let (start_at, start_exact, start_angle) = band_end(spine, false, start_centre, a);
+        let (end_at, end_exact, end_angle) = band_end(spine, true, end_centre, b);
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
-            exact: None,
+            exact: keep_exact.then_some(start_exact).flatten(),
             angle: start_angle,
             cross_section: start_reference,
             // A band port sits on a built-in profile: no domain of its own.
@@ -669,7 +704,7 @@ pub fn extrude(
         port_list.push(Port {
             name: end.to_owned(),
             position: end_at,
-            exact: None,
+            exact: keep_exact.then_some(end_exact).flatten(),
             angle: end_angle,
             cross_section: end_reference,
             domain: crate::symbol_placement::PortDomain::Unspecified,
@@ -730,7 +765,7 @@ fn band_end(
     from_end: bool,
     offset: f64,
     angle: Option<f64>,
-) -> ([i32; 2], f64) {
+) -> ([i32; 2], Option<[f64; 2]>, f64) {
     let last = points.len() - 1;
     let i = if from_end { last - 1 } else { 0 };
     let dx = points[i + 1][0] - points[i][0];
@@ -744,8 +779,12 @@ fn band_end(
         shift(base, dir, offset)
     };
     let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
+    let off_grid = position
+        .iter()
+        .any(|&value| (value - value.round()).abs() >= 1e-6);
     (
         rounded(position),
+        off_grid.then_some(position),
         (heading + if from_end { 0.0 } else { 180.0 }).rem_euclid(360.0),
     )
 }
@@ -825,6 +864,43 @@ fn offset_polyline_varying(
         out.push(out[0]);
     }
     out
+}
+
+fn rounded_points(points: &[[f64; 2]]) -> Vec<[i32; 2]> {
+    points
+        .iter()
+        .map(|p| [p[0].round() as i32, p[1].round() as i32])
+        .collect()
+}
+
+/// Whether the closed outline is one simple polygon, without crossings,
+/// reversals or contacts beyond straight continuations.
+fn is_simple_outline(points: &[[i32; 2]]) -> bool {
+    if points.len() <= 17 {
+        crate::contours::validate::simple_grid(points)
+    } else {
+        let floats: Vec<[f64; 2]> = points.iter().map(|p| p.map(f64::from)).collect();
+        crate::contours::validate::simple(&floats)
+    }
+}
+
+fn has_folded_segment(far: &[[i32; 2]], near: &[[i32; 2]]) -> bool {
+    far.windows(2)
+        .zip(near.windows(2))
+        .any(|(far, near)| crate::boolean::grid::is_folded_quad([far[0], far[1], near[1], near[0]]))
+}
+
+/// The area a folded band covers, as the union of one quad per path segment
+/// between its far and near edges. Crossed quads are split into positively
+/// wound triangles at their crossing point so opposite lobes add even when
+/// their signed areas cancel.
+fn swept_pieces(far: &[[i32; 2]], near: &[[i32; 2]]) -> Vec<crate::Contours> {
+    let quads: Vec<[[i32; 2]; 4]> = far
+        .windows(2)
+        .zip(near.windows(2))
+        .map(|(far, near)| [far[0], far[1], near[1], near[0]])
+        .collect();
+    crate::boolean::grid::union_quads(&quads)
 }
 
 /// The right-hand normal of a unit direction `(dx, dy)`.
@@ -935,6 +1011,7 @@ mod tests {
             None,
             &[(0, vec![-1., -2., -3., -4.], vec![1., 2., 3., 4.])],
             None,
+            false,
         );
         assert_eq!(band_polygon(&result), &[0, -1, 10, -4, 10, 4, 0, 1, 0, -1]);
         assert_eq!(result.ports[0].cross_section.primary().width(), 2);
@@ -978,6 +1055,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         assert_eq!(result.elements.len(), 1);
         assert_eq!(
@@ -1012,6 +1090,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         match &result.elements[0] {
             Element::Boundary(boundary) => {
@@ -1041,6 +1120,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         assert_eq!(result.elements.len(), 2);
         assert_eq!(result.ports.len(), 2);
@@ -1063,6 +1143,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         let xy = band_polygon(&result);
         // The outer miter corner is (105, -5): the two offset lines (y = -5 and
@@ -1087,6 +1168,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         let simple = extrude(
             &path,
@@ -1099,6 +1181,7 @@ mod tests {
             None,
             &[],
             None,
+            false,
         );
         let points = |extrusion: &Extrusion| match &extrusion.elements[0] {
             Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
@@ -1129,6 +1212,7 @@ mod tests {
                 None,
                 &[],
                 None,
+                false,
             );
             match &extrusion.elements[0] {
                 Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
@@ -1164,7 +1248,8 @@ mod tests {
             None,
             None,
             &[],
-            None
+            None,
+            false
         )
         .elements
         .is_empty());
@@ -1178,7 +1263,8 @@ mod tests {
             None,
             None,
             &[],
-            None
+            None,
+            false
         )
         .ports
         .is_empty());
@@ -1192,7 +1278,8 @@ mod tests {
             None,
             None,
             &[],
-            None
+            None,
+            false
         )
         .elements
         .is_empty());
@@ -1206,7 +1293,8 @@ mod tests {
             None,
             None,
             &[],
-            None
+            None,
+            false
         )
         .elements
         .is_empty());
@@ -1234,5 +1322,115 @@ mod tests {
             crate::definition::BUILTIN_INLINE_CROSS_SECTION
         );
         assert_eq!(builtin_profile(&inline_ref), Some(asym));
+    }
+
+    fn assert_valid_contours(extrusion: &Extrusion) -> i128 {
+        assert!(!extrusion.elements.is_empty());
+        let mut twice_area = 0i128;
+        for element in &extrusion.elements {
+            let Element::Boundary(boundary) = element else {
+                panic!("expected a boundary");
+            };
+            let rings: Vec<Vec<[f64; 2]>> = boundary
+                .geometry
+                .contours()
+                .map(|r| r.points().iter().map(|p| p.map(f64::from)).collect())
+                .collect();
+            assert!(
+                crate::Contours::checked(rings).is_ok(),
+                "invalid snapped contour: {:?}",
+                boundary.geometry
+            );
+            twice_area += boundary.geometry.exterior().twice_area();
+            for hole in boundary.geometry.holes() {
+                twice_area += hole.twice_area();
+            }
+        }
+        twice_area
+    }
+
+    #[test]
+    fn equal_lobe_crossed_quad_keeps_both_lobes_and_reflections() {
+        // Path [(0, 0), (1, 0), (1, 4)] with band [-2, 0] um produces a first
+        // segment quad whose two opposite lobes have equal area (0.5 um^2 each)
+        // and therefore zero signed area. Total swept area is 6.5 um^2.
+        let cases = [
+            ([[0, 0], [1000, 0], [1000, 4000]], (-2000, 0)),
+            ([[0, 0], [1000, 0], [1000, -4000]], (0, 2000)),
+            ([[0, 0], [-1000, 0], [-1000, 4000]], (0, 2000)),
+            ([[0, 0], [-1000, 0], [-1000, -4000]], (-2000, 0)),
+        ];
+        for (path, (lo, hi)) in cases {
+            let xs = CrossSection::new("asym", vec![Band::new(1, 0, lo, hi)]);
+            let extrusion = extrude(
+                &path,
+                &xs,
+                None,
+                &[],
+                &[],
+                &[],
+                None,
+                None,
+                &[],
+                None,
+                false,
+            );
+            assert_eq!(assert_valid_contours(&extrusion), 13_000_000);
+        }
+    }
+
+    #[test]
+    fn tight_arc_snapped_contours_are_valid() {
+        for angle_deg in [30.0_f64, 90.0, 180.0, 270.0, 360.0] {
+            let n = 100usize;
+            let radius = 1000.0_f64;
+            let exact: Vec<[f64; 2]> = (0..n)
+                .map(|i| {
+                    let t = (-90.0 + angle_deg * (i as f64) / ((n - 1) as f64)).to_radians();
+                    [radius * t.cos(), radius * (t.sin() + 1.0)]
+                })
+                .collect();
+            let path: Vec<[i32; 2]> = exact
+                .iter()
+                .map(|p| [p[0].round() as i32, p[1].round() as i32])
+                .collect();
+            for half_width in [1100, 1500, 2500] {
+                let xs = CrossSection::new("strip", vec![Band::new(1, 0, -half_width, half_width)]);
+                let extrusion = extrude(
+                    &path,
+                    &xs,
+                    Some(("o1", "o2")),
+                    &[],
+                    &[],
+                    &[],
+                    Some((0.0, angle_deg)),
+                    Some(&exact),
+                    &[],
+                    None,
+                    false,
+                );
+                let twice_area = assert_valid_contours(&extrusion);
+                assert!(twice_area > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn union_quads_splits_both_opposite_edge_crossings_with_fractional_center() {
+        // (a, b) crosses (c, d) at (1000.5, 1000.5): two equal lobes.
+        let pieces_ab_cd =
+            crate::boolean::grid::union_quads(&[[[0, 0], [2001, 2001], [2001, 0], [0, 2001]]]);
+        assert_eq!(pieces_ab_cd.len(), 2);
+        let mut total = 0i128;
+        for piece in &pieces_ab_cd {
+            let rings: Vec<Vec<[f64; 2]>> = piece
+                .contours()
+                .map(|r| r.points().iter().map(|p| p.map(f64::from)).collect())
+                .collect();
+            assert!(crate::Contours::checked(rings).is_ok());
+            total += piece.exterior().twice_area();
+        }
+        // Two triangles each of base 2001 and height ~1000.5: sum of twice-areas ~ 4_004_001.
+        assert!((total - 4_004_001).abs() <= 4_002);
     }
 }

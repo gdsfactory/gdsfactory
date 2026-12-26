@@ -607,9 +607,12 @@ converts microns to database units and back, and holds no geometry logic:
 
   `gf.ComponentAllAngle` is `Component` and `@gf.vcell` is a `@gf.cell`: there
   is no virtual flag. The built-in `*_all_angle` bends and
-  `straight_all_angle` sweep their polygons point by point through
-  `add_polygon`, so they keep exact shapes and ports, and a parent that places
-  them off grid rounds them once (issue #29).
+  `straight_all_angle` delegate through `component_functions._geometry.sweep`
+  to native `extrude(..., keep_exact=True)`, so they share its fold-resolving
+  sweep while keeping exact shapes and ports, and a parent that places them off
+  grid rounds them once (issue #29). Physical bend-radius enforcement
+  (`validate_radius` / `allow_min_radius_violation`) stays distinct from
+  resolving a wide auxiliary band that folds on a tight turn.
 
   The semantics are `gdsf_sdk::Component`'s (see `gdsf-sdk.md`). Lengths are
   microns, converted unrounded, so the builder rounds once. A builder error is
@@ -929,9 +932,12 @@ by index, not layer or tuple equality. Both use the same micron tuples as
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.
 The free `extrude(component, cross_section, points, ports=("o1", "o2"),
-extra_ports={…}, simplify={…}, angles=None, exact=None)` pyfunction sweeps a
-profile along a polyline of micron points, adding one polygon per band; `exact`
-defaults to the unrounded input points; `cross_section` is any
+extra_ports={…}, simplify={…}, angles=None, exact=None, keep_exact=False)`
+pyfunction sweeps a profile along a polyline of micron points, adding one or
+more valid polygons per band (resolving folded or self-crossing bands into
+simple contours); `exact` defaults to the unrounded input points, and
+`keep_exact=True` retains off-grid exact coordinates on unfolded outlines and
+ports for all-angle placement; `cross_section` is any
 `CrossSectionSpec` — a name, a factory, a profile, gdsfactory's dict spec or the
 boundary-form reference dict of a realized cell — and is resolved through
 `get_cross_section` before the Rust binding (which takes a `CrossSection`) sees

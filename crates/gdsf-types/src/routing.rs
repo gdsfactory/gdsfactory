@@ -275,34 +275,46 @@ pub fn simplify_spine(points: &[[i32; 2]]) -> Vec<[i32; 2]> {
 /// profile, yields nothing.
 #[must_use]
 pub fn materialize_polygons(points: &[[i32; 2]], profile: &CrossSection) -> Vec<Shape> {
-    extrude(points, profile, None, &[], &[], &[], None, None, &[], None)
-        .elements
-        .iter()
-        .filter_map(|element| match element {
-            Element::Boundary(boundary) => {
-                let mut xy: Vec<[f64; 2]> = boundary
-                    .geometry
-                    .exterior()
-                    .xy
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|pair| [f64::from(pair[0]), f64::from(pair[1])])
-                    .collect();
-                // A GDS boundary repeats its first point; drop the duplicate.
-                if xy.len() > 1 && xy.first() == xy.last() {
-                    xy.pop();
-                }
-                Some(Shape {
-                    layer: Some(boundary.layer_key()),
-                    filled: false,
-                    points: xy,
-                    closed: true,
-                })
+    extrude(
+        points,
+        profile,
+        None,
+        &[],
+        &[],
+        &[],
+        None,
+        None,
+        &[],
+        None,
+        false,
+    )
+    .elements
+    .iter()
+    .filter_map(|element| match element {
+        Element::Boundary(boundary) => {
+            let mut xy: Vec<[f64; 2]> = boundary
+                .geometry
+                .exterior()
+                .xy
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| [f64::from(pair[0]), f64::from(pair[1])])
+                .collect();
+            // A GDS boundary repeats its first point; drop the duplicate.
+            if xy.len() > 1 && xy.first() == xy.last() {
+                xy.pop();
             }
-            _ => None,
-        })
-        .collect()
+            Some(Shape {
+                layer: Some(boundary.layer_key()),
+                filled: false,
+                points: xy,
+                closed: true,
+            })
+        }
+        _ => None,
+    })
+    .collect()
 }
 
 /// The widest core band of `profile`, in database units (its own width if it

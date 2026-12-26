@@ -1999,6 +1999,7 @@ impl Component {
         exact: Option<&[[f64; 2]]>,
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
         profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
+        keep_exact: bool,
     ) -> Result<(), ComponentError> {
         let result = extrude(
             path,
@@ -2011,6 +2012,7 @@ impl Component {
             exact,
             band_offsets,
             profiles,
+            keep_exact,
         );
         if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
             return Err(ComponentError::InvalidInset);

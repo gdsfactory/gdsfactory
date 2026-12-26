@@ -13,13 +13,14 @@ import math
 from collections import Counter
 from collections.abc import Callable, Sequence
 from functools import lru_cache
-from itertools import pairwise, repeat
+from itertools import pairwise
 
 import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._gdsf import _snap_width
+from gdsfactory._gdsf import extrude as _extrude
 from gdsfactory._resolve import _rehydrate
 from gdsfactory.component_functions import _numerics
 
@@ -252,74 +253,6 @@ def bezier(
     return points
 
 
-def _offset(
-    points: Sequence[tuple[float, float]] | np.ndarray,
-    cos_mid: Sequence[float],
-    sin_mid: Sequence[float],
-    sin_half: Sequence[float],
-    offset: float | list[float],
-    start_angle: float,
-    end_angle: float,
-) -> list[tuple[float, float]]:
-    """`points` offset by `offset` (one value, or one per point) to the right
-    of the path, mitered at each vertex, with the two ends offset square to
-    `start_angle` / `end_angle` (gdsfactory9's `centerpoint_offset_curve`)."""
-    curve = []
-    append = curve.append
-    if isinstance(offset, list):
-        offsets = offset
-        first, last = offset[0], offset[-1]
-    else:
-        offsets = repeat(offset)
-        first = last = offset
-    # A 180-degree turn has no finite miter (`sin_half` is zero): leave the
-    # vertex unoffset rather than dividing by zero, as numpy would give an
-    # infinity upstream.
-    for (x, y), c, s, h, o in zip(points, cos_mid, sin_mid, sin_half, offsets):
-        distance = o / h if h else 0.0
-        append((x - distance * c, y - distance * s))
-    for index, angle, value in ((0, start_angle, first), (-1, end_angle, last)):
-        radians = math.radians(angle)
-        x, y = points[index]
-        curve[index] = (
-            x + math.sin(radians) * value,
-            y - math.cos(radians) * value,
-        )
-    return curve
-
-
-def _offset_array(
-    points: np.ndarray,
-    cos_mid: np.ndarray,
-    sin_mid: np.ndarray,
-    sin_half: np.ndarray,
-    offset: float,
-    start_angle: float,
-    end_angle: float,
-) -> np.ndarray:
-    """`_offset` for a scalar `offset`, on an `(n, 2)` point array."""
-    distance = np.zeros_like(sin_half)
-    # A 180-degree turn has no finite miter (`sin_half` is zero): leave the
-    # vertex unoffset rather than dividing by zero, as numpy would give an
-    # infinity upstream.
-    np.divide(offset, sin_half, out=distance, where=sin_half != 0)
-    x = points[:, 0] - distance * cos_mid
-    y = points[:, 1] - distance * sin_mid
-    for index, angle in ((0, start_angle), (-1, end_angle)):
-        radians = math.radians(angle)
-        x[index] = points[index, 0] + math.sin(radians) * offset
-        y[index] = points[index, 1] - math.cos(radians) * offset
-    return np.column_stack((x, y))
-
-
-def _shoelace(polygon: np.ndarray) -> float:
-    """Twice the signed area of `polygon` (the shoelace sum), for a zero-area
-    test: an empty band must not be stored as a degenerate polygon."""
-    x = polygon[:, 0]
-    y = polygon[:, 1]
-    return float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
-
-
 def _distinct(
     points: Sequence[tuple[float, float]] | np.ndarray,
     tolerance: float = _DISTINCT_TOLERANCE,
@@ -327,12 +260,12 @@ def _distinct(
     """`points` without a repeated consecutive point.
 
     A zero-length step has no heading (`atan2(0, 0)`), and its `sin_half` is
-    zero, so `_offset` divides by it; gdsfactory9's paths never carry one, and a
-    path of fewer than two distinct points draws nothing. The comparison is by
-    `tolerance` because a **joined** path's junction points can differ by a
-    float ULP (`2.9289321881345245` against `2.928932188134524`) — an artifact
-    of gdsfactory10's own rotation arithmetic, not a vertex gdsfactory9 has — which reads
-    as a spurious 180-degree turn. The tolerance is six orders below the
+    zero; gdsfactory9's paths never carry one, and a path of fewer than two
+    distinct points draws nothing. The comparison is by `tolerance` because a
+    **joined** path's junction points can differ by a float ULP
+    (`2.9289321881345245` against `2.928932188134524`) — an artifact of
+    gdsfactory10's own rotation arithmetic, not a vertex gdsfactory9 has — which
+    reads as a spurious 180-degree turn. The tolerance is six orders below the
     database grid, so no real step is dropped.
     """
     out = list(points[:1])
@@ -346,16 +279,6 @@ def _distinct(
             append(point)
             last_x, last_y = x, y
     return out
-
-
-def _distinct_or_points(
-    points: np.ndarray, tolerance: float = _DISTINCT_TOLERANCE
-) -> np.ndarray | None:
-    """`points` when every consecutive step is outside the `_distinct` tolerance."""
-    steps = np.abs(np.diff(points, axis=0))
-    if ((steps[:, 0] > tolerance) | (steps[:, 1] > tolerance)).all():
-        return points
-    return None
 
 
 def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
@@ -392,55 +315,10 @@ def _unwrap_headings(headings: list[float]) -> list[float]:
     return out
 
 
-def _offset_axes(
-    points: Sequence[tuple[float, float]] | np.ndarray,
-) -> tuple[list[float], list[float], list[float]]:
-    """The miter cos/sin and half-angle sin terms `_offset` uses along `points`."""
-    pi = math.pi
-    two_pi = 2 * pi
-    atan2 = math.atan2
-    headings = []
-    append = headings.append
-    previous = None
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        heading = atan2(y1 - y0, x1 - x0)
-        if previous is not None:
-            while heading - previous > pi:
-                heading -= two_pi
-            while heading - previous < -pi:
-                heading += two_pi
-        append(heading)
-        previous = heading
-    if not headings:
-        return [], [], []
-    padded = [headings[0], *headings, headings[-1]]
-    if len(padded) < _VECTORIZE_MIN_POINTS:
-        cos, sin = math.cos, math.sin
-        cos_mid, sin_mid, sin_half = [], [], []
-        append_cos, append_sin, append_half = (
-            cos_mid.append,
-            sin_mid.append,
-            sin_half.append,
-        )
-        for before, after in zip(padded, padded[1:]):
-            middle = (pi + before + after) / 2
-            append_cos(cos(middle))
-            append_sin(sin(middle))
-            append_half(sin((pi + before - after) / 2))
-        return cos_mid, sin_mid, sin_half
-    angles = np.asarray(padded)
-    middle = (pi + angles[:-1] + angles[1:]) / 2
-    return (
-        np.cos(middle).tolist(),
-        np.sin(middle).tolist(),
-        np.sin((pi + angles[:-1] - angles[1:]) / 2).tolist(),
-    )
-
-
 def _offset_axes_array(
     points: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """`_offset_axes` for an `(n, 2)` point array, returning arrays."""
+    """The miter cos/sin and half-angle sin terms for an `(n, 2)` point array."""
     pi = math.pi
     raw = np.arctan2(points[1:, 1] - points[:-1, 1], points[1:, 0] - points[:-1, 0])
     steps = np.diff(raw)
@@ -474,116 +352,70 @@ def sweep(
     simplify: dict[int, float] | None = None,
     port_type: str | None = None,
 ) -> None:
-    """Draw `cross_section` along `points`, one polygon per band, and add a port
-    at each end facing out of the path: `Path.extrude` for a curve.
+    """Draw `cross_section` along `points`, one or more simple polygons per
+    band, and add a port at each end facing out of the path: delegates to the
+    native Rust `extrude` with exact end angles.
 
-    `gdsfactory.extrude` takes the end angles from the end segments, which on a
-    sampled curve are off by half a step; this places them exactly at
-    `start_angle` and `end_angle` (degrees, the direction of travel). Each
-    `extra_ports` entry `band: (start, end)` adds a port on that band, offset to
-    its centre; each `simplify` entry `band: tolerance` simplifies that band's
-    offset curves (`gdsfactory.simplify`), and a band it names no tolerance for takes the profile's own
-    (`CrossSection.simplify`)."""
+    Each `extra_ports` entry `band: (start, end)` adds a port on that band,
+    offset to its centre; each `simplify` entry `band: tolerance` simplifies
+    that band's offset curves (`gdsfactory.simplify`), and a band it names no
+    tolerance for takes the profile's own (`CrossSection.simplify`)."""
     cross_section = _as_cross_section(cross_section)
-    # A zero-length path (two coincident ends, as a 2-point bend gives) draws no
-    # geometry — gdsfactory's extrude gives an empty component with its ports —
-    # so the offsets work on the distinct points and the bands are skipped
-    # outright when there are fewer than two of them.
-    # The caller's tolerance for a band wins over the profile's own
-    # (gdsfactory's `cladding_simplify`).
-    tolerances = {**dict(cross_section.simplify), **(simplify or {})}
-    bands = cross_section.bands()
-    use_array = len(points) >= _VECTORIZE_MIN_POINTS and not any(
-        tolerances.get(index) for index in range(len(bands))
-    )
-    curve_xy: np.ndarray | None = None
-    curve: list[tuple[float, float]] = []
-    if use_array:
-        curve_xy = _distinct_or_points(np.asarray(points, dtype=float))
-        if curve_xy is None:
-            curve = _distinct(points)
-            if len(curve) >= _VECTORIZE_MIN_POINTS:
-                curve_xy = np.asarray(curve, dtype=float)
-    else:
-        curve = _distinct(points)
-
-    if curve_xy is not None:
-        curve_len = len(curve_xy)
-        xy = curve_xy
-        cos_mid_arr, sin_mid_arr, sin_half_arr = _offset_axes_array(xy)
-
-        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
-            return _offset_array(
-                xy,
-                cos_mid_arr,
-                sin_mid_arr,
-                sin_half_arr,
-                offset,
-                start_angle,
-                end_angle,
-            )
-    else:
-        curve_len = len(curve)
-        cos_mid_seq, sin_mid_seq, sin_half_seq = _offset_axes(curve)
-
-        def offset_curve(offset: float) -> Sequence[tuple[float, float]] | np.ndarray:
-            return _offset(
-                curve,
-                cos_mid_seq,
-                sin_mid_seq,
-                sin_half_seq,
-                offset,
-                start_angle,
-                end_angle,
-            )
-
-    if curve_len < 2:
-        bands = []
-    for index, (layer, low, high) in enumerate(bands):
-        if high <= low:
-            continue
-        tolerance = tolerances.get(index)
-        right = offset_curve(high)
-        left = offset_curve(low)
-        if tolerance:
-            right = gf.simplify(right, tolerance)
-            left = gf.simplify(left, tolerance)
-        # `gdsfactory.simplify` returns an array, so concatenate rather than `+`
-        # (numpy's `+` would add the two edges element-wise).
-        polygon = np.concatenate([right, left[::-1]])
-        # A path that collapsed to a line — a 2-point bend whose euler returns
-        # duplicate points, so every heading is the same and the end offsets
-        # square to the ends — draws a zero-area sliver here, while
-        # gdsfactory's extrude draws **nothing** (the component keeps its
-        # ports and an empty bbox). Skip the band rather than store it.
-        if abs(_shoelace(polygon)) <= 1e-9:
-            continue
-        component.add_polygon(polygon, layer)
-    if ports:
+    pts = np.asarray(points, dtype=float)
+    start = port_orientation(start_angle)
+    end = port_orientation(end_angle)
+    extrude_ports: tuple[str, str] | None = None
+    port_types: dict[str, str] | None = None
+    if ports is not None:
         first, last = ports
-        # Without a `port_type` the ports carry the cross-section's domain.
-        component.add_port(
-            first,
-            *points[0],
-            port_orientation(start_angle + 180),
+        if first is not None and last is not None:
+            extrude_ports = (first, last)
+            if port_type is not None:
+                port_types = {first: port_type, last: port_type}
+
+    ports_before = len(component.ports)
+    if len(pts) >= 2:
+        _extrude(
+            component,
             cross_section,
-            mirror=cross_section.is_asymmetric(),
-            port_type=port_type,
+            pts,
+            ports=extrude_ports,
+            extra_ports=extra_ports or None,
+            simplify=simplify or None,
+            angles=(start, end),
+            port_types=port_types,
+            keep_exact=True,
         )
-        component.add_port(
-            last,
-            *points[-1],
-            port_orientation(end_angle),
-            cross_section,
-            port_type=port_type,
-        )
-    for index, (first, last) in ((extra_ports or {}) if curve_len >= 2 else {}).items():
-        layer, low, high = bands[index]
-        band = offset_curve((low + high) / 2)
-        start, finish = band[0], band[-1]
-        profile = band_aperture(layer, low, high)
-        component.add_port(first, *start, port_orientation(start_angle + 180), profile)
-        component.add_port(last, *finish, port_orientation(end_angle), profile)
+
+    # A zero-length path (fewer than two distinct grid points, as a 2-point
+    # 360-degree bend gives) draws no geometry in native `extrude`, so still
+    # place any requested core ports directly. Partial `(name, None)` tuples
+    # also land here.
+    if (
+        ports is not None
+        and len(pts) >= 1
+        and (extrude_ports is None or len(component.ports) == ports_before)
+    ):
+        first, last = ports
+        if first is not None:
+            component.add_port(
+                first,
+                float(pts[0, 0]),
+                float(pts[0, 1]),
+                port_orientation(start + 180),
+                cross_section,
+                mirror=cross_section.is_asymmetric(),
+                port_type=port_type,
+            )
+        if last is not None:
+            component.add_port(
+                last,
+                float(pts[-1, 0]),
+                float(pts[-1, 1]),
+                end,
+                cross_section,
+                port_type=port_type,
+            )
 
 
 def sweep_varying(
@@ -600,54 +432,43 @@ def sweep_varying(
     its centre by half the width at each point, and each other band at its
     fixed `(layer, low, high)` offset."""
     cross_section = _as_cross_section(cross_section)
-    cos_mid, sin_mid, sin_half = _offset_axes(points)
+    pts = np.asarray(points, dtype=float)
     layer, low, high = cross_section.core
     centre = (low + high) / 2
     widths = [_snap_width(width) for width in widths]
-    right = _offset(
-        points,
-        cos_mid,
-        sin_mid,
-        sin_half,
-        [centre + width / 2 for width in widths],
-        start_angle,
-        end_angle,
-    )
-    left = _offset(
-        points,
-        cos_mid,
-        sin_mid,
-        sin_half,
-        [centre - width / 2 for width in widths],
-        start_angle,
-        end_angle,
-    )
-    component.add_polygon(right + left[::-1], layer)
-    # Only the primary varies. Other cores, like auxiliary bands, stay fixed.
     primary = cross_section.core_bands[0]
-    for index, (band_layer, band_low, band_high) in enumerate(cross_section.bands()):
-        if index == primary:
-            continue
-        if band_high <= band_low:
-            continue
-        right = _offset(
-            points, cos_mid, sin_mid, sin_half, band_high, start_angle, end_angle
+    start = port_orientation(start_angle)
+    end = port_orientation(end_angle)
+    if len(pts) >= 2:
+        near = [centre - width / 2 for width in widths]
+        far = [centre + width / 2 for width in widths]
+        _extrude(
+            component,
+            cross_section,
+            pts,
+            ports=None,
+            angles=(start, end),
+            band_offsets={primary: (near, far)},
+            keep_exact=True,
         )
-        left = _offset(
-            points, cos_mid, sin_mid, sin_half, band_low, start_angle, end_angle
-        )
-        component.add_polygon(right + left[::-1], band_layer)
-    if ports:
+    if ports is not None and len(pts) >= 1:
         first, last = ports
-        component.add_port(
-            first,
-            *points[0],
-            port_orientation(start_angle + 180),
-            gf.rect(layer, widths[0]),
-        )
-        component.add_port(
-            last, *points[-1], port_orientation(end_angle), gf.rect(layer, widths[-1])
-        )
+        if first is not None:
+            component.add_port(
+                first,
+                float(pts[0, 0]),
+                float(pts[0, 1]),
+                port_orientation(start + 180),
+                gf.rect(layer, widths[0]),
+            )
+        if last is not None:
+            component.add_port(
+                last,
+                float(pts[-1, 0]),
+                float(pts[-1, 1]),
+                end,
+                gf.rect(layer, widths[-1]),
+            )
 
 
 def _transition(kind: str, a: float, b: float, t: Sequence[float]) -> list[float]:
@@ -687,46 +508,54 @@ def transition_sweep(
     pairs = _transition_pairs(
         bands1, bands2, cross_section1.core_bands, cross_section2.core_bands
     )
+    pts = np.asarray(points, dtype=float)
     lengths = [0.0]
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         lengths.append(lengths[-1] + math.hypot(x1 - x0, y1 - y0))
-    t = [length / lengths[-1] for length in lengths]
-    cos_mid, sin_mid, sin_half = _offset_axes(points)
-    for i, j in pairs:
-        (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
-        offsets = _transition(offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t)
-        widths = _transition(width_type, high1 - low1, high2 - low2, t)
-        upper = _offset(
-            points,
-            cos_mid,
-            sin_mid,
-            sin_half,
-            [o + w / 2 for o, w in zip(offsets, widths)],
-            start_angle,
-            end_angle,
-        )
-        lower = _offset(
-            points,
-            cos_mid,
-            sin_mid,
-            sin_half,
-            [o - w / 2 for o, w in zip(offsets, widths)],
-            start_angle,
-            end_angle,
-        )
-        if layer1 == layer2 and lengths[-1] > 1e-3:
-            component.add_polygon(upper + lower[::-1], layer1)
+    if lengths[-1] > 1e-3:
+        t = [length / lengths[-1] for length in lengths]
+        trans_bands: list[tuple[tuple[int, int], float, float]] = []
+        band_offsets: dict[int, tuple[Sequence[float], Sequence[float]]] = {}
+        for i, j in pairs:
+            (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
+            if layer1 != layer2:
+                continue
+            offsets = _transition(
+                offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t
+            )
+            widths = _transition(width_type, high1 - low1, high2 - low2, t)
+            lower = [o - w / 2 for o, w in zip(offsets, widths)]
+            upper = [o + w / 2 for o, w in zip(offsets, widths)]
+            band_index = len(trans_bands)
+            trans_bands.append((layer1, min(low1, low2), max(high1, high2)))
+            band_offsets[band_index] = (lower, upper)
+        if trans_bands:
+            profile = gf.CrossSection(
+                "transition", trans_bands, domain=cross_section1.domain
+            )
+            _extrude(
+                component,
+                profile,
+                pts,
+                ports=None,
+                angles=(port_orientation(start_angle), port_orientation(end_angle)),
+                band_offsets=band_offsets,
+                keep_exact=True,
+            )
     first, last = ports or (None, None)
     if first:
         component.add_port(
             first,
-            *points[0],
+            float(pts[0, 0]),
+            float(pts[0, 1]),
             (start_angle + 180) % 360,
             cross_section1,
             mirror=cross_section1.is_asymmetric(),
         )
     if last:
-        component.add_port(last, *points[-1], end_angle % 360, cross_section2)
+        component.add_port(
+            last, float(pts[-1, 0]), float(pts[-1, 1]), end_angle % 360, cross_section2
+        )
 
 
 def clockwise[*Extra](
