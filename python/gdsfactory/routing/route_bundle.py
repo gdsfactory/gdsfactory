@@ -8,7 +8,8 @@ call. No multi-route type is introduced.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from types import SimpleNamespace
@@ -52,6 +53,7 @@ __all__ = [
     "OpticalManhattanRoute",
     "Route",
     "TOLERANCE",
+    "check_port_pairs",
     "get_min_spacing",
     "route_bundle",
     "route_bundle_electrical",
@@ -101,6 +103,157 @@ def _as_list(
     if _is_port(value) or _is_coordinate(value):
         return [value]
     return list(cast("Sequence[gf.Port | Pin]", value))
+
+
+def _is_pin(end: object) -> bool:
+    return hasattr(end, "ports") and not hasattr(end, "x")
+
+
+def _has_port_profile(port: object) -> TypeGuard[gf.Port]:
+    return (
+        hasattr(port, "width") and hasattr(port, "layer") and hasattr(port, "port_type")
+    )
+
+
+def _layer_label(layer: tuple[int, int]) -> str:
+    """Return the active technology's layer name, or ``layer/datatype``."""
+    try:
+        name = gf.get_layer_name(layer)
+    except (KeyError, ValueError, TypeError):
+        name = ""
+    return name if name else f"{layer[0]}/{layer[1]}"
+
+
+def _check_pair_lengths(
+    ports1: (
+        Port
+        | Ports
+        | Sequence[Port | Pin | Coordinate]
+        | Sequence[tuple[Port | Pin | Coordinate, Port | Pin | Coordinate]]
+    ),
+    ports2: Port | Ports | Sequence[Port | Pin | Coordinate] | None,
+) -> None:
+    if ports2 is None:
+        return
+    first = _as_list(cast("Port | Ports | list[Pin] | list[gf.Port]", ports1))
+    second = _as_list(cast("Port | Ports | list[Pin] | list[gf.Port]", ports2))
+    if len(first) != len(second):
+        raise ValueError(
+            "ports1 and ports2 must have the same length: "
+            f"{len(first)} != {len(second)}"
+        )
+
+
+def _check_resolved_pairs(
+    pairs: Sequence[tuple[object, object]],
+    *,
+    allow_width_mismatch: bool = False,
+    allow_layer_mismatch: bool = False,
+    allow_type_mismatch: bool = False,
+    sort_ports: bool = False,
+) -> None:
+    checks: list[tuple[str, str, Callable[[gf.Port], object]]] = []
+    if not allow_width_mismatch:
+        checks.append(("width", "allow_width_mismatch", lambda p: p.width))
+    if not allow_layer_mismatch:
+        checks.append(("layer", "allow_layer_mismatch", lambda p: p.layer))
+    if not allow_type_mismatch:
+        checks.append(("port_type", "allow_type_mismatch", lambda p: p.port_type))
+    if not checks:
+        return
+
+    port_pairs = [
+        (a, b) for a, b in pairs if _has_port_profile(a) and _has_port_profile(b)
+    ]
+    if not port_pairs:
+        return
+
+    def _equal(name: str, a: object, b: object) -> bool:
+        if (
+            name == "width"
+            and isinstance(a, (int, float))
+            and isinstance(b, (int, float))
+        ):
+            return math.isclose(float(a), float(b), rel_tol=0.0, abs_tol=1e-9)
+        return a == b
+
+    def _label(name: str, value: object) -> str:
+        if name == "layer" and isinstance(value, tuple) and len(value) == 2:
+            return repr(_layer_label((int(value[0]), int(value[1]))))
+        return repr(value)
+
+    if sort_ports:
+        side1 = [a for a, _ in port_pairs]
+        side2 = [b for _, b in port_pairs]
+        to_check: list[tuple[gf.Port, gf.Port]] = []
+        for side, other in ((side1, side2), (side2, side1)):
+            for p in side:
+                if not any(
+                    all(_equal(name, get(p), get(o)) for name, _, get in checks)
+                    for o in other
+                ):
+                    to_check.append((p, other[0]) if side is side1 else (other[0], p))
+    else:
+        to_check = port_pairs
+
+    for p1, p2 in to_check:
+        mismatches = [
+            f"{name} {_label(name, get(p1))} != {_label(name, get(p2))} ({flag})"
+            for name, flag, get in checks
+            if not _equal(name, get(p1), get(p2))
+        ]
+        if mismatches:
+            raise ValueError(
+                f"Cannot route port {p1.name!r} to port {p2.name!r}: "
+                + ", ".join(mismatches)
+            )
+
+
+def check_port_pairs(
+    ports1: (
+        Port
+        | Ports
+        | Sequence[Port | Pin | Coordinate]
+        | Sequence[tuple[Port | Pin | Coordinate, Port | Pin | Coordinate]]
+    ),
+    ports2: Port | Ports | Sequence[Port | Pin | Coordinate] | None = None,
+    *,
+    allow_width_mismatch: bool = False,
+    allow_layer_mismatch: bool = False,
+    allow_type_mismatch: bool = False,
+    sort_ports: bool = False,
+) -> None:
+    """Raise ValueError if paired route ends differ in width, layer or port_type.
+
+    Args:
+        ports1: starting port, sequence of starting ports, or sequence of ``(start, end)`` pairs.
+        ports2: end port or sequence of end ports, or ``None`` when ``ports1`` gives pairs.
+        allow_width_mismatch: allow different port widths.
+        allow_layer_mismatch: allow different port layers.
+        allow_type_mismatch: allow different port types.
+        sort_ports: when ``True`` and exact pairs are not yet resolved, check that
+            every port matches at least one port on the opposite side.
+    """
+    _check_pair_lengths(ports1, ports2)
+    pairs = _pairs(
+        cast("Port | Ports | list[Pin] | list[gf.Port]", ports1),
+        cast("Port | Ports | list[Pin] | list[gf.Port] | None", ports2),
+    )
+    for first, second in pairs:
+        if _is_pin(first) != _is_pin(second):
+            raise TypeError("route_bundle cannot mix Pins and Ports")
+    if any(_is_pin(end) for pair in pairs for end in pair):
+        from .resolve_pins import resolve_pin_pair
+
+        pairs = [resolve_pin_pair(a, b) for a, b in pairs]
+
+    _check_resolved_pairs(
+        pairs,
+        allow_width_mismatch=allow_width_mismatch,
+        allow_layer_mismatch=allow_layer_mismatch,
+        allow_type_mismatch=allow_type_mismatch,
+        sort_ports=sort_ports,
+    )
 
 
 def _pairs(
@@ -357,9 +510,6 @@ def _plan_bundle(
 
     pairs = _pairs(ports1, ports2)
 
-    def _is_pin(end: gf.Port) -> bool:
-        return hasattr(end, "ports") and not hasattr(end, "x")
-
     # gdsfactory rejects mixing Pins and Ports.
     for first, second in pairs:
         if _is_pin(first) != _is_pin(second):
@@ -520,7 +670,7 @@ def _plan_bundle(
         "return": "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]",
         "waypoints": "gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point",
     },
-    adds=("config",),
+    adds=("config", "check_port_compatibility"),
 )
 def route_bundle(
     component: Component,
@@ -556,6 +706,7 @@ def route_bundle(
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    check_port_compatibility: Annotated[bool, MirrorAdded] = False,
 ) -> Annotated[
     list[Route],
     MirrorTypeDivergence(
@@ -595,6 +746,7 @@ def route_bundle(
         end_angles: overrides the orientation of the end ports: one value for every port, or one per port.
         show_waypoints: if True, places markers at each waypoint or step. gdsfactory10 has no global marker layer, so it needs layer_marker.
         layer_marker: layer for the waypoint and step markers. Setting it places markers even when show_waypoints=False.
+        check_port_compatibility: [adds] if True, raise ValueError when paired route ends differ in width, layer or port_type.
 
     gdsfactory9 Args:
         layer: [alternative -> cross_section] Use `cross_section` instead (layer to use for the route. Requires route_width. Mutually exclusive with cross_section.).
@@ -651,6 +803,8 @@ def route_bundle(
         raise TypeError(
             "route_bundle() missing 1 required positional argument: 'ports1'"
         )
+    if check_port_compatibility:
+        check_port_pairs(ports1, ports2, sort_ports=sort_ports)
 
     result = _plan_bundle(
         ports1,
@@ -673,6 +827,8 @@ def route_bundle(
         layer_marker=layer_marker,
     )
     bundle = result.bundle
+    if check_port_compatibility:
+        _check_resolved_pairs([(a, b) for a, b, _ in result.planned])
     if config is None:
         from gdsfactory._materializers import _place_run
 
@@ -779,6 +935,7 @@ def route_bundle_from_waypoints(
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: gt.LayerSpec | None = None,
+    check_port_compatibility: bool = False,
 ) -> list[Route]:
     """Legacy · gdsfactory9. A bundle routed through an explicit corridor.
 
@@ -811,6 +968,7 @@ def route_bundle_from_waypoints(
         end_angles=end_angles,
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
+        check_port_compatibility=check_port_compatibility,
     )
 
 
@@ -847,7 +1005,7 @@ def route_bundle_from_waypoints(
         "return": "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]",
         "waypoints": "gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point",
     },
-    adds=("width",),
+    adds=("width", "check_port_compatibility"),
 )
 def route_bundle_electrical(
     component: Component,
@@ -882,6 +1040,7 @@ def route_bundle_electrical(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    check_port_compatibility: Annotated[bool, MirrorAdded] = False,
 ) -> Annotated[
     list[Route],
     MirrorTypeDivergence(
@@ -919,6 +1078,7 @@ def route_bundle_electrical(
         layer_label: layer to place length labels on the route.
         show_waypoints: if True, places markers at each waypoint or step. gdsfactory10 has no global marker layer, so it needs layer_marker.
         layer_marker: layer for the waypoint and step markers. Setting it places markers even when show_waypoints=False.
+        check_port_compatibility: [adds] if True, raise ValueError when paired route ends differ in width, layer or port_type.
 
     gdsfactory9 Args:
         auto_taper_taper: [alternative -> taper] Use `taper` instead (deprecated, use layer_transitions instead. When set together with auto_taper=True this taper is used and layer_transitions is ignored.).
@@ -960,6 +1120,13 @@ def route_bundle_electrical(
     """
     import gdsfactory as gf
 
+    if check_port_compatibility and ports1 is not None:
+        check_port_pairs(
+            ports1,
+            ports2,
+            allow_width_mismatch=bool(auto_taper and taper is not None),
+            sort_ports=sort_ports,
+        )
     pairs = _pairs(ports1, ports2)
     if cross_section is not None:
         # A spec may be a name, a dict, a factory or a profile.
@@ -1052,6 +1219,8 @@ def route_bundle_electrical(
             (first[i], second[j], _without_collinear(spine))
             for i, j, spine in corridors
         ]
+    if check_port_compatibility:
+        _check_resolved_pairs([(a, b) for a, b, _ in routed])
     spines: list[Route] = []
     for start, end, spine in routed:
         spines.append(_route(start, end, spine, layer=layer, width=line_width))
