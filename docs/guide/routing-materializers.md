@@ -133,27 +133,27 @@ strip_route(planned, paths)
 planned.plot()
 ```
 
-`@gf.materializer` accepts the recognized planning keywords (`domain`,
-`handles_junctions`, `bend`, `width`, `spacing`, `bend_model`, `sbend`) plus
-`meta={...}` for arbitrary PDK metadata. Unknown top-level keywords raise
-`TypeError` immediately so typos like `bend_radius=10` never silently fall
-back to zero. Values can be finite JSON values, nested lists/dicts with
-string keys, or `gf.expr(...)` leaves over the effective configuration
-parameters (tuples become lists; plain strings stay strings). Use the same
-numeric expressions as for [parameter defaults](../notebooks/validate.md).
+`@gf.materializer` exposes conventional planning keywords (`domain`,
+`handles_junctions`, `bend`, `width`, `spacing`, `bend_model`, `sbend`) in
+its signature and also accepts any other keyword as open PDK metadata
+(`name=` is reserved for the factory identity). Values can be finite JSON
+values, nested lists/dicts with string keys, or `gf.expr(...)` leaves over
+the effective configuration parameters (tuples become lists; plain strings
+stay strings). Use the same numeric expressions as for
+[parameter defaults](../notebooks/validate.md).
 
 ```gdsf
 @gf.materializer(
     domain="optical",
     bend=gf.expr("r"),
     spacing=gf.expr("pitch"),
-    meta={"process": {"family": "strip", "limits": [0.5, gf.expr("pitch - 0.5")]}},
+    process={"family": "strip", "limits": [0.5, gf.expr("pitch - 0.5")]},
 )
 def bus_route(c, spines, r: float = 10.0, gap: float = 4.5, pitch: float = gf.expr("gap + 0.5")):
     return strip_route.place(c, spines, radius=r)
 
 assert bus_route.properties["spacing"] == 5.0
-print(bus_route.properties["meta"])
+print(bus_route.properties["process"])
 ```
 
 The outer recipe publishes its own properties. Calling `strip_route.place`
@@ -170,7 +170,7 @@ values in the declared units, not Python callables or unevaluated expressions.
 | `spacing` | Positive minimum center pitch, not an edge gap |
 | `bend_model` | An explicit model such as `{"type": "circular", "radius": 10}` for a consumer that needs curvature, such as `gf.plan.dubins` |
 | `sbend` | S-bend step threshold such as `{"max_offset": 20}` allowing tight Z-steps in `gf.plan.manhattan` |
-| `meta` | Free-form PDK metadata mapping (JSON values and `gf.expr`), ignored by standard planners |
+| Other keys | Your own open PDK/planner data. For example `crossing=[12, 12]` or `process={...}` has no effect unless a consumer reads it. |
 
 Planners read only the keys they understand, and direct planner kwargs always
 override `properties`. Missing optional keys fall back silently. An

@@ -2098,13 +2098,13 @@ retains explicitly supplied arguments, not the evaluated defaults: changing
 `width` recomputes `pitch=gf.expr("width + gap")` unless the caller supplied
 `pitch`. A placement override changes that call only.
 
-`@gf.materializer` accepts the recognized planning keywords (`domain`,
-`handles_junctions`, `bend`, `width`, `spacing`, `bend_model`, `sbend`) plus
-`meta={...}` for arbitrary PDK metadata (unknown top-level keywords raise
-`TypeError` at decoration time). The declaration exposes `.properties` at
-default arguments; each configuration exposes the corresponding resolved map.
-Reading either does not run the placement body. Use JSON values (tuples become
-arrays) and explicit `gf.expr` leaves nested anywhere in them. A string is
+`@gf.materializer` exposes conventional planning keywords (`domain`,
+`handles_junctions`, `bend`, `width`, `spacing`, `bend_model`, `sbend`) in
+its signature while keeping `**properties` open for arbitrary PDK and
+custom-planner metadata (`name=` is reserved for the factory identity). The
+declaration exposes `.properties` at default arguments; each configuration
+exposes the corresponding resolved map. Reading either does not run the
+placement body. Use JSON values (tuples become arrays) and explicit `gf.expr` leaves nested anywhere in them. A string is
 always literal. Expressions use the same arithmetic, unit checks and
 configuration arguments as derived defaults, not the component, spines, other
 properties or future geometry.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from types import FunctionType
 from typing import TYPE_CHECKING, Protocol, cast, overload
@@ -76,7 +76,7 @@ def materializer(
     spacing: object = ...,
     bend_model: object = ...,
     sbend: object = ...,
-    meta: Mapping[str, object] | None = None,
+    **properties: object,
 ) -> _Materializer: ...
 
 
@@ -92,7 +92,7 @@ def materializer(
     spacing: object = ...,
     bend_model: object = ...,
     sbend: object = ...,
-    meta: Mapping[str, object] | None = None,
+    **properties: object,
 ) -> Callable[[Callable[..., list[Spine] | None]], _Materializer]: ...
 
 
@@ -107,7 +107,7 @@ def materializer(
     spacing: object = _UNSET,
     bend_model: object = _UNSET,
     sbend: object = _UNSET,
-    meta: Mapping[str, object] | None = None,
+    **properties: object,
 ) -> _Materializer | Callable[[Callable[..., list[Spine] | None]], _Materializer]:
     """Declare a callable that places a batch of spines.
 
@@ -122,11 +122,11 @@ def materializer(
     default. Optionally bind overrides with `.configure(**config)`.
 
     `domain` (`"optical"`/`"electrical"`) and `handles_junctions` are static
-    selection hints. `bend`, `width`, `spacing`, `bend_model` and `sbend`
-    declare standard planning properties (supporting nested `gf.expr(...)`
-    over configuration parameters in their declared units). Custom PDK
-    metadata belongs in `meta={...}`. `.properties` reads the concrete values
-    without running the materializer.
+    selection hints. `bend`, `width`, `spacing`, `bend_model` and `sbend` are
+    conventional planning properties, and any other keyword declares open JSON
+    metadata (all supporting nested `gf.expr(...)` over configuration
+    parameters in their declared units). `.properties` reads the concrete
+    values without running the materializer.
     """
     if func is None:
         return lambda inner: materializer(
@@ -139,17 +139,17 @@ def materializer(
             spacing=spacing,
             bend_model=bend_model,
             sbend=sbend,
-            meta=meta,
+            **properties,
         )
-    properties: dict[str, object] = {}
+    declared: dict[str, object] = {}
     if domain is not None:
         if not isinstance(domain, str):
             raise TypeError("materializer domain must be a string")
-        properties["domain"] = domain
+        declared["domain"] = domain
     if handles_junctions is not None:
         if not isinstance(handles_junctions, bool):
             raise TypeError("materializer handles_junctions must be a bool")
-        properties["handles_junctions"] = handles_junctions
+        declared["handles_junctions"] = handles_junctions
     for key, value in (
         ("bend", bend),
         ("width", width),
@@ -158,11 +158,9 @@ def materializer(
         ("sbend", sbend),
     ):
         if value is not _UNSET:
-            properties[key] = value
-    if meta is not None:
-        if not isinstance(meta, Mapping):
-            raise TypeError("materializer meta must be a mapping")
-        properties["meta"] = dict(meta)
+            declared[key] = value
+    declared.update(properties)
+    properties = declared
     func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
