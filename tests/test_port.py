@@ -57,6 +57,12 @@ def test_get_ports_sort_counter_clockwise() -> None:
     assert p8.orientation == 270, p8.orientation
 
 
+def test_get_ports_facing_takes_a_dict() -> None:
+    ports = {port.name: port for port in gf.components.mmi1x2().ports}
+    facing = gf.port.get_ports_facing(ports, direction="E")
+    assert [port.name for port in facing] == ["o2", "o3"]
+
+
 def test_map_ports_layer_to_orientation() -> None:
     c = gf.Component()
     nxn = gf.components.nxn(west=2, north=2, east=2, south=2)
