@@ -26,7 +26,7 @@ def _add_label(
     layer: gt.LayerSpec,
 ) -> None:
     """A text label via the Rust `Component.add_label`."""
-    component.add_label(tuple(layer), float(position[0]), float(position[1]), str(text))
+    component.add_label(layer, float(position[0]), float(position[1]), str(text))
 
 
 @mirrors("gdsfactory.labels.add_labels.add_port_labels")

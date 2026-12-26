@@ -70,7 +70,7 @@ def _add_label(
     position: tuple[float, float],
     layer: gt.LayerSpec,
 ) -> None:
-    component.add_label(tuple(layer), float(position[0]), float(position[1]), str(text))
+    component.add_label(layer, float(position[0]), float(position[1]), str(text))
 
 
 def _rect_polygon(

@@ -82,7 +82,7 @@ def floorplan_with_block_letters(
     cx, cy = component.center
     sym = Component()
     sym.add_rectangle(
-        tuple(bbox_layer),
+        bbox_layer,
         cx - width / 2,
         cy - height / 2,
         cx + width / 2,
