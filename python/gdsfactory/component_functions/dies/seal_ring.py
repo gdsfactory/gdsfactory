@@ -122,17 +122,20 @@ def seal_ring_segmented(
     pitch_h = horizontal.xsize + spacing_segment
     pitch_v = vertical.ysize + spacing_segment
 
+    def row_count(span: float, pitch: float) -> int:
+        # The stagger changes the available span. N segments need N-1 gaps:
+        # the last one may abut the corner, but never extend into it.
+        return int((span + spacing_segment) / pitch + 1e-9)
+
     def row_h(x0: float, x1: float, y: float) -> None:
-        # Count from the actual staggered start. Each pitch pays for one
-        # segment and the gap after it, including the gap to the far corner.
-        count = int((x1 - x0) / pitch_h + 1e-9)
+        count = row_count(x1 - x0, pitch_h)
         for n in range(count):
             ref = c << horizontal
             ref.xmin = x0 + n * pitch_h
             ref.ymax = y
 
     def row_v(y0: float, y1: float, x: float) -> None:
-        count = int((y1 - y0) / pitch_v + 1e-9)
+        count = row_count(y1 - y0, pitch_v)
         for n in range(count):
             ref = c << vertical
             ref.ymin = y0 + n * pitch_v
@@ -149,11 +152,11 @@ def seal_ring_segmented(
             start + spacing_segment, br.xmin, bl.ymin + 2 * row_height + spacing_segment
         )
     if with_east:
-        start = br.ymax + spacing_segment
+        start = br.ymax
         row_v(start, tr.ymin, br.xmax)
         row_v(start + pitch_v / 2, tr.ymin, br.xmax - row_width - spacing_segment)
     if with_west:
-        start = bl.ymax + spacing_segment
+        start = bl.ymax
         row_v(start, tl.ymin, bl.xmin + row_width)
         row_v(start + pitch_v / 2, tl.ymin, bl.xmin + 2 * row_width + spacing_segment)
     return c

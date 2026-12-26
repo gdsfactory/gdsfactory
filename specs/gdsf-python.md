@@ -293,9 +293,9 @@ sweep reports.
   names (`via_stack`, `via_stack_with_offset`).
 - `seal_ring_segmented` spaces rows and neighbouring segments by the built
   segment dimensions, not the requested size: a via stack can grow to fit
-  its vias. Each row counts from its own staggered start and reserves
-  `spacing_segment` at both corner boxes, even when the outer row fits
-  one more segment than the inner row.
+  its vias. Each row counts from its own staggered start. Consecutive
+  segments have `spacing_segment` between them. A segment can abut a
+  corner box, as the outer vertical rows do, but cannot extend into it.
 - `via_stack` and `via_stack_corner45` accept one via entry per gap or
   one per layer. Omitting the final `None` leaves the top plate unchanged.
   Other via counts and mismatched layer offset counts still warn.
