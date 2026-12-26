@@ -52,3 +52,53 @@ def test_connect_different_stacks_still_checks_only_the_core() -> None:
     moving.connect("o2", fixed["o1"])
     assert not moving.mirrored
     assert moving["o2"].center == fixed["o1"].center
+
+
+def _offset_heater() -> gf.CrossSection:
+    return gf.CrossSection(
+        "road", [((1, 0), -0.4, 0.4), ((2, 0), 0.8, 1.6)], domain="optical"
+    )
+
+
+@pytest.mark.parametrize("cell", ["straight", "straight_all_angle"])
+def test_zero_length_straight_has_the_ports_of_a_drawn_one(cell: str) -> None:
+    xs = _offset_heater()
+    empty, drawn = (
+        gf.get_component(cell, length=length, cross_section=xs) for length in (0, 5)
+    )
+    assert [p.mirror for p in empty.ports] == [p.mirror for p in drawn.ports]
+
+    symmetric = gf.get_component(cell, length=0, cross_section="strip")
+    assert not any(p.mirror for p in symmetric.ports)
+
+
+@pytest.mark.parametrize("length_x", [0.0, 2.0])
+@pytest.mark.parametrize("length_y", [0.0, 4.0])
+def test_ring_closes_on_an_asymmetric_profile(length_x: float, length_y: float) -> None:
+    ring = gf.c.ring_asymmetric(
+        length_x=length_x, length_y=length_y, cross_section=_offset_heater()
+    ).dup()
+    ring.flatten(merge=True)
+    polygons = ring.get_polygons_points(by="tuple")
+    assert [len(polygons[layer]) for layer in ((1, 0), (2, 0))] == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "cell", ["coupler_straight", "coupler90", "coupler90circular", "coupler_ring"]
+)
+def test_coupler_ports_connect_as_the_guides_they_end(cell: str) -> None:
+    xs = _offset_heater()
+    device = gf.get_component(cell, cross_section=xs)
+    road = gf.c.straight(length=5, cross_section=xs)
+    for name in ("o1", "o4"):
+        c = gf.Component()
+        ref = c << device
+        (c << road).connect("o1" if name == "o4" else "o2", ref[name])
+        merged = c.dup()
+        merged.flatten(merge=True)
+        alone = device.dup()
+        alone.flatten(merge=True)
+        for layer in ((1, 0), (2, 0)):
+            assert len(merged.get_polygons_points(by="tuple")[layer]) == len(
+                alone.get_polygons_points(by="tuple")[layer]
+            )

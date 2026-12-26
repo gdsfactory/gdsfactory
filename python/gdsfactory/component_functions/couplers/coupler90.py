@@ -159,8 +159,8 @@ def _coupler90_extruded(
     )
     length_straight = length_straight or c.ports["o3"].x - c.ports["o2"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
-    c.add_port("o1", port=wg["o1"])
-    c.add_port("o4", port=wg["o2"])
+    c.add_port("o1", port=wg["o1"], keep_mirror=True)
+    c.add_port("o4", port=wg["o2"], keep_mirror=True)
     return c
 
 
@@ -223,10 +223,10 @@ def _coupler90(
     length_straight = length_straight or bend["o2"].x - bend["o1"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
     bend.movey(gap + width)
-    c.add_port("o1", port=wg["o1"])
-    c.add_port("o4", port=wg["o2"])
-    c.add_port("o2", port=bend["o1"])
-    c.add_port("o3", port=bend["o2"])
+    c.add_port("o1", port=wg["o1"], keep_mirror=True)
+    c.add_port("o4", port=wg["o2"], keep_mirror=True)
+    c.add_port("o2", port=bend["o1"], keep_mirror=True)
+    c.add_port("o3", port=bend["o2"], keep_mirror=True)
     # A band beyond the bend profile's core surfaces as `e1`/`e2`, ….
     electrical = [port for port in bend.ports if port.name.startswith("e")]
     if electrical:

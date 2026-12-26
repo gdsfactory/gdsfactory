@@ -38,10 +38,10 @@ def coupler_straight(
     top = c << wg
     bot = c << wg
     top.movey(width + gap)
-    c.add_port("o1", port=bot["o1"])
-    c.add_port("o2", port=top["o1"])
-    c.add_port("o4", port=bot["o2"])
-    c.add_port("o3", port=top["o2"])
+    c.add_port("o1", port=bot["o1"], keep_mirror=True)
+    c.add_port("o2", port=top["o1"], keep_mirror=True)
+    c.add_port("o4", port=bot["o2"], keep_mirror=True)
+    c.add_port("o3", port=top["o2"], keep_mirror=True)
     return c
 
 

@@ -550,6 +550,9 @@ converts microns to database units and back, and holds no geometry logic:
     Otherwise `connect` raises `ValueError` before moving or recording a link
     and suggests the other `mirror=` value. For fresh asymmetric straights,
     `o2` to `o1` needs no toggle; `o1` to `o1` needs `mirror=True`.
+    A zero-length straight has the ports of a drawn one, and the ports of
+    `coupler_straight`, `coupler90` and `coupler_ring` keep the side of the
+    guides they end.
 
   `ref["o1"]` and `ref[0]` are `ref.ports[...]`. `Component.add_ports(ports,
   prefix="", suffix="")` copies ports (a `Ports` or any iterable of `Port`s),

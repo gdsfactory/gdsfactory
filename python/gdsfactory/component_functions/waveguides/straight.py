@@ -57,8 +57,11 @@ def straight(
         cross_section = _at_width(cross_section, width)
     c = gf.Component("straight")
     if length == 0:
-        c.add_port("o1", 0, 0, 180, cross_section, port_type=port_type)
-        c.add_port("o2", 0, 0, 0, cross_section, port_type=port_type)
+        xs = gf.get_cross_section(cross_section)
+        # As the ends of a drawn guide: o1 looks back along the profile.
+        side = xs.is_asymmetric()
+        c.add_port("o1", 0, 0, 180, xs, port_type=port_type, mirror=side)
+        c.add_port("o2", 0, 0, 0, xs, port_type=port_type)
         c.info["length"] = 0.0
         return c
     gf.extrude(c, cross_section, geometry.straight_points(length, npoints))
@@ -190,7 +193,8 @@ def straight_all_angle(
             c, geometry.straight_points(length, npoints), cross_section, 0, 0
         )
     else:
-        c.add_port("o1", 0, 0, 180, cross_section)
+        side = cross_section.is_asymmetric()
+        c.add_port("o1", 0, 0, 180, cross_section, mirror=side)
         c.add_port("o2", 0, 0, 0, cross_section)
     c.info["length"] = length
     return c
