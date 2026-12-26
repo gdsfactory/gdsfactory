@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
+    from gdsfactory.cross_section import CrossSection
     from gdsfactory.cross_section.base import Transition, TransitionAsymmetric
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, WidthTypes
 
@@ -696,7 +697,50 @@ def extrude(
         band_offsets=band_offsets,
         port_types=port_types or None,
     )
+    if band_offsets is None and not insets and _is_point(p.points):
+        _point_ports(component, p, cross_section, start_end, extra_ports, port_types)
     return component
+
+
+def _is_point(points: npt.NDArray[np.float64]) -> bool:
+    """Whether a path has a position but no length on the grid."""
+    grid = np.round(np.asarray(points) / _gdsf.dbu())
+    return len(grid) > 0 and bool((grid == grid[0]).all())
+
+
+def _point_ports(
+    component: Component,
+    p: Path,
+    cross_section: CrossSection,
+    ports: tuple[str, str] | None,
+    extra_ports: dict[int, tuple[str, str]] | None,
+    port_types: dict[str, str],
+) -> None:
+    """Add the ports of a path without length, facing away from each other.
+
+    The native extrude has nothing to sweep and adds none, so they come from a
+    stub leaving the point and one arriving at it.
+    """
+    from gdsfactory import Component
+
+    stubs = []
+    for end, heading in enumerate((p.start_angle, p.end_angle)):
+        x, y = (float(v) for v in p.points[-end])
+        dx, dy = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+        stub = Component()
+        _extrude(
+            stub,
+            cross_section,
+            [(x - end * dx, y - end * dy), (x + (1 - end) * dx, y + (1 - end) * dy)],
+            ports=ports,
+            extra_ports=extra_ports,
+            angles=(heading, heading),
+            port_types=port_types or None,
+        )
+        stubs.append(stub)
+    for names in (*([ports] if ports else []), *(extra_ports or {}).values()):
+        for name, stub in zip(names, stubs, strict=True):
+            component.add_port(name, port=stub.ports[name], keep_mirror=True)
 
 
 @mirrors("gdsfactory.path.along_path")
