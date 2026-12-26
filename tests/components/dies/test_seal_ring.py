@@ -21,6 +21,22 @@ def _bands(intervals: list[tuple[float, float]]) -> list[tuple[float, float]]:
     return sorted({(round(start, 6), round(end, 6)) for start, end in intervals})
 
 
+@pytest.mark.parametrize(("size", "outer_count"), [(205.0, 10), (207.0, 11)])
+def test_staggered_rows_clear_both_corners(size: float, outer_count: int) -> None:
+    # The built segments are 13 µm long. Between 20 µm corners, 11 segments
+    # and 12 gaps of 2 µm fit exactly at 207 µm, but only on the outer rows.
+    c = gf.c.seal_ring_segmented(
+        size=(size, size),
+        corner=gf.c.rectangle(size=(20, 20), layer="M1"),
+        via_stack=_padded_segment,
+        spacing_segment=2,
+    )
+    boxes = [(i.xmin, i.ymin, i.xmax, i.ymax) for i in c.insts]
+    for a, b in combinations(boxes, 2):
+        assert _gap(a, b) >= 2 - 1e-9, (a, b)
+    assert len(boxes) == 4 + 4 * (outer_count + 10)
+
+
 def test_rows_use_the_built_segment_size_and_stay_inside() -> None:
     size, spacing = 200.0, 2.0
     c = gf.c.seal_ring_segmented(

@@ -122,48 +122,38 @@ def seal_ring_segmented(
     pitch_h = horizontal.xsize + spacing_segment
     pitch_v = vertical.ysize + spacing_segment
 
-    def row_h(count: int, x0: float, y: float) -> None:
+    def row_h(x0: float, x1: float, y: float) -> None:
+        # Count from the actual staggered start. Each pitch pays for one
+        # segment and the gap after it, including the gap to the far corner.
+        count = int((x1 - x0) / pitch_h + 1e-9)
         for n in range(count):
             ref = c << horizontal
             ref.xmin = x0 + n * pitch_h
             ref.ymax = y
 
-    def row_v(count: int, x: float, y0: float) -> None:
+    def row_v(y0: float, y1: float, x: float) -> None:
+        count = int((y1 - y0) / pitch_v + 1e-9)
         for n in range(count):
             ref = c << vertical
             ref.ymin = y0 + n * pitch_v
             ref.xmax = x
 
-    dx = abs(tl.xmax - tr.xmin)
-    count_h = int(dx / pitch_h)
-    top_ymax = tl.ymax
-    bot_ymin = bl.ymin
-    left_xmin = 0.0
-    right_xmax = xmax
-    dy = abs(tl.ymin - bl.ymax)
-    count_v = int(dy / pitch_v)
     if with_north:
-        row_h(count_h, tl.xmax + spacing_segment, top_ymax)
-        row_h(
-            count_h,
-            tl.xmax + spacing_segment + pitch_h / 2,
-            top_ymax - row_height - spacing_segment,
-        )
+        start = tl.xmax + spacing_segment
+        row_h(start, tr.xmin, tl.ymax)
+        row_h(start + pitch_h / 2, tr.xmin, tl.ymax - row_height - spacing_segment)
     if with_south:
-        row_h(count_h, bl.xmax + spacing_segment, bot_ymin + row_height)
+        start = bl.xmax + spacing_segment
+        row_h(start, br.xmin, bl.ymin + row_height)
         row_h(
-            count_h,
-            bl.xmax + spacing_segment + spacing_segment,
-            bot_ymin + row_height + spacing_segment + row_height,
+            start + spacing_segment, br.xmin, bl.ymin + 2 * row_height + spacing_segment
         )
     if with_east:
-        row_v(count_v, right_xmax, bl.ymax)
-        row_v(count_v, right_xmax - row_width - spacing_segment, bl.ymax + pitch_v / 2)
+        start = br.ymax + spacing_segment
+        row_v(start, tr.ymin, br.xmax)
+        row_v(start + pitch_v / 2, tr.ymin, br.xmax - row_width - spacing_segment)
     if with_west:
-        row_v(count_v, left_xmin + row_width, bl.ymax)
-        row_v(
-            count_v,
-            left_xmin + row_width + spacing_segment + row_width,
-            bl.ymax + pitch_v / 2,
-        )
+        start = bl.ymax + spacing_segment
+        row_v(start, tl.ymin, bl.xmin + row_width)
+        row_v(start + pitch_v / 2, tl.ymin, bl.xmin + 2 * row_width + spacing_segment)
     return c
