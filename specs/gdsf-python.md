@@ -3000,7 +3000,7 @@ page is the minimal `README.md`.
 
 `.github/workflows/release.yml` publishes it. A `v*` tag that names the
 `pyproject.toml` version (`v10.0.0rc2`) builds one abi3 wheel per platform
-with maturin (x86_64 and aarch64 manylinux Linux, x86_64 and aarch64 macOS,
+with maturin (x86_64 and aarch64 manylinux Linux, aarch64 macOS,
 x86_64 Windows) and uploads them to PyPI with `pypa/gh-action-pypi-publish`,
 authenticated by OIDC through the `gdsfactory` project's PyPI Trusted Publisher
 registration for this workflow and the `pypi` environment. Any other tag fails
