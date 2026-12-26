@@ -10,7 +10,7 @@
 
 use gdsf_types::ports::normalize_port_angle;
 use gdsf_types::{
-    cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
+    cell_name, definition_id, parse_cell_name, try_extrude, Aref, Bbox, Boundary, Cell, CellId,
     CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
     Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec, Property, Realization,
     Reference, Sref, Terminal, Text, Units,
@@ -363,6 +363,9 @@ pub enum ComponentError {
     /// A setback would leave no usable path, or cannot be applied to the band.
     #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
     InvalidInset,
+    /// A folded band could not be represented on the database grid.
+    #[error("cannot resolve snapped extrusion: {0}")]
+    InvalidSweep(&'static str),
     /// No reference has that handle.
     #[error("no reference {0} in this component")]
     NoInstance(usize),
@@ -1999,9 +2002,42 @@ impl Component {
         exact: Option<&[[f64; 2]]>,
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
         profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
+    ) -> Result<(), ComponentError> {
+        self.extrude_with_precision(
+            path,
+            cross_section,
+            ports,
+            extra_ports,
+            simplify,
+            insets,
+            angles,
+            exact,
+            band_offsets,
+            profiles,
+            false,
+        )
+    }
+
+    /// As [Self::extrude], optionally retaining off-grid geometry.
+    ///
+    /// # Errors
+    /// Invalid insets and unresolved folds reject the entire sweep.
+    #[allow(clippy::too_many_arguments)]
+    pub fn extrude_with_precision(
+        &mut self,
+        path: &[[i32; 2]],
+        cross_section: &CrossSection,
+        ports: Option<(&str, &str)>,
+        extra_ports: &[(usize, &str, &str)],
+        simplify: &[(usize, f64)],
+        insets: &[(usize, f64, f64)],
+        angles: Option<(f64, f64)>,
+        exact: Option<&[[f64; 2]]>,
+        band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
+        profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
         keep_exact: bool,
     ) -> Result<(), ComponentError> {
-        let result = extrude(
+        let result = try_extrude(
             path,
             cross_section,
             ports,
@@ -2013,7 +2049,8 @@ impl Component {
             band_offsets,
             profiles,
             keep_exact,
-        );
+        )
+        .map_err(ComponentError::InvalidSweep)?;
         if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
             return Err(ComponentError::InvalidInset);
         }

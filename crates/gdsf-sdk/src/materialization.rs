@@ -9,7 +9,7 @@ fn meta() -> DefinitionMeta {
         FACTORY,
         DefinitionKind::Composite,
         vec![ParamSpec::required("request", ParamType::Str)],
-        CodeHash(4),
+        CodeHash(5),
     )
 }
 
@@ -172,7 +172,7 @@ pub(super) fn sweep_route(
             samples = &reversed;
         }
     }
-    Ok(extrude(
+    Ok(try_extrude(
         samples,
         profile,
         None,
@@ -185,6 +185,7 @@ pub(super) fn sweep_route(
         None,
         false,
     )
+    .map_err(|message| SdkError::Routing(message.into()))?
     .elements)
 }
 

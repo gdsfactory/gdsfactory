@@ -560,7 +560,7 @@ pub(crate) fn is_folded_quad([a, b, c, d]: [[i32; 2]; 4]) -> bool {
 /// wound triangles so opposite lobes reinforce rather than cancelling (even
 /// when their signed areas are equal). After snapping back to database units,
 /// any pinched or self-touching contour is re-normalized on the integer grid.
-pub(crate) fn union_quads(quads: &[[[i32; 2]; 4]]) -> Vec<Contours> {
+pub(crate) fn union_quads(quads: &[[[i32; 2]; 4]]) -> Result<Vec<Contours>, &'static str> {
     let mut shapes: IntShapes<i64> = Vec::with_capacity(quads.len());
     let mut sources: Vec<[[i32; 2]; 5]> = Vec::with_capacity(quads.len());
     for &[a, b, c, d] in quads {
@@ -591,35 +591,26 @@ pub(crate) fn union_quads(quads: &[[[i32; 2]; 4]]) -> Vec<Contours> {
         }
     }
     if shapes.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let region = union(&shapes);
-    let mut pieces = material(region, sources.iter().map(|r| r.as_slice()));
-    // Snapping fractional overlay vertices back to integer DBUs can pinch a
-    // sub-DBU neck into a repeated vertex or turn a near-grazing edge into a
-    // crossing. Re-normalizing invalid snapped pieces on the integer grid
-    // splits those contacts into valid simple contours.
-    for _ in 0..4 {
-        if pieces.iter().all(is_valid_snapped) {
-            break;
+    let pieces = simple_material(region, sources.iter().map(|r| r.as_slice()));
+    let mut out = Vec::with_capacity(pieces.len());
+    for piece in pieces {
+        if is_valid_snapped(&piece) {
+            out.push(piece);
+            continue;
         }
-        let mut next = Vec::with_capacity(pieces.len());
-        let mut changed = false;
-        for piece in pieces {
-            if is_valid_snapped(&piece) {
-                next.push(piece);
-            } else {
-                let resolved = crate::boolean::union_polygons([&piece], false);
-                if resolved.len() != 1 || resolved[0] != piece {
-                    changed = true;
-                }
-                next.extend(resolved);
+        // A hole touching its shell at a grid vertex survives another
+        // union. Decompose only that piece; cap_triangles certifies that
+        // the triangles cover the same material, including any openings.
+        for triangle in super::cap_triangles(&piece)? {
+            let part = Contours::from_grid([orient(triangle, true)]);
+            if !is_valid_snapped(&part) {
+                return Err("degenerate triangle in snapped sweep");
             }
-        }
-        pieces = next;
-        if !changed {
-            break;
+            out.push(part);
         }
     }
-    pieces
+    Ok(out)
 }

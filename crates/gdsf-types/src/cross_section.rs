@@ -419,7 +419,8 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 /// with no bands, yields nothing. So does an inset which consumes the
 /// path, references a missing band or would require resampling a varying
 /// band. Nonzero insets cut or extend each constant band independently.
-///
+/// A band that cannot be represented by valid grid contours yields an
+/// empty extrusion. Use [try_extrude] to distinguish a failed repair.
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn extrude(
@@ -433,20 +434,54 @@ pub fn extrude(
     exact: Option<&[[f64; 2]]>,
     band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
     profiles: Option<(&crate::Profile, &crate::Profile)>,
-    keep_exact: bool,
 ) -> Extrusion {
+    try_extrude(
+        path,
+        cross_section,
+        ports,
+        extra_ports,
+        simplify,
+        insets,
+        angles,
+        exact,
+        band_offsets,
+        profiles,
+        false,
+    )
+    .unwrap_or_default()
+}
+
+/// As [extrude], optionally retaining unrounded outlines and port centres.
+///
+/// # Errors
+/// Returns an error if a folded band cannot be represented by valid grid
+/// contours without losing material. No partial sweep is returned.
+#[allow(clippy::too_many_arguments)]
+pub fn try_extrude(
+    path: &[[i32; 2]],
+    cross_section: &CrossSection,
+    ports: Option<(&str, &str)>,
+    extra_ports: &[(usize, &str, &str)],
+    simplify: &[(usize, f64)],
+    insets: &[(usize, f64, f64)],
+    angles: Option<(f64, f64)>,
+    exact: Option<&[[f64; 2]]>,
+    band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
+    profiles: Option<(&crate::Profile, &crate::Profile)>,
+    keep_exact: bool,
+) -> Result<Extrusion, &'static str> {
     // A sample belongs to an input vertex. Keep the same projection for
     // both edges when snapping merges consecutive vertices. Otherwise a
     // single sub-grid segment can turn the entire taper into a straight.
     if band_offsets.iter().any(|(i, near, far)| {
         *i >= cross_section.bands.len() || near.len() != path.len() || far.len() != path.len()
     }) {
-        return Extrusion::default();
+        return Ok(Extrusion::default());
     }
     let mut retained = Vec::new();
     let grid = dedup(path, Some(&mut retained));
     if grid.len() < 2 {
-        return Extrusion::default();
+        return Ok(Extrusion::default());
     }
     // Between grid vertices a few DBU apart, rounding turns the tangent by many
     // degrees. An edge offset along that normal folds over itself, so offset the
@@ -474,7 +509,7 @@ pub fn extrude(
             (near[0] - near[last]).abs() > 1e-6 || (far[0] - far[last]).abs() > 1e-6
         })
     {
-        return Extrusion::default();
+        return Ok(Extrusion::default());
     }
     let mut clipped = Vec::new();
     for &(index, start, end) in insets {
@@ -484,12 +519,12 @@ pub fn extrude(
         if index >= cross_section.bands.len()
             || band_offsets.iter().any(|(band, _, _)| *band == index)
         {
-            return Extrusion::default();
+            return Ok(Extrusion::default());
         }
         let mut spine = exact.unwrap_or(&points).to_vec();
         spine.dedup();
         let Some(trimmed) = inset_path(&spine, start, end) else {
-            return Extrusion::default();
+            return Ok(Extrusion::default());
         };
         clipped.push((index, trimmed, start, end));
     }
@@ -578,7 +613,7 @@ pub fn extrude(
         {
             vec![outline]
         } else {
-            swept_pieces(raw_far, raw_near)
+            swept_pieces(raw_far, raw_near)?
         };
         elements.extend(pieces.into_iter().map(|geometry| {
             Element::Boundary(Boundary {
@@ -604,7 +639,7 @@ pub fn extrude(
             let Ok(profile) =
                 crate::Profile::new(cross_section.clone(), cross_section.name.clone(), None)
             else {
-                return Extrusion::default();
+                return Ok(Extrusion::default());
             };
             (profile.clone(), profile)
         };
@@ -632,7 +667,7 @@ pub fn extrude(
                 face(&start_reference, retained[0]),
                 face(&end_reference, retained[retained.len() - 1]),
             ) else {
-                return Extrusion::default();
+                return Ok(Extrusion::default());
             };
             start_reference = start;
             end_reference = end;
@@ -712,11 +747,11 @@ pub fn extrude(
             mirror: false,
         });
     }
-    Extrusion {
+    Ok(Extrusion {
         elements,
         ports: port_list,
         core_ports,
-    }
+    })
 }
 
 /// Walk an inset from each end in path order. Keep only vertices strictly
@@ -894,7 +929,7 @@ fn has_folded_segment(far: &[[i32; 2]], near: &[[i32; 2]]) -> bool {
 /// between its far and near edges. Crossed quads are split into positively
 /// wound triangles at their crossing point so opposite lobes add even when
 /// their signed areas cancel.
-fn swept_pieces(far: &[[i32; 2]], near: &[[i32; 2]]) -> Vec<crate::Contours> {
+fn swept_pieces(far: &[[i32; 2]], near: &[[i32; 2]]) -> Result<Vec<crate::Contours>, &'static str> {
     let quads: Vec<[[i32; 2]; 4]> = far
         .windows(2)
         .zip(near.windows(2))
@@ -1011,7 +1046,6 @@ mod tests {
             None,
             &[(0, vec![-1., -2., -3., -4.], vec![1., 2., 3., 4.])],
             None,
-            false,
         );
         assert_eq!(band_polygon(&result), &[0, -1, 10, -4, 10, 4, 0, 1, 0, -1]);
         assert_eq!(result.ports[0].cross_section.primary().width(), 2);
@@ -1055,7 +1089,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         assert_eq!(result.elements.len(), 1);
         assert_eq!(
@@ -1090,7 +1123,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         match &result.elements[0] {
             Element::Boundary(boundary) => {
@@ -1120,7 +1152,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         assert_eq!(result.elements.len(), 2);
         assert_eq!(result.ports.len(), 2);
@@ -1143,7 +1174,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         let xy = band_polygon(&result);
         // The outer miter corner is (105, -5): the two offset lines (y = -5 and
@@ -1168,7 +1198,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         let simple = extrude(
             &path,
@@ -1181,7 +1210,6 @@ mod tests {
             None,
             &[],
             None,
-            false,
         );
         let points = |extrusion: &Extrusion| match &extrusion.elements[0] {
             Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
@@ -1212,7 +1240,6 @@ mod tests {
                 None,
                 &[],
                 None,
-                false,
             );
             match &extrusion.elements[0] {
                 Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
@@ -1249,7 +1276,6 @@ mod tests {
             None,
             &[],
             None,
-            false
         )
         .elements
         .is_empty());
@@ -1264,7 +1290,6 @@ mod tests {
             None,
             &[],
             None,
-            false
         )
         .ports
         .is_empty());
@@ -1279,7 +1304,6 @@ mod tests {
             None,
             &[],
             None,
-            false
         )
         .elements
         .is_empty());
@@ -1294,7 +1318,6 @@ mod tests {
             None,
             &[],
             None,
-            false
         )
         .elements
         .is_empty());
@@ -1362,19 +1385,7 @@ mod tests {
         ];
         for (path, (lo, hi)) in cases {
             let xs = CrossSection::new("asym", vec![Band::new(1, 0, lo, hi)]);
-            let extrusion = extrude(
-                &path,
-                &xs,
-                None,
-                &[],
-                &[],
-                &[],
-                None,
-                None,
-                &[],
-                None,
-                false,
-            );
+            let extrusion = extrude(&path, &xs, None, &[], &[], &[], None, None, &[], None);
             assert_eq!(assert_valid_contours(&extrusion), 13_000_000);
         }
     }
@@ -1407,7 +1418,6 @@ mod tests {
                     Some(&exact),
                     &[],
                     None,
-                    false,
                 );
                 let twice_area = assert_valid_contours(&extrusion);
                 assert!(twice_area > 0);
@@ -1416,10 +1426,35 @@ mod tests {
     }
 
     #[test]
+    fn swept_hole_touching_the_shell_keeps_valid_pieces() {
+        // A diamond opening touches the outer square at (5, 0). Repeating
+        // the same union cannot separate a contact already on the grid.
+        let pieces = crate::boolean::grid::union_quads(&[
+            [[0, 0], [5, 0], [2, 3], [0, 3]],
+            [[5, 0], [10, 0], [10, 3], [8, 3]],
+            [[0, 3], [2, 3], [5, 6], [0, 6]],
+            [[8, 3], [10, 3], [10, 6], [5, 6]],
+            [[0, 6], [10, 6], [10, 10], [0, 10]],
+        ])
+        .unwrap();
+        let mut area2 = 0;
+        for piece in pieces {
+            let rings = piece
+                .contours()
+                .map(|r| r.points().iter().map(|p| p.map(f64::from)).collect())
+                .collect();
+            assert!(crate::Contours::checked(rings).is_ok(), "{piece:?}");
+            area2 += piece.contours().map(|r| r.twice_area()).sum::<i128>();
+        }
+        assert_eq!(area2, 2 * (100 - 18));
+    }
+
+    #[test]
     fn union_quads_splits_both_opposite_edge_crossings_with_fractional_center() {
         // (a, b) crosses (c, d) at (1000.5, 1000.5): two equal lobes.
         let pieces_ab_cd =
-            crate::boolean::grid::union_quads(&[[[0, 0], [2001, 2001], [2001, 0], [0, 2001]]]);
+            crate::boolean::grid::union_quads(&[[[0, 0], [2001, 2001], [2001, 0], [0, 2001]]])
+                .unwrap();
         assert_eq!(pieces_ab_cd.len(), 2);
         let mut total = 0i128;
         for piece in &pieces_ab_cd {

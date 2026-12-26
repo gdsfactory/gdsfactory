@@ -5691,7 +5691,7 @@ fn extrude<'py>(
     };
     component
         .inner
-        .extrude(
+        .extrude_with_precision(
             &path,
             &cross_section.inner,
             ports,

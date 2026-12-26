@@ -832,7 +832,10 @@ segments sweep instead of one crossing walk. Each crossed (bow-tie) quad is
 split at its scaled crossing point into two positively wound triangles before
 unioning so opposite lobes reinforce even when their signed areas cancel, and
 any contour pinched or self-touching after snapping to database units is
-re-normalized on the integer grid so every returned contour is valid. When
+resolved on the integer grid. A remaining contact, such as a hole touching
+its shell, is decomposed into validated triangles with the same coverage.
+If this cannot be certified, `try_extrude` returns an error and the infallible
+`extrude` returns an empty sweep, never a partial set of bands. When
 `keep_exact` is set, unfolded band outlines and port centres retain their
 unrounded coordinates when off grid.
 Samples belong to the input path, not its deduplicated grid vertices.
