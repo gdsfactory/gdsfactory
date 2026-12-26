@@ -67,7 +67,9 @@ fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
                     }
                     match ea.segments_relation(eb) {
                         SegmentRelation::Cross => return true,
-                        SegmentRelation::Overlap(_) => boundary_overlap = true,
+                        SegmentRelation::Overlap(_) | SegmentRelation::Touch(_) => {
+                            boundary_overlap = true
+                        }
                         _ => {}
                     }
                 }
@@ -117,36 +119,14 @@ fn polygon_inside_single(a: &Polygon, b: &Polygon) -> bool {
     if !bbox.contains(abox.min) || !bbox.contains(abox.max) {
         return false;
     }
-    for contour in a.contours() {
-        for point in contour.iter() {
-            if b.point_in_polygon(*point) == PointLocation::Outside {
-                return false;
-            }
-        }
-    }
-    for contour in b.contours() {
-        for point in contour.iter() {
-            if a.point_in_polygon(*point) == PointLocation::Inside {
-                return false;
-            }
-        }
-    }
-    for ca in a.contours() {
-        for ea in ca.edges() {
-            let ab = ea.bounding_box();
-            for cb in b.contours() {
-                for eb in cb.edges() {
-                    if !ab.overlaps(&eb.bounding_box()) {
-                        continue;
-                    }
-                    if matches!(ea.segments_relation(eb), SegmentRelation::Cross) {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    true
+    // Independent reference for the indexed selector, including boundaries
+    // shared with an exclusion rather than the outside of a polygon.
+    boolean::difference(
+        std::slice::from_ref(a),
+        std::slice::from_ref(b),
+        FillRule::NonZero,
+    )
+    .is_empty()
 }
 
 /// Whether polygon `a` is completely inside one of `others`.
@@ -2022,6 +2002,34 @@ mod extra_tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn touching_a_hole_does_not_imply_containment() {
+        let hole = rect(4, 4, 8, 8);
+        let ring = Polygon::new(rect(0, 0, 12, 12).outer, vec![hole.outer.clone()]);
+        let diamond = Polygon::from(Contour(vec![v(4, 6), v(6, 4), v(8, 6), v(6, 8)]));
+        for merged in [true, false] {
+            let mut donut = Region::from_raw(vec![ring.clone()]);
+            donut.set_merged_semantics(merged);
+            for query in [hole.clone(), diamond.clone()] {
+                let mut region = Region::from_raw(vec![query.clone()]);
+                region.set_merged_semantics(merged);
+                assert!(!Region::polygon_contains_polygon(&ring, &query));
+                assert!(region.inside(&donut).each().is_empty());
+                assert_eq!(region.not_inside(&donut).count(), 1);
+                assert!(donut.covering(&region, 1, usize::MAX).each().is_empty());
+                assert!(region.overlapping(&donut).each().is_empty());
+                assert_eq!(region.interacting(&donut).count(), 1);
+            }
+            assert_eq!(donut.inside(&donut).count(), 1);
+            let adjacent = Region::from_raw(vec![rect(2, 4, 4, 8)]);
+            assert_eq!(adjacent.inside(&donut).count(), 1);
+            let solid = Region::from_raw(vec![hole.clone()]);
+            let inset = Region::from_raw(vec![diamond.clone()]);
+            assert_eq!(inset.inside(&solid).count(), 1);
+            assert_eq!(inset.overlapping(&solid).count(), 1);
         }
     }
 

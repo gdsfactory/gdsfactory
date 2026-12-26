@@ -149,6 +149,9 @@ impl<'a> Shape<'a> {
 
 /// Whether the interiors of `a` and `b` share area.
 fn overlap(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
+    if window.min.x == window.max.x || window.min.y == window.max.y {
+        return false;
+    }
     for (x, y) in [(a, b), (b, a)] {
         if x.any_edge_near(window, |edge| {
             window.contains(edge.start) && y.locate(edge.start) == PointLocation::Inside
@@ -160,7 +163,9 @@ fn overlap(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
     let crossed = a.any_edge_near(window, |ea| {
         b.any_edge_near(ea.bounding_box(), |eb| match ea.segments_relation(eb) {
             SegmentRelation::Cross => true,
-            SegmentRelation::Overlap(_) => {
+            // Even without a shared edge, all vertices of an inscribed
+            // polygon can lie on the other boundary.
+            SegmentRelation::Overlap(_) | SegmentRelation::Touch(_) => {
                 boundary_overlap = true;
                 false
             }
@@ -209,6 +214,9 @@ fn inside_pair(a: &Shape<'_>, b: &Shape<'_>) -> bool {
     if !b.bbox.contains(a.bbox.min) || !b.bbox.contains(a.bbox.max) {
         return false;
     }
+    if b.polygon.holes.is_empty() && b.polygon.outer.len() == 4 && b.polygon.is_box() {
+        return true;
+    }
     if a.polygon.contours().any(|contour| {
         contour
             .iter()
@@ -216,20 +224,34 @@ fn inside_pair(a: &Shape<'_>, b: &Shape<'_>) -> bool {
     }) {
         return false;
     }
-    if b.polygon.contours().any(|contour| {
-        contour
-            .iter()
-            .any(|&p| a.locate(p) == PointLocation::Inside)
-    }) {
+    if b.any_edge_near(a.bbox, |edge| a.locate(edge.start) == PointLocation::Inside) {
         return false;
     }
-    !a.polygon.contours().any(|contour| {
+    let mut contact = false;
+    let crossed = a.polygon.contours().any(|contour| {
         contour.edges().any(|ea| {
-            b.any_edge_near(ea.bounding_box(), |eb| {
-                matches!(ea.segments_relation(eb), SegmentRelation::Cross)
+            b.any_edge_near(ea.bounding_box(), |eb| match ea.segments_relation(eb) {
+                SegmentRelation::Cross => true,
+                SegmentRelation::Disjoint => false,
+                _ => {
+                    contact = true;
+                    false
+                }
             })
         })
-    })
+    });
+    if crossed {
+        return false;
+    }
+    // A query exactly filling a hole has only boundary vertices and no
+    // crossing. Only in the ambiguous contact case pay for a difference.
+    !contact
+        || boolean::difference(
+            std::slice::from_ref(a.polygon),
+            std::slice::from_ref(b.restricted(a.bbox).as_ref()),
+            FillRule::NonZero,
+        )
+        .is_empty()
 }
 
 /// The pair relation a count is taken over.

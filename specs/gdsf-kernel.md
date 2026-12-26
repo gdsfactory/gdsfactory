@@ -233,10 +233,13 @@ probed, edges of large polygons through a box tree, and holes outside it are
 dropped before the overlay area test. Geometry outside the window cannot change
 the answer, so the result is the same as testing the whole polygons. Candidate
 edges and holes are probed only near the window; point location still scans
-the outer ring. Containment classifies the vertices of the candidate against
-the query polygon and rejects crossing edges and candidate boundary vertices
-strictly inside the query polygon; it does not use the shared-box window. The
-polygons of the other region are indexed by their boxes once per call, so each
+the outer ring. Containment rejects a query with a vertex outside the
+candidate, an edge crossing its boundary, or a candidate boundary vertex
+strictly inside the query. When the boundaries touch, the query minus the
+candidate must have no material: a polygon matching a hole is not inside.
+Conversely, a polygon inscribed in a solid can overlap it even when all
+vertices touch the boundary. The polygons of the other region are indexed
+by their boxes once per call, so each
 polygon is tested only against indexed boxes that meet its own. The result
 keeps the order of the polygons of the receiving region, whether or not merged
 semantics are on.
