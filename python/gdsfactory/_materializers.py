@@ -97,10 +97,12 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    "Route",
     "Spine",
     "link",
     "UnplacedError",
     "chain",
+    "measure_bend",
     "place",
     "place_all",
     "run_atomic",
@@ -292,12 +294,160 @@ class Spine:
             raise ValueError("incompatible handedness at asymmetric route terminals")
         return self.start.mirror
 
+    @property
+    def _transition_reflection(self) -> bool | None:
+        """Required placement reflection for a transition span, or None."""
+        start_asym = self.start.cross_section.is_asymmetric()
+        end_asym = self.end.cross_section.is_asymmetric()
+        if not start_asym and not end_asym:
+            return None
+        if (
+            start_asym
+            and end_asym
+            and not _is_free_port(self.start)
+            and not _is_free_port(self.end)
+            and self.start.mirror == self.end.mirror
+        ):
+            raise ValueError("incompatible handedness at asymmetric route terminals")
+        if start_asym and not _is_free_port(self.start):
+            return self.start.mirror
+        if end_asym and not _is_free_port(self.end):
+            return not self.end.mirror
+        return self.start.mirror if start_asym else not self.end.mirror
+
     def to_dict(self) -> dict[str, object]:
         return {
             "points": self.points,
             "start": self.start,
             "end": self.end,
         }
+
+
+@dataclass(eq=False)
+class Route:
+    """A placed route: the `gf.Spine` it covers and what was placed on it.
+
+    A route *holds* its spine instead of being one. A `gf.Spine` is work a
+    materializer still has to place; a `Route` is already in the component.
+    The passes and `gf.route` take spines only, so a finished route is never
+    placed a second time by mistake; `route.spine` places the same polyline
+    again on purpose.
+
+    `points`, `start`, `end`, `length` and `uniform` are the spine's;
+    `backbone`, `start_port` and `end_port` are gdsfactory9's names for them.
+    `length` is the sharp polyline length in microns; `physical_length` is the
+    realized path length in microns through the placed cells; `route_length` is
+    the length gdsfactory9's route reports. `instances` and `n_bend90` are what
+    was placed.
+    """
+
+    spine: Spine
+    instances: tuple[_gdsf.Instance, ...] = ()
+    n_bend90: int = 0
+    # The layer and width `route_length` is measured on (kfactory's rule).
+    layer: gt.LayerSpec | None = None
+    width: float | None = None
+    # An explicit `route_length` (an all-angle or Dubins route, µm).
+    _length: float | None = field(default=None, repr=False)
+
+    @property
+    def points(self) -> np.ndarray:
+        """The spine's points: an `(N, 2)` read-only array, in microns."""
+        return self.spine.points
+
+    @property
+    def start(self) -> _gdsf.Port:
+        return self.spine.start
+
+    @property
+    def end(self) -> _gdsf.Port:
+        return self.spine.end
+
+    @property
+    def length(self) -> float:
+        """The spine's sharp polyline length, in microns."""
+        return self.spine.length
+
+    @property
+    def physical_length(self) -> float:
+        """The physical path length through the placed cells, in microns."""
+        if self._length is not None:
+            return float(self._length)
+        if self.instances:
+            lengths = [
+                instance.cell.info["length"]
+                for instance in self.instances
+                if "length" in instance.cell.info
+            ]
+            if len(lengths) == len(self.instances):
+                return float(sum(lengths))
+            if self.layer is not None and self.width:
+                return float(
+                    sum(
+                        float(instance.cell.area(self.layer))
+                        for instance in self.instances
+                    )
+                    / float(self.width)
+                )
+        return self.length
+
+    @property
+    def uniform(self) -> bool:
+        return self.spine.uniform
+
+    def to_dict(self) -> dict[str, object]:
+        return self.spine.to_dict()
+
+    @property
+    def backbone(self) -> np.typing.NDArray[np.float64]:
+        """The spine's points, as gdsfactory9's `route.backbone`."""
+        return self.points
+
+    @property
+    def start_port(self) -> _gdsf.Port:
+        return self.start
+
+    @property
+    def end_port(self) -> _gdsf.Port:
+        return self.end
+
+    @property
+    def route_length(self) -> float:
+        """The length gdsfactory9's route reports as `route.length`.
+
+        A manhattan route's is in database units, as kfactory's
+        `get_length_from_area` (its default `length_function`): the sum of each
+        placed cell's merged layer area over the route's width — which
+        double-counts the overlap where two cells meet, so a bend contributes
+        its arc *and* its square ends.
+
+        An explicit `_length` (an all-angle or Dubins route, µm) wins; with no
+        placed cells the spine stands in."""
+        if self._length is not None:
+            return float(self._length)
+        if self.instances:
+            if self.layer is not None and self.width:
+                return (
+                    1000.0
+                    * sum(
+                        float(instance.cell.area(self.layer))
+                        for instance in self.instances
+                    )
+                    / float(self.width)
+                )
+            return 1000.0 * float(
+                sum(
+                    instance.cell.info["length"]
+                    for instance in self.instances
+                    if "length" in instance.cell.info
+                )
+            )
+        return 1000.0 * self.length
+
+    def __array__(
+        self, dtype: np.typing.DTypeLike | None = None, copy: bool | None = None
+    ) -> np.ndarray:
+        return np.asarray(self.points, dtype=dtype)
 
 
 def _placed_hint(value: object) -> str:
@@ -378,11 +528,13 @@ class _Group:
 class _LinkState:
     """Per-component free-port union-find and link counter."""
 
-    __slots__ = ("groups", "links")
+    __slots__ = ("groups", "links", "capture", "recorded")
 
     def __init__(self) -> None:
         self.groups: dict[object, _Group] = {}
         self.links: int = 0
+        self.capture: bool = False
+        self.recorded: list[tuple[gf.Port, gf.Port]] = []
 
     def group(self, port: gf.Port) -> _Group:
         group = self.groups.get(port)
@@ -431,6 +583,8 @@ def link(component: gf.Component, a: gf.Port, b: gf.Port) -> None:
     """
     state = _link_state(component)
     state.links += 1
+    if state.capture:
+        state.recorded.append((a, b))
     a_free, b_free = _is_free_port(a), _is_free_port(b)
     if not a_free and not b_free:
         component.record_route_connect(a, b)
@@ -1076,20 +1230,26 @@ def place_straights[E: ErrorSpine](
         if length < _EPS:
             raise ValueError("place_straights got a zero-length span")
 
-        # The straight pcell is drawn along +x with `o1` at the origin, so its
-        # length is the span length, its cross-section is the span's, and a
-        # single rotation lays it from `a` to `b`.
+        # Align by `in_port`'s actual center and heading so a straight whose
+        # ports do not sit at the local origin still lands cleanly on `a -> b`.
         cell = straight(
             **{length_param: length, cross_section_param: one.start.cross_section}
         )
         angle = math.degrees(math.atan2(float(b[1] - a[1]), float(b[0] - a[0])))
+        reflection = bool(one._reflection)
+        pin = cell.ports[in_port]
+        pin_angle = -pin.angle if reflection else pin.angle
+        theta = (angle + 180.0 - pin_angle) % 360.0
+        ox, oy = _transformed_center(
+            pin.center, 0.0, 0.0, theta, reflection, off_grid=True
+        )
         ref = _add_ref(
             component,
             cell,
-            float(a[0]),
-            float(a[1]),
-            angle=angle,
-            reflection=bool(one._reflection),
+            float(a[0] - ox),
+            float(a[1] - oy),
+            angle=theta,
+            reflection=reflection,
             off_grid=off_grid,
         )
         link(component, one.start, ref.ports[in_port])
@@ -1244,8 +1404,20 @@ def place_tapers[E: ErrorSpine](
             t0 = b - d * taper_len
         else:  # center
             t0 = (a + b) / 2.0 - d * (taper_len / 2.0)
+        reflection = bool(one._transition_reflection)
+        pin_angle = -pin.angle if reflection else pin.angle
+        theta = (angle + 180.0 - pin_angle) % 360.0
+        ox, oy = _transformed_center(
+            pin.center, 0.0, 0.0, theta, reflection, off_grid=True
+        )
         ref = _add_ref(
-            component, cell, float(t0[0]), float(t0[1]), angle=angle, off_grid=off_grid
+            component,
+            cell,
+            float(t0[0] - ox),
+            float(t0[1] - oy),
+            angle=theta,
+            reflection=reflection,
+            off_grid=off_grid,
         )
         tin, tout = ref.ports[in_port], ref.ports[out_port]
         _piece(component, leftover, [a, tin.center], one.start, tin)
@@ -1804,7 +1976,9 @@ def place_extrude[E: ErrorSpine](
     return [*leftover, *errors]
 
 
-def _cut(points: np.ndarray, cross_section: gf.CrossSection) -> gf.Port:
+def _cut(
+    points: np.ndarray, cross_section: gf.CrossSection, *, mirror: bool = False
+) -> gf.Port:
     """A free `gf.Port` at the end of `points`, where a pass cuts a spine
     without placing a cell; the two pieces either side share it."""
     points = np.asarray(points, dtype=float)
@@ -1812,6 +1986,7 @@ def _cut(points: np.ndarray, cross_section: gf.CrossSection) -> gf.Port:
         center=(float(points[-1][0]), float(points[-1][1])),
         orientation=_heading(points[-2] - points[-1]) % 360.0,
         cross_section=cross_section,
+        mirror=mirror,
     )
 
 
@@ -1889,22 +2064,34 @@ def place_taper_polygon[E: ErrorSpine](
             taper_pts = _subspine(points, cum, 0.0, length)
         else:
             taper_pts = _subspine(points, cum, total - length, total)
-        offsets = _taper_offsets(start_xs, end_xs, taper_pts)
+        reflected = bool(one._transition_reflection)
+        if reflected:
+            sweep_pts = taper_pts[::-1]
+            offsets = _taper_offsets(end_xs, start_xs, sweep_pts)
+            sweep_xs = end_xs
+            sweep_ports = (ports[1], ports[0]) if ports is not None else None
+        else:
+            sweep_pts = taper_pts
+            offsets = _taper_offsets(start_xs, end_xs, sweep_pts)
+            sweep_xs = start_xs
+            sweep_ports = ports
         if offsets is None:
             leftover.append(one)  # not a taper: a layer or band change
             continue
-        gf.extrude(component, start_xs, taper_pts, band_offsets=offsets, ports=ports)
+        gf.extrude(
+            component, sweep_xs, sweep_pts, band_offsets=offsets, ports=sweep_ports
+        )
         if length >= total - 5e-4:
             link(component, one.start, one.end)
         elif where == "start":
-            cut = _cut(taper_pts, end_xs)
+            cut = _cut(taper_pts, end_xs, mirror=reflected)
             link(component, one.start, cut)
             _piece(
                 component, leftover, _subspine(points, cum, length, total), cut, one.end
             )
         else:
             rest = _subspine(points, cum, 0.0, total - length)
-            cut = _cut(rest, start_xs)
+            cut = _cut(rest, start_xs, mirror=not reflected)
             _piece(component, leftover, rest, one.start, cut)
             link(component, cut, one.end)
     return [*leftover, *errors]
@@ -1996,94 +2183,63 @@ def place[E: ErrorSpine](
     return [*(materializer(component, batch) or ()), *errors]
 
 
-def _box(
-    bounds: Sequence[tuple[float, float]],
-) -> tuple[float, float, float, float]:
-    """A bbox as `(xmin, ymin, xmax, ymax)`."""
-    (x0, y0), (x1, y1) = bounds
-    return float(x0), float(y0), float(x1), float(y1)
+def measure_bend(bend: gf.Component) -> tuple[float, float]:
+    """Measure a 90-degree bend's ``(entry, exit)`` footprint in µm from its ports.
 
-
-def _same_box(
-    one: Sequence[tuple[float, float]],
-    other: Sequence[tuple[float, float]],
-) -> bool:
-    """Whether two boxes cover the same area, to the grid's own precision.
-
-    A reference placed off grid reports its exact box, and the same reference
-    placed again can land a database unit away: a copy that differs by less
-    than `_END_TOLERANCE` still covers the same area, while a dropped array or
-    a lost magnification is microns away.
+    Extends the two perpendicular port tangents to their intersection and
+    returns the distances from the incoming port and to the outgoing port.
+    Pass the result directly to ``gf.plan.manhattan(pairs, bend=...)``.
     """
-    return bool(np.allclose(_box(one), _box(other), rtol=0, atol=_END_TOLERANCE))
+    from gdsfactory._routes import _measure_bend
+
+    return _measure_bend(bend).arms
 
 
-def _copy_work(component: gf.Component, scratch: gf.Component) -> list[gf.Instance]:
-    """Copy what a materializer placed in `scratch` into `component`.
+def _run_atomic_with_copies(
+    component: gf.Component,
+    run: Callable[[gf.Component], list[Spine] | None],
+    spines: Spine | Sequence[Spine],
+) -> tuple[list[Spine], list[gf.Instance]]:
+    """Run ``run`` on a scratch component and copy its work only if complete.
 
-    Each instance is added at its scratch transform -- position, angle, mirror
-    and, when it is an array, its columns, rows and pitches -- and the shapes
-    the materializer drew on the route itself (an electrical sweep, a taper
-    polygon) are copied on the layers they were drawn on. Returns the copies,
-    in the order they came, so connectivity can be recorded from them.
-
-    A copied instance must cover the same area as its source, which is why the
-    copy is checked rather than assumed: `add_ref` snaps the reference to the
-    database grid and `add_ref_off_grid` keeps the exact transform a
-    non-Manhattan pass placed, and only one of the two reproduces a given
-    source. A box that neither reproduces is an error instead of silently
-    different geometry (a magnified reference carries a scale the instance does
-    not expose, so it cannot be copied faithfully yet). Every instance is
-    checked before any is added, so a refused copy leaves `component` as it
-    was.
+    Uses Rust ``_copy_from`` to preserve every transform (on/off-grid,
+    magnification, arrays, explicit names), polygon, path, label and internal
+    connect intent in one pass. Replays explicit ``link()`` calls recorded on
+    the scratch component onto the copied instances; falls back to geometric
+    port matching only when the materializer recorded no links itself.
     """
-    planned = []
-    probe = gf.Component(f"{component.name}__probe_{_scratch_serial()}")
-    for instance in scratch.insts:
-        # `origin` keeps exact (off-grid) coordinates; the rest of the
-        # transform is angle, mirror and the array extents.
-        x, y = instance.origin
-        angle, mirrored = instance.angle, instance.mirrored
-        columns, rows, column_pitch, row_pitch = instance.array
-        array = {
-            "columns": columns,
-            "rows": rows,
-            "column_pitch": column_pitch,
-            "row_pitch": row_pitch,
-        }
-        snapped = probe.add_ref(instance.cell, x, y, angle, mirrored, **array)
-        if _same_box(snapped.bbox, instance.bbox):
-            planned.append((True, instance.cell, x, y, angle, mirrored, array))
-            continue
-        # `add_ref_off_grid` carries no array, so an array has only one way to
-        # be placed and it did not reproduce the source.
-        exact = (
-            None
-            if columns > 1 or rows > 1
-            else probe.add_ref_off_grid(
-                instance.cell, x=x, y=y, angle=angle, reflection=mirrored
-            )
-        )
-        if exact is None or not _same_box(exact.bbox, instance.bbox):
-            raise ValueError(
-                f"cannot copy the instance of {instance.cell.name!r} at "
-                f"{tuple(instance.origin)} into the component: its transform is "
-                f"not one this copy can carry (source box {instance.bbox})"
-            )
-        planned.append((False, instance.cell, x, y, angle, mirrored, array))
-    copies = [
-        component.add_ref(cell, x, y, angle, mirrored, **array)
-        if on_grid
-        else component.add_ref_off_grid(
-            cell, x=x, y=y, angle=angle, reflection=mirrored
-        )
-        for on_grid, cell, x, y, angle, mirrored, array in planned
-    ]
-    for layer in scratch.layers:
-        component._copy_polygons_from(scratch, layer, layer)
-    for text, x, y, layer, datatype in scratch.labels():
-        component.add_label((layer, datatype), x, y, text)
-    return copies
+    batch = [spines] if isinstance(spines, Spine) else list(spines)
+    if not batch:
+        return [], []
+    scratch = gf.Component(f"{component.name}__route_{_scratch_serial()}")
+    state = _link_state(scratch)
+    state.capture = True
+    leftover = list(run(scratch) or ())
+    if leftover:
+        return leftover, []
+
+    mapping = component._copy_from(scratch)
+    copied_by_idx = dict(mapping)
+    copies = [inst for _, inst in mapping]
+
+    if state.recorded:
+
+        def remap(port: gf.Port) -> gf.Port:
+            origin = scratch._port_origin(port)
+            if origin is not None:
+                idx, name = origin
+                copied = copied_by_idx.get(idx)
+                if copied is not None:
+                    return copied.ports[name]
+            return port
+
+        for first, second in state.recorded:
+            link(component, remap(first), remap(second))
+    else:
+        from gdsfactory._routes import _record_routes
+
+        _record_routes(component, copies, batch)
+    return leftover, copies
 
 
 def run_atomic(
@@ -2099,17 +2255,7 @@ def run_atomic(
     A complete run is copied over, and its routes are recorded from the copies.
     Returns the leftovers.
     """
-    batch = [spines] if isinstance(spines, Spine) else list(spines)
-    if not batch:
-        return []
-    scratch = gf.Component(f"{component.name}__route_{_scratch_serial()}")
-    leftover = list(run(scratch) or ())
-    if leftover:
-        return leftover
-    from gdsfactory._routes import _record_routes
-
-    copies = _copy_work(component, scratch)
-    _record_routes(component, copies, batch)
+    leftover, _ = _run_atomic_with_copies(component, run, spines)
     return leftover
 
 
@@ -2126,7 +2272,7 @@ def place_all(
     component: gf.Component,
     materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
     spines: Spine | ErrorSpine | Sequence[Spine | ErrorSpine],
-) -> gf.Component:
+) -> list[Route]:
     """Run ``materializer`` and require that it places *everything*.
 
     This is the terminal, **checked** face of the composition. It is
@@ -2136,14 +2282,42 @@ def place_all(
 
     It runs over a scratch component, so a component that cannot place
     everything keeps none of it: not the part that was placed before the
-    failure. Raises :class:`UnplacedError`, listing every span that was not
-    placed, so a route is never silently incomplete. Returns ``component``, so a
-    driver can keep working on it.
-
+    failure. Coincident-port spines (shorter than 0.0005 µm) are linked
+    directly once the rest of the batch succeeds. Raises :class:`UnplacedError`,
+    listing every span that was not placed, so a route is never silently
+    incomplete. Returns one :class:`Route` per input spine in input order.
     """
-    batch = _checked_batch(spines)
-    require_placed(run_atomic(component, lambda c: materializer(c, batch), batch))
-    return component
+    from gdsfactory._routes import _build_routes
+
+    all_spines = _checked_batch(spines)
+    if not all_spines:
+        return []
+    joined_indices = [i for i, one in enumerate(all_spines) if one.length < 5e-4]
+    active_indices = [i for i, one in enumerate(all_spines) if one.length >= 5e-4]
+    active = [all_spines[i] for i in active_indices]
+    if not active:
+        routes: list[Route] = []
+        for one in all_spines:
+            link(component, one.start, one.end)
+            routes.append(
+                Route(one, instances=(), layer=one.start.layer, width=one.start.width)
+            )
+        return routes
+    leftover, copies = _run_atomic_with_copies(
+        component, lambda c: materializer(c, active), active
+    )
+    require_placed(leftover)
+    for i in joined_indices:
+        one = all_spines[i]
+        link(component, one.start, one.end)
+    active_routes = _build_routes(active, copies)
+    by_index: dict[int, Route] = dict(zip(active_indices, active_routes, strict=True))
+    for i in joined_indices:
+        one = all_spines[i]
+        by_index[i] = Route(
+            one, instances=(), layer=one.start.layer, width=one.start.width
+        )
+    return [by_index[i] for i in range(len(all_spines))]
 
 
 def require_placed(leftover: Sequence[Spine | ErrorSpine] | None) -> None:

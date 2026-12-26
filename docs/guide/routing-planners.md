@@ -1,8 +1,10 @@
 # Routing planners: `gf.plan`
 
-A planner answers **where should the route go?** Give it the port pairs and
-`mat.properties`, inspect the spines, then call **`mat(c, spines)`** to build
-them. Planning needs no destination component and places nothing.
+A planner answers **where should the route go?** Planning is pure geometry:
+give `gf.plan.*` ordered port pairs and explicit geometric bounds (`bend`,
+`separation`, `width`, `radius`), inspect the spines, and then pass them to
+any materializer **`mat(c, spines)`** to build them. Planning needs no
+destination component and no materializer.
 
 See [Routing](routing.md) for the introduction and
 [Routing materializers](routing-materializers.md) for choosing cells and
@@ -12,12 +14,11 @@ namespace. Coordinates and lengths are in **µm**, orientations in **degrees**.
 ## Plan, inspect, place
 
 Here two waveguides run left to right. One goes straight; the other needs
-room for two bends. Our materializer advertises a 10 µm corner allowance
-and a 5 µm minimum lane pitch. Only a joint planner needs the pitch.
+room for two 10 µm bends. Plan first without importing or declaring any
+materializer, then place with one once you're happy with the paths.
 
 ```gdsf
 import gdsfactory as gf
-from gdsfactory._materializers import bends_and_straights
 
 xs = gf.components.straight(length=1).ports["o1"].cross_section
 
@@ -26,42 +27,45 @@ def port(x, y, angle):
     return gf.Port(center=(x, y), orientation=angle, cross_section=xs)
 
 
-@gf.materializer(domain="optical", bend=10, spacing=5)
-def mat(c: gf.Component, spines: list[gf.Spine]) -> None:
-    bends_and_straights(c, spines, radius=10)
-
-
 pairs = [
     (port(0, 0, 0), port(100, 0, 180)),
     (port(0, 30, 0), port(100, 70, 180)),
 ]
-spines = gf.plan.manhattan(pairs, properties=mat.properties)
+spines = gf.plan.manhattan(pairs, bend=10)
 for i, result in enumerate(spines):
     if isinstance(result, gf.Spine):
         print(i, result.points.tolist(), result.length, "µm")
     else:
         print(i, result.message)
 
+
+@gf.materializer(domain="optical", bend=10, spacing=5)
+def mat(c: gf.Component, spines: list[gf.Spine]) -> None:
+    gf.materialize.bends_and_straights(c, spines, radius=10)
+
+
 c = gf.Component("planned_waveguides")
-mat(c, spines)
+routes = mat(c, spines)
+print("physical lengths:", [round(r.physical_length, 2) for r in routes])
 c.plot()
 ```
 
-The lengths are **100 and 140 µm** along the sharp polylines, not along the
-rounded waveguides. The first and last vertices are the port centers. For a
-physical connection, leave the start along its outward heading and arrive
-**against** the end's outward heading. Both routes above travel east at both
-ends: the start points east (0°), the destination west (180°).
+The sharp spine lengths are **100 and 140 µm**, while `r.physical_length`
+reports the shorter physical path through the placed Euler bends. The first
+and last vertices are the port centers. For a physical connection, leave the
+start along its outward heading and arrive **against** the end's outward
+heading. Both routes above travel east at both ends: the start points east
+(0°), the destination west (180°).
 
 ## Choose a planner
 
 | What you know | Use | What it decides |
 | --- | --- | --- |
-| Each pair has its own space | [`manhattan`](#manhattan-independent-right-angle-routes) | Right-angle turns and clear leads |
-| Routes need parallel lanes | [`bundle`](#bundle-joint-lanes) | Lanes and pitch for the given connections |
+| Each pair has its own space | [`manhattan`](#manhattan-independent-right-angle-routes) | Right-angle turns, clear leads and optional S-bend steps |
+| Routes need parallel lanes or a shared corridor | [`bundle`](#bundle-joint-lanes) | Lanes, pitch and optional waypoint corridor |
 | A region must stay clear | [`astar`](#route-around-blocked-cells) | A grid path per pair through open cells |
 | Ports point the same way and need a return loop | [`loopback`](#loopback-return-behind-a-bank) | Inside or outside returns and a connecting run |
-| You know the corridor | [`spine`](#spine-supply-interior-waypoints) | How to join the endpoints to your waypoints |
+| You know the corridor for one pair | [`spine`](#spine-supply-interior-waypoints) | How to join the endpoints to your waypoints |
 | You know the shape or want a quick sketch | [Named shapes and `manhattan_shape`](#named-shapes-and-automatic-sketches) | Vertices from axes and leg lengths |
 | Ports are rotated and the bend is circular | [`dubins`](#dubins-circular-bends-at-arbitrary-angles) | Tangents to the shortest circular-arc and straight path |
 
@@ -78,12 +82,14 @@ keyword-only. The common input and output are:
   names or coordinate tuples. Use `[(a, b)]` for one connection, or
   `list(zip(starts, ends, strict=True))` for two equally sized banks. Instance
   ports such as `ref.ports["o2"]` work just like the free ports above.
-- `properties=None`: an optional mapping of planning facts for the whole
-  batch. `mat.properties` reads declared values without running placement.
-  A plain dictionary also works. The solver ignores unrelated keys; it
-  doesn't infer a bend allowance from a factory name, a `radius` parameter
-  or a port's cross-section. The bundle planner can use port widths when
-  you omit `width`.
+- Direct geometric kwargs (`bend`, `separation`, `width`, `radius`,
+  `sbend_max_offset`): every planner works standalone without a materializer.
+  Explicit kwargs always take precedence over `properties`.
+- `properties=None`: an optional mapping of planning defaults, typically
+  `mat.properties` when you want to stay in sync with a PDK materializer.
+  Reading `mat.properties` never runs placement. The solver ignores unrelated
+  keys; it never infers a bend allowance from a factory name or a port's
+  cross-section.
 - Return value: `list[gf.Spine | gf.ErrorSpine]`, one result **at the same
   index** and in the same travel direction as each input pair. Both kinds
   keep the original `.start` and `.end` port objects. A valid empty batch
@@ -108,30 +114,31 @@ flexible search. Keep the indices so successes don't move and retries don't
 change the wiring.
 
 ```gdsf
-attempt = gf.plan.straight(pairs, properties=mat.properties)
+attempt = gf.plan.straight(pairs)
 failed = [i for i, r in enumerate(attempt) if isinstance(r, gf.ErrorSpine)]
 assert failed == [1]
 for i in failed:
     print(i, attempt[i].message)
 
 retry_pairs = [(attempt[i].start, attempt[i].end) for i in failed]
-retries = gf.plan.manhattan(retry_pairs, properties=mat.properties)
+retries = gf.plan.manhattan(retry_pairs, bend=10)
 for i, replacement in zip(failed, retries, strict=True):
     attempt[i] = replacement
 
 assert all(isinstance(r, gf.Spine) for r in attempt)
 retry_cell = gf.Component("retried_waveguides")
-mat(retry_cell, attempt)
-print([r.length for r in attempt])
+routes = mat(retry_cell, attempt)
+print([round(r.physical_length, 2) for r in routes])
 ```
 
 `mat(c, results)` is checked placement, like `mat.place_all(c, results)`.
-It reports unresolved indices and messages in `UnplacedError` before running
-the body. A failed checked placement commits no new geometry or links.
-For partial placement, `mat.place(c, results)` runs on the valid spines
-together **in place**, returning leftovers followed by unchanged errors.
-That list is not index-aligned with the input. Retry only outstanding work;
-don't place the successful routes again.
+It reports unresolved indices and messages in `gf.UnplacedError` before
+running the body, and returns `list[gf.Route]` on success. A failed checked
+placement commits no new geometry or links. For partial placement,
+`mat.place(c, results)` runs on the valid spines together **in place**,
+returning leftovers followed by unchanged errors. That list is not
+index-aligned with the input. Retry only outstanding work; don't place the
+successful routes again.
 
 For a failed **bundle**, consider replanning the whole affected group. A
 retry on a subset knows nothing about the lanes you kept.
@@ -139,7 +146,8 @@ retry on a subset knows nothing about the lanes you kept.
 ## Manhattan: independent right-angle routes
 
 ```text
-manhattan(pairs, *, properties=None, start_straight=0.0, end_straight=0.0, invert=False)
+manhattan(pairs, *, bend=None, start_straight=0.0, end_straight=0.0,
+          invert=False, sbend_max_offset=None, properties=None)
 ```
 
 Use this for cardinal ports (0°, 90°, 180°, 270°). `start_straight` and
@@ -149,11 +157,18 @@ doesn't swap the returned ports, lead requirements or travel direction.
 
 ### How much room does a bend need?
 
-`properties["bend"]` describes the **footprint of a 90° turn** measured
-from the intersection of the tangents. A number `r` means `[r, r]`. A list
-or tuple `[entry, exit]` gives the incoming and outgoing distances in travel
-order, for either turn direction. Omit `bend` to reserve zero, not a default
-optical radius.
+`bend` (or `properties["bend"]`) describes the **footprint of a 90° turn**
+measured from the intersection of the tangents:
+
+- A scalar `r` reserves `(r, r)` on both hands.
+- A pair `(entry, exit)` reserves incoming and outgoing distances in travel
+  order, for either turn direction.
+- A handed pair `((l_in, l_out), (r_in, r_out))` or mapping
+  `{"left": [l_in, l_out], "right": [r_in, r_out]}` reserves distinct left
+  and right turn footprints.
+- Omit `bend` to reserve zero, not a default optical radius.
+- For an existing 90° bend cell, call `gf.materialize.measure_bend(cell)` to
+  read `(entry, exit)` directly off its ports.
 
 | Leg | Minimum length |
 | --- | --- |
@@ -168,41 +183,56 @@ exactly across a 23 µm offset. Reserving 13 µm on both sides would require
 
 ```gdsf
 tight = [(port(0, 0, 0), port(100, 23, 180))]
-for allowance in ([10, 13], 13):
+for allowance in ((10, 13), 13):
     (path,) = gf.plan.manhattan(
-        tight, properties={"bend": allowance}, start_straight=4, end_straight=6
+        tight, bend=allowance, start_straight=4, end_straight=6
     )
     assert isinstance(path, gf.Spine), path
     print(allowance, len(path.points) - 2, "turns", path.points.tolist())
+```
+
+### Allowing tight S-bend steps
+
+When opposing parallel ports are offset by less than two bend arms, Manhattan
+normally detours around the jog. If your materializer runs
+`gf.materialize.place_sbends` before bends, pass `sbend_max_offset` (or
+advertise `sbend={"max_offset": ...}` on the materializer) to emit a centered
+two-turn Z-step instead:
+
+```gdsf
+jog = [(port(0, 0, 0), port(80, 6, 180))]
+(detour,) = gf.plan.manhattan(jog, bend=10)
+(step,) = gf.plan.manhattan(jog, bend=10, sbend_max_offset=20)
+print("detour turns:", len(detour.points) - 2, "step turns:", len(step.points) - 2)
 ```
 
 The directed search can use the exact arms for simple connections. More
 complex detours can use the larger arm conservatively. The final check uses
 the ordered arms. `manhattan`, `bundle`, `loopback` and `astar` check
 cardinal headings, leg fit, reversals and self-intersections on the layout
-grid. They don't measure real bend cells. Use the same materializer for
-planning and placement; the `[10, 13]` example describes a different bend
-from the one in `mat`.
+grid. They don't measure real bend cells unless you pass
+`gf.materialize.measure_bend(cell)`.
 
 **Length rules.** Planner length settings such as arms and clear leads are
 finite, nonnegative and rounded to the active [layout grid](grid.md).
 `width`, `spacing`, `resolution` and explicit radii must remain positive
-after rounding. An incompatible optional property such as `bend="10"` warns
-once per batch and falls back to the default. A recognized numeric value
-outside its range raises instead. A signed side step on `C` is intentional.
+after rounding. An incompatible optional property such as
+`properties={"bend": "10"}` warns once per batch and falls back to the
+default. Invalid direct kwargs or recognized numeric values outside their
+range raise instead. A signed side step on `C` is intentional.
 
 ## Bundle: joint lanes
 
 ```text
-bundle(pairs, *, properties=None, separation=None, start_straight_length=0.0,
-       end_straight_length=0.0, bboxes=())
+bundle(pairs, *, bend=None, separation=None, width=None, start_straight=0.0,
+       end_straight=0.0, bboxes=(), waypoints=None, properties=None)
 sort_ports(pairs)
 ```
 
-Use `bundle` when independent elbows would overlap. Start and end leads work
-like Manhattan leads, but the keywords here end in **`_length`**. The joint
-search reserves `max(entry, exit)` on **both** sides of each corner. It
-keeps your connections, even if that means the lanes cross.
+Use `bundle` when independent elbows would overlap. `start_straight` and
+`end_straight` work just like in `manhattan`. The joint search reserves the
+largest bend arm on **both** sides of each corner. It keeps your connections,
+even if that means the lanes cross.
 
 `gf.plan.sort_ports(pairs)` is a separate helper, **not** a `bundle` flag.
 It orders the two banks independently by position and orientation and
@@ -220,10 +250,10 @@ print("after", [(a.y, b.y) for a, b in ordered])
 
 lanes = gf.plan.bundle(
     ordered,
-    properties=mat.properties,
+    bend=10,
     separation=7,
-    start_straight_length=4,
-    end_straight_length=6,
+    start_straight=4,
+    end_straight=6,
     bboxes=[(-5, -10, 18, 35)],
 )
 assert all(isinstance(lane, gf.Spine) for lane in lanes)
@@ -233,15 +263,34 @@ mat(bank, lanes)
 bank.plot()
 ```
 
+### Guided corridor with `waypoints`
+
+Pass an axis-aligned polyline as `waypoints=` to guide the whole bundle
+through a shared corridor of parallel lanes at the requested pitch:
+
+```gdsf
+guided_lanes = gf.plan.bundle(
+    [(port(0, y, 0), port(180, y, 180)) for y in (0, 15, 30)],
+    bend=10,
+    separation=5,
+    waypoints=[(60, 80), (120, 80)],
+)
+assert all(isinstance(lane, gf.Spine) for lane in guided_lanes)
+corridor_cell = gf.Component("guided_bundle")
+mat(corridor_cell, guided_lanes)
+corridor_cell.plot()
+```
+
 ### Pitch, width and boxes
 
 - `separation` (nonnegative) and `properties["spacing"]` (positive) are
-  **minimum center-to-center pitches**, not edge gaps. Use the larger if
+  **minimum center-to-center pitches**, not edge gaps. The larger applies if
   both are given. The default **3 µm** applies only if both are missing.
-- `properties["width"]` is one run width for the batch, defaulting to the
-  widest involved port at either end. Pitch cannot be less than this width.
-  Here `max(7, 5, 0.5) = 7` µm, so the parallel 0.5 µm runs have a 6.5 µm
-  edge gap. For a desired edge gap, request the gap **plus** the run width.
+- `width` (or `properties["width"]`) is one run width for the batch,
+  defaulting to the widest involved port at either end. Pitch cannot be less
+  than this width. Here `max(7, 0.5) = 7` µm, so the parallel 0.5 µm runs
+  have a 6.5 µm edge gap. For a desired edge gap, request the gap **plus**
+  the run width.
 - `bboxes` is a sequence of boxes in µm, or `None` for no boxes. Each may be
   a `Bounds`, `(x0, y0, x1, y1)` or `((x0, y0), (x1, y1))`. A box touching
   a bank extends that bank: both turns above occur past `x=18`. A box in the
@@ -254,8 +303,8 @@ distant lanes succeed. Inspect every result, not just the first.
 ## Route around blocked cells
 
 ```text
-astar(pairs, *, properties=None, blocked_grid, resolution=1.0,
-      x=None, y=None, start_node=None, end_node=None)
+astar(pairs, *, blocked_grid, bend=None, resolution=1.0,
+      x=None, y=None, start_node=None, end_node=None, properties=None)
 ```
 
 Give A* a map of where the **centerline** may go. Here a wall blocks the
@@ -269,9 +318,7 @@ import numpy as np
 blocked = np.zeros((80, 50), dtype=bool)
 blocked[30:45, :22] = True  # x from 60 to 90, y from 0 to 44 µm
 across = [(port(5, 15, 0), port(145, 15, 180))]
-detour = gf.plan.astar(
-    across, properties=mat.properties, blocked_grid=blocked, resolution=2
-)
+detour = gf.plan.astar(across, blocked_grid=blocked, bend=10, resolution=2)
 assert isinstance(detour[0], gf.Spine), detour[0]
 print(detour[0].points.tolist())
 wall = gf.Component("planned_detour")
@@ -304,8 +351,8 @@ choose the search nodes yourself:
 ```gdsf
 (local,) = gf.plan.astar(
     [(port(0, 0, 0), port(20, 15, 180))],
-    properties={"bend": 2},
     blocked_grid=np.zeros((36, 26), dtype=bool),
+    bend=2,
     x=np.arange(-5.0, 31),
     y=np.arange(-5.0, 21),
     start_node=(10, 5),
@@ -318,8 +365,8 @@ print(local.points.tolist())
 ## Loopback: return behind a bank
 
 ```text
-loopback(pairs, *, properties=None, bend180_radius=None, start_straight=0.0,
-         end_straight=0.0, d_loop=200.0, inside=False)
+loopback(pairs, *, bend=None, bend180_radius=None, start_straight=0.0,
+         end_straight=0.0, d_loop=200.0, inside=False, properties=None)
 ```
 
 Use this for two cardinal ports pointing the **same** way, for example a
@@ -331,7 +378,7 @@ them into the space between the ports. Leave room for the turns.
 ```gdsf
 test_ports = [(port(0, 80, 0), port(0, 0, 0))]
 loop = gf.plan.loopback(
-    test_ports, properties=mat.properties, d_loop=60, inside=True,
+    test_ports, bend=10, d_loop=60, inside=True,
     start_straight=12, end_straight=12,
 )
 assert isinstance(loop[0], gf.Spine), loop[0]
@@ -352,8 +399,8 @@ allowance, so combining it with a positive `bend` can fail validation.
 ## Spine: supply interior waypoints
 
 ```text
-spine(pairs, *, properties=None, waypoints=(), free=None,
-      from_direction=None, to_direction=None)
+spine(pairs, *, waypoints=(), free=None,
+      from_direction=None, to_direction=None, properties=None)
 ```
 
 Choose this when you know where the route should turn. `waypoints` is one
@@ -401,19 +448,20 @@ print(authored.length, authored.uniform)
 ```text
 straight(pairs, *, properties=None)
 L(pairs, *, properties=None)
-U(pairs, *, properties=None, length1=200)
-J(pairs, *, properties=None, length1=200, length2=200)
-C(pairs, *, properties=None, length1=100, left1=100, length2=100)
-Z(pairs, *, properties=None, length1=100, length2=100)
+U(pairs, *, length1=200, properties=None)
+J(pairs, *, length1=200, length2=200, properties=None)
+C(pairs, *, length1=100, left1=100, length2=100, properties=None)
+Z(pairs, *, length1=100, length2=100, properties=None)
 V(pairs, *, properties=None)
-manhattan_shape(pairs, *, properties=None)
+manhattan_shape(pairs, *, bend=None, properties=None)
 ```
 
 The letters are case-sensitive. These are **geometric constructions**, not
 searches for a placeable route. `length1` and `length2` are leg lengths
 measured outward from the start and end respectively, **including** any
 space a bend will consume. They are not extra clear straights. The named
-shapes accept `properties` but don't use it to resize the shape.
+shapes accept `properties` for batch-calling uniformity but don't resize
+the shape from it.
 
 | Shape | When to use it | Construction and pitfalls |
 | --- | --- | --- |
@@ -438,10 +486,10 @@ examples = [
     (gf.plan.C, port(-50, 0, 180), {"length1": 20, "left1": -40, "length2": 20}),
     (gf.plan.Z, port(100, 50, 180), {"length1": 25, "length2": 25}),
     (gf.plan.V, port(100, 50, 225), {}),
-    (gf.plan.manhattan_shape, port(100, 50, 180), {}),
+    (gf.plan.manhattan_shape, port(100, 50, 180), {"bend": 10}),
 ]
 for solver, destination, options in examples:
-    (path,) = solver([(origin, destination)], properties=mat.properties, **options)
+    (path,) = solver([(origin, destination)], **options)
     assert isinstance(path, gf.Spine), path
     print(solver.__name__, path.points.round(3).tolist())
 ```
@@ -457,7 +505,7 @@ placing a sketch.
 ## Dubins: circular bends at arbitrary angles
 
 ```text
-dubins(pairs, *, properties=None, radius=None)
+dubins(pairs, *, radius=None, properties=None)
 ```
 
 When an end port is rotated, `Z` connects two leads but says nothing about

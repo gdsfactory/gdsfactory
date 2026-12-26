@@ -94,8 +94,8 @@ def test_bundle_configuration_and_solver_bugs_raise(
     pairs = [_pair(0)]
     with pytest.raises(ValueError, match="spacing"):
         gf.plan.bundle(pairs, properties={"spacing": -1})
-    with pytest.raises(ValueError, match="start_straight_length"):
-        gf.plan.bundle(pairs, start_straight_length=-1)
+    with pytest.raises(ValueError, match="start_straight"):
+        gf.plan.bundle(pairs, start_straight=-1)
     assert "sort_ports" not in inspect.signature(gf.plan.bundle).parameters
 
     def broken(*args: object, **kwargs: object) -> None:
@@ -173,9 +173,9 @@ def test_bundle_checks_each_finished_lane_with_its_straights() -> None:
     c, d = _pair(200)
     tight, exact = gf.plan.bundle(
         [(a, b.moved(-80, 0)), (c, d.moved(-70, 0))],
-        properties={"bend": 10},
-        start_straight_length=4,
-        end_straight_length=6,
+        bend=10,
+        start_straight=4,
+        end_straight=6,
     )
     # A self-intersecting fallback on one lane must not escape as a real path.
     assert isinstance(tight, gf.ErrorSpine) and "intersects" in tight.message

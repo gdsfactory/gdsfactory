@@ -12,6 +12,7 @@ def test_modern_routing_imports_only_private_routing_kernels() -> None:
     layers = [
         package / name
         for name in (
+            "materialize.py",
             "plan.py",
             "_planning.py",
             "_materializer.py",

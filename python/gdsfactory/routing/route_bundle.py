@@ -9,16 +9,15 @@ call. No multi-route type is introduced.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from itertools import groupby
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Annotated, TypedDict, TypeGuard, cast
 
 import numpy as np
-from numpy.typing import NDArray
 
 import gdsfactory as gf
-from gdsfactory._materializers import Spine
+from gdsfactory._materializers import Route, Spine
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
@@ -27,9 +26,7 @@ from gdsfactory._migration import (
 )
 from gdsfactory._routes import _default_radius
 
-from ._bundle import lane_points, plan_lanes
-from ._smart import _Router, route_smart
-from ._trans import _dbu, _um
+from ._bundle import lane_points, plan_lanes, waypoint_lanes
 from .route_single import _bend_radius, _spine_between, _without_collinear
 
 if TYPE_CHECKING:
@@ -60,109 +57,6 @@ __all__ = [
     "route_bundle_electrical",
     "route_bundle_from_waypoints",
 ]
-
-
-@dataclass(eq=False)
-class Route:
-    """A placed route: the `gf.Spine` it covers and what was placed on it.
-
-    A route *holds* its spine instead of being one. A `gf.Spine` is work a
-    materializer still has to place; a `Route` is already in the component.
-    The passes and `gf.route` take spines only, so a finished route is never
-    placed a second time by mistake; `route.spine` places the same polyline
-    again on purpose.
-
-    `points`, `start`, `end`, `length` and `uniform` are the spine's;
-    `backbone`, `start_port` and `end_port` are gdsfactory9's names for them.
-    `length` is the polyline length in microns; `route_length` is the length
-    gdsfactory9's route reports. `instances` and `n_bend90` are what was
-    placed.
-    """
-
-    spine: Spine
-    instances: tuple[gf.Instance, ...] = ()
-    n_bend90: int = 0
-    # The layer and width `route_length` is measured on (kfactory's rule).
-    layer: gt.LayerSpec | None = None
-    width: float | None = None
-    # An explicit `route_length` (an all-angle or Dubins route, µm).
-    _length: float | None = field(default=None, repr=False)
-
-    @property
-    def points(self) -> np.ndarray:
-        """The spine's points: an `(N, 2)` read-only array, in microns."""
-        return self.spine.points
-
-    @property
-    def start(self) -> gf.Port:
-        return self.spine.start
-
-    @property
-    def end(self) -> gf.Port:
-        return self.spine.end
-
-    @property
-    def length(self) -> float:
-        """The spine's polyline length, in microns."""
-        return self.spine.length
-
-    @property
-    def uniform(self) -> bool:
-        return self.spine.uniform
-
-    def to_dict(self) -> dict[str, object]:
-        return self.spine.to_dict()
-
-    @property
-    def backbone(self) -> NDArray[np.float64]:
-        """The spine's points, as gdsfactory9's `route.backbone`."""
-        return self.points
-
-    @property
-    def start_port(self) -> gf.Port:
-        return self.start
-
-    @property
-    def end_port(self) -> gf.Port:
-        return self.end
-
-    @property
-    def route_length(self) -> float:
-        """The length gdsfactory9's route reports as `route.length`.
-
-        A manhattan route's is in database units, as kfactory's
-        `get_length_from_area` (its default `length_function`): the sum of each
-        placed cell's merged layer area over the route's width — which
-        double-counts the overlap where two cells meet, so a bend contributes
-        its arc *and* its square ends.
-
-        An explicit `_length` (an all-angle or Dubins route, µm) wins; with no
-        placed cells the spine stands in."""
-        if self._length is not None:
-            return float(self._length)
-        if self.instances:
-            if self.layer is not None and self.width:
-                return (
-                    1000.0
-                    * sum(
-                        float(instance.cell.area(self.layer))
-                        for instance in self.instances
-                    )
-                    / float(self.width)
-                )
-            return 1000.0 * float(
-                sum(
-                    instance.cell.info["length"]
-                    for instance in self.instances
-                    if "length" in instance.cell.info
-                )
-            )
-        return 1000.0 * self.length
-
-    def __array__(
-        self, dtype: np.typing.DTypeLike | None = None, copy: bool | None = None
-    ) -> np.ndarray:
-        return np.asarray(self.points, dtype=dtype)
 
 
 def _route(
@@ -848,97 +742,16 @@ def _waypoint_lanes(
     width: float | None = None,
     sort_ports: bool = False,
 ) -> list[tuple[int, int, np.ndarray]]:
-    """One `(start index, end index, spine)` per pair through a shared
-    `waypoints` corridor, each in its own lane (kfactory's `_route_waypoints`).
-
-    The lanes run parallel to the corridor at a pitch of the port width plus
-    `separation`, centred on it. A `width` (an electrical wire's) replaces the
-    port widths in the pitch. As kfactory, the start ports fan in to the
-    lanes as one sorted `route_smart` bundle, arriving along the lane's first
-    leg at its first corner, and the end ports fan out from them as another,
-    leaving along the last leg from its last corner: each fan is planned as a
-    bundle, so its joins nest instead of crossing, and a lane end a port
-    cannot reach in line is not forced into a loop. With `sort_ports` the end
-    ports take the lanes in their own sorted order (the pairs are re-matched,
-    as `route_smart` re-matches them); without it each end port follows its
-    pair's start port into that lane.
-    """
-    from .route_bundle_all_angle import _lane_offsets, _left, _offset_polyline
-
-    corridor = [waypoints[0]]
-    for point in waypoints[1:]:
-        if np.hypot(*(point - corridor[-1])) > 1e-9:
-            corridor.append(point)
-    if len(corridor) < 2:
-        raise ValueError("waypoints must hold at least two distinct points")
-    first = corridor[1] - corridor[0]
-    along = first / np.hypot(*first)
-    left = _left(along)
-
-    def rank(i: int) -> tuple[float, float]:
-        center = np.asarray(pairs[i][0].center, dtype=float)
-        return (-round(float(np.dot(center, left)), 3), -float(np.dot(center, along)))
-
-    # The lane pitch follows the start ports, leftmost lane first.
-    widths = [
-        float(width if width is not None else getattr(pairs[i][0], "width", 0.0) or 0.0)
-        for i in sorted(range(len(pairs)), key=rank)
-    ]
-    offsets = _lane_offsets(widths, [separation] * len(pairs))
-    lanes = [_offset_polyline(corridor, offset) for offset in offsets]
-    middles = [lane[1:-1] if len(lane) > 2 else [lane[1]] for lane in lanes]
-
-    def heading(vector: np.ndarray) -> float:
-        return float(np.degrees(np.arctan2(vector[1], vector[0]))) % 360
-
-    heads = [
-        (middle[0][0], middle[0][1], heading(lane[0] - lane[1]))
-        for lane, middle in zip(lanes, middles)
-    ]
-    tails = [
-        (middle[-1][0], middle[-1][1], heading(lane[-1] - lane[-2]))
-        for lane, middle in zip(lanes, middles)
-    ]
-    count = len(pairs)
-    plan: _BundlePlan = dict(
-        widths=[_dbu(w) for w in widths],
-        bend90_radius=_dbu(radius),
-        separation=_dbu(separation),
-        starts=[0] * count,
-        ends=[0] * count,
+    """Delegate legacy corridor bundle planning to `_bundle.waypoint_lanes`."""
+    planned = waypoint_lanes(
+        pairs,
+        waypoints,
+        separation,
+        radius,
+        width=width,
+        sort_ports=sort_ports,
     )
-    fan_in = route_smart([a for a, _ in pairs], heads, sort_ports=True, **plan)
-    start_of = {router.end_index: router for router in fan_in}
-    if sort_ports:
-        fan_out = route_smart([b for _, b in pairs], tails, sort_ports=True, **plan)
-        end_of = {router.end_index: router for router in fan_out}
-        ends = {lane: end_of[lane].start_index for lane in range(count)}
-    else:
-        ends = {lane: start_of[lane].start_index for lane in range(count)}
-        fan_out = route_smart(
-            [pairs[ends[lane]][1] for lane in range(count)],
-            tails,
-            sort_ports=False,
-            **plan,
-        )
-        end_of = {router.end_index: router for router in fan_out}
-
-    def um(router: _Router) -> list[tuple[float, float]]:
-        return [(_um(x), _um(y)) for x, y in router.start.pts]
-
-    planned = []
-    for lane in range(count):
-        head = um(start_of[lane])
-        tail = um(end_of[lane])[::-1]
-        planned.append(
-            (
-                start_of[lane].start_index,
-                ends[lane],
-                np.vstack([head[:-1], *middles[lane], tail[1:]]).astype(np.float64),
-            )
-        )
-    # In the callers' order, as before the fans were planned as bundles.
-    return sorted(planned, key=lambda one: one[0])
+    return [(i, j, pts) for i, j, pts, _err in planned if pts is not None]
 
 
 def route_bundle_from_waypoints(

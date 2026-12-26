@@ -26,7 +26,7 @@ from pathlib import Path
 
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import place_bends, place_straights
+from gdsfactory.materialize import place_bends, place_straights
 
 # A disposable store outside the repository, never a project's `.gdsf`.
 _work = tempfile.TemporaryDirectory(prefix="gdsf-all-angle-")

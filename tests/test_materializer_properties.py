@@ -8,7 +8,6 @@ from typing import Annotated
 
 import gdsfactory as gf
 import pytest
-from gdsfactory._materializers import UnplacedError
 
 
 def test_properties_and_store_config(tmp_path: Path) -> None:
@@ -19,8 +18,9 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
         name="routes.properties",
         domain="optical",
         handles_junctions=False,
-        custom=options,
-        clearance=gf.expr("radius / 2"),
+        bend=gf.expr("radius"),
+        spacing=gf.expr("radius / 2"),
+        meta={"custom": options},
     )
     def draw(c: gf.Component, spines: list[gf.Spine], radius: float = 2.5) -> None:
         raise AssertionError("metadata must not run the materializer")
@@ -29,8 +29,9 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
     expected = {
         "domain": "optical",
         "handles_junctions": False,
-        "custom": {"limits": [None, 3.5], "tags": [True, "radius"]},
-        "clearance": 1.25,
+        "bend": 2.5,
+        "spacing": 1.25,
+        "meta": {"custom": {"limits": [None, 3.5], "tags": [True, "radius"]}},
     }
     assert draw.properties == expected
     assert draw.materializer_name not in dict(gf._store().materializers())
@@ -47,12 +48,24 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
         assert config["handles_junctions"] is False
         assert json.loads(config["kind"]["function"]["params"]) == {"radius": 2.5}
     wide = draw.configure(radius=4)
-    assert wide.properties["custom"] == {
-        "limits": [None, 5.0],
-        "tags": [True, "radius"],
+    assert wide.properties["meta"] == {
+        "custom": {"limits": [None, 5.0], "tags": [True, "radius"]}
     }
-    assert wide.properties["clearance"] == 2.0
+    assert wide.properties["bend"] == 4.0
+    assert wide.properties["spacing"] == 2.0
     assert default.properties == draw.properties == expected
+
+
+def test_unknown_top_level_decorator_keyword_raises() -> None:
+    def draw(c: gf.Component, spines: list[gf.Spine], radius: float = 10.0) -> None:
+        pass
+
+    with pytest.raises(TypeError, match="bend_radius"):
+        gf.materializer(draw, bend_radius=10)  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="pitch"):
+        gf.materializer(draw, pitch=5)  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="meta must be a mapping"):
+        gf.materializer(draw, meta=[1, 2])  # type: ignore[arg-type]
 
 
 def test_no_inference_or_cell_build_on_property_access() -> None:
@@ -74,7 +87,7 @@ def test_no_inference_or_cell_build_on_property_access() -> None:
 
 
 def test_partial_overrides_recompute_only_omitted_defaults() -> None:
-    @gf.materializer(clearance=gf.expr("pitch + gap"))
+    @gf.materializer(spacing=gf.expr("pitch + gap"))
     def draw(
         c: gf.Component,
         spines: list[gf.Spine],
@@ -85,9 +98,9 @@ def test_partial_overrides_recompute_only_omitted_defaults() -> None:
     ) -> None:
         assert pitch == expected
 
-    assert draw.properties == {"clearance": 2.5}
+    assert draw.properties == {"spacing": 2.5}
     configured = draw.configure(gap=1.0).configure(width=3.0)
-    assert configured.properties == {"clearance": 5.0}
+    assert configured.properties == {"spacing": 5.0}
     assert configured.reference["params"] == {
         "width": 3.0,
         "gap": 1.0,
@@ -95,21 +108,21 @@ def test_partial_overrides_recompute_only_omitted_defaults() -> None:
         "expected": 2.25,
     }
     pinned = configured.configure(pitch=4.0).configure(width=7.0)
-    assert pinned.properties == {"clearance": 5.0}
+    assert pinned.properties == {"spacing": 5.0}
     c = gf.Component()
     assert configured.place(c, [], width=4.0, expected=5.0) == []
-    assert configured.place_all(c, [], gap=3.0, expected=6.0) is c
-    assert configured(c, [], width=9.0, expected=10.0) is c
-    assert pinned(c, [], width=9.0, expected=4.0) is c
-    assert configured.properties == {"clearance": 5.0}
+    assert configured.place_all(c, [], gap=3.0, expected=6.0) == []
+    assert configured(c, [], width=9.0, expected=10.0) == []
+    assert pinned(c, [], width=9.0, expected=4.0) == []
+    assert configured.properties == {"spacing": 5.0}
 
 
 def test_property_declaration_changes_local_revision() -> None:
     def draw(c: gf.Component, spines: list[gf.Spine], radius: float = 1.0) -> None:
         pass
 
-    first = gf.materializer(draw, gap=gf.expr("radius + 1"))
-    second = gf.materializer(draw, gap=gf.expr("radius * 2"))
+    first = gf.materializer(draw, spacing=gf.expr("radius + 1"))
+    second = gf.materializer(draw, spacing=gf.expr("radius * 2"))
     assert first.properties == second.properties
     assert first.code_hash != second.code_hash
 
@@ -119,13 +132,13 @@ def test_invalid_properties() -> None:
         pass
 
     with pytest.raises(ValueError, match="unknown parameter 'missing'"):
-        gf.materializer(draw, rules=[gf.expr("missing + 1")])
+        gf.materializer(draw, meta={"rules": [gf.expr("missing + 1")]})
     with pytest.raises(ValueError, match="finite"):
-        gf.materializer(draw, rules={"distance": float("inf")})
+        gf.materializer(draw, meta={"distance": float("inf")})
     with pytest.raises(TypeError, match="JSON"):
-        gf.materializer(draw, rules=object())
+        gf.materializer(draw, meta={"rules": object()})
     with pytest.raises(TypeError, match="keys must be strings"):
-        gf.materializer(draw, rules={1: "invalid"})
+        gf.materializer(draw, meta={1: "invalid"})  # type: ignore[dict-item]
 
     def mixed(
         c: gf.Component,
@@ -136,9 +149,9 @@ def test_invalid_properties() -> None:
         pass
 
     with pytest.raises(ValueError, match="mixed units"):
-        gf.materializer(mixed, pitch=gf.expr("width + gap"))
+        gf.materializer(mixed, spacing=gf.expr("width + gap"))
 
-    inverse = gf.materializer(draw, scale=gf.expr("1 / width"))
+    inverse = gf.materializer(draw, width=gf.expr("1 / width"))
     with pytest.raises(ValueError, match="1 / width"):
         inverse.configure(width=0)
 
@@ -171,7 +184,7 @@ def test_checked_placement_is_atomic_for_both_faces() -> None:
     spine = gf.Spine([(0.0, 0.0), (1.0, 0.0)], xs, xs)
     for materializer in (draw, draw.configure()):
         c = gf.Component()
-        with pytest.raises(UnplacedError):
+        with pytest.raises(gf.UnplacedError):
             materializer(c, [spine])
         assert not c.get_polygons_points()
         assert materializer.place(c, [spine]) == [spine]

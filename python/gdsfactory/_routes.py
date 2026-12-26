@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
-    from gdsfactory._materializers import Spine
+    from gdsfactory._materializers import Route, Spine
     from gdsfactory._planning import ErrorSpine
 
 
@@ -984,7 +984,7 @@ def _run_materializer(
     | Mapping[str, object]
     | None,
     spines: list[Spine],
-) -> None:
+) -> list[_gdsf.Instance]:
     """Materialize the work-list `spines` into `component`, checked.
 
     `materializer` is a materializer in any of its faces: `None` (the built-in
@@ -996,9 +996,10 @@ def _run_materializer(
 
     It runs over a scratch component and its work is copied into `component`
     only when every spine was placed, so a route that fails part-way leaves
-    nothing behind instead of half of itself.
+    nothing behind instead of half of itself. Returns the newly copied
+    instances in placement order.
     """
-    from gdsfactory._materializers import require_placed, run_atomic
+    from gdsfactory._materializers import _run_atomic_with_copies, require_placed
 
     if materializer is None:
         # The built-in fallback: sweep the route's own profile.
@@ -1014,7 +1015,61 @@ def _run_materializer(
             return list(materializer(target, spines) or ())
         raise TypeError(f"not a materializer: {materializer!r}")
 
-    require_placed(run_atomic(component, run, spines))
+    leftover, copies = _run_atomic_with_copies(component, run, spines)
+    require_placed(leftover)
+    return copies
+
+
+def _count_bends90(instances: Sequence[_gdsf.Instance]) -> int:
+    """Count placed cells whose two route ports are perpendicular."""
+    count = 0
+    for inst in instances:
+        ports = _route_ports(inst)
+        if len(ports) == 2:
+            p1, p2 = ports
+            if (round(p2.angle - p1.angle) % 180) == 90:
+                count += 1
+    return count
+
+
+def _build_routes(
+    spines: Sequence[Spine], placed: Sequence[_gdsf.Instance]
+) -> list[Route]:
+    """Build one `Route` per spine from the instances placed for the batch."""
+    from gdsfactory._materializers import Route
+
+    if not spines:
+        return []
+    if len(spines) == 1:
+        one = spines[0]
+        insts = tuple(placed)
+        return [
+            Route(
+                one,
+                instances=insts,
+                n_bend90=_count_bends90(insts),
+                layer=one.start.layer,
+                width=one.start.width,
+            )
+        ]
+    boxes = _instance_boxes(placed) if placed else []
+    routes: list[Route] = []
+    for one in spines:
+        insts = (
+            tuple(inst for inst, _ in _on_spine(placed, one.points, boxes=boxes))
+            if placed
+            else ()
+        )
+        routes.append(
+            Route(
+                one,
+                instances=insts,
+                n_bend90=_count_bends90(insts),
+                layer=one.start.layer,
+                width=one.start.width,
+            )
+        )
+    return routes
 
 
 def _distance_to_polyline(
@@ -1141,7 +1196,7 @@ def route(
     | Callable[..., list[Spine] | None]
     | Mapping[str, object]
     | None = None,
-) -> _gdsf.Component:
+) -> list[Route]:
     """Materialize spines with a generic pass, configuration or profile sweep.
 
     If you have a declared materializer, call it directly: `mat(component, spines)`.
@@ -1159,12 +1214,12 @@ def route(
     The passes record each route's connectivity as they place it. A
     materializer that records none (one that calls `gf.extrude` itself, say)
     gets it from geometry instead: coincident ports along each spine. Returns
-    `component`.
+    one `gf.Route` per input spine in input order.
     """
     from gdsfactory._materializers import (
+        Route,
         Spine,
         _checked_batch,
-        _links_on,
         _placed_hint,
         link,
     )
@@ -1174,25 +1229,31 @@ def route(
         raise TypeError(
             f"gf.route takes a gf.Spine or a list of them: {_placed_hint(spines)}"
         )
-    batch = _checked_batch(spines)
+    all_spines = _checked_batch(spines)
     # A spine of no length (two coincident ports) has nothing to place: its
     # ends are simply joined. The join is recorded only once the rest of the
     # batch placed, so a batch that fails leaves no connection behind either --
     # with every spine of no length, the joins are the whole route.
-    joined = [one for one in batch if one.length < 5e-4]
-    batch = [one for one in batch if one.length >= 5e-4]
-    if not batch:
-        for one in joined:
+    joined_indices = [i for i, one in enumerate(all_spines) if one.length < 5e-4]
+    active_indices = [i for i, one in enumerate(all_spines) if one.length >= 5e-4]
+    active = [all_spines[i] for i in active_indices]
+    if not active:
+        routes = []
+        for one in all_spines:
             link(component, one.start, one.end)
-        return component
-    before = len(list(component.insts))
-    links = _links_on(component)
-    _run_materializer(component, materializer, batch)
-    placed_links = _links_on(component)
-    for one in joined:
+            routes.append(
+                Route(one, instances=(), layer=one.start.layer, width=one.start.width)
+            )
+        return routes
+    copies = _run_materializer(component, materializer, active)
+    for i in joined_indices:
+        one = all_spines[i]
         link(component, one.start, one.end)
-    if placed_links != links:
-        return component
-    # A materializer that linked nothing: recover each route from geometry.
-    _record_routes(component, list(component.insts)[before:], batch)
-    return component
+    active_routes = _build_routes(active, copies)
+    by_index: dict[int, Route] = dict(zip(active_indices, active_routes, strict=True))
+    for i in joined_indices:
+        one = all_spines[i]
+        by_index[i] = Route(
+            one, instances=(), layer=one.start.layer, width=one.start.width
+        )
+    return [by_index[i] for i in range(len(all_spines))]

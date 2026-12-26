@@ -1253,7 +1253,7 @@ def test_cli_declare_then_realize_with_an_imported_materializer(
         "import gdsfactory\n"
         "@gdsfactory.materializer(domain='optical', handles_junctions=True,\n"
         "    bend=(gdsfactory.expr('width'), gdsfactory.expr('width + 1')),\n"
-        "    custom={'tag': 'width'})\n"
+        "    meta={'custom': {'tag': 'width'}})\n"
         "def sweep(c, spines, width=0.5):\n"
         "    for spine in spines:\n"
         "        gdsfactory.extrude(c, spine.start.cross_section, spine.points)\n"
@@ -1265,7 +1265,7 @@ def test_cli_declare_then_realize_with_an_imported_materializer(
         "def straight():\n"
         "    mat = sweep.configure(width=0.8)\n"
         "    assert mat.properties['bend'] == [0.8, 1.8]\n"
-        "    assert mat.properties['custom'] == {'tag': 'width'}\n"
+        "    assert mat.properties['meta'] == {'custom': {'tag': 'width'}}\n"
         "    return gdsfactory.components.straight(length=10)\n"
     )
     store = str(tmp_path / ".gdsf")

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     Spine,
     place_all,
     place_bends,

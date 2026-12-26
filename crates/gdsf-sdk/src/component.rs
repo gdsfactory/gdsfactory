@@ -2274,6 +2274,90 @@ impl Component {
         Ok(out)
     }
 
+    /// Copies all drawn elements (shapes, paths, labels) and placed references
+    /// from `source` into `self`, preserving exact transforms (including
+    /// off-grid `exact`, magnification, arrays and explicit instance names)
+    /// and internal connect intents between copied references.
+    ///
+    /// Returns `(source_id, copied_id)` pairs in placement order so a caller
+    /// can remap ports or route links from `source` onto the new instances.
+    pub fn copy_from(&mut self, source: &Component) -> Vec<(InstanceId, InstanceId)> {
+        if source.elements.is_empty() && source.placed.iter().all(|p| p.removed) {
+            return Vec::new();
+        }
+        self.changed();
+        for imported in &source.imports {
+            if !self.imports.iter().any(|s| Arc::ptr_eq(s, imported)) {
+                self.imports.push(imported.clone());
+            }
+        }
+        if !source.in_memory.is_empty() {
+            if self.in_memory.is_empty() {
+                self.in_memory = source.in_memory.clone();
+            } else if !Arc::ptr_eq(&self.in_memory, &source.in_memory) {
+                let memory = Arc::make_mut(&mut self.in_memory);
+                for (name, cell) in source.in_memory.iter() {
+                    memory.entry(name.clone()).or_insert_with(|| cell.clone());
+                }
+            }
+        }
+        self.dependencies.extend_from_slice(&source.dependencies);
+
+        let mut copied = Vec::new();
+        let mut id_map = HashMap::new();
+        for (old_idx, placed) in source.placed.iter().enumerate() {
+            if placed.removed {
+                continue;
+            }
+            let Some(element) = source.elements.get(placed.element) else {
+                continue;
+            };
+            let new_element = self.elements.len();
+            self.elements.push(element.clone());
+            let new_id = InstanceId(self.placed.len());
+            self.placed.push(Placed {
+                element: new_element,
+                name: placed.name.clone(),
+                child: placed.child.clone(),
+                placement: placed.placement,
+                array: placed.array,
+                removed: false,
+                exact: placed.exact,
+            });
+            let old_id = InstanceId(old_idx);
+            copied.push((old_id, new_id));
+            id_map.insert(old_id, new_id);
+        }
+
+        for element in &source.elements {
+            if !matches!(element, Element::Sref(_) | Element::Aref(_)) {
+                self.elements.push(element.clone());
+            }
+        }
+
+        let remap_remote = |remote: &Remote| -> Option<Remote> {
+            match remote {
+                Remote::Instance(old_id, port) => id_map
+                    .get(old_id)
+                    .map(|&new_id| Remote::Instance(new_id, port.clone())),
+                _ => None,
+            }
+        };
+        for intent in &source.connects {
+            if let (Some(first), Some(remote)) =
+                (remap_remote(&intent.first), remap_remote(&intent.remote))
+            {
+                self.connects.push(ConnectIntent {
+                    first,
+                    remote,
+                    kind: intent.kind,
+                });
+            }
+        }
+
+        copied
+    }
+
     /// The name of the cell reference `id` places (gdsfactory's
     /// `Instance.cell.name`).
     ///
@@ -5491,6 +5575,90 @@ mod units_tests {
         assert_eq!(
             gdsf_types::bus_pin_members(component.pins(), "o[3]"),
             Some(vec!["o3"])
+        );
+    }
+
+    #[test]
+    fn copy_from_preserves_transforms_paths_labels_names_and_links() {
+        let mut child = Component::new("wg");
+        child.add_rectangle((1, 0), [0, -250], [1000, 250]);
+        child.add_port(
+            "o1",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
+        child.add_port(
+            "o2",
+            [1000, 0],
+            0.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
+
+        let mut scratch = Component::new("scratch");
+        let a = scratch.add_ref(&child, [0, 0], 0.0, false, 1.0);
+        scratch.set_instance_name(a, Some("first")).unwrap();
+        let b = scratch.add_ref(&child, [1000, 0], 0.0, false, 2.0);
+        let c = scratch.add_ref_exact(
+            &child,
+            Placement {
+                angle: 37.5,
+                mirror: false,
+                mag: 1.0,
+                origin: [500.25, 100.75],
+            },
+        );
+        let arr = scratch.add_ref_array(&child, [0, 2000], 0.0, false, 1.0, 3, 1, 1500.0, 0.0);
+        scratch.record_route_connect(
+            Remote::Instance(a, "o2".into()),
+            Remote::Instance(b, "o1".into()),
+        );
+        scratch.add_rectangle((2, 0), [0, 0], [500, 500]);
+        scratch.add_path((3, 0), 200, &[[0, 0], [1000, 0]]);
+        scratch.add_label((4, 0), [100, 200], "trace");
+
+        let mut target = Component::new("target");
+        let existing = target.add_ref(&child, [-2000, 0], 0.0, false, 1.0);
+        let mapping = target.copy_from(&scratch);
+        assert_eq!(mapping.len(), 4);
+        assert_eq!(mapping[0].0, a);
+        assert_eq!(mapping[1].0, b);
+        assert_eq!(mapping[2].0, c);
+        assert_eq!(mapping[3].0, arr);
+        assert_ne!(mapping[0].1, existing);
+
+        assert_eq!(
+            target
+                .instance_explicit_name(mapping[0].1)
+                .unwrap()
+                .as_deref(),
+            Some("first")
+        );
+        assert_eq!(target.instance_placement(mapping[1].1).unwrap().mag, 2.0);
+        assert_eq!(
+            target.instance_placement(mapping[2].1).unwrap().origin,
+            [500.25, 100.75]
+        );
+        assert_eq!(
+            target.instance_array(mapping[3].1).unwrap(),
+            (3, 1, 1500.0, 0.0)
+        );
+        assert!(target
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Path(_))));
+        assert!(target
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Text(_))));
+        assert_eq!(target.connects.len(), 1);
+        assert_eq!(
+            target.connects[0].first,
+            Remote::Instance(mapping[0].1, "o2".into())
+        );
+        assert_eq!(
+            target.connects[0].remote,
+            Remote::Instance(mapping[1].1, "o1".into())
         );
     }
 }

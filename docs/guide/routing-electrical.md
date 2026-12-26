@@ -14,7 +14,6 @@ ports instead of constructing new ones.
 
 ```gdsf
 import gdsfactory as gf
-from gdsfactory._materializers import place_extrude
 
 metal = gf.CrossSection("trace", bands=[((49, 0), -5, 5)], domain="electrical")
 
@@ -23,20 +22,21 @@ def terminal(x, y, angle, xs=metal):
 
 @gf.materializer(domain="electrical", spacing=20)
 def wire(c, spines):
-    return place_extrude(c, spines)
+    return gf.materialize.place_extrude(c, spines)
 
 pairs = [(terminal(0, 0, 0), terminal(150, 50, 180))]
-spines = gf.plan.manhattan(pairs, properties=wire.properties, start_straight=30)
+spines = gf.plan.manhattan(pairs, start_straight=30)
 c = gf.Component("metal_trace")
-wire(c, spines)
+routes = wire(c, spines)
+print("trace length:", routes[0].physical_length, "µm")
 c.plot()
 ```
 
 `start_straight` asks for a clear lead out of the first terminal. There is no
-bend cell here, so we don't reserve space for one. `place_extrude` draws
-polygons for the bands and links the endpoints without inserting references.
-The **ports** choose the metal layer and trace width. `spacing=20` is a
-request for lane planning, not a change to what this pass draws.
+bend cell here, so we don't reserve space for one. `gf.materialize.place_extrude`
+draws polygons for the bands and links the endpoints without inserting
+references. The **ports** choose the metal layer and trace width. `spacing=20`
+is a default for lane planning, not a change to what this pass draws.
 
 ## Plan several traces together
 
@@ -45,7 +45,7 @@ keep its partner, even if the planner considers the lanes in another order.
 
 ```gdsf
 bank = [(terminal(0, y, 0), terminal(180, y + 80, 180)) for y in (0, 25, 50)]
-traces = gf.plan.bundle(bank, properties=wire.properties)
+traces = gf.plan.bundle(bank, separation=20)
 bus = gf.Component("metal_bus")
 wire(bus, traces)
 bus.plot()
@@ -63,13 +63,13 @@ materializer would leave that span unplaced. Add a pass **before** the
 uniform sweep. It draws just the taper and returns the part still to cover.
 
 ```gdsf
-from gdsfactory._materializers import place_taper_polygon
-
 wide = gf.CrossSection("landing", bands=[((49, 0), -15, 15)], domain="electrical")
 
 @gf.materializer(domain="electrical")
 def fanout(c, spines):
-    runs = place_taper_polygon(c, spines, lambda a, b: 2 * abs(a.width - b.width), at="start")
+    runs = gf.materialize.place_taper_polygon(
+        c, spines, lambda a, b: 2 * abs(a.width - b.width), at="start"
+    )
     return wire.place(c, runs)
 
 pads = [(terminal(0, 0, 0, wide), terminal(160, 0, 180))]
@@ -82,8 +82,8 @@ landing.plot()
 The width changes by 20 µm, so our rule uses 40 µm for the transition and
 leaves 120 µm at the narrow width. `wire.place` is the **partial** form of
 `wire`: the outer `fanout` checks the result. Calling `wire(...)` inside
-instead would require completion immediately and return a component rather
-than the unplaced spans.
+instead would require completion immediately and return placed `gf.Route`
+objects rather than the unplaced spans.
 
 The polygon taper interpolates corresponding band edges. If the requested
 taper is longer than the path, it uses the whole path. Reject such spans in
@@ -94,12 +94,14 @@ band count needs another rule, for example a via cell placed by
 ## When the turn is a cell
 
 For a chamfer, a multiband trace or a foundry-qualified joint, use a corner
-cell instead of a sharp sweep. Measure its **ports**, not its bounding box.
+cell instead of a sharp sweep. Measure its **ports** with
+`gf.materialize.measure_bend(cell)`, not its bounding box.
 `wire_corner` draws a square on the first designated core layer;
 `wire_corner_sections` carries every band of a symmetric profile. A 2 µm
 core with a centered 4 µm overlayer can therefore need a 2 µm arm instead of
-1 µm. Advertise the arm lengths on the materializer and supply the electrical
-port names to the [bend pass](routing-materializers.md#pass-reference).
+1 µm. Pass the measured arms to `gf.plan.manhattan(..., bend=...)` (or
+advertise them on the materializer) and supply the electrical port names to
+the [bend pass](routing-materializers.md#pass-reference).
 
 For more examples, run the [electrical notebook](../notebooks/electrical.md).
 For the one-call pad arrays, quadrilateral traces and fanout wrappers, see

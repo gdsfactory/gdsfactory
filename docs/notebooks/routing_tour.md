@@ -12,7 +12,7 @@ from pathlib import Path
 
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     Spine,
     place_bends,
     place_bends_at_corners,

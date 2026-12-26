@@ -1549,6 +1549,45 @@ impl Component {
         Ok(())
     }
 
+    /// Copy every drawn element (polygons, paths, labels) and placed reference
+    /// from `source` into `self` with exact transform fidelity, returning
+    /// `(source_instance_index, copied_instance)` pairs in placement order.
+    fn _copy_from(
+        slf: &Bound<'_, Self>,
+        source: PyRef<Component>,
+    ) -> PyResult<Vec<(usize, Instance)>> {
+        slf.borrow().require_editable()?;
+        same_grid(slf.borrow().inner.units(), source.inner.units())?;
+        let mapping = slf.borrow_mut().inner.copy_from(&source.inner);
+        Ok(mapping
+            .into_iter()
+            .map(|(old_id, new_id)| {
+                (
+                    old_id.index(),
+                    Instance {
+                        parent: slf.clone().unbind(),
+                        id: new_id.index(),
+                    },
+                )
+            })
+            .collect())
+    }
+
+    /// If `port` belongs to a placed instance of `self`, return
+    /// `(instance_index, port_name)`; otherwise `None`.
+    fn _port_origin(slf: &Bound<'_, Self>, port: &Bound<'_, PyAny>) -> Option<(usize, String)> {
+        let view = port.cast::<PortView>().ok()?;
+        let component_ptr = slf.as_ptr() as usize;
+        match view.get().origin.as_ref()? {
+            PortOrigin::Instance {
+                component,
+                reference,
+                port,
+            } if *component == component_ptr => Some((*reference, port.clone())),
+            _ => None,
+        }
+    }
+
     fn _cap_triangles(&self, layer: ComponentLayer) -> PyResult<Vec<Vec<(f64, f64)>>> {
         let layer = layer.resolve(self)?;
         let mut out = Vec::new();
