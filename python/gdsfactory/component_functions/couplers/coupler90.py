@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions._geometry import band_aperture
+from gdsfactory.component_functions._geometry import add_guide_port, band_aperture
 from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = ["coupler90", "coupler90circular"]
@@ -159,8 +159,8 @@ def _coupler90_extruded(
     )
     length_straight = length_straight or c.ports["o3"].x - c.ports["o2"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
-    c.add_port("o1", port=wg["o1"], keep_mirror=True)
-    c.add_port("o4", port=wg["o2"], keep_mirror=True)
+    add_guide_port(c, "o1", wg["o1"])
+    add_guide_port(c, "o4", wg["o2"])
     return c
 
 
@@ -223,10 +223,10 @@ def _coupler90(
     length_straight = length_straight or bend["o2"].x - bend["o1"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
     bend.movey(gap + width)
-    c.add_port("o1", port=wg["o1"], keep_mirror=True)
-    c.add_port("o4", port=wg["o2"], keep_mirror=True)
-    c.add_port("o2", port=bend["o1"], keep_mirror=True)
-    c.add_port("o3", port=bend["o2"], keep_mirror=True)
+    add_guide_port(c, "o1", wg["o1"])
+    add_guide_port(c, "o4", wg["o2"])
+    add_guide_port(c, "o2", bend["o1"])
+    add_guide_port(c, "o3", bend["o2"])
     # A band beyond the bend profile's core surfaces as `e1`/`e2`, ….
     electrical = [port for port in bend.ports if port.name.startswith("e")]
     if electrical:

@@ -102,3 +102,11 @@ def test_coupler_ports_connect_as_the_guides_they_end(cell: str) -> None:
             assert len(merged.get_polygons_points(by="tuple")[layer]) == len(
                 alone.get_polygons_points(by="tuple")[layer]
             )
+
+
+@pytest.mark.parametrize(
+    "cell", ["coupler_straight", "coupler90", "coupler90circular", "coupler_ring"]
+)
+def test_coupler_ports_of_a_symmetric_profile_have_no_side(cell: str) -> None:
+    device = gf.get_component(cell, cross_section="strip")
+    assert not any(port.mirror for port in device.ports)
