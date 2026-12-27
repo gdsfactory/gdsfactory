@@ -814,6 +814,19 @@ impl Component {
         (circuit, recorded.report)
     }
 
+    /// The recorded nets whose ends a later move separated.
+    #[must_use]
+    pub fn stale_circuit_nets(&self) -> Vec<String> {
+        if let Some(adopted) = &self.adopted {
+            return adopted.report.stale_nets.clone();
+        }
+        let mut stale = Vec::new();
+        for intent in &self.connects {
+            self.check_stale_net(intent, &mut stale);
+        }
+        stale
+    }
+
     /// This component as a [`Realization`](gdsf_types::Realization): its
     /// geometry, its realized ports, and the body it recorded.
     ///
@@ -964,21 +977,7 @@ impl Component {
             let Some(second) = self.remote_terminal(&intent.remote, report) else {
                 continue;
             };
-            let is_stale = match intent.kind {
-                ConnectKind::Abutted => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != other.position),
-                ConnectKind::Routed(Some((pos1, pos2))) => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
-                ConnectKind::Routed(None) => false,
-            };
-            if is_stale {
-                let net = terminal_name(&first);
-                if !report.stale_nets.contains(&net) {
-                    report.stale_nets.push(net);
-                }
-            }
+            self.check_stale_net(intent, &mut report.stale_nets);
             for terminal in [&first, &second] {
                 let key = terminal_key(terminal);
                 if terminals.insert(key.clone(), terminal.clone()).is_none() {
@@ -1004,6 +1003,27 @@ impl Component {
             .into_iter()
             .map(|(name, terminals)| ModuleNet { name, terminals })
             .collect()
+    }
+
+    fn check_stale_net(&self, intent: &ConnectIntent, stale: &mut Vec<String>) {
+        let moved = match intent.kind {
+            ConnectKind::Abutted => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != other.position),
+            ConnectKind::Routed(Some((pos1, pos2))) => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Routed(None) => false,
+        };
+        if !moved {
+            return;
+        }
+        if let Some(first) = self.remote_terminal(&intent.first, &mut CircuitReport::default()) {
+            let name = terminal_name(&first);
+            if !stale.contains(&name) {
+                stale.push(name);
+            }
+        }
     }
 
     /// Resolves one end of a recorded connect to its circuit `Terminal`,
@@ -5287,8 +5307,10 @@ mod tests {
         let mut adopted = top.clone();
         adopted.adopt_recorded(top.recorded_circuit());
         assert!(adopted.circuit("top").1.stale_nets.is_empty());
+        assert!(adopted.stale_circuit_nets().is_empty());
         top.remove_instance(b).unwrap();
         assert!(top.circuit("top").1.stale_nets.is_empty());
+        assert!(top.stale_circuit_nets().is_empty());
     }
 
     #[test]
@@ -5336,6 +5358,27 @@ mod tests {
         assert_eq!(circuit.nets.len(), 1);
         assert_eq!(circuit.nets[0].terminals.len(), 3);
         assert!(report.stale_nets.is_empty());
+    }
+
+    #[test]
+    fn stale_routed_interface_nets_are_deduplicated_without_projection() {
+        let mut top = Component::new("top");
+        let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
+        top.set_instance_name(a, Some("a")).unwrap();
+        top.add_port("input", [0, 0], 180.0, profile());
+        let input = Remote::Interface("input".to_owned());
+        let output = Remote::Instance(a, "o1".to_owned());
+        top.record_route_connect(input.clone(), output.clone());
+        top.record_route_connect(input, output);
+        assert!(top.stale_circuit_nets().is_empty());
+        top.move_instance(a, [5000.0, 0.0], None).unwrap();
+
+        let stale = top.stale_circuit_nets();
+        let (circuit, report) = top.circuit("top");
+        assert_eq!(stale, vec!["input"]);
+        assert_eq!(stale, report.stale_nets);
+        assert_eq!(circuit.nets.len(), 1);
+        assert_eq!(circuit.nets[0].terminals.len(), 2);
     }
 
     #[test]
