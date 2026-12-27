@@ -52,6 +52,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `splitter_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `staircase` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `straight_heater_doped_strip` | Model | gds, parity | gdsfactory9 pairs transition sections by name, gdsfactory10's cross-sections keep bands only and pair by layer, so gdsfactory10 draws the doped heater bands across the taper where gdsfactory9 drops them |
+| `straight_heater_meander_doped` | Model | gds, parity | The contact via stacks hold the 7 x 7 vias that fit; float error in gdsfactory9's fill drops the last row and column (6 x 6) |
 | `switch_tree` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `taper_adiabatic` | Model | gds, parity | The taper reaches both requested widths and scales the entire curve to an explicit length (#4899). The gdsfactory9 reference ends at 4.994 µm with a 5 µm port. |
 | `text_freetype` | Model | gds, parity | licensing: the default font is a public-domain OCR-A, not gdsfactory9's proprietary Monotype OCR-A, so the glyphs differ |
@@ -70,4 +71,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-53 cells: 11 rounding, 1 labels, 28 model, 9 netlist, 4 uncomparable.
+54 cells: 11 rounding, 1 labels, 29 model, 9 netlist, 4 uncomparable.
