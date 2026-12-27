@@ -7,7 +7,7 @@ __all__ = ["delay_snake_sbend"]
 
 
 def delay_snake_sbend(
-    length: float = 100.0,
+    length: float = 300.0,
     length1: float = 0.0,
     length4: float = 0.0,
     radius: float = 5.0,
@@ -71,7 +71,8 @@ def delay_snake_sbend(
     bs = (c << sbend_component).mirror()
     length23 = (
         length
-        - (2 * bend_component.info["length"] - sbend_component.info["length"])
+        - 2 * bend_component.info["length"]
+        - sbend_component.info["length"]
         - length1
         - length4
     )
