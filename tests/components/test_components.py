@@ -134,6 +134,7 @@ SLIVER_DIVERGENCE = frozenset(
         "taper_meander_section",
         "text_freetype",
         "version_stamp",
+        "via_stack_heater_meander_doped",
         "wire_corner45",
     }
 )

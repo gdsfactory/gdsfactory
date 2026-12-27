@@ -120,6 +120,7 @@ _TIME_DEPENDENT = frozenset(
         "text_freetype",
         "torus_wave",
         "version_stamp",
+        "via_stack_heater_meander_doped",
         "wire_corner45",
     }
 )

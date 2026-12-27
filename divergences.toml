@@ -309,6 +309,11 @@ kind = "netlist"
 checks = ["netlist"]
 reason = "gdsfactory9 get_netlist errors"
 
+[cells.via_stack_heater_meander_doped]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "The contact via stacks hold the 7 x 7 vias that fit; float error in gdsfactory9's fill drops the last row and column (6 x 6)"
+
 [cells.wire_corner45]
 kind = "model"
 checks = ["gds", "parity"]
