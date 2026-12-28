@@ -39,12 +39,8 @@ impl Bbox {
     /// Grows the box to include an integer point.
     pub fn include(&mut self, point: [i32; 2]) {
         for (axis, &value) in point.iter().enumerate() {
-            if value < self.min[axis] {
-                self.min[axis] = value;
-            }
-            if value > self.max[axis] {
-                self.max[axis] = value;
-            }
+            self.min[axis] = self.min[axis].min(value);
+            self.max[axis] = self.max[axis].max(value);
         }
     }
 
@@ -102,5 +98,20 @@ impl Bbox {
             (f64::from(self.min[0]) + f64::from(self.max[0])) / 2.0,
             (f64::from(self.min[1]) + f64::from(self.max[1])) / 2.0,
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bbox;
+
+    #[test]
+    fn including_a_point_only_extends_the_axes_it_crosses() {
+        let mut bounds = Bbox::from_points([[-7, 3], [4, 8]]);
+        bounds.include([0, 6]);
+        bounds.include([i32::MIN, 5]);
+        bounds.include([1, i32::MAX]);
+        assert_eq!(bounds.min, [i32::MIN, 3]);
+        assert_eq!(bounds.max, [4, i32::MAX]);
     }
 }
