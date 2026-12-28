@@ -299,6 +299,9 @@ sweep reports.
   `gf.get_cell(via)`: a PDK's own via name (`via12`) or
   the cell function itself fills the stack, with no private table of allowed via
   names (`via_stack`, `via_stack_with_offset`).
+- A via array has as many rows and columns as fit inside the via's enclosure. A
+  size that holds a whole number of pitches keeps its last row and column,
+  whatever the float error of the division (`_fit_count`).
 - `seal_ring_segmented` spaces rows and neighbouring segments by the built
   segment dimensions, not the requested size: a via stack can grow to fit
   its vias. Each row counts from its own staggered start. Consecutive

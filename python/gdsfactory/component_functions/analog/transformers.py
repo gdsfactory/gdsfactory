@@ -8,6 +8,7 @@ import gdsfactory.typings as gt
 from gdsfactory._stub import stub
 from gdsfactory.component_functions._geometry import electrical_port, sweep
 from gdsfactory.component_functions.layers import get_layer
+from gdsfactory.component_functions.vias._helpers import _fit_count
 from gdsfactory.component_functions.xsections import metal_routing
 
 __all__ = [
@@ -99,8 +100,8 @@ def _add_via_array(
     """A grid of `via_component` filling an `avail_x` x `avail_y` box centred
     on `(cx, cy)`, as many as fit at the via's pitch (gdsfactory9's fill)."""
     w, h, _enclosure, pitch_x, pitch_y = _via_component_info(via_component)
-    columns = max(int(math.floor((avail_x - w) / pitch_x + 1)), 1)
-    rows = max(int(math.floor((avail_y - h) / pitch_y + 1)), 1)
+    columns = _fit_count(avail_x - w, pitch_x)
+    rows = _fit_count(avail_y - h, pitch_y)
     ref = c.add_ref(
         via_component,
         columns=columns,
