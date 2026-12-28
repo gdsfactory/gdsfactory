@@ -6254,7 +6254,7 @@ struct Session {
     /// Bare (undeclared) cells a placed in-memory child needs, keyed by their
     /// content-addressed name: written with the next publish, in the **same**
     /// transaction as the build.
-    pending_cells: std::sync::Mutex<Vec<(String, Cell)>>,
+    pending_cells: std::sync::Mutex<std::collections::BTreeMap<String, Cell>>,
     /// Process bindings declared but not yet held by the store: written with
     /// the next publish, in the **same** transaction as the build that uses
     /// them, rather than in a commit of their own.
@@ -6300,7 +6300,7 @@ impl Session {
                 .map_or_else(std::path::PathBuf::new, std::path::Path::to_path_buf),
             building: std::sync::Mutex::new(std::collections::HashMap::new()),
             pending: std::sync::Mutex::new(Vec::new()),
-            pending_cells: std::sync::Mutex::new(Vec::new()),
+            pending_cells: Default::default(),
             pending_contexts: std::sync::Mutex::new(Vec::new()),
             technologies: Default::default(),
             display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
@@ -6353,25 +6353,18 @@ impl Session {
     /// under its content-addressed name, so it lands in the build's one write. Deduped by name, and skipped when the store already
     /// holds it.
     ///
-    fn queue_cell(&self, name: String, cell: Cell) {
-        {
-            let cells = self
-                .pending_cells
+    fn queue_cell(&self, name: &str, cell: &Cell) {
+        let queued = || {
+            self.pending_cells
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if cells.iter().any(|(queued, _)| queued == &name) {
-                return;
-            }
-        }
-        if self.load_cell(&name).is_some() {
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        if queued().contains_key(name) || self.load_cell(name).is_some() {
             return;
         }
-        let mut cell = cell;
-        cell.name = name.clone();
-        self.pending_cells
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((name, cell));
+        let mut cell = cell.clone();
+        name.clone_into(&mut cell.name);
+        queued().insert(name.to_owned(), cell);
     }
 
     /// A cell by name: the build's staged cells first, then the store — a
@@ -6394,9 +6387,8 @@ impl Session {
             .pending_cells
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .find(|(queued, _)| queued == name)
-            .map(|(_, cell)| cell.clone())
+            .get(name)
+            .cloned()
         {
             return Some(cell);
         }
@@ -6452,7 +6444,7 @@ impl Session {
         // The bare children of what this build placed, already content-addressed
         // and deduped; the ones the store already holds are dropped. Written in
         // the same transaction as the build
-        let pending_cells: Vec<(String, Cell)> = std::mem::take(
+        let mut pending_cells = std::mem::take(
             &mut *self
                 .pending_cells
                 .lock()
@@ -6460,10 +6452,7 @@ impl Session {
         );
         // The store's copy wins: a child already written is dropped. The lock
         // is released above, before `load_cell` takes it again.
-        let pending_cells: Vec<(String, Cell)> = pending_cells
-            .into_iter()
-            .filter(|(name, _)| self.load_cell(name).is_none())
-            .collect();
+        pending_cells.retain(|name, _| self.load_cell(name).is_none());
         let pending_contexts: Vec<PendingContext> = std::mem::take(
             &mut *self
                 .pending_contexts
@@ -6488,10 +6477,8 @@ impl Session {
                 }
                 txn.put_context(gdsf_sdk::gdsf_types::ContextId(context.id), &context.record)?;
             }
-            for (name, cell) in &pending_cells {
-                let mut cell = cell.clone();
-                cell.name = name.clone();
-                txn.save_cell(&cell)?;
+            for cell in pending_cells.values() {
+                txn.save_cell(cell)?;
             }
             txn.publish(build)?;
             txn.commit()
@@ -6508,9 +6495,7 @@ impl Session {
                 .pending_cells
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let later_cells = std::mem::take(&mut *kept_cells);
-            *kept_cells = pending_cells;
-            kept_cells.extend(later_cells);
+            kept_cells.append(&mut pending_cells);
             let mut kept_contexts = self
                 .pending_contexts
                 .lock()
@@ -7429,7 +7414,7 @@ impl Session {
         // build, in its one write.
         for (child_name, cell) in component.in_memory() {
             if component.imported_params(child_name).is_none() {
-                self.queue_cell(child_name.clone(), cell.clone());
+                self.queue_cell(child_name, cell);
             }
         }
         // The stored circuit carries the `derived_from` the cell declared, so a
@@ -7560,7 +7545,7 @@ impl Session {
         } else {
             gdsf_sdk::content_addressed_name(&cell)
         };
-        self.queue_cell(name.clone(), cell);
+        self.queue_cell(&name, &cell);
         Ok(name)
     }
 
