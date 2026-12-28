@@ -1947,7 +1947,7 @@ modules re-export it.
 class body (`class LAYER(LayerMap): WG = (1, 0)`) into the Rust map it stands
 for, named for the class and carrying the body's pairs in declaration order, so
 both that spelling and `LAYER = LayerMap("intel", WG=(1, 0))` yield the same
-value.
+value. Copying or pickling a named layer preserves its name, layer number and datatype.
 
 `technology/source.py` is the one place a value becomes Python: `literal`
 renders a structure as the call that builds it (a field at its default left out,
