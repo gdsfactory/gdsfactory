@@ -228,7 +228,7 @@ mod predicates;
 pub use bbox::Bbox;
 pub use contour::Contour;
 pub use edge::{Edge, SegmentRelation};
-pub(crate) use polygon::point_in_ring;
+pub(crate) use polygon::{point_in_ring, RingEdges};
 pub use polygon::{PointLocation, Polygon, ValidationError};
 pub use predicates::Orientation;
 
