@@ -62,7 +62,7 @@ pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
     cell_has_off_grid_placements, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, HullCache, InstanceId, Remote,
+    ConnectKind, ConnectOptions, HullCache, InstanceId, PlacedPorts, Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 

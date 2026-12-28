@@ -7,6 +7,8 @@
 //! Every length crossing this boundary is in **microns**; the Rust model is in
 //! `i32` database units. Each crossing converts once, through `Units`.
 
+use std::sync::Arc;
+
 use numpy::{ndarray::Array2, AllowTypeChange, IntoPyArray, PyArray2, PyArrayLike2};
 use pyo3::exceptions::{
     PyAttributeError, PyIOError, PyIndexError, PyKeyError, PyRuntimeError, PyTypeError,
@@ -1894,9 +1896,9 @@ impl Component {
     /// The ports, by name.
     #[getter]
     fn ports(slf: Bound<'_, Self>) -> Ports {
-        let ports = slf.borrow().inner.ports().to_vec();
+        let ports = slf.borrow().inner.shared_ports();
         Ports {
-            ports,
+            ports: PortList::Shared(ports),
             owner: Some(PortsOwner::Interface(slf.unbind())),
         }
     }
@@ -4028,7 +4030,7 @@ impl Pin {
     #[getter]
     fn ports(&self, py: Python<'_>) -> Ports {
         Ports {
-            ports: self.ports.clone(),
+            ports: PortList::Shared(Arc::new(self.ports.clone())),
             owner: self.owner.as_ref().map(|owner| owner.clone_ref(py)),
         }
     }
@@ -4039,11 +4041,62 @@ impl Pin {
     }
 }
 
+/// The ports a [`Ports`] holds. Taking them copies none, so reading one port by
+/// name costs the same however many there are.
+enum PortList {
+    Shared(Arc<Vec<gdsf_sdk::Port>>),
+    Placed(gdsf_sdk::PlacedPorts),
+}
+
+impl PortList {
+    fn len(&self) -> usize {
+        match self {
+            Self::Shared(ports) => ports.len(),
+            Self::Placed(ports) => ports.len(),
+        }
+    }
+
+    fn get(&self, index: usize) -> PyResult<Option<gdsf_sdk::Port>> {
+        match self {
+            Self::Shared(ports) => Ok(ports.get(index).cloned()),
+            Self::Placed(ports) => ports.get(index).map_err(component_error),
+        }
+    }
+
+    fn find(&self, name: &str) -> PyResult<Option<gdsf_sdk::Port>> {
+        match self {
+            Self::Shared(ports) => Ok(ports.iter().find(|port| port.name == name).cloned()),
+            Self::Placed(ports) => ports.find(name).map_err(component_error),
+        }
+    }
+
+    fn to_vec(&self) -> PyResult<Vec<gdsf_sdk::Port>> {
+        match self {
+            Self::Shared(ports) => Ok(ports.to_vec()),
+            Self::Placed(ports) => ports.to_vec().map_err(component_error),
+        }
+    }
+
+    fn names(&self) -> Vec<String> {
+        match self {
+            Self::Shared(ports) => ports.iter().map(|port| port.name.clone()).collect(),
+            Self::Placed(ports) => ports.names().map(str::to_owned).collect(),
+        }
+    }
+
+    fn contains(&self, name: &str) -> bool {
+        match self {
+            Self::Shared(ports) => ports.iter().any(|port| port.name == name),
+            Self::Placed(ports) => ports.names().any(|own| own == name),
+        }
+    }
+}
+
 /// Ports by name, in order: `ports["o1"]`, `ports[0]`, `for port in ports`,
 /// `"o1" in ports`, `len(ports)`.
 #[pyclass]
 struct Ports {
-    ports: Vec<gdsf_sdk::Port>,
+    ports: PortList,
     /// The component (and optional reference) these ports belong to.
     owner: Option<PortsOwner>,
 }
@@ -4099,15 +4152,20 @@ impl Ports {
     }
 
     /// A view of `port`, tagged with this collection's origin.
-    fn view(&self, port: &gdsf_sdk::Port) -> PortView {
+    fn view(&self, port: gdsf_sdk::Port) -> PortView {
         PortView {
             units: self.units(),
-            inner: port.clone(),
             origin: self
                 .owner
                 .as_ref()
                 .map(|owner| owner.origin_for(&port.name)),
+            inner: port,
         }
+    }
+
+    fn views(&self) -> PyResult<Vec<PortView>> {
+        let ports = self.ports.to_vec()?;
+        Ok(ports.into_iter().map(|port| self.view(port)).collect())
     }
 }
 
@@ -4116,25 +4174,22 @@ impl Ports {
     fn __getitem__(&self, py: Python<'_>, key: PortKey) -> PyResult<PortView> {
         let port = match key {
             PortKey::Element(name, ia, ib) => return self.element(py, &name, ia, ib),
-            PortKey::Name(name) => self
-                .ports
-                .iter()
-                .find(|port| port.name == name)
-                .ok_or_else(|| {
-                    pyo3::exceptions::PyKeyError::new_err(format!(
-                        "no port {name:?}; there are {}",
-                        self.names().join(", ")
-                    ))
-                })?,
+            PortKey::Name(name) => self.ports.find(&name)?.ok_or_else(|| {
+                pyo3::exceptions::PyKeyError::new_err(format!(
+                    "no port {name:?}; there are {}",
+                    self.names().join(", ")
+                ))
+            })?,
             PortKey::Index(index) => {
                 let length = isize::try_from(self.ports.len()).unwrap_or(isize::MAX);
                 let at = if index < 0 { index + length } else { index };
-                usize::try_from(at)
-                    .ok()
-                    .and_then(|at| self.ports.get(at))
-                    .ok_or_else(|| {
-                        pyo3::exceptions::PyIndexError::new_err("port index out of range")
-                    })?
+                let port = match usize::try_from(at) {
+                    Ok(at) => self.ports.get(at)?,
+                    Err(_) => None,
+                };
+                port.ok_or_else(|| {
+                    pyo3::exceptions::PyIndexError::new_err("port index out of range")
+                })?
             }
         };
         Ok(self.view(port))
@@ -4145,7 +4200,7 @@ impl Ports {
     }
 
     fn __contains__(&self, name: &str) -> bool {
-        self.ports.iter().any(|port| port.name == name)
+        self.ports.contains(name)
     }
 
     /// gdsfactory's `Ports.filter`: the ports matching the given attributes.
@@ -4160,10 +4215,11 @@ impl Ports {
         name: Option<String>,
         width: Option<f64>,
         domain: Option<String>,
-    ) -> Ports {
+    ) -> PyResult<Ports> {
         let ports = self
             .ports
-            .iter()
+            .to_vec()?
+            .into_iter()
             .filter(|port| {
                 orientation.is_none_or(|wanted| (port.angle - wanted).rem_euclid(360.0) < 1e-9)
                     && port_type
@@ -4180,17 +4236,15 @@ impl Ports {
                         })
                     })
             })
-            .cloned()
             .collect();
-        Ports {
-            ports,
+        Ok(Ports {
+            ports: PortList::Shared(Arc::new(ports)),
             owner: self.owner.as_ref().map(|owner| owner.clone_ref(py)),
-        }
+        })
     }
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let ports: Vec<PortView> = self.ports.iter().map(|port| self.view(port)).collect();
-        Ok(pyo3::types::PyList::new(py, ports)?
+        Ok(pyo3::types::PyList::new(py, self.views()?)?
             .try_iter()?
             .into_any()
             .unbind())
@@ -4198,18 +4252,14 @@ impl Ports {
 
     /// The port names, in order.
     fn names(&self) -> Vec<String> {
-        self.ports.iter().map(|port| port.name.clone()).collect()
+        self.ports.names()
     }
 
     /// `reversed(ports)`: the views in reverse order (a port collection is a
     /// sequence, as gdsfactory's `Ports` list).
     fn __reversed__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let ports: Vec<PortView> = self
-            .ports
-            .iter()
-            .rev()
-            .map(|port| self.view(port))
-            .collect();
+        let mut ports = self.views()?;
+        ports.reverse();
         Ok(pyo3::types::PyList::new(py, ports)?
             .try_iter()?
             .into_any()
@@ -4217,8 +4267,11 @@ impl Ports {
     }
 
     /// `ports.reverse()`: the collection reversed in place, as a list's.
-    fn reverse(&mut self) {
-        self.ports.reverse();
+    fn reverse(&mut self) -> PyResult<()> {
+        let mut ports = self.ports.to_vec()?;
+        ports.reverse();
+        self.ports = PortList::Shared(Arc::new(ports));
+        Ok(())
     }
 
     fn __repr__(&self) -> String {
@@ -4343,7 +4396,7 @@ impl Instance {
     #[getter]
     fn ports(&self, py: Python<'_>) -> PyResult<Ports> {
         Ok(Ports {
-            ports: self.read(py, |parent, id| parent.instance_ports(id))?,
+            ports: PortList::Placed(self.read(py, |parent, id| parent.instance_port_view(id))?),
             owner: Some(PortsOwner::Instance(self.parent.clone_ref(py), self.id)),
         })
     }
