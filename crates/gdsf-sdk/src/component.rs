@@ -1168,9 +1168,10 @@ impl Component {
     /// netlist is the source and geometric coincidence is only a cross-check.
     ///
     fn close_nets(&self, report: &mut CircuitReport) -> Vec<ModuleNet> {
-        let mut parent: HashMap<String, String> = HashMap::new();
-        let mut terminals: HashMap<String, Terminal> = HashMap::new();
-        let mut seen: Vec<String> = Vec::new();
+        let mut index: HashMap<Terminal, usize> = HashMap::new();
+        let mut terminals: Vec<Terminal> = Vec::new();
+        // The terminal each one was joined to, itself at a net's root.
+        let mut parent: Vec<usize> = Vec::new();
         for intent in &self.connects {
             // A flattened child is no longer placed, so neither end of a
             // connect that names it exists any more. gdsfactory drops a
@@ -1187,31 +1188,29 @@ impl Component {
             if self.is_stale(intent) {
                 report.add_stale(&first);
             }
-            for terminal in [&first, &second] {
-                let key = terminal_key(terminal);
-                if terminals.insert(key.clone(), terminal.clone()).is_none() {
-                    seen.push(key);
-                }
-            }
-            union(&mut parent, &terminal_key(&first), &terminal_key(&second));
+            let [first, second] = [first, second].map(|terminal| {
+                *index.entry(terminal).or_insert_with_key(|terminal| {
+                    terminals.push(terminal.clone());
+                    parent.push(parent.len());
+                    parent.len() - 1
+                })
+            });
+            let (first, second) = (find(&mut parent, first), find(&mut parent, second));
+            parent[first] = second;
         }
-        let mut groups: Vec<(String, Vec<Terminal>)> = Vec::new();
-        let mut index: HashMap<String, usize> = HashMap::new();
-        for key in &seen {
-            let root = find(&mut parent, key);
-            let terminal = terminals.get(key).cloned().unwrap_or(Terminal::Open);
-            match index.get(&root) {
-                Some(&at) => groups[at].1.push(terminal),
-                None => {
-                    index.insert(root, groups.len());
-                    groups.push((terminal_name(&terminal), vec![terminal]));
-                }
-            }
+        let mut nets: Vec<ModuleNet> = Vec::new();
+        let mut net_of_root: HashMap<usize, usize> = HashMap::new();
+        for (at, terminal) in terminals.into_iter().enumerate() {
+            let net = *net_of_root.entry(find(&mut parent, at)).or_insert_with(|| {
+                nets.push(ModuleNet {
+                    name: terminal_name(&terminal),
+                    terminals: Vec::new(),
+                });
+                nets.len() - 1
+            });
+            nets[net].terminals.push(terminal);
         }
-        groups
-            .into_iter()
-            .map(|(name, terminals)| ModuleNet { name, terminals })
-            .collect()
+        nets
     }
 
     /// Resolves one end of a recorded connect to its circuit `Terminal`,
@@ -3004,46 +3003,14 @@ fn terminal_name(terminal: &Terminal) -> String {
     }
 }
 
-/// A recorded terminal's identity key, for merging connects into nets.
-///
-fn terminal_key(terminal: &Terminal) -> String {
-    match terminal {
-        Terminal::Interface(name) => format!("i:{name}"),
-        Terminal::Port { instance, port } => format!("p:{instance},{port}"),
-        Terminal::Open => "open".to_owned(),
-        Terminal::Ground => "ground".to_owned(),
-        Terminal::Global(name) => format!("g:{name}"),
-        Terminal::Tap { bus, slice } => format!("t:{bus}[{slice}]"),
-    }
-}
-
 /// Finds a terminal's net root, with path compression.
 ///
-fn find(parent: &mut HashMap<String, String>, key: &str) -> String {
-    let mut root = key.to_owned();
-    while let Some(next) = parent.get(&root) {
-        if next == &root {
-            break;
-        }
-        root = next.clone();
+fn find(parent: &mut [usize], mut at: usize) -> usize {
+    while parent[at] != at {
+        parent[at] = parent[parent[at]];
+        at = parent[at];
     }
-    let mut node = key.to_owned();
-    while node != root {
-        let next = parent.get(&node).cloned().unwrap_or_else(|| root.clone());
-        parent.insert(node.clone(), root.clone());
-        node = next;
-    }
-    root
-}
-
-/// Joins two terminals' nets.
-///
-fn union(parent: &mut HashMap<String, String>, a: &str, b: &str) {
-    let root_a = find(parent, a);
-    let root_b = find(parent, b);
-    if root_a != root_b {
-        parent.insert(root_a, root_b);
-    }
+    at
 }
 
 /// Whether a recorded connect has the interface port `name` at either end.
