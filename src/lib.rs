@@ -801,7 +801,14 @@ impl Component {
         let layer = layer.map(|l| l.resolve(self)).transpose()?;
         use gdsf_sdk::boolean::{union_polygons, Contours};
 
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
+        let wanted = layer.as_ref().map(|Layer(l, d)| [(*l, *d)]);
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            true,
+            self.store_path.as_deref(),
+            wanted.as_ref().map(|pair| pair.as_slice()),
+        )?;
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
@@ -946,16 +953,23 @@ impl Component {
         let layer = layer.map(|l| l.resolve(self)).transpose()?;
         let scale = scale.unwrap_or(1.0);
         let single = layer.is_some();
-        // Include referenced cells, as gdsfactory's flattened polygon read.
-        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
-        let flat = self.on_process(flat);
-        let pairs: Vec<(i16, i16)> = if let Some(Layer(l, d)) = layer {
-            vec![(l, d)]
+        let requested = if let Some(Layer(l, d)) = layer {
+            Some(vec![(l, d)])
         } else if let Some(layers) = layers {
-            resolve_layers(self, &layers)?
+            Some(resolve_layers(self, &layers)?)
         } else {
-            flat.layer_pairs()
+            None
         };
+        // Include referenced cells, as gdsfactory's flattened polygon read.
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            merge,
+            self.store_path.as_deref(),
+            requested.as_deref(),
+        )?;
+        let flat = self.on_process(flat);
+        let pairs = requested.unwrap_or_else(|| flat.layer_pairs());
         let scaled = |polygon: Vec<(f64, f64)>| -> Vec<(f64, f64)> {
             let mut polygon = polygon;
             if polygon.len() >= 2 && polygon.first() == polygon.last() {
@@ -1071,7 +1085,13 @@ impl Component {
         let wanted = resolve_layers(self, layers)?;
         // Include referenced geometry, as gdsfactory's `extract` does (the read
         // flattens).
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            true,
+            self.store_path.as_deref(),
+            Some(&wanted),
+        )?;
         Ok(Component {
             technology: self.technology.clone(),
             inner: flat.extract(&wanted),
@@ -1486,7 +1506,13 @@ impl Component {
             }
             _ => None,
         };
-        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            merge,
+            self.store_path.as_deref(),
+            requested.as_deref(),
+        )?;
         let flat = self.on_process(flat);
         if single {
             let mut out = Vec::new();
@@ -1955,11 +1981,13 @@ impl Component {
         let layer = layer.map(|l| l.resolve(&slf.borrow())).transpose()?;
         // A referenced child's geometry counts, as gdsfactory's `dbbox`.
         let owner = slf.borrow();
-        let flat = owner.on_process(flatten_copy_in(
+        let wanted = layer.as_ref().map(|Layer(l, d)| [(*l, *d)]);
+        let flat = owner.on_process(flatten_layers_in(
             py,
             &owner.inner,
             true,
             owner.store_path.as_deref(),
+            wanted.as_ref().map(|pair| pair.as_slice()),
         )?);
         drop(owner);
         let bounds = flat.dbbox_bounds(layer);
