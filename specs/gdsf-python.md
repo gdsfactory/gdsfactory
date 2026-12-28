@@ -3250,6 +3250,8 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   `gdsfactory.show` sends `{library, realization}`
   over the show channel.
 
+A string parameter must be valid UTF-8. If conversion fails, the binding rejects the string before trying to read it as a sequence.
+
 Factory dictionary parameters declare `ParamType::Map`, independently of ordered
 sequences. A dictionary with a `kind` key is encoded with the same explicit map
 envelope as circuit parameters, so literal data cannot become a reference.
