@@ -8475,25 +8475,82 @@ enum Consumed {
 }
 
 /// A parameter value accepted from Python.
-#[derive(FromPyObject)]
 enum ParamInput {
     /// Python `None`: the unset value, accepted for any parameter.
     ///
-    None(#[pyo3(from_py_with = extract_param_none)] ()),
+    None,
     Bool(bool),
     Int(i64),
     Float(f64),
     Str(String),
-    Reference(#[pyo3(from_py_with = extract_param_reference)] ReferenceInput),
-    // `from_py_with`, not the derived extractor, so the introspection metadata
-    // for this recursive variant does not cycle through `Vec<ParamInput>`.
-    //
-    // `Dict` is declared **before** `Sequence` because a `dict` is iterable:
-    // without it the derived extractor would walk a dict's keys and record them
-    // as a sequence, losing the values (the internal deferred-decisions log entry 18).
-    //
-    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
-    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+    Reference(ReferenceInput),
+    Dict(Vec<(String, ParamInput)>),
+    Sequence(Vec<ParamInput>),
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for ParamInput {
+    type Error = PyErr;
+
+    // Not a union over every variant: the recursive ones would cycle.
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = pyo3::type_hint_union!(
+        PyAny::TYPE_HINT,
+        bool::INPUT_TYPE,
+        i64::INPUT_TYPE,
+        f64::INPUT_TYPE,
+        String::INPUT_TYPE
+    );
+
+    /// Every failed extraction raises a Python error, so the exact types that
+    /// nearly all parameters have are told apart first.
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+
+        let value = &*value;
+        if value.is_none() {
+            return Ok(Self::None);
+        }
+        if value.is_exact_instance_of::<PyString>() {
+            return value.extract().map(Self::Str);
+        }
+        if value.is_exact_instance_of::<PyFloat>() {
+            return value.extract().map(Self::Float);
+        }
+        if value.is_exact_instance_of::<PyBool>() {
+            return value.extract().map(Self::Bool);
+        }
+        if value.is_exact_instance_of::<PyList>() || value.is_exact_instance_of::<PyTuple>() {
+            return extract_param_sequence(value).map(Self::Sequence);
+        }
+        if let Ok(dict) = value.cast_exact::<PyDict>() {
+            if !dict.contains("kind")? {
+                return extract_param_dict(value).map(Self::Dict);
+            }
+        } else {
+            if !value.is_exact_instance_of::<PyInt>() {
+                if let Ok(value) = value.extract() {
+                    return Ok(Self::Bool(value));
+                }
+            }
+            if let Ok(value) = value.extract() {
+                return Ok(Self::Int(value));
+            }
+            if let Ok(value) = value.extract() {
+                return Ok(Self::Float(value));
+            }
+            if let Ok(value) = value.extract() {
+                return Ok(Self::Str(value));
+            }
+        }
+        // A `dict` is iterable too, so it must not reach the sequence, which
+        // would record its keys and lose the values.
+        match extract_param_reference(value) {
+            Ok(reference) => Ok(Self::Reference(reference)),
+            Err(_) if value.is_instance_of::<PyDict>() => extract_param_dict(value).map(Self::Dict),
+            Err(error) if value.cast::<Component>().is_ok() => Err(error),
+            Err(_) => extract_param_sequence(value).map(Self::Sequence),
+        }
+    }
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with
@@ -8772,22 +8829,6 @@ fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>>
         ));
     }
     value.try_iter()?.map(|item| item?.extract()).collect()
-}
-
-/// Extracts Python `None`, for `ParamInput::None`.
-///
-fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    if value.is_none() {
-        Ok(())
-    } else {
-        Err(PyTypeError::new_err(format!(
-            "expected None, got {}",
-            value
-                .get_type()
-                .name()
-                .map_or_else(|_| "?".to_owned(), |n| n.to_string())
-        )))
-    }
 }
 
 /// Resolve a layer name through the PDK, or take a literal (layer, datatype).
@@ -9147,7 +9188,7 @@ impl ReferenceInput {
 impl From<ParamInput> for ParamValue {
     fn from(value: ParamInput) -> Self {
         match value {
-            ParamInput::None(()) => ParamValue::None,
+            ParamInput::None => ParamValue::None,
             ParamInput::Bool(value) => ParamValue::Bool(value),
             ParamInput::Int(value) => ParamValue::Int(value),
             ParamInput::Float(value) => ParamValue::Float(value),
