@@ -789,31 +789,24 @@ fn read_strans(r: &mut Reader<'_>, count: usize) -> Result<Vec<Option<Strans>>, 
 }
 
 fn read_coords(r: &mut Reader<'_>, count: usize) -> Result<Vec<Vec<i32>>, EncodeError> {
-    let mut offsets = Vec::with_capacity(count + 1);
-    for _ in 0..=count {
-        offsets.push(r.u32()? as usize);
-    }
-    if offsets[0] != 0 {
+    if r.u32()? != 0 {
         return Err(EncodeError::Truncated);
     }
-    let total = *offsets.last().unwrap();
-    // Reject a bogus total before allocating for it; each coordinate is an i32.
-    if total > r.remaining() / 4 {
-        return Err(EncodeError::Truncated);
-    }
-    let mut flat = Vec::with_capacity(total);
-    for _ in 0..total {
-        flat.push(r.i32()?);
-    }
+    let size = count.checked_mul(4).ok_or(EncodeError::Truncated)?;
+    let (ends, _) = r.take(size)?.as_chunks::<4>();
+    let Some(&last) = ends.last() else {
+        return Ok(Vec::new());
+    };
+    let total = u32::from_le_bytes(last) as usize;
+    let size = total.checked_mul(4).ok_or(EncodeError::Truncated)?;
+    let (coords, _) = r.take(size)?.as_chunks::<4>();
     let mut runs = Vec::with_capacity(count);
-    for window in offsets.windows(2) {
-        let (lo, hi) = (window[0], window[1]);
-        // Offsets are read from the data, so a corrupt value must be an error,
-        // not an out-of-range slice panic.
-        if lo > hi || hi > flat.len() {
-            return Err(EncodeError::Truncated);
-        }
-        runs.push(flat[lo..hi].to_vec());
+    let mut start = 0;
+    for &offset in ends {
+        let end = u32::from_le_bytes(offset) as usize;
+        let run = coords.get(start..end).ok_or(EncodeError::Truncated)?;
+        runs.push(run.iter().copied().map(i32::from_le_bytes).collect());
+        start = end;
     }
     Ok(runs)
 }
@@ -1227,6 +1220,42 @@ mod tests {
         assert!(decode(2, &[1], 2.75, 2).is_err());
         assert!(decode(2, &[1], f64::NAN, 2).is_err());
         assert!(decode(2, &[], 2.25, 3).is_err());
+    }
+
+    #[test]
+    fn coords_preserve_empty_runs_and_unaligned_signed_values() {
+        let mut w = Writer::default();
+        w.u8(1);
+        write_coords(&mut w, &[]);
+        let xy = [i32::MIN, -17, 0, i32::MAX];
+        write_coords(&mut w, &[&[], &xy, &[], &xy, &[]]);
+        w.u8(23);
+        let mut r = Reader::new(&w.buf[1..]);
+        assert!(read_coords(&mut r, 0).unwrap().is_empty());
+        assert_eq!(
+            read_coords(&mut r, 5).unwrap(),
+            [vec![], xy.to_vec(), vec![], xy.to_vec(), vec![]]
+        );
+        assert_eq!(r.u8().unwrap(), 23);
+    }
+
+    #[test]
+    fn coords_reject_invalid_run_boundaries() {
+        for offsets in [[0, 2, 1, 3], [0, 4, 1, 3], [1, 1, 1, 3]] {
+            let mut w = Writer::default();
+            for offset in offsets {
+                w.u32(offset);
+            }
+            w.bytes(&[0; 12]);
+            assert!(matches!(
+                read_coords(&mut Reader::new(&w.buf), 3),
+                Err(EncodeError::Truncated)
+            ));
+        }
+        assert!(matches!(
+            read_coords(&mut Reader::new(&[0; 4]), usize::MAX),
+            Err(EncodeError::Truncated)
+        ));
     }
 
     #[test]
