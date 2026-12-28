@@ -2854,6 +2854,34 @@ def test_editing_a_helper_module_rebuilds_its_importers() -> None:
     assert realize("other_mod.other") == other, "an unrelated module is not"
 
 
+def test_fingerprint_follows_a_redirected_reexport(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("")
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "first.py").write_text("width = 1\n")
+    (package / "other.py").write_text("width = 2\n")
+    init = package / "__init__.py"
+    init.write_text("from .first import width\n")
+    app = tmp_path / "app.py"
+    app.write_text("from pkg import width\nsize = width\n")
+
+    def fingerprint() -> int:
+        _, value = gf._gdsf.module_fingerprint(str(app))
+        assert value is not None
+        return value
+
+    before = fingerprint()
+    stamp = init.stat().st_mtime_ns + 2_000_000_000
+    init.write_text("from .other import width\n")
+    os.utime(init, ns=(stamp, stamp))
+    after = fingerprint()
+    assert after != before
+    init.write_text("from .other import width\nunused = 3\n")
+    assert fingerprint() == after
+    init.write_text("from .first import width\n")
+    assert fingerprint() == before
+
+
 def test_builtin_component_fingerprints_cover_their_routing_modules() -> None:
     """Every built-in component that calls a `routing.<name>` symbol has the
     module defining that symbol in its fingerprint closure, so editing the
