@@ -36,6 +36,26 @@ pub struct HullCache {
     leaves: HashMap<u64, HullSlot>,
 }
 
+/// The convex hull of some points, worked out when it is first read: only a
+/// reference off the quarter turns needs its child's.
+#[derive(Clone, Debug, Default)]
+struct LazyHull(Arc<(Vec<[i32; 2]>, std::sync::OnceLock<Vec<[i32; 2]>>)>);
+
+impl LazyHull {
+    fn new(points: Vec<[i32; 2]>) -> Self {
+        Self(Arc::new((points, std::sync::OnceLock::new())))
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0 .0.is_empty()
+    }
+
+    fn points(&self) -> &[[i32; 2]] {
+        let (points, hull) = &*self.0;
+        hull.get_or_init(|| convex_hull(points.clone()))
+    }
+}
+
 type HullSlot = Arc<std::sync::OnceLock<Vec<[i32; 2]>>>;
 
 /// A cell under construction: its shapes, ports and references to child
@@ -51,7 +71,7 @@ pub struct Component {
     key: u64,
     elements: Vec<Element>,
     /// Shared with every reference to this component and every port view of it.
-    ports: Arc<Vec<Port>>,
+    ports: Arc<PortTable>,
     /// The interface pins: named groups of ports,
     /// recorded into the interface like the ports.
     pins: Vec<Pin>,
@@ -189,11 +209,75 @@ impl Array {
     }
 }
 
+/// A list of ports that finds one by name without reading them all. The index
+/// is built by the first search of a long list and dropped by an edit, so
+/// [`Component::port`], which a cell calls between adding ports, does not use it.
+#[derive(Debug, Default)]
+pub struct PortTable {
+    ports: Vec<Port>,
+    by_name: std::sync::OnceLock<HashMap<String, usize>>,
+}
+
+impl PortTable {
+    /// Lists up to this long are read through.
+    const SCANNED: usize = 16;
+
+    /// The index of the first port named `name`.
+    #[must_use]
+    pub fn position(&self, name: &str) -> Option<usize> {
+        if self.ports.len() <= Self::SCANNED {
+            return self.ports.iter().position(|port| port.name == name);
+        }
+        let index = self.by_name.get_or_init(|| {
+            let mut index = HashMap::with_capacity(self.ports.len());
+            for (at, port) in self.ports.iter().enumerate() {
+                index.entry(port.name.clone()).or_insert(at);
+            }
+            index
+        });
+        index.get(name).copied()
+    }
+
+    /// The first port named `name`.
+    #[must_use]
+    pub fn find(&self, name: &str) -> Option<&Port> {
+        self.position(name).map(|at| &self.ports[at])
+    }
+
+    fn edit(&mut self) -> &mut Vec<Port> {
+        self.by_name.take();
+        &mut self.ports
+    }
+}
+
+impl Clone for PortTable {
+    fn clone(&self) -> Self {
+        self.ports.clone().into()
+    }
+}
+
+impl From<Vec<Port>> for PortTable {
+    fn from(ports: Vec<Port>) -> Self {
+        Self {
+            ports,
+            by_name: std::sync::OnceLock::new(),
+        }
+    }
+}
+
+impl std::ops::Deref for PortTable {
+    type Target = [Port];
+
+    fn deref(&self) -> &[Port] {
+        &self.ports
+    }
+}
+
 /// A reference's ports, placed one by one as they are read. They stay where the
 /// reference was when they were taken: moving it later does not move them.
 #[derive(Clone, Debug)]
 pub struct PlacedPorts {
-    ports: Arc<Vec<Port>>,
+    ports: Arc<PortTable>,
     placement: Placement,
     array: Array,
 }
@@ -242,7 +326,7 @@ impl PlacedPorts {
     ///
     /// As [`PlacedPorts::get`].
     pub fn find(&self, name: &str) -> Result<Option<Port>, ComponentError> {
-        match self.ports.iter().position(|port| port.name == name) {
+        match self.ports.position(name) {
             Some(index) => self.get(index),
             None => Ok(None),
         }
@@ -278,13 +362,13 @@ struct Child {
     /// both placed, and the definition's leaf alone makes them collide.
     ///
     display_name: Option<String>,
-    ports: Arc<Vec<Port>>,
+    ports: Arc<PortTable>,
     bbox: Bbox,
     /// The convex hull of the child's geometry (issue #29), so a reference
     /// turned off the quarter turns is bounded by what it draws, not by its
     /// turned box. Empty when unknown: the turned box is used.
     ///
-    hull: Vec<[i32; 2]>,
+    hull: LazyHull,
     /// The child's text elements, for a recursive `get_labels`.
     labels: Vec<(String, [i32; 2], i16, i16)>,
     /// The definition reference the child was realized from, if it has one:
@@ -295,9 +379,9 @@ struct Child {
 
 /// What a placed reference needs from its child after loading it.
 struct ChildSummary {
-    ports: Arc<Vec<Port>>,
+    ports: Arc<PortTable>,
     bbox: Bbox,
-    hull: Vec<[i32; 2]>,
+    hull: LazyHull,
     labels: Vec<(String, [i32; 2], i16, i16)>,
 }
 
@@ -543,7 +627,7 @@ impl Component {
             display: None,
             key,
             elements: cell.elements,
-            ports: Arc::new(cell.ports),
+            ports: Arc::new(cell.ports.into()),
             pins: Vec::new(),
             info: cell.info,
             placed: Vec::new(),
@@ -605,7 +689,7 @@ impl Component {
                     display_name: None,
                     ports: Arc::default(),
                     bbox: Bbox::EMPTY,
-                    hull: Vec::new(),
+                    hull: LazyHull::default(),
                     labels: Vec::new(),
                     reference: None,
                 },
@@ -662,7 +746,7 @@ impl Component {
             if !summaries.contains_key(&placed.child.cell_name) {
                 let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
                     hull: cell_hull(&cell),
-                    ports: Arc::new(cell.ports),
+                    ports: Arc::new(cell.ports.into()),
                     bbox: cell.bbox,
                     labels: element_labels(&cell.elements),
                 });
@@ -1146,7 +1230,7 @@ impl Component {
     /// Resolves one end of a recorded connect to its placed world `Port`.
     fn remote_port(&self, remote: &Remote) -> Option<Port> {
         match remote {
-            Remote::Interface(name) => self.ports.iter().find(|port| &port.name == name).cloned(),
+            Remote::Interface(name) => self.ports.find(name).cloned(),
             Remote::Instance(reference, port) => self.instance_port(*reference, port).ok(),
             Remote::Unknown(_) => None,
         }
@@ -1223,9 +1307,13 @@ impl Component {
         &self.ports
     }
 
+    fn ports_mut(&mut self) -> &mut Vec<Port> {
+        Arc::make_mut(&mut self.ports).edit()
+    }
+
     /// The ports as they are now, shared instead of copied.
     #[must_use]
-    pub fn shared_ports(&self) -> Arc<Vec<Port>> {
+    pub fn shared_ports(&self) -> Arc<PortTable> {
         Arc::clone(&self.ports)
     }
 
@@ -1574,9 +1662,9 @@ impl Component {
         let mut summaries: HashMap<
             String,
             (
-                Arc<Vec<Port>>,
+                Arc<PortTable>,
                 Bbox,
-                Vec<[i32; 2]>,
+                LazyHull,
                 Vec<(String, [i32; 2], i16, i16)>,
             ),
         > = HashMap::new();
@@ -1599,7 +1687,7 @@ impl Component {
                         (
                             child.ports.clone(),
                             child.bbox(),
-                            child.hull(),
+                            LazyHull::new(child.hull()),
                             element_labels(&child.elements),
                         ),
                     );
@@ -1750,7 +1838,7 @@ impl Component {
         let angle = normalize_port_angle(angle);
         let name = name.into();
         self.relink_cleared(&name, position, angle);
-        Arc::make_mut(&mut self.ports).push(Port {
+        self.ports_mut().push(Port {
             name,
             position,
             exact: None,
@@ -1765,10 +1853,7 @@ impl Component {
     /// Sets the physical domain of the port named `name`.
     /// Clears any stale legacy `info["port_type"]` when the domain changes.
     pub fn set_port_domain(&mut self, name: &str, domain: gdsf_types::PortDomain) {
-        if let Some(port) = Arc::make_mut(&mut self.ports)
-            .iter_mut()
-            .find(|port| port.name == name)
-        {
+        if let Some(port) = self.ports_mut().iter_mut().find(|port| port.name == name) {
             port.set_domain(domain);
             self.changed();
         }
@@ -1777,10 +1862,7 @@ impl Component {
     /// gdsfactory's `port_type` for the port named `name`, through its
     /// domain and `info` ([`Port::set_port_type`]).
     pub fn set_port_type(&mut self, name: &str, port_type: &str) {
-        if let Some(port) = Arc::make_mut(&mut self.ports)
-            .iter_mut()
-            .find(|port| port.name == name)
-        {
+        if let Some(port) = self.ports_mut().iter_mut().find(|port| port.name == name) {
             port.set_port_type(port_type);
             self.changed();
         }
@@ -1789,10 +1871,7 @@ impl Component {
     /// Replaces the `info` metadata of the port named `name`; not part of
     /// the content address.
     pub fn set_port_info(&mut self, name: &str, info: gdsf_types::Info) {
-        if let Some(port) = Arc::make_mut(&mut self.ports)
-            .iter_mut()
-            .find(|port| port.name == name)
-        {
+        if let Some(port) = self.ports_mut().iter_mut().find(|port| port.name == name) {
             port.info = info;
             self.changed();
         }
@@ -1803,10 +1882,7 @@ impl Component {
     /// view, so the owner sets it.
     ///
     pub fn set_port_mirror(&mut self, name: &str, mirror: bool) {
-        if let Some(port) = Arc::make_mut(&mut self.ports)
-            .iter_mut()
-            .find(|port| port.name == name)
-        {
+        if let Some(port) = self.ports_mut().iter_mut().find(|port| port.name == name) {
             port.mirror = mirror;
             self.changed();
         }
@@ -1830,7 +1906,7 @@ impl Component {
         let on_grid = position.iter().all(|value| is_on_grid(*value));
         let name = name.into();
         self.relink_cleared(&name, snapped, angle);
-        Arc::make_mut(&mut self.ports).push(Port {
+        self.ports_mut().push(Port {
             name,
             position: snapped,
             exact: (!on_grid).then_some(position),
@@ -1956,7 +2032,7 @@ impl Component {
         for port in ports {
             let name = format!("{prefix}{}{suffix}", port.name);
             self.relink_cleared(&name, port.position, port.angle);
-            Arc::make_mut(&mut self.ports).push(Port {
+            self.ports_mut().push(Port {
                 name,
                 ..port.clone()
             });
@@ -2100,7 +2176,7 @@ impl Component {
         self.changed();
         for (port, wire) in ports.iter().zip(&names) {
             self.relink_cleared(wire, port.position, port.angle);
-            Arc::make_mut(&mut self.ports).push(Port {
+            self.ports_mut().push(Port {
                 name: wire.clone(),
                 ..port.clone()
             });
@@ -2185,7 +2261,7 @@ impl Component {
         }
         self.changed();
         self.elements.extend(result.elements);
-        Arc::make_mut(&mut self.ports).extend(result.ports);
+        self.ports_mut().extend(result.ports);
         Ok(())
     }
 
@@ -2341,7 +2417,7 @@ impl Component {
                     .or_else(|| child.display_name().map(str::to_owned)),
                 ports: child.ports.clone(),
                 bbox: child.bbox(),
-                hull: child.hull(),
+                hull: LazyHull::new(child.hull()),
                 labels: element_labels(&child.elements),
                 reference: imported
                     .map(|(_, reference)| reference)
@@ -3135,8 +3211,7 @@ fn placed_child_port(placed: &Placed, name: &str) -> Result<Port, ComponentError
 fn child_port<'a>(child: &'a Child, name: &str) -> Result<&'a Port, ComponentError> {
     child
         .ports
-        .iter()
-        .find(|port| port.name == name)
+        .find(name)
         .ok_or_else(|| ComponentError::NoPort {
             child: child.cell_name.clone(),
             port: name.to_owned(),
@@ -3219,6 +3294,7 @@ fn placed_points(placement: &Placement, child: &Child, exact: bool) -> Vec<[i32;
     }
     child
         .hull
+        .points()
         .iter()
         .map(|point| {
             let [x, y] = placement.apply([f64::from(point[0]), f64::from(point[1])]);
@@ -3241,7 +3317,7 @@ fn bbox_corners(bbox: Bbox) -> Vec<[i32; 2]> {
 
 /// A stored cell's hull from its own shapes; empty (so its box is used) when
 /// it holds references, whose geometry is not at hand.
-fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
+fn cell_hull(cell: &Cell) -> LazyHull {
     let mut points = Vec::new();
     for element in &cell.elements {
         match element {
@@ -3250,10 +3326,10 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
             Element::Box(boxed) => points.extend(boxed.xy.as_chunks::<2>().0),
             Element::Path(path) => points.extend(bbox_corners(path.stroked_bbox())),
             Element::Text(text) => points.push(text.origin),
-            Element::Sref(_) | Element::Aref(_) => return Vec::new(),
+            Element::Sref(_) | Element::Aref(_) => return LazyHull::default(),
         }
     }
-    convex_hull(points)
+    LazyHull::new(points)
 }
 
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
@@ -3507,7 +3583,7 @@ impl Component {
             child: Child {
                 cell_name: sname.to_owned(),
                 display_name: None,
-                ports: Arc::new(cell.ports.clone()),
+                ports: Arc::new(cell.ports.clone().into()),
                 bbox,
                 hull: cell_hull(cell),
                 labels: element_labels(&cell.elements),
@@ -4046,6 +4122,23 @@ mod tests {
             gdsf_types::PortBinding::literal(profile())
         );
         assert_eq!(c.port("o1").map(|port| port.angle), Some(180.0));
+    }
+
+    #[test]
+    fn a_long_port_list_finds_the_first_port_of_a_name_after_an_edit() {
+        let mut c = Component::new("c");
+        for i in 0..40 {
+            c.add_port(format!("p{i}"), [i, 0], 0.0, profile());
+        }
+        c.add_port("p3", [99, 0], 0.0, profile());
+        assert_eq!(c.ports.position("p3"), Some(3));
+        assert_eq!(c.ports.position("p39"), Some(39));
+        assert_eq!(c.ports.position("p40"), None);
+        let shared = c.shared_ports();
+        c.ports_mut()[3].name = "p40".to_owned();
+        assert_eq!(c.ports.position("p40"), Some(3));
+        assert_eq!(c.ports.position("p3"), Some(40));
+        assert_eq!(shared.position("p3"), Some(3));
     }
 
     #[test]
@@ -4790,7 +4883,7 @@ mod tests {
         let mut reread = Component::from_cell(exact.to_cell());
         reread.resolve_instances(|name| (name == tile_name).then(|| tile_cell.clone()));
         assert!(!reread.placed[0].child.hull.is_empty());
-        assert_eq!(reread.placed[0].child.hull, tile.hull());
+        assert_eq!(reread.placed[0].child.hull.points(), tile.hull());
     }
 
     #[test]

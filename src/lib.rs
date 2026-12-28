@@ -4029,7 +4029,7 @@ impl Pin {
     #[getter]
     fn ports(&self, py: Python<'_>) -> Ports {
         Ports {
-            ports: PortList::Shared(Arc::new(self.ports.clone())),
+            ports: PortList::Shared(Arc::new(self.ports.clone().into())),
             owner: self.owner.as_ref().map(|owner| owner.clone_ref(py)),
         }
     }
@@ -4043,7 +4043,7 @@ impl Pin {
 /// The ports a [`Ports`] holds. Taking them copies none, so reading one port by
 /// name costs the same however many there are.
 enum PortList {
-    Shared(Arc<Vec<gdsf_sdk::Port>>),
+    Shared(Arc<gdsf_sdk::PortTable>),
     Placed(gdsf_sdk::PlacedPorts),
 }
 
@@ -4235,9 +4235,9 @@ impl Ports {
                         })
                     })
             })
-            .collect();
+            .collect::<Vec<_>>();
         Ok(Ports {
-            ports: PortList::Shared(Arc::new(ports)),
+            ports: PortList::Shared(Arc::new(ports.into())),
             owner: self.owner.as_ref().map(|owner| owner.clone_ref(py)),
         })
     }
@@ -4269,7 +4269,7 @@ impl Ports {
     fn reverse(&mut self) -> PyResult<()> {
         let mut ports = self.ports.to_vec()?;
         ports.reverse();
-        self.ports = PortList::Shared(Arc::new(ports));
+        self.ports = PortList::Shared(Arc::new(ports.into()));
         Ok(())
     }
 
