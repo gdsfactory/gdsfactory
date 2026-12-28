@@ -423,6 +423,16 @@ pub struct CircuitReport {
 }
 
 impl CircuitReport {
+    /// Name the net of `terminal` stale, once.
+    fn add_stale(&mut self, terminal: &Terminal) {
+        let net = terminal_name(terminal);
+        if !self.stale_nets.contains(&net) {
+            self.stale_nets.push(net);
+        }
+    }
+}
+
+impl CircuitReport {
     /// Whether nothing was dropped.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -895,6 +905,38 @@ impl Component {
         (circuit, recorded.report)
     }
 
+    /// The recorded nets whose ends a later move separated, without the rest
+    /// of the circuit.
+    #[must_use]
+    pub fn stale_nets(&self) -> Vec<String> {
+        if let Some(adopted) = &self.adopted {
+            return adopted.report.stale_nets.clone();
+        }
+        let mut report = CircuitReport::default();
+        for intent in self.connects.iter().filter(|intent| self.is_stale(intent)) {
+            if let (Some(first), Some(_)) = (
+                self.remote_terminal(&intent.first, &mut report),
+                self.remote_terminal(&intent.remote, &mut report),
+            ) {
+                report.add_stale(&first);
+            }
+        }
+        report.stale_nets
+    }
+
+    /// Whether the ends of a recorded connect no longer sit where it put them.
+    fn is_stale(&self, intent: &ConnectIntent) -> bool {
+        match intent.kind {
+            ConnectKind::Abutted => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != other.position),
+            ConnectKind::Routed(Some((pos1, pos2))) => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Routed(None) => false,
+        }
+    }
+
     /// This component as a [`Realization`](gdsf_types::Realization): its
     /// geometry, its realized ports, and the body it recorded.
     ///
@@ -1045,20 +1087,8 @@ impl Component {
             let Some(second) = self.remote_terminal(&intent.remote, report) else {
                 continue;
             };
-            let is_stale = match intent.kind {
-                ConnectKind::Abutted => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != other.position),
-                ConnectKind::Routed(Some((pos1, pos2))) => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
-                ConnectKind::Routed(None) => false,
-            };
-            if is_stale {
-                let net = terminal_name(&first);
-                if !report.stale_nets.contains(&net) {
-                    report.stale_nets.push(net);
-                }
+            if self.is_stale(intent) {
+                report.add_stale(&first);
             }
             for terminal in [&first, &second] {
                 let key = terminal_key(terminal);

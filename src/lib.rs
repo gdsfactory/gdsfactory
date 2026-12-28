@@ -771,8 +771,7 @@ impl Component {
     /// The recorded nets whose ends a later move separated:
     /// a construction-time warning, never an error.
     fn stale_circuit_nets(&self) -> Vec<String> {
-        let (_circuit, report) = self.inner.circuit(self.inner.name());
-        report.stale_nets
+        self.inner.stale_nets()
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
