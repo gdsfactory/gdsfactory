@@ -7,6 +7,7 @@
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
 
+use std::cell::OnceCell;
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -713,6 +714,13 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
     // them only for modest component counts to keep merges of many disjoint
     // polygons linear.
     if n <= 256 {
+        let indexes: Vec<OnceCell<EdgeIndex>> = (0..n).map(|_| OnceCell::new()).collect();
+        // Whether a vertex of `from` lies on the outer contour of `onto`.
+        let touches = |from: usize, onto: usize| {
+            let index = indexes[onto].get_or_init(|| EdgeIndex::new(&polygons[onto].outer));
+            let points = polygons[from].outer.points();
+            points.iter().any(|&point| index.touches(point))
+        };
         for i in 0..n {
             let bi = polygons[i].bounding_box();
             for j in (i + 1)..n {
@@ -722,17 +730,7 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
                 if find(&mut parent, i) == find(&mut parent, j) {
                     continue;
                 }
-                let touches = polygons[j]
-                    .outer
-                    .points()
-                    .iter()
-                    .any(|p| point_on_contour(*p, &polygons[i].outer))
-                    || polygons[i]
-                        .outer
-                        .points()
-                        .iter()
-                        .any(|p| point_on_contour(*p, &polygons[j].outer));
-                if touches {
+                if touches(j, i) || touches(i, j) {
                     let a = find(&mut parent, i);
                     let b = find(&mut parent, j);
                     parent[a] = b;
@@ -905,34 +903,37 @@ fn splice_cycles(a: &mut Vec<Vec2>, b: &[Vec2], ia: usize, ib: usize, p: Vec2) {
     *a = merged;
 }
 
-fn point_on_contour(point: Vec2, contour: &Contour) -> bool {
-    let points = contour.points();
-    let n = points.len();
-    if n == 0 {
-        return false;
+/// The edges of a contour in a box index, to find the ones at a point.
+struct EdgeIndex {
+    edges: Vec<(Vec2, Vec2)>,
+    tree: BoxTree,
+}
+
+impl EdgeIndex {
+    fn new(contour: &Contour) -> Self {
+        let points = contour.points();
+        let next = points.iter().cycle().skip(1);
+        let edges: Vec<(Vec2, Vec2)> = points.iter().copied().zip(next.copied()).collect();
+        let tree = BoxTree::new(edges.iter().map(|&(a, b)| Bbox::from_points([a, b])));
+        Self { edges, tree }
     }
-    let px = i128::from(point.x);
-    let py = i128::from(point.y);
-    for i in 0..n {
-        let a = points[i];
-        let b = points[(i + 1) % n];
-        if a == point || b == point {
-            return true;
-        }
-        let ax = i128::from(a.x);
-        let ay = i128::from(a.y);
-        let bx = i128::from(b.x);
-        let by = i128::from(b.y);
-        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-        if cross != 0 {
-            continue;
-        }
-        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
-        if dot <= 0 {
-            return true;
-        }
+
+    /// Whether `point` lies on an edge, ends included.
+    fn touches(&self, point: Vec2) -> bool {
+        self.tree.query_while(Bbox::from_points([point]), |id| {
+            let (a, b) = self.edges[id as usize];
+            point_on_edge(point, a, b)
+        })
     }
-    false
+}
+
+fn point_on_edge(point: Vec2, a: Vec2, b: Vec2) -> bool {
+    let (px, py) = (i128::from(point.x), i128::from(point.y));
+    let (ax, ay) = (i128::from(a.x), i128::from(a.y));
+    let (bx, by) = (i128::from(b.x), i128::from(b.y));
+    let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
+    cross == 0 && dot <= 0
 }
 
 fn insert_on_edge(contour: &mut Vec<Vec2>, point: Vec2) -> bool {
@@ -1692,6 +1693,27 @@ mod tests {
         ]);
         assert_eq!(edge_touch.merged().len(), 1);
         assert_close(edge_touch.area(), 200.0);
+    }
+
+    #[test]
+    fn the_edge_index_finds_the_points_a_look_at_every_edge_finds() {
+        let zigzag: Vec<Vec2> = (0..60)
+            .map(|i| v(i * 3, if i % 2 == 0 { 0 } else { 6 }))
+            .chain((0..60).rev().map(|i| v(i * 3, 20 + i % 5)))
+            .collect();
+        let contour = Contour(zigzag);
+        let index = EdgeIndex::new(&contour);
+        let points = contour.points();
+        let mut on = 0;
+        for x in -1..180 {
+            for y in -1..26 {
+                let every = (0..points.len())
+                    .any(|i| point_on_edge(v(x, y), points[i], points[(i + 1) % points.len()]));
+                assert_eq!(index.touches(v(x, y)), every, "({x}, {y})");
+                on += usize::from(every);
+            }
+        }
+        assert!(on > points.len(), "only {on} points lie on the contour");
     }
 
     #[test]
