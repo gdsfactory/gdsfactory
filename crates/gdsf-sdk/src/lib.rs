@@ -61,8 +61,9 @@ pub mod python;
 pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
-    cell_has_off_grid_placements, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
-    ConnectKind, ConnectOptions, HullCache, InstanceId, PlacedPorts, PortTable, Remote,
+    cell_has_off_grid_placements, Bound, ChildSummary, CircuitReport, Component, ComponentError,
+    ConnectIntent, ConnectKind, ConnectOptions, HullCache, InstanceId, PlacedPorts, PortTable,
+    Remote,
 };
 pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 
@@ -4122,7 +4123,9 @@ impl<R: Reads> Resolver<'_, R> {
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
-            build.remember_plain(name.clone(), cell.clone());
+            if build.plain(name).is_none() {
+                build.remember_plain(name.clone(), cell.clone());
+            }
         }
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();

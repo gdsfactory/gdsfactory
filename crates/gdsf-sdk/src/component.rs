@@ -377,12 +377,25 @@ struct Child {
     reference: Option<Reference>,
 }
 
-/// What a placed reference needs from its child after loading it.
-struct ChildSummary {
+/// What a placed reference needs from its child after loading it. Cheap to
+/// clone, so one can serve every parent that places the cell.
+#[derive(Clone, Debug)]
+pub struct ChildSummary {
     ports: Arc<PortTable>,
     bbox: Bbox,
     hull: LazyHull,
     labels: Vec<(String, [i32; 2], i16, i16)>,
+}
+
+impl From<&Cell> for ChildSummary {
+    fn from(cell: &Cell) -> Self {
+        Self {
+            hull: cell_hull(cell),
+            labels: element_labels(&cell.elements),
+            bbox: cell.bbox,
+            ports: Arc::new(cell.ports.clone().into()),
+        }
+    }
 }
 
 /// A handle to a reference placed in a [`Component`], returned by
@@ -736,6 +749,11 @@ impl Component {
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
+        self.resolve_children(|name| load(name).as_ref().map(ChildSummary::from));
+    }
+
+    /// [`Component::resolve_instances`] from summaries the caller may keep.
+    pub fn resolve_children(&mut self, mut load: impl FnMut(&str) -> Option<ChildSummary>) {
         if self.placed.is_empty() {
             return;
         }
@@ -744,12 +762,7 @@ impl Component {
         let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
             if !summaries.contains_key(&placed.child.cell_name) {
-                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
-                    hull: cell_hull(&cell),
-                    ports: Arc::new(cell.ports.into()),
-                    bbox: cell.bbox,
-                    labels: element_labels(&cell.elements),
-                });
+                let summary = load(&placed.child.cell_name);
                 summaries.insert(placed.child.cell_name.clone(), summary);
             }
             if let Some(summary) = &summaries[&placed.child.cell_name] {

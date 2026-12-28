@@ -6211,6 +6211,9 @@ struct Building {
     files: Vec<Vec<FileInput>>,
     bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
+    /// What the children placed so far look like to their parents, by cell
+    /// name. A keyed cell does not change while the lock is held.
+    children: std::collections::HashMap<String, gdsf_sdk::ChildSummary>,
     /// The store's shared build lock, held by the outermost call until it
     /// has published, so a cleanup cannot remove what the build consumed.
     lock: Option<gdsf_sdk::BuildLock>,
@@ -6393,6 +6396,35 @@ impl Session {
             return Some(cell);
         }
         self.project.session().ok()?.cell(name).ok()?
+    }
+
+    /// What a parent needs to know of the cell `name`, read once per build.
+    fn child_summary(&self, name: &str) -> Option<gdsf_sdk::ChildSummary> {
+        let Some((_, key)) = gdsf_sdk::gdsf_types::parse_cell_name(name) else {
+            return self.load_cell(name).as_ref().map(Into::into);
+        };
+        let mut building = self.building();
+        if let Some(known) = building.children.get(name) {
+            return Some(known.clone());
+        }
+        let staged = building
+            .build
+            .get(key)
+            .and_then(|staged| staged.cell.as_ref())
+            .filter(|cell| cell.name == name)
+            .map(gdsf_sdk::ChildSummary::from);
+        let summary = if let Some(summary) = staged {
+            summary
+        } else {
+            drop(building);
+            let summary = self.load_cell(name).as_ref()?.into();
+            building = self.building();
+            summary
+        };
+        if !building.files.is_empty() {
+            building.children.insert(name.to_owned(), summary.clone());
+        }
+        Some(summary)
     }
 
     /// The circuit a stored or staged realization carries, if any.
@@ -6629,7 +6661,7 @@ impl Session {
         params: Vec<(String, ParamInput)>,
         output: Output,
         consumed: Vec<Consumed>,
-        in_memory: std::collections::HashMap<String, Cell>,
+        in_memory: &std::collections::HashMap<String, Cell>,
         context: u64,
     ) -> PyResult<u64> {
         let meta = Self::declared_meta(name, code_hash)?;
@@ -6660,7 +6692,7 @@ impl Session {
                     files,
                     bindings,
                 },
-                &in_memory,
+                in_memory,
             )
             .map_err(to_py)?;
         drop(session);
@@ -7121,6 +7153,9 @@ impl Session {
     #[pyo3(signature = (publish = true))]
     fn exit(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
+        if building.files.len() <= 1 {
+            building.children.clear();
+        }
         if let Some(unpublished) = building.bindings.pop() {
             // A caller may catch a failed build and return a fallback.
             if let Some(parent) = building.bindings.last_mut() {
@@ -7284,7 +7319,7 @@ impl Session {
         }
         component
             .inner
-            .resolve_instances(|child| self.load_cell(child));
+            .resolve_children(|child| self.child_summary(child));
         // A reconstructed child carries its `<name>$<key>` cell name but not the
         // settings-bearing name the store computes from its artifact, and a
         // child without one derives an instance name from its bare leaf: a
@@ -7381,7 +7416,7 @@ impl Session {
         let derived_from = component.derived_from.clone();
         // The bare children this component holds: `stage` publishes them with
         // the build, and its resolution sees them.
-        let in_memory = component.inner.in_memory().clone();
+        let in_memory = component.inner.in_memory();
         // A component that places a reference off grid without marking it
         // exact (settled off-grid) is flattened to the grid before it is
         // stored. An explicitly exact reference
@@ -7453,7 +7488,7 @@ impl Session {
             params,
             Output::CrossSection(profile),
             consumed,
-            std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
             context,
         )?;
         Ok(key)
@@ -7478,7 +7513,7 @@ impl Session {
             params,
             Output::Materializer(config),
             consumed,
-            std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
             context,
         )
     }
@@ -7606,7 +7641,7 @@ impl Session {
         }
         component
             .inner
-            .resolve_instances(|child| self.load_cell(child));
+            .resolve_children(|child| self.child_summary(child));
         // A detached copy matches recorded circuit terminals to these
         // placed names, including unnamed instances with settings.
         component.inner.resolve_display_names(|child| {
