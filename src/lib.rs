@@ -9755,7 +9755,7 @@ fn _endpoint_spine(
 /// `isinstance(x, tuple)` is the one difference. `technology.source.literal`
 /// reads its `to_source`, so a named pair renders as the name.
 ///
-#[pyclass(name = "LayerValue", frozen)]
+#[pyclass(module = "gdsfactory._gdsf", name = "LayerValue", frozen)]
 struct LayerValue {
     layer: i16,
     datatype: i16,
