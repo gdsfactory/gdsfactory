@@ -3125,8 +3125,8 @@ fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
         return points;
     }
     let cross = |o: [i32; 2], a: [i32; 2], b: [i32; 2]| {
-        (i64::from(a[0]) - i64::from(o[0])) * (i64::from(b[1]) - i64::from(o[1]))
-            - (i64::from(a[1]) - i64::from(o[1])) * (i64::from(b[0]) - i64::from(o[0]))
+        (i128::from(a[0]) - i128::from(o[0])) * (i128::from(b[1]) - i128::from(o[1]))
+            - (i128::from(a[1]) - i128::from(o[1])) * (i128::from(b[0]) - i128::from(o[0]))
     };
     let mut hull: Vec<[i32; 2]> = Vec::with_capacity(points.len() * 2);
     for pass in 0..2 {
@@ -3755,6 +3755,15 @@ mod tests {
 
     fn profile() -> gdsf_types::Profile {
         gdsf_types::Profile::rectangle(1, 0, 500)
+    }
+
+    #[test]
+    fn hull_spanning_the_grid_keeps_all_four_corners() {
+        let (lo, hi) = (i32::MIN, i32::MAX);
+        let corners = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
+        let mut points = corners.to_vec();
+        points.push([0, 0]);
+        assert_eq!(convex_hull(points), corners);
     }
 
     #[test]
