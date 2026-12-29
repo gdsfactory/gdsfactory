@@ -127,6 +127,8 @@ def join(
     return points, end
 
 
+# Bends with the same angle and point count share samples before scaling.
+@lru_cache(maxsize=1024)
 def _fresnel(t: float) -> tuple[float, float]:
     """`(∫₀ᵗ cos τ² dτ, ∫₀ᵗ sin τ² dτ)` by their power series, which converge to
     machine precision in a few terms for the arguments a bend needs."""
