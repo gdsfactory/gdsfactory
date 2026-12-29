@@ -2558,6 +2558,23 @@ and the ports not selected are exported unchanged. It raises `ValueError` when
 a port or the coupler is not as wide as the cross-section, when a port faces
 neither facet and no `facet` is given, and when the component, routes and
 couplers do not fit in `width`, naming the width that does.
+`add_fiber_array_group` is gdsfactory10's own container for several components
+on one fiber array. It places them in a `row` or a bottom-to-top `column`,
+`spacing` apart including the lanes around them, and routes each selected port
+(the optical ones by default) to its own grating south of the group. The
+gratings are `pitch` apart, in the order of the components, centred on the
+middle of the lanes; the row of gratings moves by the least that leaves each
+lane straight or two bends from its grating. Lanes leave a component on one
+side, southward in a row and eastward in a column: ports facing another way are
+led around it, clear of the corners that their bends cut. All lanes are planned
+before anything is routed, so none cross, and they keep `separation` from each
+other and from the bounding boxes of the components and gratings; beside a
+component they run as close together as its ports until their first bend. Port
+`p` of component `i` becomes the fiber port `{i}_{p}`, and the ports not
+selected are exported under the same prefix. The loopback takes one more
+grating at each end, `loopback1` and `loopback2`. It raises `ValueError` when a
+component has no port to route, when a port or the grating is not as wide as
+the cross-section, and when the pitch is too small, naming the one that fits.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
