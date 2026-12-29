@@ -599,6 +599,9 @@ which `outward == -inward` makes the morphological **closing**, and
 `Component::replace_region` replaces only a layer's boundaries and paths
 with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
 this leaves text on the same layer intact, as well as all references.
+Removing or merging shapes can shift the indices of later references. Each
+placement keeps its own reference after the edit. The copy returned by
+`extract` contains only the requested shapes and has no live placements.
 
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Contours>` builds a region from
