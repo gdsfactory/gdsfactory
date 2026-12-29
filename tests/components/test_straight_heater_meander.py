@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gdsfactory as gf
+import gdsfactory.component_functions as cf
 import pytest
 
 
@@ -25,6 +26,41 @@ def test_metal_heater_spans_the_rows(
         extension_length=15,
         heater_taper_length=0,
         via_stack=None,
+    )
+    rows = (c.ports["o1"].x + 15, c.ports["o2"].x - 15)
+    assert _span(c, "HEATER") == pytest.approx(rows)
+
+
+@gf.cell
+def _centered_straight(
+    length: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width: float | None = None,
+) -> gf.Component:
+    """A straight with its origin at the center."""
+    c = gf.Component()
+    ref = c << gf.components.straight(
+        length=length, cross_section=cross_section, width=width
+    )
+    ref.x = 0
+    c.add_ports(ref.ports)
+    return c
+
+
+@pytest.mark.parametrize("straight_widths", [None, (0.8, 0.9, 0.8)])
+def test_metal_heater_spans_the_rows_of_a_centered_straight(
+    straight_widths: tuple[float, ...] | None,
+) -> None:
+    c = cf.straight_heater_meander(
+        n=None if straight_widths else 3,
+        straight_widths=straight_widths or (),
+        extension_length=15,
+        heater_taper_length=0,
+        via_stack=None,
+        straight=_centered_straight,
+        taper=gf.components.taper,
+        taper_cross_section_linear=gf.components.taper_cross_section_linear,
+        extend_ports=gf.components.extend_ports,
     )
     rows = (c.ports["o1"].x + 15, c.ports["o2"].x - 15)
     assert _span(c, "HEATER") == pytest.approx(rows)
