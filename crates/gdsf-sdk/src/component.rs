@@ -122,6 +122,38 @@ struct Placed {
     exact: bool,
 }
 
+impl Placed {
+    fn bounds(&self) -> Bbox {
+        let at = |offset| {
+            let placement = self.placement.compose(&Placement::translation(offset));
+            placed_bbox(&placement, &self.child, self.exact)
+        };
+        let a = self.array;
+        if a.is_single() {
+            return at(a.offset(0, 0));
+        }
+        let last = a.offset(a.columns - 1, a.rows - 1);
+        // Only axis-aligned steps keep each coordinate monotone through rounding.
+        if a.column[1] == 0.0
+            && a.row[0] == 0.0
+            && last.into_iter().all(f64::is_finite)
+            && self.placement.mag.abs() <= f64::from(i32::MAX)
+            && self.placement.origin.into_iter().all(f64::is_finite)
+            && self.placement.angle.is_finite()
+        {
+            let ends = at(a.offset(0, 0)).union(at(last));
+            if a.rows == 1 || a.columns == 1 {
+                return ends;
+            }
+            return ends
+                .union(at(a.offset(a.columns - 1, 0)))
+                .union(at(a.offset(0, a.rows - 1)));
+        }
+        a.offsets()
+            .fold(Bbox::EMPTY, |bbox, (x, y)| bbox.union(at([x, y])))
+    }
+}
+
 /// The GDS property attribute gdsfactory names an instance with
 /// (`PROPID.NAME`), a `PROPATTR 0` on the `Sref`/`Aref`.
 ///
@@ -1210,10 +1242,7 @@ impl Component {
             }
         }
         for placed in self.placed.iter().filter(|placed| !placed.removed) {
-            for (x, y) in placed.array.offsets() {
-                let placement = placed.placement.compose(&Placement::translation([x, y]));
-                bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-            }
+            bbox = bbox.union(placed.bounds());
         }
         bbox
     }
@@ -2513,13 +2542,7 @@ impl Component {
     ///
     /// [`ComponentError::NoInstance`] for a handle of another component.
     pub fn instance_bbox(&self, id: InstanceId) -> Result<Bbox, ComponentError> {
-        let placed = self.placed(id)?;
-        let mut bbox = Bbox::EMPTY;
-        for (x, y) in placed.array.offsets() {
-            let placement = placed.placement.compose(&Placement::translation([x, y]));
-            bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-        }
-        Ok(bbox)
+        Ok(self.placed(id)?.bounds())
     }
 
     /// The name of reference `id`: the explicit name set by
@@ -3814,6 +3837,45 @@ mod tests {
                     placed.sort_unstable();
                     expected.sort_unstable();
                     assert_eq!(placed, expected, "R{angle} {reflection} {corners:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn array_bounds_match_all_placements() {
+        let unit = child();
+        for (columns, rows) in [(1, 1), (1, 8), (9, 1), (3, 5), (21, 17)] {
+            for (dx, dy) in [(-7.5, 0.5), (0., -19.), (11.125, 3.75), (5e8, -4e8)] {
+                for angle in [0., 90., 37., -12.5] {
+                    for mirror in [false, true] {
+                        let mut top = Component::new("top");
+                        let id = top.add_ref_array(
+                            &unit,
+                            [-1, 2],
+                            angle,
+                            mirror,
+                            1.25,
+                            columns,
+                            rows,
+                            dx,
+                            dy,
+                        );
+                        for exact in [false, true] {
+                            top.placed[id.0].exact = exact;
+                            for skew in [0., 0.125] {
+                                top.placed[id.0].array.column[1] = skew;
+                                let p = top.placed(id).unwrap();
+                                let mut expected = Bbox::EMPTY;
+                                for (x, y) in p.array.offsets() {
+                                    let t = p.placement.compose(&Placement::translation([x, y]));
+                                    expected = expected.union(placed_bbox(&t, &p.child, exact));
+                                }
+                                assert_eq!(top.instance_bbox(id).unwrap(), expected);
+                                assert_eq!(top.bbox(), expected);
+                            }
+                        }
+                    }
                 }
             }
         }
