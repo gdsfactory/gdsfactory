@@ -439,3 +439,34 @@ def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
     assert rebuilt.insts["array"].name == "array"
     rebuilt_netlist = rebuilt.get_netlist(on_dangling_port="ignore")
     assert list(rebuilt_netlist["instances"]) == list(netlist["instances"])
+
+
+def test_netlist_placements_are_the_layout_ones() -> None:
+    c = gf.Component()
+    taper = c << gf.components.taper(length=10, width1=2, width2=1)
+    straight = c << gf.components.straight(length=20)
+    taper.dmirror()
+    taper.rotate(90)
+    taper.move((100, 200))
+    straight.move((300.5, -50))
+
+    placements = c.get_netlist()["placements"]
+    assert placements[taper.name] == {
+        "x": 100,
+        "y": 200,
+        "rotation": 270,
+        "mirror": True,
+    }
+    assert placements[straight.name] == {"x": 300.5, "y": -50}
+
+    same = gf.read.from_yaml(c.get_netlist())
+    assert same.bbox == c.bbox
+    assert same.get_netlist()["placements"] == placements
+
+
+def test_dschematic_placements_are_the_layout_ones() -> None:
+    c = gf.Component()
+    ref = c << gf.components.straight(length=20)
+    ref.move((300, -50))
+    placement = c.get_dschematic()["placements"][ref.name]
+    assert (placement["x"], placement["y"]) == (300, -50)

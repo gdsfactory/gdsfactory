@@ -597,7 +597,7 @@ placements:
     y: 6
     rotation: 90
 connections:
-  a,o2: b,o1
+  b,o1: a,o2
 ports:
   o1: a,o1
 ",
@@ -714,7 +714,7 @@ placements:
     y: 6
     rotation: 90
 connections:
-  a,o2: b,o1
+  b,o1: a,o2
 ports:
   o1: a,o1
 ",

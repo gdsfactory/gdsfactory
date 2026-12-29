@@ -844,3 +844,58 @@ def test_sbend_on_width_changing_spine_records_connectivity() -> None:
     assert "taper_cross_section" in names
     assert _are_connected(c, "s1,o2", "s2,o1")
     assert c.stale_circuit_nets() == []
+
+
+def test_a_routed_net_does_not_move_the_instances_it_joins() -> None:
+    """A connection places the instance it names, so only touching ports are one."""
+    c = gf.Component()
+    a = c.add_ref(gf.components.pad(), name="a")
+    b = c.add_ref(gf.components.pad(), name="b")
+    d = c.add_ref(gf.components.pad(), name="d")
+    b.move((300, 50))
+    d.connect("e3", a.ports["e1"])
+    gf.routing.route_quad(c, a.ports["e3"], b.ports["e1"], layer=(49, 0))
+
+    netlist = c.get_netlist(on_dangling_port="ignore")
+    assert netlist["connections"] == {"a,e1": "d,e3"}
+    assert list(netlist["nets"]) == [
+        {"p1": "a,e1", "p2": "d,e3"},
+        {"p1": "a,e3", "p2": "b,e1"},
+    ]
+
+    netlist["placements"] = {
+        "b": {"x": 300, "y": 50},
+        "d": {"x": -100, "y": 0},
+    }
+    rebuilt = gf.read.from_yaml(netlist)
+    assert rebuilt.insts["b"].dtrans.disp.x - rebuilt.insts["a"].dtrans.disp.x == 300
+
+
+@pytest.mark.parametrize("name", ["b", "z"])
+def test_a_net_does_not_move_a_connected_instance(name: str) -> None:
+    pad = {"component": "pad"}
+    netlist = {
+        "instances": {"a": pad, name: pad, "c": pad},
+        "connections": {f"{name},e1": "c,e3"},
+        "nets": [
+            {"p1": "a,e3", "p2": f"{name},e1"},
+            {"p1": f"{name},e1", "p2": "c,e3"},
+        ],
+        "placements": {
+            "a": {"x": 0, "y": 0},
+            name: {"x": 7, "y": 7},
+            "c": {"x": 500, "y": 0},
+        },
+    }
+    placed = gf.read.from_yaml(netlist).insts
+    assert [placed[key].dtrans.disp.x for key in ("a", name, "c")] == [0, 600, 500]
+
+
+def test_every_connection_to_one_port_places_its_instance() -> None:
+    pad = {"component": "pad"}
+    netlist = {
+        "instances": {"a": pad, "b": pad, "c": pad},
+        "connections": {"b,e1": "a,e3", "c,e1": "a,e3"},
+    }
+    placed = gf.read.from_yaml(netlist).insts
+    assert [placed[key].dtrans.disp.x for key in "abc"] == [0, 100, 100]

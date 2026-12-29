@@ -393,22 +393,28 @@ impl Component {
 
     /// The gdsfactory `.pic.yml` netlist for this component's circuit, as JSON.
     fn netlist_json(&self) -> PyResult<String> {
-        let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (netlist, _report) =
-            gdsf_schematic_adapters::circuit_to_netlist(&circuit, self.inner.units());
-        serde_json::to_string(&netlist).map_err(|error| PyValueError::new_err(error.to_string()))
+        serde_json::to_string(&self.netlist())
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
     /// The `.pic.yml` netlist text.
     fn netlist_yaml(&self) -> PyResult<String> {
-        let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (text, _report) = gdsf_schematic_adapters::to_pic_yml(&circuit, self.inner.units())
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
-        Ok(text)
+        serde_yaml::to_string(&self.netlist())
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 }
 
 impl Component {
+    fn netlist(&self) -> gdsf_picyml::Netlist {
+        let (circuit, _report) = self.inner.circuit(self.inner.name());
+        let (netlist, _report) = gdsf_schematic_adapters::circuit_to_netlist_with(
+            &circuit,
+            self.inner.units(),
+            &self.inner.abutting_terminals(),
+        );
+        netlist
+    }
+
     /// Applies `apply` to this component and to every placed child, each child
     /// through a **modified copy**. A child resolves from the
     /// component's remembered cells, the running build, then the store, like
@@ -643,7 +649,7 @@ impl Component {
 
     /// The gdsfactory `.pic.yml` netlist for this component's circuit, as a
     /// dict: instances (`component` + `settings`), nets as
-    /// `connections` + `ports`, and the schematic placements.
+    /// `connections` + `ports`, and the layout placements in microns.
     ///
     /// `recursive`/`netlist_namer` are accepted for gdsfactory's signature;
     /// `component_names="leaf"` is gdsfactory10's lossy legacy export.
@@ -729,7 +735,7 @@ impl Component {
     }
 
     /// The kfactory `Schematic`/`DSchematic` for this component's circuit, as a
-    /// dict: instances, the schematic placements in microns,
+    /// dict: instances, the layout placements in microns,
     /// `Connection` nets and `Ref` ports.
     fn get_dschematic(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());
