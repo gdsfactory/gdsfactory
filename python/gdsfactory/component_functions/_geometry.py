@@ -802,32 +802,23 @@ def topic(
             16 * Rc**4 * theta_p**3
         )
 
-    def x0_y0(Rc: float) -> tuple[float, float]:
-        """Numerically integrate the Fresnel-like integrals for `Rc`."""
-        s_max = 2 * Rc * theta_p
-        x0_int = _numerics.quad(lambda s: np.cos(theta_of_s(s, Rc)), 0, s_max)
-        y0_int = _numerics.quad(lambda s: np.sin(theta_of_s(s, Rc)), 0, s_max)
-        return x0_int - Rc * math.sin(theta_p), y0_int + Rc * math.cos(theta_p)
-
-    def constraint(Rc: float) -> float:
-        if Rc <= 0:
-            return 1e9
-        x0, y0 = x0_y0(Rc)
-        return x0 * math.cos(theta_t / 2) + (y0 - radius) * math.sin(theta_t / 2)
-
-    try:
-        Rc = _numerics.brentq(constraint, 1e-3 * radius, radius, xtol=1e-9, maxiter=500)
-    except ValueError:
-        scanned = np.linspace(1e-3 * radius, radius, 1000)
-        residuals = [constraint(value) for value in scanned]
-        sign_changes = np.where(np.diff(np.sign(residuals)))[0]
-        if len(sign_changes) == 0:
-            raise RuntimeError("no root found for the TOPIC constraint")
-        Rc = _numerics.brentq(
-            constraint, scanned[sign_changes[0]], scanned[sign_changes[0] + 1]
-        )
-
-    x0, y0 = x0_y0(Rc)
+    # With s = 2 Rc theta_p u the heading is theta_p u^3 (2 - u).
+    # The arc center therefore scales linearly with Rc.
+    span = 2 * theta_p
+    x_unit = _numerics.quad(lambda s: np.cos(theta_of_s(s, 1.0)), 0, span) - math.sin(
+        theta_p
+    )
+    y_unit = _numerics.quad(lambda s: np.sin(theta_of_s(s, 1.0)), 0, span) + math.cos(
+        theta_p
+    )
+    sin_half = math.sin(theta_t / 2)
+    projection = x_unit * math.cos(theta_t / 2) + y_unit * sin_half
+    if projection == 0:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    Rc = radius * sin_half / projection
+    if radius <= 0 or not 1e-3 * radius <= Rc <= radius:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    x0, y0 = x_unit * Rc, y_unit * Rc
 
     n_points_circ = int(npoints * (Rc * (theta_t - 2 * theta_p)) / (radius * theta_t))
     n_points_top = max(2, (npoints - n_points_circ) // 2)
