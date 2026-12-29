@@ -439,3 +439,31 @@ def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
     assert rebuilt.insts["array"].name == "array"
     rebuilt_netlist = rebuilt.get_netlist(on_dangling_port="ignore")
     assert list(rebuilt_netlist["instances"]) == list(netlist["instances"])
+
+
+@pytest.mark.parametrize("name", ["left bank", "read<west>"])
+def test_array_namer_keeps_element_indices(name: str) -> None:
+    c = gf.Component()
+    array = c.add_ref(gf.components.straight(), name=name, columns=2, column_pitch=30)
+    c.add_port("input", port=array.ports["o1", 0, 0])
+    c.add_ref(gf.components.taper(), name="tip").connect("o1", array.ports["o2", 1, 0])
+    netlist = c.get_netlist(
+        instance_namer=lambda inst: "bank" if inst.name == name else inst.name,
+        on_dangling_port="ignore",
+    )
+    assert netlist["ports"] == {"input": "bank<0.0>,o1"}
+    assert netlist["connections"] == {"bank<1.0>,o2": "tip,o1"}
+    assert netlist["nets"] == ({"p1": "bank<1.0>,o2", "p2": "tip,o1"},)
+
+
+def test_dangling_ports_distinguish_array_elements() -> None:
+    c = gf.Component()
+    array = c.add_ref(gf.components.straight(), name="line", rows=2, row_pitch=30)
+    c.add_port("a", port=array.ports["o1"])
+    c.add_port("b", port=array.ports["o2", 0, 0])
+    c.add_port("c", port=array.ports["o1", 0, 1])
+    with pytest.raises(ValueError) as error:
+        c.get_netlist(on_dangling_port="error")
+    assert str(error.value) == "Unconnected ports: ['line<0.1>,o2']"
+    c.add_port("d", port=array.ports["o2", 0, 1])
+    c.get_netlist(on_dangling_port="error")
