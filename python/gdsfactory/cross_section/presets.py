@@ -19,6 +19,7 @@ from gdsfactory.cross_section.base import (
 )
 from gdsfactory.cross_section.utils import (
     MAIN_SECTION_NAME_REMOVED,
+    RADIUS_REMOVED,
     XS_ALTERNATIVE,
     cross_section,
     xsection,
@@ -64,7 +65,10 @@ radius_rib = 20
 @mirrors(
     "gdsfactory.cross_section.presets.strip",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip(
@@ -136,7 +140,10 @@ def strip(
 @mirrors(
     "gdsfactory.cross_section.presets.rib",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib(
@@ -208,7 +215,10 @@ def rib(
 @mirrors(
     "gdsfactory.cross_section.presets.rib_bbox",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib_bbox(
@@ -280,7 +290,10 @@ def rib_bbox(
 @mirrors(
     "gdsfactory.cross_section.presets.rib2",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib2(
@@ -356,7 +369,10 @@ def rib2(
 @mirrors(
     "gdsfactory.cross_section.presets.nitride",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def nitride(
@@ -428,7 +444,10 @@ def nitride(
 @mirrors(
     "gdsfactory.cross_section.presets.strip_rib_tip",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip_rib_tip(
@@ -503,7 +522,10 @@ def strip_rib_tip(
 @mirrors(
     "gdsfactory.cross_section.presets.strip_nitride_tip",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def strip_nitride_tip(
@@ -583,7 +605,10 @@ def strip_nitride_tip(
 @mirrors(
     "gdsfactory.cross_section.presets.slot",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def slot(
@@ -691,7 +716,10 @@ def slot(
 @mirrors(
     "gdsfactory.cross_section.presets.rib_with_trenches",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def rib_with_trenches(
@@ -806,7 +834,10 @@ def rib_with_trenches(
 @mirrors(
     "gdsfactory.cross_section.presets.l_with_trenches",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def l_with_trenches(
@@ -916,7 +947,10 @@ def l_with_trenches(
 @mirrors(
     "gdsfactory.cross_section.presets.metal1",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def metal1(
@@ -989,7 +1023,10 @@ def metal1(
 @mirrors(
     "gdsfactory.cross_section.presets.metal2",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def metal2(
@@ -1062,7 +1099,10 @@ def metal2(
 @mirrors(
     "gdsfactory.cross_section.presets.metal3",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def metal3(
@@ -1137,13 +1177,13 @@ def strip_no_ports(*args: object, **kwargs: object) -> None:
 
 
 @xsection
+@mirrors("gdsfactory.cross_section.presets.gs", removed={"radius": RADIUS_REMOVED})
 def gs(
     trace_width: float = 140,
     layer: gt.LayerSpec = "M3",
     gap: float = 120,
     layer_port: gt.LayerSpec = "M3_ABSTRACT",
     radius: float | None = None,
-    **kwargs: object,
 ) -> CrossSection:
     """Return Ground-Signal-Ground cross_section.
 
@@ -1152,8 +1192,7 @@ def gs(
         layer: metal layer.
         gap: between metal lines in um.
         layer_port: port layer.
-        radius: bend radius. Optional, defaults to 2*width+gap.
-        kwargs: cross_section settings. (ignored)
+        radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
     """
     width = trace_width
     sections = [
@@ -1177,6 +1216,7 @@ def gs(
 
 
 @xsection
+@mirrors("gdsfactory.cross_section.presets.gsg", removed={"radius": RADIUS_REMOVED})
 def gsg(
     trace_width: float = 140,
     layer: gt.LayerSpec = "M3",
@@ -1190,7 +1230,7 @@ def gsg(
         layer: metal layer.
         gap: between metal lines in um.
         layer_port: port layer.
-        radius: bend radius. Optional, defaults to 3*width+2*gap.
+        radius: [removed] radius is a materializer property: pass it to the bend or the route instead.
     """
     width = trace_width
     sections = [
@@ -1212,7 +1252,10 @@ metal_routing = metal3
 @mirrors(
     "gdsfactory.cross_section.presets.heater_metal",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def heater_metal(
@@ -1285,7 +1328,10 @@ def heater_metal(
 @mirrors(
     "gdsfactory.cross_section.presets.npp",
     alternative=XS_ALTERNATIVE,
-    removed={"main_section_name": MAIN_SECTION_NAME_REMOVED},
+    removed={
+        "main_section_name": MAIN_SECTION_NAME_REMOVED,
+        "radius": RADIUS_REMOVED,
+    },
     adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name"),
 )
 def npp(

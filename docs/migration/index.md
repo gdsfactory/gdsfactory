@@ -42,12 +42,12 @@ hand-written.
 
 *Generated from [`mirror.toml`](https://github.com/gdsfactory/gdsfactory/blob/main/mirror.toml) by `just docs-gen`; do not edit by hand.*
 
-**1628 names.** **1353 fully ported**, 155 semi-ported, 0 pending, 12 review, **21 removed with an alternative**, **87 removed**.
+**1628 names.** **1351 fully ported**, 157 semi-ported, 0 pending, 12 review, **21 removed with an alternative**, **87 removed**.
 
 | status | names | |
 | --- | ---: | --- |
-| Fully ported | 1353 | implemented, every gdsfactory9 argument accepted under its own name |
-| Semi-ported | 155 | implemented, with some gdsfactory9 arguments dropped or renamed — [see the list](partial.md) |
+| Fully ported | 1351 | implemented, every gdsfactory9 argument accepted under its own name |
+| Semi-ported | 157 | implemented, with some gdsfactory9 arguments dropped or renamed — [see the list](partial.md) |
 | Review | 12 | a live `@stub` waiting on a maintainer's decision |
 | Removed with an alternative | 21 | not carried, a replacement named — [see the list](removed-with-alternatives.md) |
 | Removed | 87 | not carried, no replacement — [see the list](removed.md) |

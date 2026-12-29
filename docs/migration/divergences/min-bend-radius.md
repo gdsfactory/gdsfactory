@@ -29,5 +29,6 @@ the cross-section because the materializer did not exist yet.
 A caller that reads `cross_section.radius`, or relies on `bend(radius=None)`
 defaulting to the cross-section, must pass a radius explicitly. gdsfactory9's
 `CrossSection(..., radius=)` is accepted, and the `radius` is dropped with a
-warning.
+warning. The same goes for the presets, such as
+`gf.cross_section.strip(radius=)`.
 `gf.CrossSection(name, bands, radius_min=…)` is the new spelling.

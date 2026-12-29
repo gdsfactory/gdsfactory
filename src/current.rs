@@ -664,11 +664,14 @@ pub(crate) fn callable_named(
 }
 
 /// A stored cross-section reference resolved to its profile: the built-in,
-/// else the factory it names called with its parameters.
+/// else the factory it names called with its parameters. `changed` says that the
+/// caller replaced some, which are then screened like those of a direct call.
 #[pyfunction]
+#[pyo3(signature = (reference, changed = false))]
 pub(crate) fn resolve_cross_section<'py>(
     py: Python<'py>,
     reference: &Bound<'py, pyo3::types::PyDict>,
+    changed: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     let definition: String = reference
         .get_item("definition")?
@@ -689,7 +692,12 @@ pub(crate) fn resolve_cross_section<'py>(
     let wrapper = callable_named(py, &definition, "xsection")?
         .ok_or_else(|| PyValueError::new_err(format!("unknown cross-section {definition:?}")))?;
     let params = rehydrate_params(py, reference)?;
-    wrapper.bind(py).call((), Some(&params))
+    let mut factory = wrapper.into_bound(py);
+    // The parameters come from a call that was screened for removed arguments.
+    if !changed && factory.hasattr("__gdsf_mirrors__")? {
+        factory = factory.getattr("__wrapped__")?;
+    }
+    factory.call((), Some(&params))
 }
 
 /// The inverse of the boundary form: a kind-tagged reference dict becomes the
@@ -754,7 +762,7 @@ pub(crate) fn rehydrate<'py>(
         return rehydrate_map(py, dict);
     }
     if kind == "cross_section" {
-        return resolve_cross_section(py, dict);
+        return resolve_cross_section(py, dict, false);
     }
     let definition: String = dict
         .get_item("definition")?
