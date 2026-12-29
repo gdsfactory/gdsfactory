@@ -8684,6 +8684,12 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
 
 /// Extracts a sequence parameter recursively, for `ParamInput::Sequence`.
 fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>> {
+    // Iterating an undecodable string yields the same one-character string.
+    if value.is_instance_of::<pyo3::types::PyString>() {
+        return Err(PyTypeError::new_err(
+            "a string parameter must be valid UTF-8",
+        ));
+    }
     // A mapping has its own variant, and a set has no order: iterating either
     // here would record something the caller never wrote (its keys, or an
     // arbitrary order), and a parameter is part of a content address.
