@@ -24,15 +24,10 @@ __all__ = [
     "current_context",
     "current_library",
     "current_module",
-    "current_package",
     "current_technology",
-    "current_project",
     "enter",
-    "gdsf_project",
     "layers",
     "leave",
-    "project_root_of_file",
-    "project_root_of_module",
 ]
 
 #: The `gdsfactory` package's own directory: a frame inside it is the library, never a
@@ -46,9 +41,9 @@ def _path_key(path: str) -> str:
 
 
 #: The context the build runs in, entered once by the outermost cell wrapper
-#: (project root, declaring module, library). All three are selected once:
+#: (declaring module, library). Both are selected once:
 #: loading a child module cannot move the build into that module's namespace.
-_Build = tuple[str, str | None, "_Selection"]
+_Build = tuple[str | None, "_Selection"]
 _BUILD: contextvars.ContextVar[_Build | None] = contextvars.ContextVar(
     "gdsf_build_context", default=None
 )
@@ -66,90 +61,6 @@ def _factory_origin() -> str:
 
 
 _ContextToken = contextvars.Token[_Build | None]
-
-
-@functools.cache
-def gdsf_project() -> str:
-    """gdsfactory10's own project: the `pyproject.toml` root above the `gdsfactory` package.
-
-    A build that names no project resolves here — a script, a notebook, the
-    ported test suite — which is what `get_active_pdk()` used to answer, only
-    without a global and without a side effect.
-
-    The walk stops at the install environment: a `gdsfactory` wheel installed into a
-    project's own `.venv` sits under that project's `pyproject.toml`, and
-    crossing the boundary would mistake the **consuming** project for gdsfactory10's
-    own — pinning every one of its modules to gdsfactory10's generic process.
-    """
-    return _nearest_pyproject(_GDSF_DIR, _install_prefix()) or _GDSF_DIR
-
-
-def _install_prefix() -> str | None:
-    """The install environment `_GDSF_DIR` lives in, if any: the directory the
-    walk above the `gdsfactory` package must not leave (a venv's `sys.prefix`, else
-    the system `sys.base_prefix`).
-
-    `None` for gdsfactory10 imported from a source checkout (an editable or path
-    install), which is not under any environment prefix.
-    """
-    for prefix in (
-        sys.prefix,
-        getattr(sys, "base_prefix", sys.prefix),
-        getattr(sys, "exec_prefix", sys.prefix),
-    ):
-        prefix = os.path.abspath(prefix)
-        if _path_key(_GDSF_DIR) == _path_key(prefix) or _path_key(_GDSF_DIR).startswith(
-            _path_key(prefix) + os.sep
-        ):
-            return prefix
-    return None
-
-
-def _nearest_pyproject(directory: str, stop: str | None = None) -> str | None:
-    """The nearest `pyproject.toml` at or above `directory`, if any.
-
-    `stop` is a directory not to walk above: the walk still checks it, but does
-    not continue past it. The directory is **canonicalized**, so a symlinked
-    project resolves the same as the scan.
-    """
-    directory = os.path.realpath(directory)
-    stop = os.path.realpath(stop) if stop is not None else None
-    while True:
-        if os.path.exists(os.path.join(directory, "pyproject.toml")):
-            return directory
-        parent = os.path.dirname(directory)
-        if parent == directory or (
-            stop is not None and _path_key(directory) == _path_key(stop)
-        ):
-            return None
-        directory = parent
-
-
-def _site_packages_root(file: str) -> str | None:
-    """If `file` lives inside a `site-packages` directory, return that
-    `site-packages` root so package walks stay inside the installed distribution
-    rather than crossing into a consuming project's `pyproject.toml`."""
-    path = os.path.abspath(file)
-    marker = f"{os.sep}site-packages{os.sep}"
-    idx = _path_key(path).rfind(marker)
-    if idx != -1:
-        return path[: idx + len(marker) - 1]
-    return None
-
-
-def project_root_of_file(file: str) -> str:
-    """The Python project a file belongs to."""
-    sp = _site_packages_root(file)
-    if sp is not None:
-        return sp
-    return _nearest_pyproject(os.path.dirname(os.path.abspath(file))) or gdsf_project()
-
-
-def project_root_of_module(module_name: str) -> str:
-    """The project the module `module_name` belongs to, by its file."""
-    module = sys.modules.get(module_name)
-    file = getattr(module, "__file__", None)
-    return project_root_of_file(file) if file else gdsf_project()
 
 
 def _is_gdsf(file: str) -> bool:
@@ -170,9 +81,8 @@ def _is_dependency(file: str) -> bool:
     return f"{os.sep}site-packages{os.sep}" in path
 
 
-def _frame_context() -> tuple[str, str] | None:
-    """The project and module of the innermost stack frame that is a build's own
-    code.
+def _frame_module() -> str | None:
+    """The module of the innermost stack frame that is a build's own code.
 
     A library frame is skipped, so a project calling gdsfactory10's library, and the
     library calling a layer name, still resolves in the project.
@@ -181,21 +91,9 @@ def _frame_context() -> tuple[str, str] | None:
     while frame is not None:
         file = frame.f_globals.get("__file__") or frame.f_code.co_filename
         if file and not _is_gdsf(file) and not _is_dependency(file):
-            module = frame.f_globals.get("__name__") or ""
-            return project_root_of_file(file), module
+            return frame.f_globals.get("__name__") or ""
         frame = frame.f_back
     return None
-
-
-def current_project() -> str:
-    """The project the current build resolves names in."""
-    entered = _BUILD.get()
-    if entered is not None:
-        return entered[0]
-    frame = _frame_context()
-    if frame is not None:
-        return frame[0]
-    return gdsf_project()
 
 
 def current_module() -> str | None:
@@ -207,9 +105,8 @@ def current_module() -> str | None:
     """
     entered = _BUILD.get()
     if entered is not None:
-        return entered[1]
-    frame = _frame_context()
-    return frame[1] if frame is not None else None
+        return entered[0]
+    return _frame_module()
 
 
 def _active_workspace_project_root() -> str | None:
@@ -328,7 +225,7 @@ def _explicit(tech: Technology) -> _Selection:
 
 def _selection() -> _Selection:
     active = _BUILD.get()
-    return active[2] if active else _resolve(current_module())
+    return active[1] if active else _resolve(current_module())
 
 
 def current_technology() -> Technology:
@@ -364,8 +261,7 @@ def enter(
         module_name = library
     else:
         selected = _resolve(module_name)
-    root = project_root_of_module(module_name) if module_name else current_project()
-    build_token = _BUILD.set((root, module_name, selected))
+    build_token = _BUILD.set((module_name, selected))
     try:
         _gdsf.set_grid(selected.tech.dbu)
         if switch_store:
@@ -523,14 +419,6 @@ def _package_of(root: str) -> str:
     from gdsfactory import _gdsf
 
     return _gdsf.project_package(root) or ""
-
-
-def current_package() -> str:
-    """The current project's top-level package name, or `""`."""
-    root = current_project()
-    if root == gdsf_project():
-        return ""
-    return _package_of(root)
 
 
 def layers() -> _gdsf.LayerMap:

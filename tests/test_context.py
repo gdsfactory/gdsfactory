@@ -626,44 +626,6 @@ def test_cached_ports_resolve_profiles_in_the_build_context(
         assert result.returncode == 0, result.stderr
 
 
-def test_the_gdsf_project_walk_does_not_leave_the_install_environment(
-    tmp_path: pathlib.Path,
-) -> None:
-    """A `gdsfactory` wheel installed into a project's own `.venv` sits under that
-    project's `pyproject.toml`; the walk must stop at the environment, or the
-    **consuming** project is mistaken for gdsfactory10's own and every module of it is
-    pinned to gdsfactory10's generic process."""
-    project = tmp_path / "consumer"
-    venv = project / ".venv"
-    package = venv / "lib" / "python3.12" / "site-packages" / "gdsf"
-    package.mkdir(parents=True)
-    (project / "pyproject.toml").write_text('[project]\nname = "consumer"\n')
-    # Unbounded, the walk finds the consuming project's manifest...
-    assert _context._nearest_pyproject(str(package)) == str(project)
-    # ...bounded at the environment it finds nothing, so gdsfactory10's own project
-    # stays inside the environment rather than the consuming project.
-    assert _context._nearest_pyproject(str(package), str(venv)) is None
-
-
-def test_gdsf_project_stays_inside_the_install_environment(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
-) -> None:
-    """`gdsf_project()` returns a directory under the install environment, never
-    the consuming project above it."""
-    project = tmp_path / "consumer"
-    venv = project / ".venv"
-    package = venv / "lib" / "python3.12" / "site-packages" / "gdsf"
-    package.mkdir(parents=True)
-    (project / "pyproject.toml").write_text('[project]\nname = "consumer"\n')
-    monkeypatch.setattr(_context, "_GDSF_DIR", str(package))
-    monkeypatch.setattr(_context, "_install_prefix", lambda: str(venv))
-    _context.gdsf_project.cache_clear()
-    try:
-        assert _context.gdsf_project() == str(package)
-    finally:
-        _context.gdsf_project.cache_clear()
-
-
 def test_a_symlinked_project_root_resolves_to_its_real_path(
     tmp_path: pathlib.Path,
 ) -> None:
@@ -680,5 +642,4 @@ def test_a_symlinked_project_root_resolves_to_its_real_path(
     except OSError:
         pytest.skip("symlinks are not available here")
     resolved = os.path.realpath(real)
-    assert _context._nearest_pyproject(str(link)) == resolved
     assert _session._project_root_of(str(link / ".gdsf" / "store")) == resolved
