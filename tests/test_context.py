@@ -682,3 +682,21 @@ def test_a_symlinked_project_root_resolves_to_its_real_path(
     resolved = os.path.realpath(real)
     assert _context._nearest_pyproject(str(link)) == resolved
     assert _session._project_root_of(str(link / ".gdsf" / "store")) == resolved
+
+
+def test_module_build_defers_project_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def locate(file: str) -> str:
+        calls.append(file)
+        return "project"
+
+    monkeypatch.setattr(_context, "project_root_of_file", locate)
+    token = _context.enter(__name__, switch_store=False)
+    try:
+        assert _context.current_module() == __name__
+        assert not calls
+        assert _context.current_project() == "project"
+        assert calls == [__file__]
+    finally:
+        _context.leave(token)

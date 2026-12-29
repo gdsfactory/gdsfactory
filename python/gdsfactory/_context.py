@@ -46,9 +46,9 @@ def _path_key(path: str) -> str:
 
 
 #: The context the build runs in, entered once by the outermost cell wrapper
-#: (project root, declaring module, library). All three are selected once:
+#: (source file, declaring module, library). All three are selected once:
 #: loading a child module cannot move the build into that module's namespace.
-_Build = tuple[str, str | None, "_Selection"]
+_Build = tuple[str | None, str | None, "_Selection"]
 _BUILD: contextvars.ContextVar[_Build | None] = contextvars.ContextVar(
     "gdsf_build_context", default=None
 )
@@ -171,7 +171,7 @@ def _is_dependency(file: str) -> bool:
 
 
 def _frame_context() -> tuple[str, str] | None:
-    """The project and module of the innermost stack frame that is a build's own
+    """The file and module of the innermost stack frame that is a build's own
     code.
 
     A library frame is skipped, so a project calling gdsfactory10's library, and the
@@ -182,7 +182,7 @@ def _frame_context() -> tuple[str, str] | None:
         file = frame.f_globals.get("__file__") or frame.f_code.co_filename
         if file and not _is_gdsf(file) and not _is_dependency(file):
             module = frame.f_globals.get("__name__") or ""
-            return project_root_of_file(file), module
+            return file, module
         frame = frame.f_back
     return None
 
@@ -191,11 +191,11 @@ def current_project() -> str:
     """The project the current build resolves names in."""
     entered = _BUILD.get()
     if entered is not None:
-        return entered[0]
-    frame = _frame_context()
-    if frame is not None:
-        return frame[0]
-    return gdsf_project()
+        file = entered[0]
+    else:
+        frame = _frame_context()
+        file = frame[0] if frame else None
+    return project_root_of_file(file) if file else gdsf_project()
 
 
 def current_module() -> str | None:
@@ -364,8 +364,12 @@ def enter(
         module_name = library
     else:
         selected = _resolve(module_name)
-    root = project_root_of_module(module_name) if module_name else current_project()
-    build_token = _BUILD.set((root, module_name, selected))
+    if module_name:
+        file = getattr(sys.modules.get(module_name), "__file__", None)
+    else:
+        frame = _frame_context()
+        file = frame[0] if frame else None
+    build_token = _BUILD.set((file, module_name, selected))
     try:
         _gdsf.set_grid(selected.tech.dbu)
         if switch_store:
