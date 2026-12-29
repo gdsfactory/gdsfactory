@@ -144,6 +144,26 @@ def _check_pair_lengths(
         )
 
 
+def _has_anchors(
+    ports1: (
+        Port
+        | Ports
+        | Sequence[Port | Pin | Coordinate]
+        | Sequence[tuple[Port | Pin | Coordinate, Port | Pin | Coordinate]]
+    ),
+    ports2: Port | Ports | Sequence[Port | Pin | Coordinate] | None,
+) -> bool:
+    pairs = _pairs(
+        cast("Port | Ports | list[Pin] | list[gf.Port]", ports1),
+        cast("Port | Ports | list[Pin] | list[gf.Port] | None", ports2),
+    )
+    return any(
+        not (_has_port_profile(a) or _is_pin(a))
+        or not (_has_port_profile(b) or _is_pin(b))
+        for a, b in pairs
+    )
+
+
 def _check_resolved_pairs(
     pairs: Sequence[tuple[object, object]],
     *,
@@ -152,20 +172,14 @@ def _check_resolved_pairs(
     allow_type_mismatch: bool = False,
     sort_ports: bool = False,
 ) -> None:
-    checks: list[tuple[str, str, Callable[[gf.Port], object]]] = []
+    checks: list[tuple[str, Callable[[gf.Port], object]]] = []
     if not allow_width_mismatch:
-        checks.append(("width", "allow_width_mismatch", lambda p: p.width))
+        checks.append(("width", lambda p: p.width))
     if not allow_layer_mismatch:
-        checks.append(("layer", "allow_layer_mismatch", lambda p: p.layer))
+        checks.append(("layer", lambda p: p.layer))
     if not allow_type_mismatch:
-        checks.append(("port_type", "allow_type_mismatch", lambda p: p.port_type))
+        checks.append(("port_type", lambda p: p.port_type))
     if not checks:
-        return
-
-    port_pairs = [
-        (a, b) for a, b in pairs if _has_port_profile(a) and _has_port_profile(b)
-    ]
-    if not port_pairs:
         return
 
     def _equal(name: str, a: object, b: object) -> bool:
@@ -183,29 +197,39 @@ def _check_resolved_pairs(
         return repr(value)
 
     if sort_ports:
-        side1 = [a for a, _ in port_pairs]
-        side2 = [b for _, b in port_pairs]
+        side1 = [a for a, _ in pairs if _has_port_profile(a)]
+        side2 = [b for _, b in pairs if _has_port_profile(b)]
+        side1_has_anchors = len(side1) < len(pairs)
+        side2_has_anchors = len(side2) < len(pairs)
         to_check: list[tuple[gf.Port, gf.Port]] = []
-        for side, other in ((side1, side2), (side2, side1)):
+        for side, other, other_has_anchors in (
+            (side1, side2, side2_has_anchors),
+            (side2, side1, side1_has_anchors),
+        ):
+            if other_has_anchors:
+                continue
             for p in side:
                 if not any(
-                    all(_equal(name, get(p), get(o)) for name, _, get in checks)
+                    all(_equal(name, get(p), get(o)) for name, get in checks)
                     for o in other
                 ):
                     to_check.append((p, other[0]) if side is side1 else (other[0], p))
     else:
-        to_check = port_pairs
+        to_check = [
+            (a, b) for a, b in pairs if _has_port_profile(a) and _has_port_profile(b)
+        ]
 
     for p1, p2 in to_check:
         mismatches = [
-            f"{name} {_label(name, get(p1))} != {_label(name, get(p2))} ({flag})"
-            for name, flag, get in checks
+            f"{name} {_label(name, get(p1))} != {_label(name, get(p2))}"
+            for name, get in checks
             if not _equal(name, get(p1), get(p2))
         ]
         if mismatches:
             raise ValueError(
                 f"Cannot route port {p1.name!r} to port {p2.name!r}: "
                 + ", ".join(mismatches)
+                + " (set check_port_compatibility=False to allow)"
             )
 
 
@@ -804,7 +828,9 @@ def route_bundle(
             "route_bundle() missing 1 required positional argument: 'ports1'"
         )
     if check_port_compatibility:
-        check_port_pairs(ports1, ports2, sort_ports=sort_ports)
+        _check_pair_lengths(ports1, ports2)
+        if not sort_ports or not _has_anchors(ports1, ports2):
+            check_port_pairs(ports1, ports2, sort_ports=sort_ports)
 
     result = _plan_bundle(
         ports1,
@@ -1121,12 +1147,14 @@ def route_bundle_electrical(
     import gdsfactory as gf
 
     if check_port_compatibility and ports1 is not None:
-        check_port_pairs(
-            ports1,
-            ports2,
-            allow_width_mismatch=bool(auto_taper and taper is not None),
-            sort_ports=sort_ports,
-        )
+        _check_pair_lengths(ports1, ports2)
+        if not sort_ports or not _has_anchors(ports1, ports2):
+            check_port_pairs(
+                ports1,
+                ports2,
+                allow_width_mismatch=bool(auto_taper and taper is not None),
+                sort_ports=sort_ports,
+            )
     pairs = _pairs(ports1, ports2)
     if cross_section is not None:
         # A spec may be a name, a dict, a factory or a profile.
@@ -1138,12 +1166,17 @@ def route_bundle_electrical(
     # a given width overrides the cross-section's.
     line_width = width if width is not None else route_width
 
-    def taped(port: gf.Port) -> gf.Port:
+    scratch: gf.Component | None = None
+
+    def plan_taper(
+        port: gf.Port,
+    ) -> tuple[gf.Port, tuple[gf.Port, gf.Component] | None]:
+        nonlocal scratch
         if not auto_taper or taper is None:
-            return port
+            return port, None
         port_width = getattr(port, "width", None)
         if port_width is None or abs(float(port_width) - float(line_width)) < 1e-9:
-            return port
+            return port, None
         # On the `layer` path there is no cross-section: the taper takes the
         # route's layer instead.
         profile = (
@@ -1151,7 +1184,7 @@ def route_bundle_electrical(
             if cross_section is not None
             else {"layer": layer}
         )
-        ref = component << gf.get_component(
+        taper_cell = gf.get_component(
             taper,
             width1=line_width,
             width2=float(port_width),
@@ -1160,11 +1193,16 @@ def route_bundle_electrical(
             if taper == "taper"
             else None,
         )
+        if scratch is None:
+            scratch = gf.Component()
+        ref = scratch << taper_cell
         ref.connect("o2", port)
-        return ref.ports["o1"]
+        return ref.ports["o1"], (port, taper_cell)
 
-    first = [taped(port1) for port1, _ in pairs]
-    second = [taped(port2) for _, port2 in pairs]
+    planned_first = [plan_taper(port1) for port1, _ in pairs]
+    planned_second = [plan_taper(port2) for _, port2 in pairs]
+    first = [port for port, _ in planned_first]
+    second = [port for port, _ in planned_second]
     waypoints = _steps_waypoints(steps, waypoints, first[0], second[0])
     _check_markers(show_waypoints, layer_marker)
     if waypoints is None:
@@ -1180,8 +1218,8 @@ def route_bundle_electrical(
             start_angles=start_angles,
             end_angles=end_angles,
         )
-        routed = [
-            (first[router.start_index], second[router.end_index], lane_points(router))
+        routed_indices = [
+            (router.start_index, router.end_index, lane_points(router))
             for router in routers
         ]
     else:
@@ -1189,7 +1227,7 @@ def route_bundle_electrical(
         # it, several each take a lane `separation` apart.
         given = np.asarray(waypoints, dtype=np.float64)
         if len(pairs) == 1:
-            corridors = [
+            routed_indices = [
                 (
                     0,
                     0,
@@ -1215,12 +1253,28 @@ def route_bundle_electrical(
                 width=line_width,
                 sort_ports=sort_ports,
             )
-        routed = [
-            (first[i], second[j], _without_collinear(spine))
-            for i, j, spine in corridors
-        ]
+            routed_indices = [
+                (i, j, _without_collinear(spine)) for i, j, spine in corridors
+            ]
     if check_port_compatibility:
-        _check_resolved_pairs([(a, b) for a, b, _ in routed])
+        _check_resolved_pairs([(first[i], second[j]) for i, j, _ in routed_indices])
+
+    def commit_taper(
+        planned_port: gf.Port, pending: tuple[gf.Port, gf.Component] | None
+    ) -> gf.Port:
+        if pending is None:
+            return planned_port
+        orig_port, taper_cell = pending
+        ref = component << taper_cell
+        ref.connect("o2", orig_port)
+        return ref.ports["o1"]
+
+    committed_first = [commit_taper(port, pending) for port, pending in planned_first]
+    committed_second = [commit_taper(port, pending) for port, pending in planned_second]
+    routed = [
+        (committed_first[i], committed_second[j], spine)
+        for i, j, spine in routed_indices
+    ]
     spines: list[Route] = []
     for start, end, spine in routed:
         spines.append(_route(start, end, spine, layer=layer, width=line_width))

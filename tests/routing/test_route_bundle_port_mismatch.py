@@ -42,9 +42,13 @@ def test_opt_in_check_reports_all_mismatches_and_leaves_component_unchanged() ->
             check_port_compatibility=True,
         )
     msg = str(exc.value)
-    assert "allow_width_mismatch" in msg
-    assert "allow_layer_mismatch" in msg
-    assert "allow_type_mismatch" in msg
+    assert "width" in msg
+    assert "layer" in msg
+    assert "port_type" in msg
+    assert "check_port_compatibility" in msg
+    assert "allow_width_mismatch" not in msg
+    assert "allow_layer_mismatch" not in msg
+    assert "allow_type_mismatch" not in msg
     assert len(c.insts) == 2
 
 
@@ -53,7 +57,7 @@ def test_opt_in_check_width_mismatch() -> None:
     s1 = c << gf.components.straight(cross_section="strip", width=0.5)
     s2 = c << gf.components.straight(cross_section="strip", width=1.0)
     s2.movex(30)
-    with pytest.raises(ValueError, match="allow_width_mismatch"):
+    with pytest.raises(ValueError, match=r"width 0\.5 != 1\.0") as exc:
         route_bundle(
             c,
             [s1.ports["o2"]],
@@ -61,6 +65,9 @@ def test_opt_in_check_width_mismatch() -> None:
             cross_section="strip",
             check_port_compatibility=True,
         )
+    msg = str(exc.value)
+    assert "check_port_compatibility" in msg
+    assert "allow_width_mismatch" not in msg
     assert len(c.insts) == 2
 
 
@@ -71,7 +78,7 @@ def test_opt_in_check_layer_mismatch() -> None:
     s1 = c << gf.components.straight(cross_section=xs1)
     s2 = c << gf.components.straight(cross_section=xs2)
     s2.movex(30)
-    with pytest.raises(ValueError, match="allow_layer_mismatch"):
+    with pytest.raises(ValueError, match="layer") as exc:
         route_bundle(
             c,
             [s1.ports["o2"]],
@@ -79,6 +86,9 @@ def test_opt_in_check_layer_mismatch() -> None:
             cross_section=xs1,
             check_port_compatibility=True,
         )
+    msg = str(exc.value)
+    assert "check_port_compatibility" in msg
+    assert "allow_layer_mismatch" not in msg
     assert len(c.insts) == 2
 
 
@@ -93,7 +103,7 @@ def test_opt_in_check_type_mismatch() -> None:
     s1 = c << gf.components.straight(cross_section=xs_opt)
     s2 = c << gf.components.straight(cross_section=xs_elec)
     s2.movex(30)
-    with pytest.raises(ValueError, match="allow_type_mismatch"):
+    with pytest.raises(ValueError, match="port_type 'optical' != 'electrical'") as exc:
         route_bundle(
             c,
             [s1.ports["o2"]],
@@ -101,6 +111,9 @@ def test_opt_in_check_type_mismatch() -> None:
             cross_section=xs_opt,
             check_port_compatibility=True,
         )
+    msg = str(exc.value)
+    assert "check_port_compatibility" in msg
+    assert "allow_type_mismatch" not in msg
     assert len(c.insts) == 2
 
 
@@ -181,10 +194,12 @@ def test_check_port_pairs_flags_and_sorted_mode() -> None:
     ports1 = [wg.ports["o2"], metal.ports["o2"]]
     ports2 = [metal.ports["o1"], wg.ports["o1"]]
     check_port_pairs(ports1, ports2, sort_ports=True)
-    with pytest.raises(ValueError, match="allow_layer_mismatch"):
+    with pytest.raises(ValueError, match="layer") as exc:
         check_port_pairs(ports1, ports2, sort_ports=False)
-    with pytest.raises(ValueError, match="allow_layer_mismatch"):
+    assert "allow_layer_mismatch" not in str(exc.value)
+    with pytest.raises(ValueError, match="layer") as exc:
         check_port_pairs(ports1, [metal.ports["o1"]] * 2, sort_ports=True)
+    assert "allow_layer_mismatch" not in str(exc.value)
 
 
 def test_check_port_pairs_unnamed_layer_and_anchors() -> None:
@@ -208,12 +223,57 @@ def test_check_port_pairs_unnamed_layer_and_anchors() -> None:
     assert len(routes) == 1
 
 
+def test_route_bundle_sorted_mixed_port_and_coordinate_anchors() -> None:
+    xs_narrow = gf.cross_section.strip(width=0.5)
+    xs_wide = gf.cross_section.strip(width=1.0)
+
+    # Swapping the order of a port and a coordinate anchor should still succeed
+    # when sort_ports=True pairs matching ports together and the mismatched-width
+    # port lands on the coordinate anchor.
+    c_ok = gf.Component()
+    w1 = c_ok << gf.components.straight(cross_section=xs_narrow)
+    m1 = c_ok << gf.components.straight(cross_section=xs_wide)
+    m1.movey(40)
+    m2 = c_ok << gf.components.straight(cross_section=xs_wide)
+    m2.move((100, 40))
+
+    ports1 = [w1.ports["o2"], m1.ports["o2"]]
+    ports2 = [m2.ports["o1"], (100.0, 0.0, 180.0)]
+    check_port_pairs(ports1, ports2, sort_ports=True)
+    routes = route_bundle(
+        c_ok,
+        ports1,
+        ports2,
+        sort_ports=True,
+        check_port_compatibility=True,
+    )
+    assert len(routes) == 2
+
+    # When geometry pairs the narrow port with the wide port and the wide port
+    # with the coordinate anchor, the planned-pair check must still reject it.
+    c_bad = gf.Component()
+    w1 = c_bad << gf.components.straight(cross_section=xs_narrow)
+    m1 = c_bad << gf.components.straight(cross_section=xs_wide)
+    m1.movey(40)
+    m2 = c_bad << gf.components.straight(cross_section=xs_wide)
+    m2.move((100, 0))
+    with pytest.raises(ValueError, match=r"width 0\.5 != 1\.0"):
+        route_bundle(
+            c_bad,
+            [w1.ports["o2"], m1.ports["o2"]],
+            [m2.ports["o1"], (100.0, 40.0, 180.0)],
+            sort_ports=True,
+            check_port_compatibility=True,
+        )
+    assert len(c_bad.insts) == 3
+
+
 def test_route_bundle_electrical_compatibility_and_auto_taper() -> None:
     c_fail = gf.Component()
     m1 = c_fail << gf.components.straight(width=5.0, cross_section="metal_routing")
     m2 = c_fail << gf.components.straight(width=10.0, cross_section="metal_routing")
     m2.movex(50)
-    with pytest.raises(ValueError, match="allow_width_mismatch"):
+    with pytest.raises(ValueError, match=r"width 5\.0 != 10\.0") as exc:
         route_bundle_electrical(
             c_fail,
             [m1.ports["o2"]],
@@ -221,6 +281,8 @@ def test_route_bundle_electrical_compatibility_and_auto_taper() -> None:
             cross_section="metal_routing",
             check_port_compatibility=True,
         )
+    assert "check_port_compatibility" in str(exc.value)
+    assert "allow_width_mismatch" not in str(exc.value)
     assert len(c_fail.insts) == 2
 
     c_taper = gf.Component()
@@ -237,3 +299,32 @@ def test_route_bundle_electrical_compatibility_and_auto_taper() -> None:
         check_port_compatibility=True,
     )
     assert len(routes) == 1
+
+
+def test_route_bundle_electrical_auto_taper_failure_leaves_component_unchanged() -> (
+    None
+):
+    xs_m1 = gf.cross_section.metal1(width=10.0)
+    xs_m2_narrow = gf.cross_section.metal2(width=5.0)
+    xs_m2_wide = gf.cross_section.metal2(width=10.0)
+
+    c = gf.Component()
+    s1 = c << gf.components.straight(cross_section=xs_m2_narrow)
+    s2 = c << gf.components.straight(cross_section=xs_m2_wide)
+    s2.movex(80)
+    before_insts = list(c.insts)
+
+    # s1 tapers onto xs_m1 (layer M1) while s2 stays on M2, so the final check
+    # fails with a layer mismatch; no taper instance may remain in `c`.
+    with pytest.raises(ValueError, match="layer"):
+        route_bundle_electrical(
+            c,
+            [s1.ports["o2"]],
+            [s2.ports["o1"]],
+            cross_section=xs_m1,
+            auto_taper=True,
+            taper="taper",
+            check_port_compatibility=True,
+        )
+    assert list(c.insts) == before_insts
+    assert len(c.insts) == 2

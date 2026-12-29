@@ -2632,7 +2632,11 @@ an explicit `layer_marker`, since there is no global marker layer. By default,
 `route_bundle` and `route_bundle_electrical` pair ports by geometry without
 enforcing matching port widths, layers or port types; passing the opt-in
 `check_port_compatibility=True` (or calling `check_port_pairs`) checks that the
-paired ends of each route match before placing any route geometry. `route_bundle_all_angle` re-models kfactory's all-angle bundle: with
+paired ends of each route match before placing any route geometry. With
+`route_bundle_electrical(auto_taper=True)` the tapers are placed only once the
+check has passed, so a rejected route leaves the component unchanged. With
+`sort_ports=True`, the check runs on the pairs the planner actually chose when
+any end is a coordinate anchor. `route_bundle_all_angle` re-models kfactory's all-angle bundle: with
 a `backbone`, the routes run in lanes offset from it at a pitch of the port width
 plus `separation` (a float or one value per gap), the first lane leftmost, each
 port joined to its lane end with one bend where the rays cross ahead of both and
