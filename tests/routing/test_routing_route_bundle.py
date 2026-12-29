@@ -90,3 +90,23 @@ def test_route_bundle_incompatible_bend_leaves_component_unchanged() -> None:
             layer_marker=(2, 0),
         )
     assert len(c.insts) == 2
+
+
+@pytest.mark.parametrize("electrical", [False, True])
+def test_unequal_port_counts_raise(electrical: bool) -> None:
+    c = gf.Component()
+    xs = "metal_routing" if electrical else "strip"
+    route = (
+        gf.routing.route_bundle_electrical if electrical else gf.routing.route_bundle
+    )
+    left = [
+        c.add_port(f"a{i}", center=(0, 20 * i), orientation=0, cross_section=xs)
+        for i in range(3)
+    ]
+    right = [
+        c.add_port(f"b{i}", center=(200, 20 * i), orientation=180, cross_section=xs)
+        for i in range(2)
+    ]
+    with pytest.raises(ValueError, match="ports1=3 and ports2=2 must be equal"):
+        route(c, left, right, cross_section=xs)
+    assert not c.insts
