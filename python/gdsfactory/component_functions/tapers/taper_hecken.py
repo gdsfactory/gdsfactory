@@ -65,16 +65,26 @@ def _microstrip_v_with_Lk(
 
 
 def _find_microstrip_wire_width(
-    Z_target: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
+    Z_target: float,
+    dielectric_thickness: float,
+    eps_r: float,
+    Lk_per_sq: float,
+    *,
+    impedances: dict[float, float] | None = None,
 ) -> float:
     """The wire width whose microstrip impedance is `Z_target`: gdsfactory9
     minimizes the squared error with scipy's Nelder–Mead."""
 
+    if impedances is None:
+        impedances = {}
+
     def error(wire_width: np.ndarray) -> float:
         w = float(wire_width[0])
-        return (
-            _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target
-        ) ** 2
+        if w not in impedances:
+            impedances[w] = _microstrip_Z_with_Lk(
+                w, dielectric_thickness, eps_r, Lk_per_sq
+            )
+        return (impedances[w] - Z_target) ** 2
 
     width, _ = _numerics.nelder_mead(error, dielectric_thickness)
     return float(width[0])
@@ -143,10 +153,12 @@ def taper_hecken(
         math.exp(0.5 * math.log(Z1 * Z2) + 0.5 * math.log(Z2 / Z1) * _G(xi, B))
         for xi in xi_list
     ]
+    # Every width search starts from the same simplex on the same substrate.
+    impedances: dict[float, float] = {}
     widths = np.array(
         [
             _find_microstrip_wire_width(
-                z, dielectric_thickness * 1e-6, eps_r, Lk_per_sq
+                z, dielectric_thickness * 1e-6, eps_r, Lk_per_sq, impedances=impedances
             )
             * 1e6
             for z in Z
