@@ -185,6 +185,9 @@ sweep reports.
   and `verniers` round automatic width and gap labels to the nearest whole
   nanometre. Truncation would print `329` for a 330 nm width computed as
   `0.3 + 3 * 0.01` µm. This affects the label, not the specified dimensions.
+- `resistance_meander` draws one connected wire of `num_squares` squares. It
+  uses fewer rows when they would be shorter than a square, snaps the row
+  length to the 2 nm grid, and rejects fewer than 3 squares.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
