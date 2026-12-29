@@ -80,6 +80,7 @@ def ring_double(
         cross_section=cross_section,
         cross_section_bend=cross_section,
         bend=bend,
+        straight=straight,
     )
     ct = c << gf.get_cell(coupler_ring_top or coupler_ring)(
         gap=gap_top,
@@ -89,6 +90,7 @@ def ring_double(
         cross_section=cross_section,
         cross_section_bend=cross_section,
         bend=bend,
+        straight=straight,
     )
     if length_y > 0:
         riser = gf.get_cell(straight)(length=length_y, cross_section=cross_section)
