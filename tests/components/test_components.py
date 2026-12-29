@@ -48,6 +48,13 @@ skip_test = {
     "taper_hecken",
 }
 cells_to_test = sorted(set(cells.keys()) - skip_test)
+RF_COMPONENTS = {
+    "branch_line_coupler",
+    "coplanar_waveguide",
+    "cpw_t_loaded",
+    "cpw_via_transition",
+    "microstrip_straight",
+}
 
 
 default_container_arguments: dict[str, dict[str, object]] = dict(
@@ -144,6 +151,8 @@ SLIVER_DIVERGENCE = frozenset(
 def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
     component = get_component_with_defaults(component_name)
+    if component_name in RF_COMPONENTS:
+        gds_ref = pathlib.Path(__file__).parent / "fixtures" / "rf"
     if component_name in SLIVER_DIVERGENCE:
         ref = gds_ref / f"{component_name}.gds"
         if not ref.exists():

@@ -315,6 +315,18 @@ sweep reports.
   layer, and a different count raises `ValueError`; gdsfactory9 zipped the two
   lists and drew only the first two layers.
 
+### RF layout factories (Python)
+
+`gf.c.coplanar_waveguide` draws a signal trace between two grounds.
+`gf.c.microstrip_straight` draws a trace on one metal and its ground plane
+on another. `gf.c.cpw_via_transition` carries all three coplanar traces
+down two levels and back with a via array at each transition.
+`gf.c.branch_line_coupler` has four feeds and a continuous ground plane.
+`gf.c.cpw_t_loaded` draws periodic T-shaped loads on the signal and both
+grounds. The factories accept explicit layer specifications and resolve
+their default layers in the build technology. The ends of each trace or
+feed have electrical ports on the signal metal.
+
 ### `Component` (Rust)
 
 A builder of drawn geometry and ports: a thin binding over

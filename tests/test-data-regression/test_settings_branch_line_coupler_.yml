@@ -1,0 +1,9 @@
+info: {}
+name: branch_line_coupler_W10_fa33f079
+settings:
+  connection_length: 100
+  ground_layer: M1
+  quarter_wave_length: 500
+  signal_layer: M3
+  width: 10
+  width_coupled: 14
