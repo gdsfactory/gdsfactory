@@ -343,6 +343,33 @@ def test_component_references_delitem() -> None:
     assert len(c.insts) == 0
 
 
+def test_component_references_follow_later_edits() -> None:
+    c = gf.Component()
+    straight = gf.components.straight(length=10).copy()
+    refs = c.insts
+    assert len(refs) == 0
+
+    first = c.add_ref(straight, name="first")
+    second = c.add_ref(straight, name="second")
+    third = c.add_ref(straight, name="third")
+    assert refs.keys() == ["first", "second", "third"]
+    assert refs[-1] == third
+    assert [refs[i] for i in range(len(refs))] == list(refs)
+
+    del refs["first"]
+    second.name = "renamed"
+    assert first not in refs
+    assert "second" not in refs
+    assert refs[0] == refs["renamed"] == second
+    assert refs[-2] == second
+    assert dict(refs.items()) == {"renamed": second, "third": third}
+    for missing in (2, -3):
+        with pytest.raises(IndexError):
+            refs[missing]
+    with pytest.raises(KeyError):
+        refs["first"]
+
+
 def test_component_copy_child_info() -> None:
     c1 = gf.Component()
     c2 = gf.Component()

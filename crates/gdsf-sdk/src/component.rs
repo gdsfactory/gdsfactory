@@ -2596,12 +2596,16 @@ impl Component {
     ///
     #[must_use]
     pub fn instances(&self) -> Vec<(String, InstanceId)> {
-        (0..self.placed.len())
-            .filter_map(|index| {
-                let id = InstanceId(index);
-                self.instance_name(id).ok().map(|name| (name, id))
-            })
+        self.instance_ids()
+            .filter_map(|id| self.instance_name(id).ok().map(|name| (name, id)))
             .collect()
+    }
+
+    /// The handles of the placed references, in placement order.
+    pub fn instance_ids(&self) -> impl Iterator<Item = InstanceId> + '_ {
+        let live =
+            |(index, placed): (usize, &Placed)| (!placed.removed).then_some(InstanceId(index));
+        self.placed.iter().enumerate().filter_map(live)
     }
 
     /// The handle of the reference named `name`, if any.

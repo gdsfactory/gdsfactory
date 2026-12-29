@@ -537,7 +537,8 @@ converts microns to database units and back, and holds no geometry logic:
   `<port>_<row>_<col>`, 1-based). `component.insts` is a mapping of
   instance name to `Instance` that iterates its `Instance`s (gdsfactory's
   behaviour), so `for instance in component.insts` yields instances while
-  `component.insts[name]`, `.keys()` and `len()` key by name;
+  `component.insts[name]`, `.keys()` and `len()` key by name; it is a view that
+  follows later edits of the component, as gdsfactory's is;
   `ref in component.insts` also accepts an `Instance`, true when it is a live
   reference of this component, and `Instance` equality is by parent and handle;
   `component.instance(name)` resolves one or `None`. An instance's `cell`
