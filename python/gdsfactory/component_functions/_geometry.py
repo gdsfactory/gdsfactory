@@ -94,8 +94,21 @@ def arc(
             (r * cos(t), r * (sin(t) + 1))
             for t in linspace(math.radians(-90), math.radians(angle - 90), npoints)
         ]
+    x, y = _arc_xy(r, angle, npoints)
+    return list(zip(x.tolist(), y.tolist()))
+
+
+def _arc_xy(r: float, angle: float, npoints: int) -> tuple[np.ndarray, np.ndarray]:
     t = np.linspace(math.radians(-90), math.radians(angle - 90), npoints)
-    return list(zip((r * np.cos(t)).tolist(), (r * (np.sin(t) + 1)).tolist()))
+    return r * np.cos(t), r * (np.sin(t) + 1)
+
+
+def arc_array(radius: float, angle: float) -> np.ndarray:
+    """The same samples as arc, in an (n, 2) array."""
+    npoints = bend_npoints(angle, radius)
+    if npoints < _VECTORIZE_MIN_POINTS:
+        return np.asarray(arc(radius, angle, npoints))
+    return np.column_stack(_arc_xy(radius if angle >= 0 else -radius, angle, npoints))
 
 
 def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]]:
@@ -105,6 +118,15 @@ def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]
 
 def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
+    if (
+        isinstance(points, np.ndarray)
+        and points.dtype == np.float64
+        and points.ndim == 2
+        and points.shape[1] == 2
+        and len(points) >= _VECTORIZE_MIN_POINTS
+    ):
+        steps = np.diff(points, axis=0)
+        return float(np.hypot(steps[:, 0], steps[:, 1]).sum())
     hypot = math.hypot
     return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
