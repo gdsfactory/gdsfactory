@@ -2,6 +2,8 @@
 
 import math
 
+import numpy as np
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
@@ -44,31 +46,31 @@ def spiral_inductor(
         `e1` and `e2`.
     """
     cross_section = gf.rect(get_layer(layer), width)
-    points = [(0.0, 0.0)]
+    parts = [np.array([[0.0, 0.0]])]
     heading = 0.0
 
-    def append(segment: list[tuple[float, float]]) -> None:
+    def append(segment: np.ndarray) -> None:
         """`segment` points, drawn from the origin heading +x, turned to begin
         at the running `heading` and moved to the path's end."""
-        nonlocal points
         turn = math.radians(heading)
         cos, sin = math.cos(turn), math.sin(turn)
         x0, y0 = segment[0]
-        rotated_x, rotated_y = x0 * cos - y0 * sin, x0 * sin + y0 * cos
-        dx, dy = points[-1][0] - rotated_x, points[-1][1] - rotated_y
-        points += [
-            (x * cos - y * sin + dx, x * sin + y * cos + dy) for x, y in segment[1:]
-        ]
+        end = parts[-1][-1]
+        dx = end[0] - (x0 * cos - y0 * sin)
+        dy = end[1] - (x0 * sin + y0 * cos)
+        x, y = segment[1:].T
+        parts.append(np.column_stack((x * cos - y * sin + dx, x * sin + y * cos + dy)))
 
-    append(geometry.straight_points(tail))
+    append(np.asarray(geometry.straight_points(tail), dtype=float))
     heading -= 90.0  # gdsfactory drops the tail's heading to the arc's start
     for i in range(turns * 2):
-        append(geometry.arc(outer_diameter / 2 - (pitch + width) * i / 2, 180))
+        append(geometry.arc_array(outer_diameter / 2 - (pitch + width) * i / 2, 180))
         heading += 180.0
     heading += 90.0
-    append(geometry.straight_points(tail))
+    append(np.asarray(geometry.straight_points(tail), dtype=float))
+    points = np.concatenate(parts)
 
-    def segment_angle(first: tuple[float, float], second: tuple[float, float]) -> float:
+    def segment_angle(first: np.ndarray, second: np.ndarray) -> float:
         return math.degrees(math.atan2(second[1] - first[1], second[0] - first[0]))
 
     def boundary_angle(index: int) -> float:
