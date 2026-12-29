@@ -2869,18 +2869,10 @@ impl Component {
     /// The placed references, keyed by name — gdsfactory's `component.insts`. An unnamed reference is keyed by its derived name.
     ///
     #[getter]
-    fn insts(slf: &Bound<'_, Self>) -> PyResult<Instances> {
-        let keyed: Vec<(String, usize)> = slf
-            .borrow()
-            .inner
-            .instances()
-            .into_iter()
-            .map(|(name, id)| (name, id.index()))
-            .collect();
-        Ok(Instances {
+    fn insts(slf: &Bound<'_, Self>) -> Instances {
+        Instances {
             parent: slf.clone().unbind(),
-            keyed,
-        })
+        }
     }
 
     /// The reference named `name`, or `None`.
@@ -3859,125 +3851,101 @@ enum PortKey {
 
 /// gdsfactory's `component.insts`: a name-keyed mapping of the placed
 /// references that iterates its `Instance`s — `c.insts["u1"]`,
-/// `for instance in c.insts`, `len(c.insts)`.
+/// `for instance in c.insts`, `len(c.insts)`. It shows the references the
+/// component has when it is read, not when it was taken.
 ///
 #[pyclass(frozen)]
 struct Instances {
     parent: Py<Component>,
-    keyed: Vec<(String, usize)>,
 }
 
 impl Instances {
-    fn instance(&self, py: Python<'_>, index: usize) -> Instance {
+    fn instance(&self, py: Python<'_>, id: gdsf_sdk::InstanceId) -> Instance {
         Instance {
             parent: self.parent.clone_ref(py),
-            id: index,
+            id: id.index(),
         }
+    }
+
+    /// The reference a name or an integer position (gdsfactory's `insts[i]`) means.
+    fn find(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::InstanceId> {
+        let parent = self.parent.borrow(py);
+        if let Ok(position) = key.extract::<isize>() {
+            let from_start = if position < 0 {
+                position + parent.inner.instance_ids().count() as isize
+            } else {
+                position
+            };
+            return usize::try_from(from_start)
+                .ok()
+                .and_then(|at| parent.inner.instance_ids().nth(at))
+                .ok_or_else(|| {
+                    pyo3::exceptions::PyIndexError::new_err("instance index out of range")
+                });
+        }
+        let name: String = key.extract()?;
+        parent
+            .inner
+            .instance(&name)
+            .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(name))
     }
 }
 
 #[pymethods]
 impl Instances {
-    fn __len__(&self) -> usize {
-        self.keyed.len()
+    fn __len__(&self, py: Python<'_>) -> usize {
+        self.parent.borrow(py).inner.instance_ids().count()
     }
 
-    fn __contains__(&self, key: &Bound<'_, PyAny>) -> PyResult<bool> {
+    fn __contains__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> bool {
+        let parent = self.parent.borrow(py);
         if let Ok(instance) = key.extract::<PyRef<'_, Instance>>() {
-            return Ok(instance.parent.as_ptr() == self.parent.as_ptr()
-                && self.keyed.iter().any(|(_, index)| *index == instance.id));
+            return instance.parent.is(&self.parent)
+                && parent
+                    .inner
+                    .instance_ids()
+                    .any(|id| id.index() == instance.id);
         }
-        let Ok(name) = key.extract::<String>() else {
-            return Ok(false);
-        };
-        Ok(self.keyed.iter().any(|(key, _)| key == &name))
+        key.extract::<String>()
+            .is_ok_and(|name| parent.inner.instance(&name).is_some())
     }
 
     fn __getitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<Instance> {
-        // A name, or an integer position (gdsfactory's `insts[i]`).
-        if let Ok(position) = key.extract::<isize>() {
-            let len = self.keyed.len() as isize;
-            let resolved = if position < 0 {
-                len + position
-            } else {
-                position
-            };
-            if resolved < 0 || resolved >= len {
-                return Err(pyo3::exceptions::PyIndexError::new_err(
-                    "instance index out of range",
-                ));
-            }
-            let (_, index) = self.keyed[resolved as usize];
-            return Ok(self.instance(py, index));
-        }
-        let name: String = key.extract()?;
-        self.keyed
-            .iter()
-            .find(|(candidate, _)| candidate == &name)
-            .map(|(_, index)| self.instance(py, *index))
-            .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(name))
+        Ok(self.instance(py, self.find(py, key)?))
     }
 
     /// `del component.insts[i]` / `del component.insts["name"]`: drop the
     /// reference (gdsfactory's item deletion). The later placements keep their
     /// own elements, so their indices shift down by one.
     fn __delitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<()> {
-        let index = if let Ok(position) = key.extract::<isize>() {
-            let len = self.keyed.len() as isize;
-            let resolved = if position < 0 {
-                len + position
-            } else {
-                position
-            };
-            if resolved < 0 || resolved >= len {
-                return Err(pyo3::exceptions::PyIndexError::new_err(
-                    "instance index out of range",
-                ));
-            }
-            self.keyed[resolved as usize].1
-        } else {
-            let name: String = key.extract()?;
-            self.keyed
-                .iter()
-                .find(|(candidate, _)| candidate == &name)
-                .map(|(_, index)| *index)
-                .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(name))?
-        };
+        let id = self.find(py, key)?;
         let mut parent = self.parent.borrow_mut(py);
         parent.require_editable()?;
-        parent
-            .inner
-            .remove_instance(gdsf_sdk::InstanceId::from_index(index))
-            .map_err(to_py)?;
-        Ok(())
+        parent.inner.remove_instance(id).map_err(to_py)
     }
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let values: Vec<Instance> = self
-            .keyed
-            .iter()
-            .map(|(_, index)| self.instance(py, *index))
-            .collect();
-        Ok(pyo3::types::PyList::new(py, values)?
+        Ok(pyo3::types::PyList::new(py, self.values(py))?
             .call_method0("__iter__")?
             .unbind())
     }
 
-    fn keys(&self) -> Vec<String> {
-        self.keyed.iter().map(|(key, _)| key.clone()).collect()
+    fn keys(&self, py: Python<'_>) -> Vec<String> {
+        let instances = self.parent.borrow(py).inner.instances();
+        instances.into_iter().map(|(name, _)| name).collect()
     }
 
     fn values(&self, py: Python<'_>) -> Vec<Instance> {
-        self.keyed
-            .iter()
-            .map(|(_, index)| self.instance(py, *index))
-            .collect()
+        let parent = self.parent.borrow(py);
+        let ids = parent.inner.instance_ids();
+        ids.map(|id| self.instance(py, id)).collect()
     }
 
     fn items(&self, py: Python<'_>) -> Vec<(String, Instance)> {
-        self.keyed
-            .iter()
-            .map(|(key, index)| (key.clone(), self.instance(py, *index)))
+        let instances = self.parent.borrow(py).inner.instances();
+        instances
+            .into_iter()
+            .map(|(name, id)| (name, self.instance(py, id)))
             .collect()
     }
 }
