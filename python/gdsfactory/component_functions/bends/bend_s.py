@@ -76,9 +76,12 @@ def bend_s(
     t = np.linspace(0, 1, len(points))
     curv = curvature(points, t)
     peak = float(np.max(np.abs(curv))) if len(curv) else 0.0
-    c.info["min_bend_radius"] = (
+    min_bend_radius = (
         float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))
     )
+    # `info` holds finite numbers only, and a straight has no bend to record.
+    if peak:
+        c.info["min_bend_radius"] = min_bend_radius
     c.info["start_angle"] = float(
         np.degrees(np.arctan2(points[1][1] - points[0][1], points[1][0] - points[0][0]))
     )
@@ -88,7 +91,7 @@ def bend_s(
         )
     )
     if not allow_min_radius_violation:
-        validate_radius(cross_section, c.info["min_bend_radius"])
+        validate_radius(cross_section, min_bend_radius)
     return c
 
 
@@ -343,7 +346,9 @@ def bezier(
     min_bend_radius = (
         float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))
     )
-    c.info["min_bend_radius"] = min_bend_radius
+    # `info` holds finite numbers only, and a straight has no bend to record.
+    if peak:
+        c.info["min_bend_radius"] = min_bend_radius
     if not allow_min_radius_violation:
         validate_radius(cross_section, min_bend_radius, bend_radius_error_type)
     return c
