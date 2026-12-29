@@ -571,6 +571,9 @@ converts microns to database units and back, and holds no geometry logic:
     Otherwise `connect` raises `ValueError` before moving or recording a link
     and suggests the other `mirror=` value. For fresh asymmetric straights,
     `o2` to `o1` needs no toggle; `o1` to `o1` needs `mirror=True`.
+    A zero-length straight has the ports of a drawn one, and the ports of
+    `coupler_straight`, `coupler90` and `coupler_ring` keep the side of the
+    guides they end.
 
   `ref["o1"]` and `ref[0]` are `ref.ports[...]`. `Component.add_ports(ports,
   prefix="", suffix="")` copies ports (a `Ports` or any iterable of `Port`s),
@@ -821,6 +824,9 @@ follow the same heading. Its clothoid and circular parts get at least two points
 each, so a bend drawn with few points still turns through the whole angle and
 can have more points than `npoints` asks for. An explicit `npoints` of 1 or 2
 draws a straight line.
+A path whose points
+all round to one grid point draws nothing and keeps its two ends' ports there,
+facing away from each other.
 
 `Path.offset(offset)` moves the path to the right of travel, in place. It
 miters each vertex, so the segments stay parallel, and moves the two ends

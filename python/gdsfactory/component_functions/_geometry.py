@@ -320,6 +320,13 @@ def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
     return get_cross_section(_rehydrate(value))
 
 
+def add_guide_port(component: gf.Component, name: str, port: gf.Port) -> None:
+    """Pass on the port of a placed guide with the side its profile lies on.
+
+    A symmetric profile has no side, so its port stays unmirrored."""
+    component.add_port(name, port=port, keep_mirror=port.cross_section.is_asymmetric())
+
+
 def band_aperture(layer: tuple[int, int], low: float, high: float) -> gf.CrossSection:
     """Rebase measured edges as a port rectangle, as native extra_ports does."""
     dbu = gf.kcl.dbu

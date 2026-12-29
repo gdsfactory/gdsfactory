@@ -2,7 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions._geometry import add_clockwise
+from gdsfactory.component_functions._geometry import add_clockwise, add_guide_port
 from gdsfactory.component_functions.couplers._helpers import snap2
 
 __all__ = ["coupler_ring"]
@@ -80,10 +80,10 @@ def coupler_ring(
     # connected mirrored, so it turns the other way.
     middle.connect("o4", right["o1"])
     left.connect("o2", middle["o2"], mirror=True)
-    c.add_port("o1", port=left["o4"])
-    c.add_port("o2", port=left["o3"])
-    c.add_port("o3", port=right["o3"])
-    c.add_port("o4", port=right["o4"])
+    add_guide_port(c, "o1", left["o4"])
+    add_guide_port(c, "o2", left["o3"])
+    add_guide_port(c, "o3", right["o3"])
+    add_guide_port(c, "o4", right["o4"])
     electrical = [
         port for ref in (left, right) for port in ref.ports if port.name.startswith("e")
     ]

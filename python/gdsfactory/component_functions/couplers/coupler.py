@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions._geometry import add_guide_port
 from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = ["coupler", "coupler_straight", "coupler_symmetric"]
@@ -38,10 +39,10 @@ def coupler_straight(
     top = c << wg
     bot = c << wg
     top.movey(width + gap)
-    c.add_port("o1", port=bot["o1"])
-    c.add_port("o2", port=top["o1"])
-    c.add_port("o4", port=bot["o2"])
-    c.add_port("o3", port=top["o2"])
+    add_guide_port(c, "o1", bot["o1"])
+    add_guide_port(c, "o2", top["o1"])
+    add_guide_port(c, "o4", bot["o2"])
+    add_guide_port(c, "o3", top["o2"])
     return c
 
 
