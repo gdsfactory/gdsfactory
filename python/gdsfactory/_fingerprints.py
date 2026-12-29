@@ -67,6 +67,14 @@ def _next_generation() -> int:
 # (`_verify_frames`, `_record_loaded`), or `_FOREIGN` when what ran is not, or
 # cannot be shown to be, the file.
 _executed: dict[str, dict[str, int | Literal[_Source.FOREIGN]]] = {}
+# Keep the first spelling when several paths normalize to the same key.
+_executed_paths: dict[str, str] = {}
+
+
+def _record_run(path: str, name: str, ran: int | Literal[_Source.FOREIGN]) -> None:
+    """Records what module `name` ran when it was loaded from `path`."""
+    _executed.setdefault(path, {})[name] = ran
+    _executed_paths.setdefault(_path_key(path), path)
 
 
 class _Source(Enum):
@@ -158,9 +166,9 @@ def _get_code(
     path = os.path.abspath(self.get_filename(fullname))
     if code is not None and _project_file(path):
         try:
-            _executed.setdefault(path, {})[fullname] = _digest(self.get_data(path))
+            _record_run(path, fullname, _digest(self.get_data(path)))
         except OSError:
-            _executed.setdefault(path, {})[fullname] = _FOREIGN
+            _record_run(path, fullname, _FOREIGN)
         _loaded_code[(path, fullname)] = _code_index(code)
     return code
 
@@ -242,9 +250,7 @@ def _verify_frames() -> None:
                     same = compiled is not None and (
                         compiled[1] == code or _pytest_loaded(name)
                     )
-                    _executed.setdefault(path, {})[name] = (
-                        _digest(compiled[0]) if same else _FOREIGN
-                    )
+                    _record_run(path, name, _digest(compiled[0]) if same else _FOREIGN)
                     if same:
                         _loaded_code[(path, name)] = _code_index(code)
         frame = frame.f_back
@@ -402,9 +408,7 @@ def _record_loaded() -> None:
             and not forked
             and _same_definitions(module, name, path, compiled[1])
         )
-        _executed.setdefault(path, {})[name] = (
-            _digest(compiled[0]) if known else _FOREIGN
-        )
+        _record_run(path, name, _digest(compiled[0]) if known else _FOREIGN)
         if known:
             _loaded_code[(path, name)] = _code_index(compiled[1])
 
@@ -412,15 +416,11 @@ def _record_loaded() -> None:
 def _live_runs(path: str) -> tuple:
     """What the modules loaded from `path` ran: one entry per module name
     still loaded from it (`-1` for `_FOREIGN`), sorted."""
-    key = path
-    if key not in _executed:
-        wanted = _path_key(path)
-        key = next(
-            (candidate for candidate in _executed if _path_key(candidate) == wanted),
-            path,
-        )
+    executed = _executed.get(path)
+    if executed is None:
+        executed = _executed.get(_executed_paths.get(_path_key(path), path), {})
     runs = []
-    for name, ran in _executed.get(key, {}).items():
+    for name, ran in executed.items():
         file = getattr(sys.modules.get(name), "__file__", None)
         if file != path and (not file or _path_key(file) != _path_key(path)):
             continue
