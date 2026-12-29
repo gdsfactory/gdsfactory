@@ -92,7 +92,6 @@ class _Cells:
         straight: gt.ComponentSpecOrComponent,
         bend: gt.ComponentSpecOrComponent,
         cross_section: gt.CrossSectionSpec | None,
-        width: float,
     ) -> None:
         from gdsfactory._resolve import get_component
 
@@ -100,7 +99,6 @@ class _Cells:
         self.straight = straight
         self.bend = bend
         self.cross_section = cross_section
-        self.width = width
         self._bends = {}
         # The 90 degree bend's tangent: an estimate for any other angle while
         # searching (exact for a circular or arc-floorplan bend), checked
@@ -111,8 +109,6 @@ class _Cells:
         kwargs: _CellOptions = {}
         if self.cross_section is not None:
             kwargs["cross_section"] = self.cross_section
-        # Like gdsfactory, the cells come from the factory's defaults or the
-        # cross-section; the port width only sets the lane pitch.
         return kwargs
 
     def straight_cell(self, length: float) -> gf.Component:
@@ -463,7 +459,7 @@ def route_bundle_all_angle(
         bend: function to create bends.
         bend_ports: tuple of ports to connect the bends.
         straight_ports: tuple of ports to connect the straights.
-        cross_section: cross_section to use. Overrides the cross_section.
+        cross_section: With the default bend and straight, each route uses its start port's cross-section unless you specify one here.
 
     Returns:
         [type_divergence: gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]] Result of type `list[Route]`.
@@ -503,29 +499,35 @@ def route_bundle_all_angle(
     widths = [float(port.width) for port in ports1]
     poses1 = [_port_pose(port) for port in ports1]
     poses2 = [_port_pose(port) for port in ports2]
-    cells_by_width = {}
-
-    def cells_for(width: float) -> _Cells:
-        if width not in cells_by_width:
-            cells_by_width[width] = _Cells(straight, bend, cross_section, width)
-        return cells_by_width[width]
+    if backbone is not None and len(backbone) == 1:
+        raise NotImplementedError(
+            "A bundle with less than two points has no orientation. "
+            "Cannot automatically determine orientation."
+        )
+    inherit = (
+        cross_section is None
+        and straight == "straight_all_angle"
+        and bend == "bend_euler_all_angle"
+    )
+    cells_by_profile: dict[gf.CrossSection | None, _Cells] = {}
+    lanes = []
+    for port in ports1:
+        profile = port.cross_section if inherit else cross_section
+        if profile not in cells_by_profile:
+            cells_by_profile[profile] = _Cells(straight, bend, profile)
+        lanes.append(cells_by_profile[profile])
 
     plans = None
     if backbone is not None and len(backbone) > 0:
-        if len(backbone) < 2:
-            raise NotImplementedError(
-                "A bundle with less than two points has no orientation. "
-                "Cannot automatically determine orientation."
-            )
         offsets = _lane_offsets(widths, spacings)
         plans = [
             _join(
-                cells_for(w),
+                cells,
                 poses1[i],
                 poses2[i],
                 _offset_polyline(backbone, offsets[i]),
             )
-            for i, w in enumerate(widths)
+            for i, cells in enumerate(lanes)
         ]
     else:
         # Lanes in the start ports' left-to-right order (left of travel first).
@@ -535,35 +537,33 @@ def route_bundle_all_angle(
         offsets = [0.0] * count
         for rank, index in enumerate(order):
             offsets[index] = ranked[rank]
-        trunk = _auto_backbone(cells_for(widths[0]), poses1, poses2, offsets)
+        trunk = _auto_backbone(lanes[0], poses1, poses2, offsets)
         if trunk is not None:
             try:
                 plans = [
                     _join(
-                        cells_for(w),
+                        cells,
                         poses1[i],
                         poses2[i],
                         _offset_polyline(trunk, offsets[i]),
                     )
-                    for i, w in enumerate(widths)
+                    for i, cells in enumerate(lanes)
                 ]
             except ValueError:
                 plans = None
             if plans is not None and not all(
-                _fits(cells_for(w), plan) for w, plan in zip(widths, plans)
+                _fits(cells, plan) for cells, plan in zip(lanes, plans)
             ):
                 plans = None
         if plans is None:
             plans = []
-            for i, w in enumerate(widths):
+            for i, cells in enumerate(lanes):
                 (p1, a1), (p2, a2) = poses1[i], poses2[i]
-                plans.append(_dedupe([p1, *_connect(cells_for(w), p1, a1, p2, a2), p2]))
+                plans.append(_dedupe([p1, *_connect(cells, p1, a1, p2, a2), p2]))
 
     routes = []
     for i, plan in enumerate(plans):
-        placed = _place(
-            component, cells_for(widths[i]), plan, straight_ports, bend_ports
-        )
+        placed = _place(component, lanes[i], plan, straight_ports, bend_ports)
         instances = [ref for ref, _, _ in placed]
         if placed:
             component.record_route_connect(ports1[i], placed[0][0].ports[placed[0][1]])
