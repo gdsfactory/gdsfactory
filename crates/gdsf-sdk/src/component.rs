@@ -3160,8 +3160,40 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
+fn discard_interior(points: &mut Vec<[i32; 2]>) {
+    let sum = |[x, y]: [i32; 2]| i64::from(x) + i64::from(y);
+    let diff = |[x, y]: [i32; 2]| i64::from(x) - i64::from(y);
+    let [mut sw, mut ne, mut nw, mut se] = [points[0]; 4];
+    for &p in &points[1..] {
+        if sum(p) < sum(sw) {
+            sw = p;
+        }
+        if sum(p) > sum(ne) {
+            ne = p;
+        }
+        if diff(p) < diff(nw) {
+            nw = p;
+        }
+        if diff(p) > diff(se) {
+            se = p;
+        }
+    }
+
+    // Every point strictly inside has a witness in each open quadrant.
+    let left = sw[0].max(nw[0]);
+    let right = se[0].min(ne[0]);
+    let bottom = sw[1].max(se[1]);
+    let top = nw[1].min(ne[1]);
+    if left < right && bottom < top {
+        points.retain(|&[x, y]| x <= left || x >= right || y <= bottom || y >= top);
+    }
+}
+
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
+    if points.len() >= 256 {
+        discard_interior(&mut points);
+    }
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {
@@ -3798,6 +3830,29 @@ mod tests {
 
     fn profile() -> gdsf_types::Profile {
         gdsf_types::Profile::rectangle(1, 0, 500)
+    }
+
+    #[test]
+    fn hull_preserves_extrema_around_dense_interiors() {
+        let corners = [[-90, -100], [100, -90], [90, 100], [-100, 90]];
+        let mut points = corners.to_vec();
+        points.extend((-80..=80).flat_map(|x| (-1..=1).map(move |y| [x, y])));
+        points.extend([[0, -110], [105, 0], [0, 110], [-105, 0]]);
+        assert_eq!(
+            convex_hull(points),
+            [
+                [-105, 0],
+                [-90, -100],
+                [0, -110],
+                [100, -90],
+                [105, 0],
+                [90, 100],
+                [0, 110],
+                [-100, 90]
+            ]
+        );
+        let diagonal = (-200..=200).map(|x| [x, -x]).collect();
+        assert_eq!(convex_hull(diagonal), [[-200, 200], [200, -200]]);
     }
 
     #[test]
