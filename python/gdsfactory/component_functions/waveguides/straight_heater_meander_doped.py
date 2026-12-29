@@ -141,11 +141,13 @@ def straight_heater_meander_doped(
             (get_layer(name), -heater_width / 2, heater_width / 2)
             for name in layers_doping
         ]
+        # The heater spans the rows, tapers included. The first row starts
+        # `taper_length` west of x=0.
         heater_y = spacing * (rows // 2)
         gf.extrude(
             c,
             gf.CrossSection("heater_doped", bands),
-            [(0.0, heater_y), (straight_length, heater_y)],
+            [(ports["o1_1"].x, heater_y), (ports["o2_1"].x, heater_y)],
             ports=("heat_e1", "heat_e2"),
         )
 

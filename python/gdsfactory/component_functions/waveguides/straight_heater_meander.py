@@ -150,7 +150,8 @@ def straight_heater_meander(
         heater = c << gf.get_cell(straight)(
             length=straight_length, cross_section=heater_cross_section
         )
-        heater.movey(spacing * (rows // 2))
+        # Rows tapered from `straight_widths` start `taper_length` west of x=0.
+        heater.move((ports["o1_1"].x, spacing * (rows // 2)))
 
     if layer_heater and via_stack and heater is not None:
         via = gf.get_component(via_stack)
