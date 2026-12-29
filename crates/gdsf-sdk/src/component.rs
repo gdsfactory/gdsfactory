@@ -230,7 +230,8 @@ struct Child {
     ///
     display_name: Option<String>,
     ports: Arc<[Port]>,
-    bbox: Bbox,
+    /// None until the child has been loaded. Empty cells have known bounds.
+    bbox: Option<Bbox>,
     /// The convex hull of the child's geometry (issue #29), so a reference
     /// turned off the quarter turns is bounded by what it draws, not by its
     /// turned box. Empty when unknown: the turned box is used.
@@ -545,7 +546,7 @@ impl Component {
                     // its settings-bearing display name is not in the element.
                     display_name: None,
                     ports: Arc::default(),
-                    bbox: Bbox::EMPTY,
+                    bbox: None,
                     hull: Vec::new(),
                     labels: Vec::new(),
                     reference: None,
@@ -593,15 +594,24 @@ impl Component {
     }
 
     pub fn resolve_instances(&mut self, mut load: impl FnMut(&str) -> Option<Cell>) {
-        if self.placed.is_empty() {
-            return;
-        }
+        let Ok(()) =
+            self.resolve_children(false, |name| Ok::<_, std::convert::Infallible>(load(name)));
+    }
+
+    fn resolve_children<E>(
+        &mut self,
+        missing_only: bool,
+        mut load: impl FnMut(&str) -> Result<Option<Cell>, E>,
+    ) -> Result<(), E> {
         // A cell may be placed many times (an array or a repeated bend); load
         // and summarize it once per call, then share the summary.
         let mut summaries: HashMap<String, Option<ChildSummary>> = HashMap::new();
         for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
+            if missing_only && placed.child.bbox.is_some() {
+                continue;
+            }
             if !summaries.contains_key(&placed.child.cell_name) {
-                let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
+                let summary = load(&placed.child.cell_name)?.map(|cell| ChildSummary {
                     hull: cell_hull(&cell),
                     ports: Arc::from(cell.ports),
                     bbox: cell.bbox,
@@ -612,10 +622,11 @@ impl Component {
             if let Some(summary) = &summaries[&placed.child.cell_name] {
                 placed.child.hull.clone_from(&summary.hull);
                 placed.child.ports = Arc::clone(&summary.ports);
-                placed.child.bbox = summary.bbox;
+                placed.child.bbox = Some(summary.bbox);
                 placed.child.labels.clone_from(&summary.labels);
             }
         }
+        Ok(())
     }
 
     /// The bare children remembered for `flatten`/`write`/publish.
@@ -1593,7 +1604,7 @@ impl Component {
             // `instance_ports` read — so the two move together.
             if let Some((ports, bbox, hull, labels)) = summaries.get(&sname) {
                 reference.child.ports = Arc::clone(ports);
-                reference.child.bbox = *bbox;
+                reference.child.bbox = Some(*bbox);
                 reference.child.hull.clone_from(hull);
                 reference.child.labels.clone_from(labels);
             }
@@ -2289,7 +2300,7 @@ impl Component {
                     .map(|_| child.factory_name().to_owned())
                     .or_else(|| child.display_name().map(str::to_owned)),
                 ports: Arc::from(child.ports.as_slice()),
-                bbox: child.bbox(),
+                bbox: Some(child.bbox()),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
                 reference: imported
@@ -3135,7 +3146,7 @@ fn check_profiles(own: &Port, other: &Port, options: ConnectOptions) -> Result<(
 /// #29). A plain reference keeps its turned box until it is baked.
 fn placed_bbox(placement: &Placement, child: &Child, exact: bool) -> Bbox {
     if !exact || placement.is_manhattan() || child.hull.is_empty() {
-        return placement.bbox(child.bbox);
+        return placement.bbox(child.bbox.unwrap_or(Bbox::EMPTY));
     }
     let mut bbox = Bbox::EMPTY;
     for point in placed_points(placement, child, exact) {
@@ -3148,7 +3159,7 @@ fn placed_bbox(placement: &Placement, child: &Child, exact: bool) -> Bbox {
 /// its turned box's corners.
 fn placed_points(placement: &Placement, child: &Child, exact: bool) -> Vec<[i32; 2]> {
     if !exact || child.hull.is_empty() {
-        return bbox_corners(placement.bbox(child.bbox));
+        return bbox_corners(placement.bbox(child.bbox.unwrap_or(Bbox::EMPTY)));
     }
     child
         .hull
@@ -3388,6 +3399,160 @@ impl Component {
         Ok(())
     }
 
+    /// Clips the component to the box `min`..`max`, in database units, placed
+    /// cells included. A reference inside the box stays, one outside is dropped,
+    /// and one across an edge is opened one level at a time, so only the cells on
+    /// the edge lose their hierarchy. The copies of an array across an edge become
+    /// references of their own. An off-grid reference is baked whole.
+    ///
+    /// # Errors
+    ///
+    /// Propagates `resolve`'s error (a reference that cannot be resolved).
+    pub fn clip_with(
+        &mut self,
+        min: [i32; 2],
+        max: [i32; 2],
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<(), SdkError> {
+        self.resolve_children(true, |name| resolve(name).map(Some))?;
+        let outside = |bbox: &Bbox| (0..2).any(|i| bbox.max[i] < min[i] || max[i] < bbox.min[i]);
+        let lengths = (
+            self.placed.len(),
+            self.elements.len(),
+            self.dependencies.len(),
+        );
+        let bounds = (self.stored_bbox, self.stored_hull.clone());
+        let mut dropped = Vec::new();
+        // Opening an edge only appends children. Retire handles once every read succeeded.
+        let mut index = 0;
+        while index < self.placed.len() {
+            let id = InstanceId(index);
+            index += 1;
+            if self.placed[id.0].removed {
+                continue;
+            }
+            let bbox = self.instance_bbox(id)?;
+            if bbox.is_empty() || (0..2).all(|i| min[i] <= bbox.min[i] && bbox.max[i] <= max[i]) {
+                continue;
+            }
+            dropped.push(id.0);
+            if !outside(&bbox) {
+                if let Err(error) = self.open_reference(id, &outside, resolve) {
+                    self.placed.truncate(lengths.0);
+                    self.elements.truncate(lengths.1);
+                    self.dependencies.truncate(lengths.2);
+                    (self.stored_bbox, self.stored_hull) = bounds;
+                    return Err(error);
+                }
+            }
+        }
+        if !dropped.is_empty() {
+            self.changed();
+        }
+        for index in &mut dropped {
+            let placed = &mut self.placed[*index];
+            placed.removed = true;
+            *index = placed.element;
+        }
+        self.drop_elements(dropped);
+        crate::boolean::clip(self, min, max);
+        Ok(())
+    }
+
+    /// Replaces the reference `id` by what it holds, one level down and without
+    /// the references that are `outside`: the copies of an array become
+    /// references of their own, a single reference gives up its contents.
+    fn open_reference(
+        &mut self,
+        id: InstanceId,
+        outside: &dyn Fn(&Bbox) -> bool,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+    ) -> Result<(), SdkError> {
+        let reference = &self.placed[id.0];
+        let (child, exact) = (reference.child.clone(), reference.exact);
+        let (origin, array) = (reference.placement, reference.array);
+        let cell = resolve(&child.cell_name)?;
+        let mut baked = Vec::new();
+        for (x, y) in array.offsets() {
+            let placement = origin.compose(&Placement::translation([x, y]));
+            if !array.is_single() && outside(&placed_bbox(&placement, &child, exact)) {
+                continue;
+            }
+            if !placement.is_grid() {
+                bake_cell(
+                    &cell,
+                    &placement,
+                    resolve,
+                    &mut LayerFilter::new(None),
+                    &mut baked,
+                )?;
+            } else if array.is_single() {
+                self.insert_near(&cell, &placement, outside, resolve, &mut baked)?;
+            } else {
+                self.place_child(child.clone(), placement, exact);
+            }
+        }
+        self.elements.extend(baked);
+        Ok(())
+    }
+
+    /// Appends `cell`'s own elements into `baked` and places its references that
+    /// are not `outside`, an array as one reference per copy.
+    fn insert_near(
+        &mut self,
+        cell: &Cell,
+        placement: &Placement,
+        outside: &dyn Fn(&Bbox) -> bool,
+        resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
+        baked: &mut Vec<Element>,
+    ) -> Result<(), SdkError> {
+        let mut load = |name: &str| -> Result<Child, SdkError> {
+            let cell = resolve(name)?;
+            Ok(resolved_child(name, &cell, cell.bbox))
+        };
+        let mut place = |child: &Child, copy: Placement, exact: bool| {
+            let placed = placement.compose(&copy);
+            let bbox = placed_bbox(&placed, child, exact);
+            if bbox.is_empty() || !outside(&bbox) {
+                self.place_child(child.clone(), placed, exact);
+            }
+        };
+        for element in &cell.elements {
+            match element {
+                Element::Sref(sref) => place(
+                    &load(&sref.sname)?,
+                    Placement::from_sref(sref),
+                    sref.exact_origin().is_some(),
+                ),
+                Element::Aref(aref) => {
+                    let child = load(&aref.sname)?;
+                    for copy in array_placements(aref) {
+                        place(&child, copy, false);
+                    }
+                }
+                other => baked.push(transform_element(other, placement)),
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes the elements at the indices `dropped`, which no placement names
+    /// any more, in one pass.
+    fn drop_elements(&mut self, mut dropped: Vec<usize>) {
+        if dropped.is_empty() {
+            return;
+        }
+        dropped.sort_unstable();
+        let mut index = 0;
+        self.elements.retain(|_| {
+            index += 1;
+            dropped.binary_search(&(index - 1)).is_err()
+        });
+        for placed in self.placed.iter_mut().filter(|placed| !placed.removed) {
+            placed.element -= dropped.partition_point(|&element| element < placed.element);
+        }
+    }
+
     /// Appends `cell`'s placed contents: its own elements into `baked`, and its
     /// references either promoted into this component (`levels <= 1`) or
     /// recursed into (`levels > 1`). An array is baked whole. The promote half
@@ -3451,15 +3616,20 @@ impl Component {
         bbox: Bbox,
         exact: bool,
     ) -> InstanceId {
+        self.place_child(resolved_child(sname, cell, bbox), placement, exact)
+    }
+
+    /// Places `child`, whose summary is known, as an unnamed single reference.
+    fn place_child(&mut self, child: Child, placement: Placement, exact: bool) -> InstanceId {
         self.changed();
         let element = self.elements.len();
-        if let Some((_, key)) = parse_cell_name(sname) {
+        if let Some((_, key)) = parse_cell_name(&child.cell_name) {
             self.dependencies.push(key.0);
         }
         self.elements.push(Element::Sref(Sref {
             elflags: None,
             plex: None,
-            sname: sname.to_owned(),
+            sname: child.cell_name.clone(),
             target: None,
             strans: placement.strans(),
             origin: placement.grid_origin(),
@@ -3469,15 +3639,7 @@ impl Component {
         self.placed.push(Placed {
             element,
             name: None,
-            child: Child {
-                cell_name: sname.to_owned(),
-                display_name: None,
-                ports: Arc::from(cell.ports.as_slice()),
-                bbox,
-                hull: cell_hull(cell),
-                labels: element_labels(&cell.elements),
-                reference: None,
-            },
+            child,
             placement,
             array: Array::rectangular(1, 1, 0.0, 0.0),
             removed: false,
@@ -3596,6 +3758,19 @@ fn bake_cell(
         return Ok(());
     }
     bake_cell_raw(cell, placement, resolve, filter, elements)
+}
+
+/// The summary a placement keeps of the resolved `cell` it names.
+fn resolved_child(sname: &str, cell: &Cell, bbox: Bbox) -> Child {
+    Child {
+        cell_name: sname.to_owned(),
+        display_name: None,
+        ports: Arc::from(cell.ports.as_slice()),
+        bbox: Some(bbox),
+        hull: cell_hull(cell),
+        labels: element_labels(&cell.elements),
+        reference: None,
+    }
 }
 
 /// The placement of every copy in an array reference, column by column.
@@ -4809,7 +4984,7 @@ mod tests {
             &loaded.placed[0].child.ports,
             &loaded.placed[1].child.ports
         ));
-        assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
+        assert_eq!(loaded.placed[0].child.bbox, Some(tile.bbox()));
         assert!(!loaded.placed[0].child.hull.is_empty());
         assert!(loaded.placed[0].child.labels.is_empty());
 
@@ -4820,6 +4995,108 @@ mod tests {
         reread.resolve_instances(|name| (name == tile_name).then(|| tile_cell.clone()));
         assert!(!reread.placed[0].child.hull.is_empty());
         assert_eq!(reread.placed[0].child.hull, tile.hull());
+    }
+
+    #[test]
+    fn clip_can_retry_after_a_nested_read_fails() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut edge = Component::new("edge");
+        edge.set_key(8);
+        edge.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        edge.add_ref(&tile, [150, 0], 0.0, false, 1.0);
+        let mut top = Component::new("top");
+        top.add_ref(&tile, [500, 0], 0.0, false, 1.0);
+        top.add_ref(&edge, [0, 0], 0.0, false, 1.0);
+        let before = top.clone();
+        let mut calls = 0;
+        let result = top.clip_with([0, 0], [200, 100], &mut |name| {
+            calls += 1;
+            match calls {
+                1 => Ok(edge.to_cell()),
+                2 => Ok(tile.to_cell()),
+                _ => Err(SdkError::NotFound(name.to_owned())),
+            }
+        });
+        assert!(matches!(result, Err(SdkError::NotFound(_))));
+        assert_eq!(top.instances(), before.instances(), "lost live handles");
+        assert_eq!(top.elements(), before.elements());
+        assert_eq!(top.dependency_keys(), before.dependency_keys());
+        assert_eq!(top.bbox(), before.bbox());
+
+        let mut expected = before;
+        for component in [&mut top, &mut expected] {
+            component
+                .clip_with([0, 0], [200, 100], &mut |name| {
+                    if name == edge.to_cell().name {
+                        Ok(edge.to_cell())
+                    } else {
+                        Ok(tile.to_cell())
+                    }
+                })
+                .unwrap();
+        }
+        assert_eq!(top.elements(), expected.elements());
+        assert_eq!(top.instances(), expected.instances());
+        assert_eq!(top.bbox().max, [200, 100]);
+    }
+
+    #[test]
+    fn clip_with_drops_a_reference_outside_after_from_cell() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [1000, 1000]);
+        let tile_cell = tile.to_cell();
+
+        let mut parent = Component::new("parent");
+        parent.add_ref(&tile, [5000, 0], 0.0, false, 1.0);
+        parent.add_ref(&tile, [500, 0], 0.0, false, 1.0);
+        let mut loaded = Component::from_cell(parent.to_cell());
+
+        loaded
+            .clip_with([0, 0], [1000, 1000], &mut |_| Ok(tile_cell.clone()))
+            .unwrap();
+
+        assert!(
+            !loaded
+                .elements()
+                .iter()
+                .any(|element| matches!(element, Element::Sref(_) | Element::Aref(_))),
+            "references survived: {:?}",
+            loaded.elements()
+        );
+        assert!(loaded.instances().is_empty());
+        let bbox = loaded.bbox();
+        assert_eq!((bbox.min, bbox.max), ([500, 0], [1000, 1000]));
+    }
+
+    #[test]
+    fn clip_resolves_a_stored_array_but_skips_known_empty_cells() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut parent = Component::new("parent");
+        parent.add_ref_array(&tile, [400, 0], 0.0, false, 1.0, 2, 1, 200.0, 0.0);
+        let mut loaded = Component::from_cell(parent.to_cell());
+        assert!(loaded
+            .clip_with([0, 0], [200, 200], &mut |name| {
+                Err(SdkError::NotFound(name.to_owned()))
+            })
+            .is_err());
+        assert_eq!(loaded.instances().len(), 1);
+        loaded
+            .clip_with([0, 0], [200, 200], &mut |_| Ok(tile.to_cell()))
+            .unwrap();
+        assert!(loaded.instances().is_empty());
+
+        let mut empty = Component::new("empty");
+        empty.set_key(8);
+        parent.add_ref(&empty, [0, 0], 0.0, false, 1.0);
+        parent
+            .clip_with([0, 0], [200, 200], &mut |_| panic!("already resolved"))
+            .unwrap();
+        assert_eq!(parent.instances().len(), 1);
     }
 
     #[test]

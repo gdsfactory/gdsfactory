@@ -1926,6 +1926,23 @@ impl Session<'_> {
             .flatten_reference(build, component, id, levels)
     }
 
+    /// Clips `component` to a box, placed cells included
+    /// ([`Component::clip_with`]).
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn clip(
+        &self,
+        build: &Build,
+        component: &Component,
+        min: [i32; 2],
+        max: [i32; 2],
+    ) -> Result<Component, SdkError> {
+        self.resolver().clip(build, component, min, max)
+    }
+
     /// Applies `apply` to every placed child of `component` and to the
     /// component itself, each child through a **modified copy**.
     ///
@@ -4360,6 +4377,40 @@ impl<R: Reads> Resolver<'_, R> {
             merge,
             layers,
         )?;
+        Ok(result)
+    }
+
+    /// Clips `component` to a box, placed cells included. Resolving a reference
+    /// is the same as for [`Resolver::flatten`].
+    ///
+    /// # Errors
+    ///
+    /// [`SdkError::ForeignReference`] when a reference names a cell neither
+    /// the build nor the store holds.
+    pub fn clip(
+        &self,
+        build: &Build,
+        component: &Component,
+        min: [i32; 2],
+        max: [i32; 2],
+    ) -> Result<Component, SdkError> {
+        let mut result = component.clone();
+        let in_memory = component.in_memory();
+        result.clip_with(min, max, &mut |target: &str| {
+            if let Some(cell) = in_memory.get(target).or_else(|| build.plain(target)) {
+                return Ok(cell.clone());
+            }
+            if let Some((_, key)) = parse_cell_name(target) {
+                let staged = build.get(key).and_then(|staged| staged.cell.as_ref());
+                if let Some(cell) = staged.filter(|cell| cell.name == target) {
+                    return Ok(cell.clone());
+                }
+            }
+            self.reads
+                .cell(target)?
+                .map(|stored| stored.cell)
+                .ok_or_else(|| SdkError::ForeignReference(target.to_owned()))
+        })?;
         Ok(result)
     }
 

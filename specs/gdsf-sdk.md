@@ -595,6 +595,13 @@ material with miter joins, shrinking holes as exteriors grow. The legacy
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+`Component::clip_with(min, max, resolve)` does the same through the placements,
+and `Session::clip` is its store-aware form. Clipping a reconstructed component
+loads missing child bounds before classifying its references. An empty child
+with known bounds needs no lookup. Only a reference across an edge is
+opened, and what it holds outside the box is never placed: the copies of an array
+that meet the box become references of their own. If a nested cell cannot be
+read, clipping preserves the original references and geometry for a retry.
 
 `Component::replace_region` replaces only a layer's boundaries and paths
 with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
