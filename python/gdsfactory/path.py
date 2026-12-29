@@ -913,6 +913,7 @@ def euler(
         p.extrude(gf.cross_section.strip()).plot()
         ```
     """
+    from gdsfactory.component_functions._geometry import euler_point_counts
     from gdsfactory.component_layout import rotate_points
 
     if angular_step is not None and npoints is not None:
@@ -948,23 +949,18 @@ def euler(
         npoints = 2 * num_pts_euler + num_pts_arc - 2
     else:
         if not npoints:
-            if abs(angle) < 1e-9:
+            if abs(angle) <= 1e-6:
                 npoints = 1
             else:
                 npoints = max(
                     abs(int(angle / 360 * radius / DEFAULT_BEND_POINTS_DISTANCE / 2)),
                     _bend_npoints_floor(angle),
-                    2,
+                    # Two points are a straight line.
+                    3,
                 )
-                npoints = max(npoints, 2)
         else:
             npoints = max(int(npoints), 2)
-        num_pts_euler = int(np.round(2 * p / (p + 1) * npoints))
-        num_pts_arc = npoints - num_pts_euler
-
-    if npoints <= 2:
-        num_pts_euler = 0
-        num_pts_arc = 2
+        num_pts_euler, num_pts_arc = euler_point_counts(p, npoints)
 
     is_small_angle = abs(angle) <= 1e-6
 

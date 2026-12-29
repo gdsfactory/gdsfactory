@@ -817,7 +817,10 @@ paths can have the same hash. Do not mutate a path while using it as a key.
 re-model onto gdsfactory10's Rust `extrude` and return a component (the layer/width/
 function/inset arguments are not honored). `gf.path.euler` mirrors both the points and the
 exit tangent for a negative turn, so appended segments and extruded ports
-follow the same heading.
+follow the same heading. Its clothoid and circular parts get at least two points
+each, so a bend drawn with few points still turns through the whole angle and
+can have more points than `npoints` asks for. An explicit `npoints` of 1 or 2
+draws a straight line.
 
 `Path.offset(offset)` moves the path to the right of travel, in place. It
 miters each vertex, so the segments stay parallel, and moves the two ends

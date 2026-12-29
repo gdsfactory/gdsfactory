@@ -145,7 +145,7 @@ gf.path.extrude(p, cross_section=gf.cross_section.strip()).plot()
 def extrude_transition(p: Path, transition: Transition | TransitionAsymmetric, all_angle: Annotated[bool, MirrorRemoved('gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return')] = False, *, ports: dict[int, tuple[str, str, str]] | None = None, section_pairs: Sequence[tuple[int, int]] | None = None, skip_transition: Sequence[int] = (), hidden: Sequence[int] = (), simplify: Annotated[float | None, MirrorAdded] = None) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)")]
 ```
 
-*Source: [`python/gdsfactory/path.py:1189`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1189)*
+*Source: [`python/gdsfactory/path.py:1185`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1185)*
 
 Extrude paired strips between two cross-sections, as gdsfactory9's.
 
@@ -189,7 +189,7 @@ gf.path.extrude_transition(gf.path.straight(length=10), t).plot()
 def reflect_points(points: NDArray[np.float64], p1: tuple[float, float] = (0, 0), p2: tuple[float, float] = (1, 0)) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/path.py:1353`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1353)*
+*Source: [`python/gdsfactory/path.py:1349`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1349)*
 
 Reflect points across the line `p1`-`p2`, as gdsfactory9's.
 
@@ -213,7 +213,7 @@ reflect_points([[1.0, 2.0], [3.0, 4.0]], p1=(0, 0), p2=(1, 0)).round(3).tolist()
 def smooth(points: NDArray[np.float64] | Path, radius: float = 4.0, bend: PathFactory | None = None) -> Path
 ```
 
-*Source: [`python/gdsfactory/path.py:1412`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1412)*
+*Source: [`python/gdsfactory/path.py:1408`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1408)*
 
 A smooth `Path` from a series of waypoints, as gdsfactory9's.
 
@@ -238,7 +238,7 @@ p.extrude(gf.cross_section.strip()).plot()
 def spiral_archimedean(min_bend_radius: float, separation: float, number_of_loops: float, npoints: int) -> Path
 ```
 
-*Source: [`python/gdsfactory/path.py:1478`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1478)*
+*Source: [`python/gdsfactory/path.py:1474`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1474)*
 
 An Archimedean spiral path, as gdsfactory9's.
 
@@ -264,7 +264,7 @@ p.extrude(gf.cross_section.strip()).plot()
 def straight(length: float = 10.0, npoints: int = 2) -> Path
 ```
 
-*Source: [`python/gdsfactory/path.py:1511`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1511)*
+*Source: [`python/gdsfactory/path.py:1507`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1507)*
 
 A straight path, as gdsfactory9's ``straight``.
 
@@ -288,7 +288,7 @@ p.extrude(gf.cross_section.strip()).plot()
 def topic(radius: float = 10.0, angle: float = 90.0, p: float = 0.1, npoints: int = 100) -> Path
 ```
 
-*Source: [`python/gdsfactory/path.py:1606`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1606)*
+*Source: [`python/gdsfactory/path.py:1602`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1602)*
 
 A Third Order Polynomial Interconnected Circular bend, as gdsfactory9's.
 
@@ -317,7 +317,7 @@ p.extrude(gf.cross_section.strip()).plot()
 def transition(cross_section1: CrossSectionSpec, cross_section2: CrossSectionSpec, width_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', offset_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine') -> Transition
 ```
 
-*Source: [`python/gdsfactory/path.py:1691`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1691)*
+*Source: [`python/gdsfactory/path.py:1687`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1687)*
 
 A smoothly-transitioning `Transition` between two cross-sections.
 
@@ -345,7 +345,7 @@ gf.path.straight(length=10).extrude_transition(t).plot()
 def transition_adiabatic(w1: float, w2: float, neff_w: Callable[[float], float], wavelength: float = 1.55, alpha: float = 1, max_length: float = 200, num_points_ODE: int = 2000) -> tuple[NDArray[np.float64], NDArray[np.float64]]
 ```
 
-*Source: [`python/gdsfactory/path.py:1733`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1733)*
+*Source: [`python/gdsfactory/path.py:1729`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1729)*
 
 The points of an optimal adiabatic transition, as gdsfactory9's.
 
@@ -378,7 +378,7 @@ x, w = transition_adiabatic(0.5, 2.0, neff_w=lambda width: 2.4 + 0.2 * width)
 def transition_asymmetric(cross_section1: CrossSectionSpec, cross_section2: CrossSectionSpec, width_type1: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', width_type2: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', offset_type1: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine', offset_type2: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = 'sine') -> TransitionAsymmetric
 ```
 
-*Source: [`python/gdsfactory/path.py:1785`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1785)*
+*Source: [`python/gdsfactory/path.py:1781`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1781)*
 
 A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's.
 
@@ -407,7 +407,7 @@ gf.path.straight(length=10).extrude_transition(t).plot()
 def transition_exponential(y1: float, y2: float, exp: float = 0.5) -> Callable[[NDArray[np.float64]], NDArray[np.float64]]
 ```
 
-*Source: [`python/gdsfactory/path.py:1834`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1834)*
+*Source: [`python/gdsfactory/path.py:1830`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1830)*
 
 The function for an exponential width transition, as gdsfactory9's.
 

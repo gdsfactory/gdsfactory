@@ -149,6 +149,18 @@ def _fresnel(t: float) -> tuple[float, float]:
     return cos_sum, sin_sum
 
 
+def euler_point_counts(p: float, npoints: int) -> tuple[int, int]:
+    """How many of `npoints` go to the clothoid and to the circular part of half
+    an Euler bend. Each part needs both of its ends, or its turn is lost; at
+    `p = 1` there is no circular part. Two points or fewer are a straight line."""
+    if npoints <= 2:
+        return 0, 2
+    # numpy rounds half to even, and so does round().
+    num_euler = max(round(2 * p / (p + 1) * npoints), 2)
+    num_arc = max(npoints - num_euler, 2) if p < 1 else 0
+    return num_euler, num_arc
+
+
 def euler(
     radius: float,
     angle: float,
@@ -170,12 +182,9 @@ def euler(
     alpha = math.radians(angle)
     sp = math.sqrt(p * alpha)
     rp = 1 / math.sqrt(p * alpha)
-    npoints = max(int(npoints), 2) if npoints else bend_npoints(angle, radius)
-    # numpy rounds half to even, and so does round().
-    num_euler = int(round(2 * p / (p + 1) * npoints))
-    num_arc = npoints - num_euler
-    if npoints <= 2:
-        num_euler, num_arc = 0, 2
+    # Two points are a straight line: draw one only when asked to.
+    npoints = max(int(npoints), 2) if npoints else max(bend_npoints(angle, radius), 3)
+    num_euler, num_arc = euler_point_counts(p, npoints)
 
     xs, ys = [], []
     dx = dy = 0.0
