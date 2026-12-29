@@ -8448,7 +8448,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyParam {
     const INPUT_TYPE: pyo3::inspect::PyStaticExpr = ParamInput::INPUT_TYPE;
 
     fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        use pyo3::types::PyList;
+        use pyo3::types::{PyDict, PyList};
 
         if let Some(scalar) = exact_param_scalar(&value)? {
             return Ok(Self(scalar));
@@ -8463,8 +8463,64 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyParam {
             }
             return Ok(Self(ParamInput::Sequence(values)));
         }
+        if let Some(reference) = value
+            .cast_exact::<PyDict>()
+            .ok()
+            .and_then(|dict| exact_param_reference(&dict))
+        {
+            return Ok(Self(ParamInput::Reference(reference)));
+        }
         Ok(Self(value.extract()?))
     }
+}
+
+fn exact_param_reference(dict: &Bound<'_, pyo3::types::PyDict>) -> Option<ReferenceInput> {
+    use pyo3::sync::critical_section::with_critical_section;
+    use pyo3::types::{PyDict, PyString};
+
+    // A dict lookup can invoke equality on a user-defined key.
+    let fields = with_critical_section(dict.as_any(), || {
+        let mut items = dict.iter();
+        if items.len() != 3 {
+            return None;
+        }
+        Some([items.next()?, items.next()?, items.next()?])
+    })?;
+
+    let mut kind = None;
+    let mut definition = None;
+    let mut params = None;
+    for (key, field) in fields {
+        match key.cast_exact::<PyString>().ok()?.to_str().ok()? {
+            "kind" => kind = Some(field),
+            "definition" => definition = Some(field),
+            "params" => params = Some(field),
+            _ => return None,
+        }
+    }
+
+    let kind = kind?;
+    let kind = ParameterReferenceKind::parse(kind.cast_exact::<PyString>().ok()?.to_str().ok()?)?;
+    let definition = definition?;
+    let definition = definition
+        .cast_exact::<PyString>()
+        .ok()?
+        .to_str()
+        .ok()?
+        .to_owned();
+    let params = params?;
+    let dict = params.cast_exact::<PyDict>().ok()?;
+    let entries = with_critical_section(&params, || dict.iter().collect::<Vec<_>>());
+    let mut params = std::collections::HashMap::with_capacity(entries.len());
+    for (key, value) in entries {
+        let key = key.cast_exact::<PyString>().ok()?.to_str().ok()?.to_owned();
+        params.insert(key, PyParam(exact_param_scalar(&value).ok()??));
+    }
+    Some(ReferenceInput {
+        kind,
+        definition,
+        params,
+    })
 }
 
 // Probing subclasses here could call conversion hooks twice on a mixed list.
@@ -9012,6 +9068,14 @@ enum ParameterReferenceKind {
 }
 
 impl ParameterReferenceKind {
+    fn parse(kind: &str) -> Option<Self> {
+        match kind {
+            "cell" => Some(Self::Cell),
+            "cross_section" => Some(Self::CrossSection),
+            _ => None,
+        }
+    }
+
     fn as_str(self) -> &'static str {
         match self {
             Self::Cell => "cell",
@@ -9021,13 +9085,10 @@ impl ParameterReferenceKind {
 }
 
 fn extract_reference_kind(value: &Bound<'_, PyAny>) -> PyResult<ParameterReferenceKind> {
-    match value.extract::<String>()?.as_str() {
-        "cell" => Ok(ParameterReferenceKind::Cell),
-        "cross_section" => Ok(ParameterReferenceKind::CrossSection),
-        kind => Err(PyTypeError::new_err(format!(
-            "unsupported parameter reference kind {kind:?}"
-        ))),
-    }
+    let kind = value.extract::<String>()?;
+    ParameterReferenceKind::parse(&kind).ok_or_else(|| {
+        PyTypeError::new_err(format!("unsupported parameter reference kind {kind:?}"))
+    })
 }
 
 /// A kind-tagged definition reference from Python:
