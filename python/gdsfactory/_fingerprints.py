@@ -475,13 +475,15 @@ def _code_changes(state: _SourceState, func: FunctionType) -> str | None:
                 "reload it (or restart) so the code that runs is the code on disk"
             )
         for path, digest, runs in files:
+            current = _live_runs(path)
+            if current == runs:
+                continue
             # A module loaded since (a lazy import) must have run the
             # fingerprinted bytes, and only if everything loaded at the
             # declaration had; one no longer loaded changes nothing.
             allowed = set(runs)
             if all(ran == digest for ran in runs):
                 allowed.add(digest)
-            current = _live_runs(path)
             if not set(current) <= allowed:
                 return (
                     f"{os.path.basename(path)} was loaded again, from other content, since it was declared; "
