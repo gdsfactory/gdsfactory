@@ -328,6 +328,16 @@ def cell(
     else:
         default_binding.apply_defaults()
         default_arguments = dict(default_binding.arguments)
+    keyword_defaults = (
+        default_arguments is not None
+        and type(signature) is inspect.Signature
+        and all(
+            type(p) is inspect.Parameter
+            and type(p.name) is str
+            and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
+            for p in signature.parameters.values()
+        )
+    )
     declared_stores: set[str] = set()
 
     def _ensure_declared(session: _gdsf.Session) -> None:
@@ -348,8 +358,16 @@ def cell(
     @functools.wraps(func)
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
-        if not args and not kwargs and default_arguments is not None:
-            bound = inspect.BoundArguments(signature, default_arguments.copy())
+        if (
+            not args
+            and default_arguments is not None
+            and (
+                not kwargs
+                or keyword_defaults
+                and all(type(key) is str and key in default_arguments for key in kwargs)
+            )
+        ):
+            bound = inspect.BoundArguments(signature, default_arguments | kwargs)
         else:
             bound = signature.bind(*args, **kwargs)
             bound.apply_defaults()

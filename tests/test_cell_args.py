@@ -349,3 +349,37 @@ def test_reference_key_ignores_field_order(kind: str) -> None:
 
     assert key(ref) == key(dict(reversed(ref.items())))
     assert key(ref) != key({**ref, "params": {"length": 6.0}})
+
+
+def test_keyword_overrides_keep_the_default_call_intact() -> None:
+    @gf.cell
+    def track(
+        length: float = 10.0, count: int = 2, *, width: float = 0.5
+    ) -> gf.Component:
+        c = gf.Component()
+        c.info["area"] = length * count * width
+        return c
+
+    changed = track(width=1, length=20)
+    assert changed.key == track(20.0, 2, width=1.0).key
+    assert changed.key != track().key
+    assert track(count=2).key == track().key
+    assert changed.info["area"] == 40.0
+    assert track().info["area"] == 10.0
+    assert changed.settings.model_dump() == {"length": 20.0, "count": 2, "width": 1.0}
+
+
+def test_keyword_overrides_reject_invalid_names() -> None:
+    @gf.cell
+    def track(width: float = 0.5) -> gf.Component:
+        return gf.Component()
+
+    with pytest.raises(TypeError, match="unexpected keyword argument"):
+        track(wdith=1.0)  # ty: ignore[unknown-argument]
+
+    @gf.cell
+    def positional(width: float = 0.5, /) -> gf.Component:
+        return gf.Component()
+
+    with pytest.raises(TypeError, match="positional.only"):
+        positional(width=1.0)  # ty: ignore[unknown-argument]
