@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import re
 
+import gdsfactory as gf
 import pytest
 from gdsfactory.get_netlist import legacy_namer
-
-import gdsfactory as gf
 
 # SAX and other netlist readers accept only Python identifiers.
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
