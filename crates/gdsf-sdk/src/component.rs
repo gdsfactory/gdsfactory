@@ -229,7 +229,7 @@ struct Child {
     /// both placed, and the definition's leaf alone makes them collide.
     ///
     display_name: Option<String>,
-    ports: Vec<Port>,
+    ports: Arc<[Port]>,
     bbox: Bbox,
     /// The convex hull of the child's geometry (issue #29), so a reference
     /// turned off the quarter turns is bounded by what it draws, not by its
@@ -246,7 +246,7 @@ struct Child {
 
 /// What a placed reference needs from its child after loading it.
 struct ChildSummary {
-    ports: Vec<Port>,
+    ports: Arc<[Port]>,
     bbox: Bbox,
     hull: Vec<[i32; 2]>,
     labels: Vec<(String, [i32; 2], i16, i16)>,
@@ -544,7 +544,7 @@ impl Component {
                     // A re-read placement names the child by its cell name only;
                     // its settings-bearing display name is not in the element.
                     display_name: None,
-                    ports: Vec::new(),
+                    ports: Arc::default(),
                     bbox: Bbox::EMPTY,
                     hull: Vec::new(),
                     labels: Vec::new(),
@@ -603,7 +603,7 @@ impl Component {
             if !summaries.contains_key(&placed.child.cell_name) {
                 let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
                     hull: cell_hull(&cell),
-                    ports: cell.ports,
+                    ports: Arc::from(cell.ports),
                     bbox: cell.bbox,
                     labels: element_labels(&cell.elements),
                 });
@@ -611,7 +611,7 @@ impl Component {
             }
             if let Some(summary) = &summaries[&placed.child.cell_name] {
                 placed.child.hull.clone_from(&summary.hull);
-                placed.child.ports.clone_from(&summary.ports);
+                placed.child.ports = Arc::clone(&summary.ports);
                 placed.child.bbox = summary.bbox;
                 placed.child.labels.clone_from(&summary.labels);
             }
@@ -1506,7 +1506,7 @@ impl Component {
         let mut summaries: HashMap<
             String,
             (
-                Vec<Port>,
+                Arc<[Port]>,
                 Bbox,
                 Vec<[i32; 2]>,
                 Vec<(String, [i32; 2], i16, i16)>,
@@ -1529,7 +1529,7 @@ impl Component {
                     summaries.insert(
                         sname.clone(),
                         (
-                            child.ports.clone(),
+                            Arc::from(child.ports.as_slice()),
                             child.bbox(),
                             child.hull(),
                             element_labels(&child.elements),
@@ -1563,7 +1563,7 @@ impl Component {
             // child — what `instance_cell_name`, `Instance.cell` and
             // `instance_ports` read — so the two move together.
             if let Some((ports, bbox, hull, labels)) = summaries.get(&sname) {
-                reference.child.ports.clone_from(ports);
+                reference.child.ports = Arc::clone(ports);
                 reference.child.bbox = *bbox;
                 reference.child.hull.clone_from(hull);
                 reference.child.labels.clone_from(labels);
@@ -2259,7 +2259,7 @@ impl Component {
                     .as_ref()
                     .map(|_| child.factory_name().to_owned())
                     .or_else(|| child.display_name().map(str::to_owned)),
-                ports: child.ports.clone(),
+                ports: Arc::from(child.ports.as_slice()),
                 bbox: child.bbox(),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
@@ -2489,7 +2489,7 @@ impl Component {
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
             ports.reserve(placed.child.ports.len());
-            for port in &placed.child.ports {
+            for port in placed.child.ports.iter() {
                 ports.push(placement.try_port(port)?);
             }
         }
@@ -3443,7 +3443,7 @@ impl Component {
             child: Child {
                 cell_name: sname.to_owned(),
                 display_name: None,
-                ports: cell.ports.clone(),
+                ports: Arc::from(cell.ports.as_slice()),
                 bbox,
                 hull: cell_hull(cell),
                 labels: element_labels(&cell.elements),
@@ -4740,6 +4740,10 @@ mod tests {
         });
         assert_eq!(loaded_names.as_slice(), std::slice::from_ref(&tile_name));
         assert_eq!(loaded.placed[0].child.ports.len(), 1);
+        assert!(Arc::ptr_eq(
+            &loaded.placed[0].child.ports,
+            &loaded.placed[1].child.ports
+        ));
         assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
         assert!(!loaded.placed[0].child.hull.is_empty());
         assert!(loaded.placed[0].child.labels.is_empty());
