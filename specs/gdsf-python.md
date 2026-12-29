@@ -150,7 +150,10 @@ ties away from zero, so it reads back on the grid. A length that is not finite,
 or does not fit in `i32` units, is a `ValueError` naming the argument (`width:
 inf µm is not a finite length`). `snap(value)` is that same rounding, exposed
 for Python code that computes lengths (the routing materializer snaps every
-computed length and position with it). The reference token of a built-in
+computed length and position with it). `straight`, `wire_straight` and
+`straight_all_angle` draw a zero-length straight, with no geometry and both
+ports at the origin, when `length` rounds to zero database units on the build
+grid. The reference token of a built-in
 profile is the one place lengths stay database units: it is an identity, not a
 coordinate (see `rect` below).
 

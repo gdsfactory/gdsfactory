@@ -46,8 +46,8 @@ def test_a_generated_name_is_a_structure_name() -> None:
 
 def test_a_negative_setting_reads_m() -> None:
     """A minus becomes `m`, as gdsfactory9's `clean_name` spelled it."""
-    component = gf.components.straight(length=-10)
-    assert "Lm10" in component.name, component.name
+    component = gf.components.bend_circular(angle=-10)
+    assert "Am10" in component.name, component.name
     assert "-" not in component.name
 
 

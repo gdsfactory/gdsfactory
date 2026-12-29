@@ -113,6 +113,8 @@ def arc_array(radius: float, angle: float) -> np.ndarray:
 
 def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]]:
     """`gf.path.straight`: `npoints` along +x over `length`."""
+    if length < 0:
+        raise ValueError(f"length = {length} needs to be > 0")
     return [(x, 0.0) for x in linspace(0, length, npoints)]
 
 

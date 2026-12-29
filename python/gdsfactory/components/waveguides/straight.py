@@ -29,8 +29,8 @@ def straight(
 
     Notes:
         A straight waveguide of `length` along +x, ports `o1` (west) and `o2`.
-        At length 0 it draws nothing and keeps both ports at the origin, as
-        gdsfactory9's does. `npoints` is the path's point count. A `width` overrides
+        At length 0, or one that rounds to it, it draws nothing and keeps both
+        ports at the origin, as gdsfactory9's does. `npoints` is the path's point count. A `width` overrides
         the cross-section's core width.
     """
     return cf.straight(
