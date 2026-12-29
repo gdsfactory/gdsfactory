@@ -42,7 +42,7 @@ use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
 /// Python sends Python `None` in the value slot for both, and only the flag
 /// tells them apart.
 ///
-type ParamInputSpec = (String, String, bool, ParamInput);
+type ParamInputSpec = (String, String, bool, PyParam);
 /// A stored definition summary: `(code hash, [(param, type)], source)`.
 type DefinitionSummary = (u64, Vec<(String, String)>, Option<(String, u32)>);
 /// An artifact summary: `(factory, revision, consumed, [(factory, fingerprint)])`.
@@ -1836,7 +1836,7 @@ impl Component {
 
     /// Sets the frozen `settings` view (called by the `@cell` wrapper once it
     /// knows the canonical call).
-    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) -> PyResult<()> {
+    fn _set_settings(&mut self, params: Vec<(String, PyParam)>) -> PyResult<()> {
         self.require_editable()?;
         self.settings = params_from(params);
         Ok(())
@@ -6592,7 +6592,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<Hit>> {
         let session = self.session_for(name, code_hash, context)?;
@@ -6609,7 +6609,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         output: Output,
         consumed: Vec<Consumed>,
         in_memory: std::collections::HashMap<String, Cell>,
@@ -6661,7 +6661,7 @@ impl Session {
     }
 }
 
-fn params_from(params: Vec<(String, ParamInput)>) -> Params {
+fn params_from(params: Vec<(String, PyParam)>) -> Params {
     let mut canonical = Params::new();
     for (key, value) in params {
         canonical.set(key, ParamValue::from(value));
@@ -7016,7 +7016,7 @@ impl Session {
     fn unknown_inputs(
         &self,
         name: &str,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
@@ -7207,7 +7207,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<Component>> {
         let session = self.session_for(name, code_hash, context)?;
@@ -7289,7 +7289,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<(CrossSection, u64)>> {
         Ok(self
@@ -7318,7 +7318,7 @@ impl Session {
         py: Python<'_>,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<(Py<PyAny>, u64)>> {
         match self.lookup_hit(name, code_hash, params, context)? {
@@ -7344,7 +7344,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         component: &Component,
         mut consumed: Vec<Consumed>,
         context: u64,
@@ -7423,7 +7423,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         cross_section: &CrossSection,
         consumed: Vec<Consumed>,
         context: u64,
@@ -7449,7 +7449,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         config: &Bound<'_, PyAny>,
         consumed: Vec<Consumed>,
         context: u64,
@@ -8433,15 +8433,61 @@ enum ParamInput {
     Float(f64),
     Str(String),
     Reference(#[pyo3(from_py_with = extract_param_reference)] ReferenceInput),
-    // `from_py_with`, not the derived extractor, so the introspection metadata
-    // for this recursive variant does not cycle through `Vec<ParamInput>`.
-    //
-    // `Dict` is declared **before** `Sequence` because a `dict` is iterable:
-    // without it the derived extractor would walk a dict's keys and record them
-    // as a sequence, losing the values (the internal deferred-decisions log entry 18).
-    //
-    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
-    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+    // Custom extractors break the recursion in stub metadata.
+    // Try mappings first because iterating a dict yields only its keys.
+    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, PyParam)>),
+    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<PyParam>),
+}
+
+struct PyParam(ParamInput);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyParam {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = ParamInput::INPUT_TYPE;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::PyList;
+
+        if let Some(scalar) = exact_param_scalar(&value)? {
+            return Ok(Self(scalar));
+        }
+        if let Ok(list) = value.cast_exact::<PyList>() {
+            let mut values = Vec::with_capacity(list.len());
+            for item in list.iter() {
+                let Some(scalar) = exact_param_scalar(&item)? else {
+                    return Ok(Self(value.extract()?));
+                };
+                values.push(Self(scalar));
+            }
+            return Ok(Self(ParamInput::Sequence(values)));
+        }
+        Ok(Self(value.extract()?))
+    }
+}
+
+// Probing subclasses here could call conversion hooks twice on a mixed list.
+fn exact_param_scalar(value: &Bound<'_, PyAny>) -> PyResult<Option<ParamInput>> {
+    use pyo3::types::{PyBool, PyFloat, PyInt, PyString};
+
+    if value.is_none() {
+        return Ok(Some(ParamInput::None(())));
+    }
+    if value.is_exact_instance_of::<PyFloat>() {
+        return Ok(Some(ParamInput::Float(value.extract()?)));
+    }
+    if value.is_exact_instance_of::<PyBool>() {
+        return Ok(Some(ParamInput::Bool(value.extract()?)));
+    }
+    if value.is_exact_instance_of::<PyInt>() {
+        return Ok(value.extract::<i64>().ok().map(ParamInput::Int));
+    }
+    if value.is_exact_instance_of::<PyString>() {
+        // Let the enum report invalid text consistently in scalars and sequences.
+        return Ok(value.extract::<String>().ok().map(ParamInput::Str));
+    }
+    Ok(None)
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with
@@ -8673,7 +8719,7 @@ fn extract_param_reference(value: &Bound<'_, PyAny>) -> PyResult<ReferenceInput>
 /// parameter is part of a content address, so a key that is not a string is
 /// refused rather than coerced. The pairs are sorted, so the encoding does not
 /// depend on the order the dict was written in.
-fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamInput)>> {
+fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, PyParam)>> {
     let dict = value.cast::<pyo3::types::PyDict>()?;
     let entries = match dict.get_item("kind")? {
         Some(kind) if kind.extract::<String>().is_ok_and(|kind| kind == "map") => Some(
@@ -8686,7 +8732,7 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
         Some(entries) => entries.cast::<pyo3::types::PyDict>()?,
         None => dict,
     };
-    let mut pairs: Vec<(String, ParamInput)> = Vec::with_capacity(dict.len());
+    let mut pairs: Vec<(String, PyParam)> = Vec::with_capacity(dict.len());
     for (key, item) in dict.iter() {
         let key: String = key.extract().map_err(|_| {
             PyTypeError::new_err(format!(
@@ -8703,7 +8749,7 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
 }
 
 /// Extracts a sequence parameter recursively, for `ParamInput::Sequence`.
-fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>> {
+fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<PyParam>> {
     // Iterating an undecodable string yields the same one-character string.
     if value.is_instance_of::<pyo3::types::PyString>() {
         return Err(PyTypeError::new_err(
@@ -8993,7 +9039,7 @@ struct ReferenceInput {
     #[pyo3(item)]
     definition: String,
     #[pyo3(item)]
-    params: std::collections::HashMap<String, ParamInput>,
+    params: std::collections::HashMap<String, PyParam>,
 }
 
 /// A Python routing config as a `Materializer`.
@@ -9098,9 +9144,9 @@ impl ReferenceInput {
     }
 }
 
-impl From<ParamInput> for ParamValue {
-    fn from(value: ParamInput) -> Self {
-        match value {
+impl From<PyParam> for ParamValue {
+    fn from(value: PyParam) -> Self {
+        match value.0 {
             ParamInput::None(()) => ParamValue::None,
             ParamInput::Bool(value) => ParamValue::Bool(value),
             ParamInput::Int(value) => ParamValue::Int(value),
@@ -9262,7 +9308,7 @@ impl From<gdsf_sdk::gdsf_types::Setting> for ParamOutput {
 /// side cannot key a built-in differently from the store.
 ///
 #[pyfunction]
-fn builtin_key(definition: &str, params: Vec<(String, ParamInput)>) -> Option<u64> {
+fn builtin_key(definition: &str, params: Vec<(String, PyParam)>) -> Option<u64> {
     let mut resolved = Params::new();
     for (key, value) in params {
         resolved.set(key, ParamValue::from(value));
@@ -9279,7 +9325,7 @@ fn builtin_key(definition: &str, params: Vec<(String, ParamInput)>) -> Option<u6
 fn content_key(
     name: &str,
     code_hash: u64,
-    params: Vec<(String, ParamInput)>,
+    params: Vec<(String, PyParam)>,
     dependency_keys: Vec<u64>,
 ) -> u64 {
     let mut resolved = Params::new();
