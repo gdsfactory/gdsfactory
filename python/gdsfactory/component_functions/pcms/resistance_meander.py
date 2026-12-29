@@ -4,6 +4,7 @@ import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.snap import snap_to_grid2x
 
 __all__ = ["resistance_meander", "resistance_meander_net", "resistance_meander_row"]
 
@@ -102,22 +103,24 @@ def resistance_meander(
         raise ValueError("Pad must have positive, real dimensions")
     if width > z:
         raise ValueError("Width of cell cannot be greater than height of pad")
-    if num_squares <= 0:
-        raise ValueError("Number of squares must be a positive real number")
+    if num_squares < 3:
+        raise ValueError(
+            f"num_squares={num_squares} must be at least 3: a row and its two ends"
+        )
     if width <= 0:
         raise ValueError("Width of cell must be a positive real number")
     num_rows = int(np.floor(z / (2 * width)))
+    # A row is at least one square long. With the corners between the rows and
+    # the two ends, that takes 2 * num_rows + 1 squares.
+    num_rows = min(num_rows, int((num_squares - 1) // 2))
     if num_rows % 2 == 0:
         num_rows -= 1
+    num_rows = max(num_rows, 1)
     num_columns = num_rows - 1
     squares_in_row = (num_squares - num_columns - 2) / num_rows
-    if squares_in_row < 1:
-        num_rows = round(num_rows / 2) - 2
-        squares_in_row = 1
-    if width * 2 > z:
-        num_rows = 1
-        squares_in_row = num_squares - 2
-    length_row = squares_in_row * width
+    # `rectangle` draws even lengths: an odd one leaves 1 nm between the last
+    # row and its end square.
+    length_row = snap_to_grid2x(squares_in_row * width)
     c = gf.Component("resistance_meander")
     pad = gf.get_cell(rectangle)(size=(x, z), layer=pad_layer)
     pad1 = (c << pad).movex(-x - width)

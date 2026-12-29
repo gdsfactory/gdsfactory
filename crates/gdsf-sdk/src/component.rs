@@ -122,6 +122,38 @@ struct Placed {
     exact: bool,
 }
 
+impl Placed {
+    fn bounds(&self) -> Bbox {
+        let at = |offset| {
+            let placement = self.placement.compose(&Placement::translation(offset));
+            placed_bbox(&placement, &self.child, self.exact)
+        };
+        let a = self.array;
+        if a.is_single() {
+            return at(a.offset(0, 0));
+        }
+        let last = a.offset(a.columns - 1, a.rows - 1);
+        // Only axis-aligned steps keep each coordinate monotone through rounding.
+        if a.column[1] == 0.0
+            && a.row[0] == 0.0
+            && last.into_iter().all(f64::is_finite)
+            && self.placement.mag.abs() <= f64::from(i32::MAX)
+            && self.placement.origin.into_iter().all(f64::is_finite)
+            && self.placement.angle.is_finite()
+        {
+            let ends = at(a.offset(0, 0)).union(at(last));
+            if a.rows == 1 || a.columns == 1 {
+                return ends;
+            }
+            return ends
+                .union(at(a.offset(a.columns - 1, 0)))
+                .union(at(a.offset(0, a.rows - 1)));
+        }
+        a.offsets()
+            .fold(Bbox::EMPTY, |bbox, (x, y)| bbox.union(at([x, y])))
+    }
+}
+
 /// The GDS property attribute gdsfactory names an instance with
 /// (`PROPID.NAME`), a `PROPATTR 0` on the `Sref`/`Aref`.
 ///
@@ -814,6 +846,19 @@ impl Component {
         (circuit, recorded.report)
     }
 
+    /// The recorded nets whose ends a later move separated.
+    #[must_use]
+    pub fn stale_circuit_nets(&self) -> Vec<String> {
+        if let Some(adopted) = &self.adopted {
+            return adopted.report.stale_nets.clone();
+        }
+        let mut stale = Vec::new();
+        for intent in &self.connects {
+            self.check_stale_net(intent, &mut stale);
+        }
+        stale
+    }
+
     /// This component as a [`Realization`](gdsf_types::Realization): its
     /// geometry, its realized ports, and the body it recorded.
     ///
@@ -964,21 +1009,7 @@ impl Component {
             let Some(second) = self.remote_terminal(&intent.remote, report) else {
                 continue;
             };
-            let is_stale = match intent.kind {
-                ConnectKind::Abutted => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != other.position),
-                ConnectKind::Routed(Some((pos1, pos2))) => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
-                ConnectKind::Routed(None) => false,
-            };
-            if is_stale {
-                let net = terminal_name(&first);
-                if !report.stale_nets.contains(&net) {
-                    report.stale_nets.push(net);
-                }
-            }
+            self.check_stale_net(intent, &mut report.stale_nets);
             for terminal in [&first, &second] {
                 let key = terminal_key(terminal);
                 if terminals.insert(key.clone(), terminal.clone()).is_none() {
@@ -1004,6 +1035,27 @@ impl Component {
             .into_iter()
             .map(|(name, terminals)| ModuleNet { name, terminals })
             .collect()
+    }
+
+    fn check_stale_net(&self, intent: &ConnectIntent, stale: &mut Vec<String>) {
+        let moved = match intent.kind {
+            ConnectKind::Abutted => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != other.position),
+            ConnectKind::Routed(Some((pos1, pos2))) => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Routed(None) => false,
+        };
+        if !moved {
+            return;
+        }
+        if let Some(first) = self.remote_terminal(&intent.first, &mut CircuitReport::default()) {
+            let name = terminal_name(&first);
+            if !stale.contains(&name) {
+                stale.push(name);
+            }
+        }
     }
 
     /// Resolves one end of a recorded connect to its circuit `Terminal`,
@@ -1190,10 +1242,7 @@ impl Component {
             }
         }
         for placed in self.placed.iter().filter(|placed| !placed.removed) {
-            for (x, y) in placed.array.offsets() {
-                let placement = placed.placement.compose(&Placement::translation([x, y]));
-                bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-            }
+            bbox = bbox.union(placed.bounds());
         }
         bbox
     }
@@ -2493,13 +2542,7 @@ impl Component {
     ///
     /// [`ComponentError::NoInstance`] for a handle of another component.
     pub fn instance_bbox(&self, id: InstanceId) -> Result<Bbox, ComponentError> {
-        let placed = self.placed(id)?;
-        let mut bbox = Bbox::EMPTY;
-        for (x, y) in placed.array.offsets() {
-            let placement = placed.placement.compose(&Placement::translation([x, y]));
-            bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-        }
-        Ok(bbox)
+        Ok(self.placed(id)?.bounds())
     }
 
     /// The name of reference `id`: the explicit name set by
@@ -3117,16 +3160,48 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
+fn discard_interior(points: &mut Vec<[i32; 2]>) {
+    let sum = |[x, y]: [i32; 2]| i64::from(x) + i64::from(y);
+    let diff = |[x, y]: [i32; 2]| i64::from(x) - i64::from(y);
+    let [mut sw, mut ne, mut nw, mut se] = [points[0]; 4];
+    for &p in &points[1..] {
+        if sum(p) < sum(sw) {
+            sw = p;
+        }
+        if sum(p) > sum(ne) {
+            ne = p;
+        }
+        if diff(p) < diff(nw) {
+            nw = p;
+        }
+        if diff(p) > diff(se) {
+            se = p;
+        }
+    }
+
+    // Every point strictly inside has a witness in each open quadrant.
+    let left = sw[0].max(nw[0]);
+    let right = se[0].min(ne[0]);
+    let bottom = sw[1].max(se[1]);
+    let top = nw[1].min(ne[1]);
+    if left < right && bottom < top {
+        points.retain(|&[x, y]| x <= left || x >= right || y <= bottom || y >= top);
+    }
+}
+
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
+    if points.len() >= 256 {
+        discard_interior(&mut points);
+    }
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {
         return points;
     }
     let cross = |o: [i32; 2], a: [i32; 2], b: [i32; 2]| {
-        (i64::from(a[0]) - i64::from(o[0])) * (i64::from(b[1]) - i64::from(o[1]))
-            - (i64::from(a[1]) - i64::from(o[1])) * (i64::from(b[0]) - i64::from(o[0]))
+        (i128::from(a[0]) - i128::from(o[0])) * (i128::from(b[1]) - i128::from(o[1]))
+            - (i128::from(a[1]) - i128::from(o[1])) * (i128::from(b[0]) - i128::from(o[0]))
     };
     let mut hull: Vec<[i32; 2]> = Vec::with_capacity(points.len() * 2);
     for pass in 0..2 {
@@ -3758,6 +3833,38 @@ mod tests {
     }
 
     #[test]
+    fn hull_preserves_extrema_around_dense_interiors() {
+        let corners = [[-90, -100], [100, -90], [90, 100], [-100, 90]];
+        let mut points = corners.to_vec();
+        points.extend((-80..=80).flat_map(|x| (-1..=1).map(move |y| [x, y])));
+        points.extend([[0, -110], [105, 0], [0, 110], [-105, 0]]);
+        assert_eq!(
+            convex_hull(points),
+            [
+                [-105, 0],
+                [-90, -100],
+                [0, -110],
+                [100, -90],
+                [105, 0],
+                [90, 100],
+                [0, 110],
+                [-100, 90]
+            ]
+        );
+        let diagonal = (-200..=200).map(|x| [x, -x]).collect();
+        assert_eq!(convex_hull(diagonal), [[-200, 200], [200, -200]]);
+    }
+
+    #[test]
+    fn hull_spanning_the_grid_keeps_all_four_corners() {
+        let (lo, hi) = (i32::MIN, i32::MAX);
+        let corners = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
+        let mut points = corners.to_vec();
+        points.push([0, 0]);
+        assert_eq!(convex_hull(points), corners);
+    }
+
+    #[test]
     fn an_array_keeps_its_copies_whichever_way_it_steps() {
         let unit = child();
         for quarter in 0..4 {
@@ -3794,6 +3901,45 @@ mod tests {
                     placed.sort_unstable();
                     expected.sort_unstable();
                     assert_eq!(placed, expected, "R{angle} {reflection} {corners:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn array_bounds_match_all_placements() {
+        let unit = child();
+        for (columns, rows) in [(1, 1), (1, 8), (9, 1), (3, 5), (21, 17)] {
+            for (dx, dy) in [(-7.5, 0.5), (0., -19.), (11.125, 3.75), (5e8, -4e8)] {
+                for angle in [0., 90., 37., -12.5] {
+                    for mirror in [false, true] {
+                        let mut top = Component::new("top");
+                        let id = top.add_ref_array(
+                            &unit,
+                            [-1, 2],
+                            angle,
+                            mirror,
+                            1.25,
+                            columns,
+                            rows,
+                            dx,
+                            dy,
+                        );
+                        for exact in [false, true] {
+                            top.placed[id.0].exact = exact;
+                            for skew in [0., 0.125] {
+                                top.placed[id.0].array.column[1] = skew;
+                                let p = top.placed(id).unwrap();
+                                let mut expected = Bbox::EMPTY;
+                                for (x, y) in p.array.offsets() {
+                                    let t = p.placement.compose(&Placement::translation([x, y]));
+                                    expected = expected.union(placed_bbox(&t, &p.child, exact));
+                                }
+                                assert_eq!(top.instance_bbox(id).unwrap(), expected);
+                                assert_eq!(top.bbox(), expected);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -5287,8 +5433,10 @@ mod tests {
         let mut adopted = top.clone();
         adopted.adopt_recorded(top.recorded_circuit());
         assert!(adopted.circuit("top").1.stale_nets.is_empty());
+        assert!(adopted.stale_circuit_nets().is_empty());
         top.remove_instance(b).unwrap();
         assert!(top.circuit("top").1.stale_nets.is_empty());
+        assert!(top.stale_circuit_nets().is_empty());
     }
 
     #[test]
@@ -5336,6 +5484,27 @@ mod tests {
         assert_eq!(circuit.nets.len(), 1);
         assert_eq!(circuit.nets[0].terminals.len(), 3);
         assert!(report.stale_nets.is_empty());
+    }
+
+    #[test]
+    fn stale_routed_interface_nets_are_deduplicated_without_projection() {
+        let mut top = Component::new("top");
+        let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
+        top.set_instance_name(a, Some("a")).unwrap();
+        top.add_port("input", [0, 0], 180.0, profile());
+        let input = Remote::Interface("input".to_owned());
+        let output = Remote::Instance(a, "o1".to_owned());
+        top.record_route_connect(input.clone(), output.clone());
+        top.record_route_connect(input, output);
+        assert!(top.stale_circuit_nets().is_empty());
+        top.move_instance(a, [5000.0, 0.0], None).unwrap();
+
+        let stale = top.stale_circuit_nets();
+        let (circuit, report) = top.circuit("top");
+        assert_eq!(stale, vec!["input"]);
+        assert_eq!(stale, report.stale_nets);
+        assert_eq!(circuit.nets.len(), 1);
+        assert_eq!(circuit.nets[0].terminals.len(), 2);
     }
 
     #[test]

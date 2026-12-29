@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 from gdsfactory.component import Component
+from gdsfactory.component_functions import _geometry
 from gdsfactory.difftest import difftest
 from gdsfactory.gpdk import LAYER
 from gdsfactory.path import Path, _parabolic_transition
@@ -571,6 +572,24 @@ def test_euler_use_eff(use_eff: bool) -> None:
     assert not np.any(np.isnan(p.points))
     assert "Reff" in p.info
     assert "Rmin" in p.info
+
+
+@pytest.mark.parametrize("euler", [gf.path.euler, _geometry.euler])
+@pytest.mark.parametrize(
+    "radius, angle, p",
+    [(20, 2, 0.5), (3, 10, 0.5), (10, 20, 0.8), (3, 135, 0.9), (5, 20, 0.1)],
+)
+def test_euler_keeps_both_parts_with_few_points(
+    euler: Callable[..., gf.path.Path | list[tuple[float, float]]],
+    radius: float,
+    angle: float,
+    p: float,
+) -> None:
+    """The bend ends in the same place however few points it is drawn with."""
+    coarse = gf.path.Path(euler(radius, angle, p)).points
+    fine = gf.path.Path(euler(radius, angle, p, npoints=1000)).points
+    assert len(coarse) < 100
+    np.testing.assert_allclose(coarse[[0, -1]], fine[[0, -1]], atol=1e-6)
 
 
 def test_euler_zero_angle_returns_origin() -> None:

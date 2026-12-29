@@ -185,6 +185,9 @@ sweep reports.
   and `verniers` round automatic width and gap labels to the nearest whole
   nanometre. Truncation would print `329` for a 330 nm width computed as
   `0.3 + 3 * 0.01` µm. This affects the label, not the specified dimensions.
+- `resistance_meander` draws one connected wire of `num_squares` squares. It
+  uses fewer rows when they would be shorter than a square, snaps the row
+  length to the 2 nm grid, and rejects fewer than 3 squares.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
@@ -302,6 +305,9 @@ sweep reports.
 - `delay_snake_sbend` draws a waveguide of `length`, S-bend and turns included.
   gdsfactory9 draws it two S-bend lengths longer. The default `length` is 300 um,
   because the default S-bend and turns alone take 143 um.
+- A via array has as many rows and columns as fit inside the via's enclosure. A
+  size that holds a whole number of pitches keeps its last row and column,
+  whatever the float error of the division (`_fit_count`).
 - `seal_ring_segmented` spaces rows and neighbouring segments by the built
   segment dimensions, not the requested size: a via stack can grow to fit
   its vias. Each row counts from its own staggered start. Consecutive
@@ -814,7 +820,10 @@ paths can have the same hash. Do not mutate a path while using it as a key.
 re-model onto gdsfactory10's Rust `extrude` and return a component (the layer/width/
 function/inset arguments are not honored). `gf.path.euler` mirrors both the points and the
 exit tangent for a negative turn, so appended segments and extruded ports
-follow the same heading.
+follow the same heading. Its clothoid and circular parts get at least two points
+each, so a bend drawn with few points still turns through the whole angle and
+can have more points than `npoints` asks for. An explicit `npoints` of 1 or 2
+draws a straight line.
 
 `Path.offset(offset)` moves the path to the right of travel, in place. It
 miters each vertex, so the segments stay parallel, and moves the two ends
@@ -1947,7 +1956,7 @@ modules re-export it.
 class body (`class LAYER(LayerMap): WG = (1, 0)`) into the Rust map it stands
 for, named for the class and carrying the body's pairs in declaration order, so
 both that spelling and `LAYER = LayerMap("intel", WG=(1, 0))` yield the same
-value.
+value. Copying or pickling a named layer preserves its name, layer number and datatype.
 
 `technology/source.py` is the one place a value becomes Python: `literal`
 renders a structure as the call that builds it (a field at its default left out,
@@ -2535,6 +2544,23 @@ grating coupler at each side (with loopback), as gdsfactory's does; and
 argument explicitly and forward it (to both passes for `add_fiber_single`), as
 gdsfactory forwards its `**kwargs`, and raise `ValueError` when the selected
 ports are empty.
+`add_edge_couplers` is gdsfactory10's own container, the facet counterpart of
+`add_fiber_array`: it centres the component on the origin between a west and an
+east facet `width` apart and routes each selected port (the optical ones by
+default) to an edge coupler on the facet it faces, with the coupler's facet
+port on the facet line; west couplers are mirrored. The couplers of a facet are
+`pitch` apart in the order of the ports, centred on the middle of them, and the
+row moves by the least that leaves each port straight or two bends from its
+coupler. With `facet` ("west" or "east") every port goes to that facet: those
+facing another way are led over or under the component, and keep `separation`
+from its corners although a bend cuts them. It plans all lanes of a facet
+before it places them, `separation` apart and from the bounding boxes of the
+component and the couplers. Beside the component, lanes run as close together as
+its ports until their first bend. Each facet port takes the name of its device port
+and the ports not selected are exported unchanged. It raises `ValueError` when
+a port or the coupler is not as wide as the cross-section, when a port faces
+neither facet and no `facet` is given, and when the component, routes and
+couplers do not fit in `width`, naming the width that does.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
@@ -3249,6 +3275,8 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   its grid and leaves the active destination and factory registrations alone.
   `gdsfactory.show` sends `{library, realization}`
   over the show channel.
+
+A string parameter must be valid UTF-8. If conversion fails, the binding rejects the string before trying to read it as a sequence.
 
 Factory dictionary parameters declare `ParamType::Map`, independently of ordered
 sequences. A dictionary with a `kind` key is encoded with the same explicit map

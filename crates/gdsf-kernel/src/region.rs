@@ -7,6 +7,7 @@
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
 
+use std::cell::OnceCell;
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -23,7 +24,7 @@ use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
 use crate::geometry::index::BoxTree;
-use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
+use crate::geometry::{Bbox, Contour, PointLocation, Polygon, RingEdges, ValidationError, Vec2};
 
 /// A planar region: a collection of polygons with KLayout-style raw and merged
 /// views.
@@ -713,6 +714,13 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
     // them only for modest component counts to keep merges of many disjoint
     // polygons linear.
     if n <= 256 {
+        let indexes: Vec<OnceCell<RingEdges<'_>>> = (0..n).map(|_| OnceCell::new()).collect();
+        // Whether a vertex of `from` lies on the outer contour of `onto`.
+        let touches = |from: usize, onto: usize| {
+            let index = indexes[onto].get_or_init(|| RingEdges::for_contour(&polygons[onto].outer));
+            let points = polygons[from].outer.points();
+            points.iter().any(|&point| index.contains_point(point))
+        };
         for i in 0..n {
             let bi = polygons[i].bounding_box();
             for j in (i + 1)..n {
@@ -722,17 +730,7 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
                 if find(&mut parent, i) == find(&mut parent, j) {
                     continue;
                 }
-                let touches = polygons[j]
-                    .outer
-                    .points()
-                    .iter()
-                    .any(|p| point_on_contour(*p, &polygons[i].outer))
-                    || polygons[i]
-                        .outer
-                        .points()
-                        .iter()
-                        .any(|p| point_on_contour(*p, &polygons[j].outer));
-                if touches {
+                if touches(j, i) || touches(i, j) {
                     let a = find(&mut parent, i);
                     let b = find(&mut parent, j);
                     parent[a] = b;
@@ -903,36 +901,6 @@ fn splice_cycles(a: &mut Vec<Vec2>, b: &[Vec2], ia: usize, ib: usize, p: Vec2) {
         merged.push(old[(ia + k) % n]);
     }
     *a = merged;
-}
-
-fn point_on_contour(point: Vec2, contour: &Contour) -> bool {
-    let points = contour.points();
-    let n = points.len();
-    if n == 0 {
-        return false;
-    }
-    let px = i128::from(point.x);
-    let py = i128::from(point.y);
-    for i in 0..n {
-        let a = points[i];
-        let b = points[(i + 1) % n];
-        if a == point || b == point {
-            return true;
-        }
-        let ax = i128::from(a.x);
-        let ay = i128::from(a.y);
-        let bx = i128::from(b.x);
-        let by = i128::from(b.y);
-        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-        if cross != 0 {
-            continue;
-        }
-        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
-        if dot <= 0 {
-            return true;
-        }
-    }
-    false
 }
 
 fn insert_on_edge(contour: &mut Vec<Vec2>, point: Vec2) -> bool {
@@ -1692,6 +1660,26 @@ mod tests {
         ]);
         assert_eq!(edge_touch.merged().len(), 1);
         assert_close(edge_touch.area(), 200.0);
+    }
+
+    #[test]
+    fn indexed_point_contacts_match_a_full_edge_scan() {
+        let zigzag: Vec<Vec2> = (0..60)
+            .map(|i| v(i * 3, if i % 2 == 0 { 0 } else { 6 }))
+            .chain((0..60).rev().map(|i| v(i * 3, 20 + i % 5)))
+            .collect();
+        let contour = Contour(zigzag);
+        let index = RingEdges::for_contour(&contour);
+        let points = contour.points();
+        let mut on = 0;
+        for x in -1..180 {
+            for y in -1..26 {
+                let every = contour.edges().any(|edge| v(x, y).point_on_segment(edge));
+                assert_eq!(index.contains_point(v(x, y)), every, "({x}, {y})");
+                on += usize::from(every);
+            }
+        }
+        assert!(on > points.len(), "only {on} points lie on the contour");
     }
 
     #[test]

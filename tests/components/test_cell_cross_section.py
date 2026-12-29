@@ -19,6 +19,7 @@ CELLS: list[tuple[str, dict[str, object]]] = [
     ("dbr", {"n": 3}),
     ("dbr_tapered", {}),
     ("mmi_90degree_hybrid", {}),
+    ("mode_converter", {}),
     ("polarization_splitter_rotator", {}),
     ("taper_from_csv", {}),
     ("terminator", {}),
@@ -185,3 +186,45 @@ def test_coupler90_bend_profile_can_differ(cell: str) -> None:
     c = gf.get_component(cell, cross_section="nitride", cross_section_bend="strip")
     assert c.area("WG") > 0
     assert c.area("WGN") > 0
+
+
+@pytest.mark.parametrize(
+    "bend",
+    ["bend_s_mode_converter", partial(gf.components.bend_s, size=(25, 3))],
+)
+def test_mode_converter_bend_matches_sm_width(
+    bend: gf.typings.ComponentSpecOrComponent,
+) -> None:
+    c = gf.c.mode_converter(
+        gap=0.3,
+        length=10,
+        coupler_straight_asymmetric="coupler_straight_asymmetric",
+        bend=bend,
+        taper="taper",
+        mm_width=1.2,
+        mc_mm_width=1,
+        sm_width=0.55,
+        taper_length=25,
+        cross_section="strip",
+    )
+    assert c["o1"].width == pytest.approx(1.2)
+    assert c["o3"].width == pytest.approx(1.2)
+    assert c["o2"].width == pytest.approx(0.55)
+    assert c["o4"].width == pytest.approx(0.55)
+
+
+def test_mode_converter_bend_preserves_cross_section_bands_and_layer() -> None:
+    rib_mc = gf.c.mode_converter(sm_width=0.55, cross_section="rib")
+    for name in ("o2", "o4"):
+        assert rib_mc[name].width == pytest.approx(0.55)
+        assert {layer for layer, *_ in rib_mc[name].cross_section.bands()} == {SI, SLAB}
+        assert rib_mc[name].cross_section.auxiliary_bands == [(SLAB, -3.275, 3.275)]
+
+    custom = gf.cross_section.cross_section(width=0.6, layer=(2, 0), domain="optical")
+    custom_mc = gf.c.mode_converter(sm_width=0.55, cross_section=custom)
+    for name in ("o2", "o4"):
+        assert custom_mc[name].width == pytest.approx(0.55)
+        assert custom_mc[name].layer == (2, 0)
+        assert custom_mc[name].cross_section.domain == "optical"
+    assert custom_mc.area(SI) == 0
+    assert custom_mc.area((2, 0)) > 0

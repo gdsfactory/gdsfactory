@@ -414,13 +414,28 @@ fn check_self_intersection(
 }
 
 /// A ring with its box and, for long rings, an index of its edge boxes.
-struct RingEdges<'a> {
+pub(crate) struct RingEdges<'a> {
     ring: &'a [Vec2],
     bbox: Bbox,
     tree: Option<BoxTree>,
 }
 
 impl<'a> RingEdges<'a> {
+    pub(crate) fn for_contour(contour: &'a Contour) -> Self {
+        Self::new(contour.points(), INDEX_MIN_EDGES)
+    }
+
+    pub(crate) fn contains_point(&self, point: Vec2) -> bool {
+        if !self.bbox.contains(point) {
+            return false;
+        }
+        let on_edge = |i| point.point_on_segment(edge_at(self.ring, i));
+        match &self.tree {
+            Some(tree) => tree.query_while(Bbox::from_points([point]), |id| on_edge(id as usize)),
+            None => (0..self.ring.len()).any(on_edge),
+        }
+    }
+
     fn new(ring: &'a [Vec2], index_min_edges: usize) -> Self {
         Self {
             ring,
