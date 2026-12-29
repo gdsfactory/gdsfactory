@@ -1878,7 +1878,8 @@ def route_single(component: Component, port1: Port, port2: Port, *, config: Anno
 Legacy · gdsfactory9. Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
 The Manhattan backbone uses the bend's ordered port distances, retaining
-kfactory's `place_manhattan` for equal arms. It is materialized with the
+kfactory's `place_manhattan` for equal arms. If the route crosses itself,
+use the single-lane bundle path when it avoids the crossing. Use the
 same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
 `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
 `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
@@ -1942,7 +1943,7 @@ c.plot()
 def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> PlacedRoute
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:757`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L757)*
+*Source: [`python/gdsfactory/routing/route_single.py:768`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L768)*
 
 Legacy · gdsfactory9. Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 
