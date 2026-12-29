@@ -67,14 +67,16 @@ def array(
     component = gf.get_component(component)
 
     if size is not None:
-        columns = int(size[0] / column_pitch)
-        rows = int(size[1] / row_pitch)
+        if column_pitch == 0 or row_pitch == 0:
+            raise ValueError("Array size requires nonzero pitch on both axes")
+        columns = max(int(size[0] / abs(column_pitch)), 1)
+        rows = max(int(size[1] / abs(row_pitch)), 1)
     if isinstance(component, str) or callable(component):
         component = gf.get_component(component)
-    if rows > 1 and row_pitch <= 0:
-        raise ValueError(f"rows = {rows} > 1 require row_pitch={row_pitch:g} > 0")
-    if columns > 1 and column_pitch <= 0:
-        raise ValueError(f"columns = {columns} > 1 require {column_pitch:g} > 0")
+    if rows > 1 and row_pitch == 0:
+        raise ValueError(f"rows = {rows} > 1 require nonzero row_pitch")
+    if columns > 1 and column_pitch == 0:
+        raise ValueError(f"columns = {columns} > 1 require nonzero column_pitch")
     c = gf.Component("array")
     # **One array reference**, as gdsfactory places one: the array is a property
     # of the placement (`na`/`nb` and the pitches), not N separate instances, so

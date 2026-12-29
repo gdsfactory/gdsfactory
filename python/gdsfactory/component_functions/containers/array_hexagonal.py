@@ -45,13 +45,14 @@ def array_hexagonal(
         for col in range(columns):
             ref = c << component
             ref.move((col * pitch + x_offset, row * row_spacing))
-            refs.append(ref)
-            if add_ports:
-                for port in component.ports:
-                    c.add_port(f"{port.name}_{row + 1}_{col + 1}", port=ref[port.name])
+            refs.append((f"{row + 1}_{col + 1}", ref))
     if centered:
         (xmin, ymin), (xmax, ymax) = c.bbox
         offset = (-(xmin + xmax) / 2, -(ymin + ymax) / 2)
-        for ref in refs:
+        for _, ref in refs:
             ref.move(offset)
+    if add_ports:
+        for suffix, ref in refs:
+            for port in component.ports:
+                c.add_port(f"{port.name}_{suffix}", port=ref[port.name])
     return c
