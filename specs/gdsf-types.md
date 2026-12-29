@@ -833,7 +833,12 @@ Where a segment quad folds over itself (opposite edges cross strictly or the
 quad inverts to negative area) or the rounded outline crosses itself — because
 the path turns tighter than an edge is far from it or a later part of the path
 passes over an earlier one — the band is written as the union of the quads its
-segments sweep instead of one crossing walk. Each crossed (bow-tie) quad is
+segments sweep instead of one crossing walk. For a band straddling the path,
+a corner turning by more than about 26 degrees (direction cosine below 0.9)
+ends each strip square to its leg. A separate join fills the outside of the
+turn up to the miter. This keeps the inside miter from cutting across a short
+leg. Smaller turns keep the shared face of the sampled curve.
+Each crossed (bow-tie) quad is
 split at its scaled crossing point into two positively wound triangles before
 unioning so opposite lobes reinforce even when their signed areas cancel, and
 any contour pinched or self-touching after snapping to database units is

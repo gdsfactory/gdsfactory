@@ -614,7 +614,7 @@ pub fn try_extrude(
         {
             vec![outline]
         } else {
-            swept_pieces(raw_far, raw_near)?
+            swept_pieces(points, raw_far, raw_near, &far_at, &near_at)?
         };
         elements.extend(pieces.into_iter().map(|geometry| {
             Element::Boundary(Boundary {
@@ -853,6 +853,12 @@ fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 
     out
 }
 
+fn direction(a: [f64; 2], b: [f64; 2]) -> Option<(f64, f64)> {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len = dx.hypot(dy);
+    (len > 1e-9).then(|| (dx / len, dy / len))
+}
+
 /// Offsets a polyline along its right-hand normal (`(dy, -dx)`), mitering the
 /// joins, with a **per-point** offset: a width/offset function makes every
 /// point's offset its own. Endpoints offset perpendicular to their end segment.
@@ -867,15 +873,7 @@ fn offset_polyline_varying(
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
-    // Unit direction of each segment, as (dx, dy); None for a zero-length one.
-    let mut dirs: Vec<Option<(f64, f64)>> = Vec::with_capacity(n - 1);
-    for window in points.windows(2) {
-        let (a, b) = (window[0], window[1]);
-        let dx = b[0] - a[0];
-        let dy = b[1] - a[1];
-        let len = dx.hypot(dy);
-        dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
-    }
+    let dirs: Vec<_> = points.windows(2).map(|w| direction(w[0], w[1])).collect();
     let unit = crate::transform::cos_sin;
     let closed = is_closed(points);
     let count = if closed { n - 1 } else { n };
@@ -919,12 +917,44 @@ fn has_folded_segment(far: &[[i32; 2]], near: &[[i32; 2]]) -> bool {
 /// between its far and near edges. Crossed quads are split into positively
 /// wound triangles at their crossing point so opposite lobes add even when
 /// their signed areas cancel.
-fn swept_pieces(far: &[[i32; 2]], near: &[[i32; 2]]) -> Result<Vec<crate::Contours>, &'static str> {
-    let quads: Vec<[[i32; 2]; 4]> = far
+fn swept_pieces(
+    points: &[[f64; 2]],
+    far: &[[i32; 2]],
+    near: &[[i32; 2]],
+    far_at: &[f64],
+    near_at: &[f64],
+) -> Result<Vec<crate::Contours>, &'static str> {
+    let mut quads: Vec<[[i32; 2]; 4]> = far
         .windows(2)
         .zip(near.windows(2))
         .map(|(far, near)| [far[0], far[1], near[1], near[0]])
         .collect();
+    let last = points.len() - 1;
+    let first = usize::from(!is_closed(points));
+    for i in first..last {
+        if far_at[i] <= 0.0 || near_at[i] >= 0.0 {
+            continue;
+        }
+        let prev = if i == 0 { last - 1 } else { i - 1 };
+        let p = points[i];
+        let (Some(a), Some(b)) = (direction(points[prev], p), direction(p, points[i + 1])) else {
+            continue;
+        };
+        // Closely spaced samples of a curve share the mitered face.
+        if a.0 * b.0 + a.1 * b.1 >= 0.9 {
+            continue;
+        }
+        // An inside miter can run past a short leg and pinch its strip.
+        let face = |dir| [far_at[i], near_at[i]].map(|d| rounded(shift(p, dir, d)));
+        [quads[prev][1], quads[prev][2]] = face(a);
+        [quads[i][0], quads[i][3]] = face(b);
+        let turn = a.0 * b.1 - a.1 * b.0;
+        if turn > 1e-9 {
+            quads.push([rounded(p), quads[prev][1], far[i], quads[i][0]]);
+        } else if turn < -1e-9 {
+            quads.push([rounded(p), quads[i][3], near[i], quads[prev][2]]);
+        }
+    }
     crate::boolean::grid::union_quads(&quads)
 }
 
@@ -1360,6 +1390,28 @@ mod tests {
             }
         }
         twice_area
+    }
+
+    #[test]
+    fn short_legs_keep_the_full_strip() {
+        let xs = CrossSection::new("strip", vec![Band::new(1, 0, -5, 5)]);
+        for (path, area) in [
+            (&[[0, 0], [100, 0], [100, 1], [100, -7]][..], 1050),
+            (&[[0, 0], [1, 0], [1, 10]][..], 130),
+            (&[[0, 0], [40, 0], [40, 3], [0, 3]][..], 585),
+            (&[[0, 0], [40, 0], [40, 6], [34, 6], [34, -40]][..], 896),
+        ] {
+            let extrusion = extrude(path, &xs, None, &[], &[], &[], None, None, &[], None);
+            let area2 = assert_valid_contours(&extrusion);
+            let points = band_polygon(&extrusion).as_chunks::<2>().0;
+            assert!(
+                points
+                    .windows(2)
+                    .all(|e| e[0][0] == e[1][0] || e[0][1] == e[1][1]),
+                "{path:?}: {points:?}"
+            );
+            assert_eq!(area2, 2 * area, "{path:?}");
+        }
     }
 
     #[test]
