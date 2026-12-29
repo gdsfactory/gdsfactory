@@ -3259,10 +3259,7 @@ impl Component {
                 elements.push(element.clone());
             }
         }
-        let placed = std::mem::take(&mut self.placed);
-        // An absorbed or removed handle keeps its slot, but its old
-        // element index may now belong to a different child.
-        for reference in placed.iter().filter(|reference| !reference.removed) {
+        for reference in self.placed.iter().filter(|reference| !reference.removed) {
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
@@ -3279,6 +3276,10 @@ impl Component {
         }
         self.changed();
         self.elements = elements;
+        // A new placement must never inherit an old handle or its connections.
+        for reference in &mut self.placed {
+            reference.removed = true;
+        }
         if merge {
             self.merge(None);
         }
@@ -3305,29 +3306,17 @@ impl Component {
         levels: usize,
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
     ) -> Result<(), SdkError> {
-        let (element, placement, array, target) = {
+        let (placement, array, target) = {
             let reference = self.placed(id)?;
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
                 _ => return Err(ComponentError::NoInstance(id.0).into()),
             };
-            (
-                reference.element,
-                reference.placement,
-                reference.array,
-                target,
-            )
+            (reference.placement, reference.array, target)
         };
         let cell = resolve(&target)?;
-        self.changed();
-        self.placed[id.0].removed = true;
-        self.elements.remove(element);
-        for other in self.placed.iter_mut().filter(|other| !other.removed) {
-            if other.element > element {
-                other.element -= 1;
-            }
-        }
+        let mut promoted = Self::default();
         let mut baked: Vec<Element> = Vec::new();
         let mut filter = LayerFilter::new(None);
         for (x, y) in array.offsets() {
@@ -3335,9 +3324,16 @@ impl Component {
             if levels == 0 {
                 bake_cell(&cell, &placed, resolve, &mut filter, &mut baked)?;
             } else {
-                self.insert_cell(&cell, &placed, levels, resolve, &mut baked)?;
+                promoted.insert_cell(&cell, &placed, levels, resolve, &mut baked)?;
             }
         }
+        self.remove_instance(id)?;
+        for reference in &mut promoted.placed {
+            reference.element += self.elements.len();
+        }
+        self.placed.extend(promoted.placed);
+        self.dependencies.extend(promoted.dependencies);
+        self.elements.extend(promoted.elements);
         self.elements.extend(baked);
         Ok(())
     }
@@ -5074,6 +5070,92 @@ mod tests {
         cell.name = "imported".to_owned();
         let c = Component::from_cell(cell);
         assert_eq!((c.name(), c.key()), ("imported", 0));
+    }
+
+    #[test]
+    fn flatten_keeps_handles_on_a_failed_read() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut parent = Component::new("parent");
+        let id = parent.add_ref(&tile, [100, 0], 0.0, false, 1.0);
+        let result =
+            parent.flatten_with(&mut |name| Err(SdkError::NotFound(name.to_owned())), false);
+        assert!(matches!(result, Err(SdkError::NotFound(_))));
+        assert!(parent.instance_bbox(id).is_ok(), "lost parent handle");
+        parent
+            .flatten_with(&mut |_| Ok(tile.to_cell()), false)
+            .unwrap();
+        assert_eq!(parent.bbox().max, [200, 100]);
+    }
+
+    #[test]
+    fn flatten_keeps_old_handles_dead_after_placing_again() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut parent = Component::new("parent");
+        let old = parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent
+            .flatten_with(&mut |_| Ok(tile.to_cell()), false)
+            .unwrap();
+        let new = parent.add_ref(&tile, [200, 0], 0.0, false, 1.0);
+        assert!(
+            parent.remove_instance(old).is_err(),
+            "reused a retired handle"
+        );
+        assert_eq!(parent.instance_bbox(new).unwrap().min, [200, 0]);
+    }
+
+    #[test]
+    fn flatten_keeps_the_original_when_promotion_fails() {
+        let mut leaf = Component::new("leaf");
+        leaf.set_key(7);
+        leaf.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut missing = leaf.clone();
+        missing.set_name("missing");
+        missing.set_key(9);
+        let mut block = Component::new("block");
+        block.set_key(8);
+        block.add_ref(&leaf, [0, 0], 0.0, false, 1.0);
+        block.add_ref(&missing, [200, 0], 0.0, false, 1.0);
+        let mut parent = Component::new("parent");
+        let id = parent.add_ref(&block, [100, 0], 0.0, false, 1.0);
+        let sibling = parent.add_ref(&leaf, [600, 0], 0.0, false, 1.0);
+        for levels in [0, 1] {
+            let mut failed = parent.clone();
+            let result = failed.flatten_reference_with(id, levels, &mut |name| {
+                if name == block.cell_name() {
+                    Ok(block.to_cell())
+                } else if name == leaf.cell_name() {
+                    Ok(leaf.to_cell())
+                } else {
+                    Err(SdkError::NotFound(name.to_owned()))
+                }
+            });
+            assert!(matches!(result, Err(SdkError::NotFound(_))));
+            assert_eq!(
+                failed.instances(),
+                parent.instances(),
+                "partially opened a child"
+            );
+            assert_eq!(failed.elements(), parent.elements());
+            assert_eq!(failed.dependency_keys(), parent.dependency_keys());
+            failed
+                .flatten_reference_with(id, levels, &mut |name| {
+                    if name == block.cell_name() {
+                        Ok(block.to_cell())
+                    } else if name == leaf.cell_name() {
+                        Ok(leaf.to_cell())
+                    } else {
+                        Ok(missing.to_cell())
+                    }
+                })
+                .unwrap();
+            assert!(failed.instance_bbox(id).is_err());
+            assert_eq!(failed.instance_bbox(sibling).unwrap().min, [600, 0]);
+            assert_eq!(failed.instances().len(), if levels == 0 { 1 } else { 3 });
+        }
     }
 
     #[test]

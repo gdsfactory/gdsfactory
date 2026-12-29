@@ -635,6 +635,9 @@ because gdsfactory justifies the already-quantized glyph components.
 reference and drops the references, keeping the component's `dependencies`.
 It skips tombstones before looking up elements because another reference
 can now occupy a removed reference's element index.
+A flattened handle stays invalid even after another child is placed.
+If a child read fails, both whole and single-reference flatten leave the
+component unchanged so the caller can retry.
 An array reference bakes one copy per step. Its step vectors are measured after
 its own rotation and mirror, so they move the copy that is already turned.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
