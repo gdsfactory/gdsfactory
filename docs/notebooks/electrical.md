@@ -5,7 +5,7 @@ The electrical polygon materializer reuses the same work-list spine passes, with
 ```gdsf
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     Spine,
     place_extrude,
     place_taper_polygon,

@@ -457,3 +457,153 @@ pub(super) fn outline_input(region: IntShapes<i64>) -> Vec<Vec<[f64; 2]>> {
         })
         .collect()
 }
+
+fn to_grid(p: [i32; 2]) -> IntPoint<i64> {
+    IntPoint::new(i64::from(p[0]) * UNIT, i64::from(p[1]) * UNIT)
+}
+
+fn cross_i32(o: [i32; 2], u: [i32; 2], v: [i32; 2]) -> i128 {
+    let ux = i128::from(u[0]) - i128::from(o[0]);
+    let uy = i128::from(u[1]) - i128::from(o[1]);
+    let vx = i128::from(v[0]) - i128::from(o[0]);
+    let vy = i128::from(v[1]) - i128::from(o[1]);
+    ux * vy - uy * vx
+}
+
+/// Strict interior intersection of two integer segments, in `UNIT`-scaled grid
+/// coordinates. Returns `None` unless the segments cross strictly inside both.
+fn strict_intersection(
+    p0: [i32; 2],
+    p1: [i32; 2],
+    q0: [i32; 2],
+    q1: [i32; 2],
+) -> Option<IntPoint<i64>> {
+    let d1 = cross_i32(p0, p1, q0);
+    let d2 = cross_i32(p0, p1, q1);
+    if !((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) {
+        return None;
+    }
+    let d3 = cross_i32(q0, q1, p0);
+    let d4 = cross_i32(q0, q1, p1);
+    if !((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)) {
+        return None;
+    }
+    // t = |d3| / (|d3| + |d4|) in (0, 1).
+    // |p1 - p0| * UNIT < 2^62 and |d3| < 2^65, so mag * num + den / 2 < 2^128.
+    let num = d3.unsigned_abs();
+    let den = num + d4.unsigned_abs();
+    let interp = |a: i32, b: i32| -> i64 {
+        let base = i64::from(a) * UNIT;
+        let diff = (i64::from(b) - i64::from(a)) * UNIT;
+        let step = ((u128::from(diff.unsigned_abs()) * num + den / 2) / den) as i64;
+        if diff >= 0 {
+            base + step
+        } else {
+            base - step
+        }
+    };
+    Some(IntPoint::new(interp(p0[0], p1[0]), interp(p0[1], p1[1])))
+}
+
+fn push_triangle(shapes: &mut IntShapes<i64>, mut tri: [IntPoint<i64>; 3]) {
+    let twice = (i128::from(tri[1].x) - i128::from(tri[0].x))
+        * (i128::from(tri[2].y) - i128::from(tri[0].y))
+        - (i128::from(tri[1].y) - i128::from(tri[0].y))
+            * (i128::from(tri[2].x) - i128::from(tri[0].x));
+    if twice == 0 {
+        return;
+    }
+    if twice < 0 {
+        tri.swap(1, 2);
+    }
+    shapes.push(vec![tri.to_vec()]);
+}
+
+fn is_valid_snapped(g: &Contours) -> bool {
+    if g.hole_count() == 0 {
+        let exterior = g.exterior();
+        validate::simple_grid(exterior.points()) && exterior.twice_area() > 0
+    } else {
+        let rings: Vec<Vec<[f64; 2]>> = g
+            .contours()
+            .map(|r| r.points().iter().map(|p| p.map(f64::from)).collect())
+            .collect();
+        Contours::checked(rings).is_ok()
+    }
+}
+
+/// Whether a segment quad `[far0, far1, near1, near0]` folded over itself
+/// (opposite edges cross strictly, or the quad inverted to negative area).
+pub(crate) fn is_folded_quad([a, b, c, d]: [[i32; 2]; 4]) -> bool {
+    if strict_intersection(a, b, c, d).is_some() || strict_intersection(b, c, d, a).is_some() {
+        return true;
+    }
+    let ring = [a, b, c, d];
+    let twice: i128 = (0..4)
+        .map(|i| {
+            let (u, v) = (ring[i], ring[(i + 1) % 4]);
+            i128::from(u[0]) * i128::from(v[1]) - i128::from(v[0]) * i128::from(u[1])
+        })
+        .sum();
+    twice < 0
+}
+
+/// Union swept segment quads into valid snapped contours. A crossed (bow-tie)
+/// quad is split at its exact `UNIT`-scaled crossing point into two positively
+/// wound triangles so opposite lobes reinforce rather than cancelling (even
+/// when their signed areas are equal). After snapping back to database units,
+/// any pinched or self-touching contour is re-normalized on the integer grid.
+pub(crate) fn union_quads(quads: &[[[i32; 2]; 4]]) -> Result<Vec<Contours>, &'static str> {
+    let mut shapes: IntShapes<i64> = Vec::with_capacity(quads.len());
+    let mut sources: Vec<[[i32; 2]; 5]> = Vec::with_capacity(quads.len());
+    for &[a, b, c, d] in quads {
+        if let Some(p) = strict_intersection(a, b, c, d) {
+            push_triangle(&mut shapes, [to_grid(a), p, to_grid(d)]);
+            push_triangle(&mut shapes, [p, to_grid(b), to_grid(c)]);
+            sources.push([a, b, c, d, a]);
+        } else if let Some(p) = strict_intersection(b, c, d, a) {
+            push_triangle(&mut shapes, [to_grid(a), to_grid(b), p]);
+            push_triangle(&mut shapes, [p, to_grid(c), to_grid(d)]);
+            sources.push([a, b, c, d, a]);
+        } else {
+            let mut ring = [a, b, c, d];
+            let twice: i128 = (0..4)
+                .map(|i| {
+                    let (u, v) = (ring[i], ring[(i + 1) % 4]);
+                    i128::from(u[0]) * i128::from(v[1]) - i128::from(v[0]) * i128::from(u[1])
+                })
+                .sum();
+            if twice == 0 {
+                continue;
+            }
+            if twice < 0 {
+                ring.reverse();
+            }
+            shapes.push(vec![ring.into_iter().map(to_grid).collect()]);
+            sources.push([ring[0], ring[1], ring[2], ring[3], ring[0]]);
+        }
+    }
+    if shapes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let region = union(&shapes);
+    let pieces = simple_material(region, sources.iter().map(|r| r.as_slice()));
+    let mut out = Vec::with_capacity(pieces.len());
+    for piece in pieces {
+        if is_valid_snapped(&piece) {
+            out.push(piece);
+            continue;
+        }
+        // A hole touching its shell at a grid vertex survives another
+        // union. Decompose only that piece; cap_triangles certifies that
+        // the triangles cover the same material, including any openings.
+        for triangle in super::cap_triangles(&piece)? {
+            let part = Contours::from_grid([orient(triangle, true)]);
+            if !is_valid_snapped(&part) {
+                return Err("degenerate triangle in snapped sweep");
+            }
+            out.push(part);
+        }
+    }
+    Ok(out)
+}

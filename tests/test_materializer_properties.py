@@ -8,7 +8,6 @@ from typing import Annotated
 
 import gdsfactory as gf
 import pytest
-from gdsfactory._materializers import UnplacedError
 
 
 def test_properties_and_store_config(tmp_path: Path) -> None:
@@ -19,6 +18,7 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
         name="routes.properties",
         domain="optical",
         handles_junctions=False,
+        bend=gf.expr("radius"),
         custom=options,
         clearance=gf.expr("radius / 2"),
     )
@@ -29,6 +29,7 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
     expected = {
         "domain": "optical",
         "handles_junctions": False,
+        "bend": 2.5,
         "custom": {"limits": [None, 3.5], "tags": [True, "radius"]},
         "clearance": 1.25,
     }
@@ -51,8 +52,33 @@ def test_properties_and_store_config(tmp_path: Path) -> None:
         "limits": [None, 5.0],
         "tags": [True, "radius"],
     }
+    assert wide.properties["bend"] == 4.0
     assert wide.properties["clearance"] == 2.0
     assert default.properties == draw.properties == expected
+
+
+def test_conventional_and_open_properties_combine() -> None:
+    @gf.materializer(
+        domain="optical",
+        bend=10.0,
+        width=0.5,
+        spacing=3.0,
+        bend_model={"type": "circular", "radius": 10.0},
+        sbend={"max_offset": 20.0},
+        crossing=[12.0, 12.0],
+    )
+    def draw(c: gf.Component, spines: list[gf.Spine]) -> None:
+        pass
+
+    assert draw.properties == {
+        "domain": "optical",
+        "bend": 10.0,
+        "width": 0.5,
+        "spacing": 3.0,
+        "bend_model": {"type": "circular", "radius": 10.0},
+        "sbend": {"max_offset": 20.0},
+        "crossing": [12.0, 12.0],
+    }
 
 
 def test_no_inference_or_cell_build_on_property_access() -> None:
@@ -98,9 +124,9 @@ def test_partial_overrides_recompute_only_omitted_defaults() -> None:
     assert pinned.properties == {"clearance": 5.0}
     c = gf.Component()
     assert configured.place(c, [], width=4.0, expected=5.0) == []
-    assert configured.place_all(c, [], gap=3.0, expected=6.0) is c
-    assert configured(c, [], width=9.0, expected=10.0) is c
-    assert pinned(c, [], width=9.0, expected=4.0) is c
+    assert configured.place_all(c, [], gap=3.0, expected=6.0) == []
+    assert configured(c, [], width=9.0, expected=10.0) == []
+    assert pinned(c, [], width=9.0, expected=4.0) == []
     assert configured.properties == {"clearance": 5.0}
 
 
@@ -171,7 +197,7 @@ def test_checked_placement_is_atomic_for_both_faces() -> None:
     spine = gf.Spine([(0.0, 0.0), (1.0, 0.0)], xs, xs)
     for materializer in (draw, draw.configure()):
         c = gf.Component()
-        with pytest.raises(UnplacedError):
+        with pytest.raises(gf.UnplacedError):
             materializer(c, [spine])
         assert not c.get_polygons_points()
         assert materializer.place(c, [spine]) == [spine]

@@ -287,9 +287,28 @@ c = gf.routing.add_fiber_array(gf.components.straight(length=100))
 c.plot()
 ```
 
+`add_edge_couplers` does the same for edge coupling. It centres the device
+between two facets `width` apart and routes each port to an edge coupler on the
+facet it faces, `pitch` apart like the fibers.
+
+```gdsf
+c = gf.routing.add_edge_couplers(gf.components.mmi2x2(), width=600, pitch=50)
+c.plot()
+```
+
+Pass `facet="west"` or `facet="east"` to bring every port to one side, as for a
+single fiber array.
+
+```gdsf
+c = gf.routing.add_edge_couplers(
+    gf.components.ring_double(), width=600, pitch=50, facet="east"
+)
+c.plot()
+```
+
 To measure a set of test structures with one alignment, give the whole group
-one array with `add_fiber_array_group`. The gratings follow the order of the
-components, and port `o1` of the first component becomes `0_o1`.
+one fiber array with `add_fiber_array_group`. The gratings follow the order of
+the components, and port `o1` of the first component becomes `0_o1`.
 
 ```gdsf
 spirals = [gf.components.spiral(length=length) for length in (50, 100, 150)]

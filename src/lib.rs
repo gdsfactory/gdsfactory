@@ -42,7 +42,7 @@ use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
 /// Python sends Python `None` in the value slot for both, and only the flag
 /// tells them apart.
 ///
-type ParamInputSpec = (String, String, bool, ParamInput);
+type ParamInputSpec = (String, String, bool, PyParam);
 /// A stored definition summary: `(code hash, [(param, type)], source)`.
 type DefinitionSummary = (u64, Vec<(String, String)>, Option<(String, u32)>);
 /// An artifact summary: `(factory, revision, consumed, [(factory, fingerprint)])`.
@@ -769,8 +769,7 @@ impl Component {
     /// The recorded nets whose ends a later move separated:
     /// a construction-time warning, never an error.
     fn stale_circuit_nets(&self) -> Vec<String> {
-        let (_circuit, report) = self.inner.circuit(self.inner.name());
-        report.stale_nets
+        self.inner.stale_circuit_nets()
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
@@ -800,7 +799,14 @@ impl Component {
         let layer = layer.map(|l| l.resolve(self)).transpose()?;
         use gdsf_sdk::boolean::{union_polygons, Contours};
 
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
+        let wanted = layer.as_ref().map(|Layer(l, d)| [(*l, *d)]);
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            true,
+            self.store_path.as_deref(),
+            wanted.as_ref().map(|pair| pair.as_slice()),
+        )?;
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
@@ -945,16 +951,22 @@ impl Component {
         let layer = layer.map(|l| l.resolve(self)).transpose()?;
         let scale = scale.unwrap_or(1.0);
         let single = layer.is_some();
-        // Include referenced cells, as gdsfactory's flattened polygon read.
-        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
-        let flat = self.on_process(flat);
-        let pairs: Vec<(i16, i16)> = if let Some(Layer(l, d)) = layer {
-            vec![(l, d)]
+        let requested = if let Some(Layer(l, d)) = layer {
+            Some(vec![(l, d)])
         } else if let Some(layers) = layers {
-            resolve_layers(self, &layers)?
+            Some(resolve_layers(self, &layers)?)
         } else {
-            flat.layer_pairs()
+            None
         };
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            merge,
+            self.store_path.as_deref(),
+            requested.as_deref(),
+        )?;
+        let flat = self.on_process(flat);
+        let pairs = requested.unwrap_or_else(|| flat.layer_pairs());
         let scaled = |polygon: Vec<(f64, f64)>| -> Vec<(f64, f64)> {
             let mut polygon = polygon;
             if polygon.len() >= 2 && polygon.first() == polygon.last() {
@@ -1485,7 +1497,13 @@ impl Component {
             }
             _ => None,
         };
-        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            merge,
+            self.store_path.as_deref(),
+            requested.as_deref(),
+        )?;
         let flat = self.on_process(flat);
         if single {
             let mut out = Vec::new();
@@ -1547,6 +1565,45 @@ impl Component {
             self.inner.add_contours((target.0, target.1), g);
         }
         Ok(())
+    }
+
+    /// Copy every drawn element (polygons, paths, labels) and placed reference
+    /// from `source` into `self` with exact transform fidelity, returning
+    /// `(source_instance_index, copied_instance)` pairs in placement order.
+    fn _copy_from(
+        slf: &Bound<'_, Self>,
+        source: PyRef<Component>,
+    ) -> PyResult<Vec<(usize, Instance)>> {
+        slf.borrow().require_editable()?;
+        same_grid(slf.borrow().inner.units(), source.inner.units())?;
+        let mapping = slf.borrow_mut().inner.copy_from(&source.inner);
+        Ok(mapping
+            .into_iter()
+            .map(|(old_id, new_id)| {
+                (
+                    old_id.index(),
+                    Instance {
+                        parent: slf.clone().unbind(),
+                        id: new_id.index(),
+                    },
+                )
+            })
+            .collect())
+    }
+
+    /// If `port` belongs to a placed instance of `self`, return
+    /// `(instance_index, port_name)`; otherwise `None`.
+    fn _port_origin(slf: &Bound<'_, Self>, port: &Bound<'_, PyAny>) -> Option<(usize, String)> {
+        let view = port.cast::<PortView>().ok()?;
+        let component_ptr = slf.as_ptr() as usize;
+        match view.get().origin.as_ref()? {
+            PortOrigin::Instance {
+                component,
+                reference,
+                port,
+            } if *component == component_ptr => Some((*reference, port.clone())),
+            _ => None,
+        }
     }
 
     fn _cap_triangles(&self, layer: ComponentLayer) -> PyResult<Vec<Vec<(f64, f64)>>> {
@@ -1779,7 +1836,7 @@ impl Component {
 
     /// Sets the frozen `settings` view (called by the `@cell` wrapper once it
     /// knows the canonical call).
-    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) -> PyResult<()> {
+    fn _set_settings(&mut self, params: Vec<(String, PyParam)>) -> PyResult<()> {
         self.require_editable()?;
         self.settings = params_from(params);
         Ok(())
@@ -1915,11 +1972,13 @@ impl Component {
         let layer = layer.map(|l| l.resolve(&slf.borrow())).transpose()?;
         // A referenced child's geometry counts, as gdsfactory's `dbbox`.
         let owner = slf.borrow();
-        let flat = owner.on_process(flatten_copy_in(
+        let wanted = layer.as_ref().map(|Layer(l, d)| [(*l, *d)]);
+        let flat = owner.on_process(flatten_layers_in(
             py,
             &owner.inner,
             true,
             owner.store_path.as_deref(),
+            wanted.as_ref().map(|pair| pair.as_slice()),
         )?);
         drop(owner);
         let bounds = flat.dbbox_bounds(layer);
@@ -3269,6 +3328,7 @@ impl InfoView {
         Ok(list.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,
@@ -3408,6 +3468,7 @@ impl SettingsView {
         Ok(dict.into_any().unbind())
     }
 
+    #[pyo3(signature = (key, default = None))]
     fn get(
         &self,
         py: Python<'_>,
@@ -5543,7 +5604,7 @@ fn dbu_points(
 ///
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (component, cross_section, points, ports = Some(("o1".to_owned(), "o2".to_owned())), extra_ports = None, simplify = None, insets = None, angles = None, exact = None, band_offsets = None, profiles = None, port_types = None))]
+#[pyo3(signature = (component, cross_section, points, ports = Some(("o1".to_owned(), "o2".to_owned())), extra_ports = None, simplify = None, insets = None, angles = None, exact = None, band_offsets = None, profiles = None, port_types = None, keep_exact = false))]
 fn extrude<'py>(
     py: Python<'py>,
     component: &mut Component,
@@ -5558,6 +5619,7 @@ fn extrude<'py>(
     band_offsets: Option<BandOffsets>,
     profiles: Option<(Py<PyAny>, Py<PyAny>)>,
     port_types: Option<std::collections::BTreeMap<String, String>>,
+    keep_exact: bool,
 ) -> PyResult<()> {
     component.require_editable()?;
     same_grid(component.inner.units(), cross_section.units)?;
@@ -5652,11 +5714,25 @@ fn extrude<'py>(
                     }
                     let near: Vec<f64> = near
                         .iter()
-                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
+                        .map(|value| {
+                            let snapped = dbu_of(component.inner.units(), "band offset", *value)?;
+                            Ok(if keep_exact {
+                                *value * dbu
+                            } else {
+                                f64::from(snapped)
+                            })
+                        })
                         .collect::<PyResult<Vec<f64>>>()?;
                     let far: Vec<f64> = far
                         .iter()
-                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
+                        .map(|value| {
+                            let snapped = dbu_of(component.inner.units(), "band offset", *value)?;
+                            Ok(if keep_exact {
+                                *value * dbu
+                            } else {
+                                f64::from(snapped)
+                            })
+                        })
                         .collect::<PyResult<Vec<f64>>>()?;
                     Ok((*band, near, far))
                 })
@@ -5674,7 +5750,7 @@ fn extrude<'py>(
     };
     component
         .inner
-        .extrude(
+        .extrude_with_precision(
             &path,
             &cross_section.inner,
             ports,
@@ -5689,6 +5765,7 @@ fn extrude<'py>(
                     .as_ref()
                     .map_or((&main, &main), |(start, end)| (start, end)),
             ),
+            keep_exact,
         )
         .map_err(component_error)?;
     if let Some(port_types) = port_types {
@@ -6515,7 +6592,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<Hit>> {
         let session = self.session_for(name, code_hash, context)?;
@@ -6532,7 +6609,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         output: Output,
         consumed: Vec<Consumed>,
         in_memory: std::collections::HashMap<String, Cell>,
@@ -6584,7 +6661,7 @@ impl Session {
     }
 }
 
-fn params_from(params: Vec<(String, ParamInput)>) -> Params {
+fn params_from(params: Vec<(String, PyParam)>) -> Params {
     let mut canonical = Params::new();
     for (key, value) in params {
         canonical.set(key, ParamValue::from(value));
@@ -6939,7 +7016,7 @@ impl Session {
     fn unknown_inputs(
         &self,
         name: &str,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
@@ -7130,7 +7207,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<Component>> {
         let session = self.session_for(name, code_hash, context)?;
@@ -7212,7 +7289,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<(CrossSection, u64)>> {
         Ok(self
@@ -7241,7 +7318,7 @@ impl Session {
         py: Python<'_>,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         context: u64,
     ) -> PyResult<Option<(Py<PyAny>, u64)>> {
         match self.lookup_hit(name, code_hash, params, context)? {
@@ -7267,7 +7344,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         component: &Component,
         mut consumed: Vec<Consumed>,
         context: u64,
@@ -7346,7 +7423,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         cross_section: &CrossSection,
         consumed: Vec<Consumed>,
         context: u64,
@@ -7372,7 +7449,7 @@ impl Session {
         &self,
         name: &str,
         code_hash: u64,
-        params: Vec<(String, ParamInput)>,
+        params: Vec<(String, PyParam)>,
         config: &Bound<'_, PyAny>,
         consumed: Vec<Consumed>,
         context: u64,
@@ -8356,15 +8433,117 @@ enum ParamInput {
     Float(f64),
     Str(String),
     Reference(#[pyo3(from_py_with = extract_param_reference)] ReferenceInput),
-    // `from_py_with`, not the derived extractor, so the introspection metadata
-    // for this recursive variant does not cycle through `Vec<ParamInput>`.
-    //
-    // `Dict` is declared **before** `Sequence` because a `dict` is iterable:
-    // without it the derived extractor would walk a dict's keys and record them
-    // as a sequence, losing the values (the internal deferred-decisions log entry 18).
-    //
-    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, ParamInput)>),
-    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<ParamInput>),
+    // Custom extractors break the recursion in stub metadata.
+    // Try mappings first because iterating a dict yields only its keys.
+    Dict(#[pyo3(from_py_with = extract_param_dict)] Vec<(String, PyParam)>),
+    Sequence(#[pyo3(from_py_with = extract_param_sequence)] Vec<PyParam>),
+}
+
+struct PyParam(ParamInput);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyParam {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = ParamInput::INPUT_TYPE;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::{PyDict, PyList};
+
+        if let Some(scalar) = exact_param_scalar(&value)? {
+            return Ok(Self(scalar));
+        }
+        if let Ok(list) = value.cast_exact::<PyList>() {
+            let mut values = Vec::with_capacity(list.len());
+            for item in list.iter() {
+                let Some(scalar) = exact_param_scalar(&item)? else {
+                    return Ok(Self(value.extract()?));
+                };
+                values.push(Self(scalar));
+            }
+            return Ok(Self(ParamInput::Sequence(values)));
+        }
+        if let Some(reference) = value
+            .cast_exact::<PyDict>()
+            .ok()
+            .and_then(|dict| exact_param_reference(&dict))
+        {
+            return Ok(Self(ParamInput::Reference(reference)));
+        }
+        Ok(Self(value.extract()?))
+    }
+}
+
+fn exact_param_reference(dict: &Bound<'_, pyo3::types::PyDict>) -> Option<ReferenceInput> {
+    use pyo3::sync::critical_section::with_critical_section;
+    use pyo3::types::{PyDict, PyString};
+
+    // A dict lookup can invoke equality on a user-defined key.
+    let fields = with_critical_section(dict.as_any(), || {
+        let mut items = dict.iter();
+        if items.len() != 3 {
+            return None;
+        }
+        Some([items.next()?, items.next()?, items.next()?])
+    })?;
+
+    let mut kind = None;
+    let mut definition = None;
+    let mut params = None;
+    for (key, field) in fields {
+        match key.cast_exact::<PyString>().ok()?.to_str().ok()? {
+            "kind" => kind = Some(field),
+            "definition" => definition = Some(field),
+            "params" => params = Some(field),
+            _ => return None,
+        }
+    }
+
+    let kind = kind?;
+    let kind = ParameterReferenceKind::parse(kind.cast_exact::<PyString>().ok()?.to_str().ok()?)?;
+    let definition = definition?;
+    let definition = definition
+        .cast_exact::<PyString>()
+        .ok()?
+        .to_str()
+        .ok()?
+        .to_owned();
+    let params = params?;
+    let dict = params.cast_exact::<PyDict>().ok()?;
+    let entries = with_critical_section(&params, || dict.iter().collect::<Vec<_>>());
+    let mut params = std::collections::HashMap::with_capacity(entries.len());
+    for (key, value) in entries {
+        let key = key.cast_exact::<PyString>().ok()?.to_str().ok()?.to_owned();
+        params.insert(key, PyParam(exact_param_scalar(&value).ok()??));
+    }
+    Some(ReferenceInput {
+        kind,
+        definition,
+        params,
+    })
+}
+
+// Probing subclasses here could call conversion hooks twice on a mixed list.
+fn exact_param_scalar(value: &Bound<'_, PyAny>) -> PyResult<Option<ParamInput>> {
+    use pyo3::types::{PyBool, PyFloat, PyInt, PyString};
+
+    if value.is_none() {
+        return Ok(Some(ParamInput::None(())));
+    }
+    if value.is_exact_instance_of::<PyFloat>() {
+        return Ok(Some(ParamInput::Float(value.extract()?)));
+    }
+    if value.is_exact_instance_of::<PyBool>() {
+        return Ok(Some(ParamInput::Bool(value.extract()?)));
+    }
+    if value.is_exact_instance_of::<PyInt>() {
+        return Ok(value.extract::<i64>().ok().map(ParamInput::Int));
+    }
+    if value.is_exact_instance_of::<PyString>() {
+        // Let the enum report invalid text consistently in scalars and sequences.
+        return Ok(value.extract::<String>().ok().map(ParamInput::Str));
+    }
+    Ok(None)
 }
 
 /// The rings a region op reads on `layer`: the component's own, or — with
@@ -8596,7 +8775,7 @@ fn extract_param_reference(value: &Bound<'_, PyAny>) -> PyResult<ReferenceInput>
 /// parameter is part of a content address, so a key that is not a string is
 /// refused rather than coerced. The pairs are sorted, so the encoding does not
 /// depend on the order the dict was written in.
-fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamInput)>> {
+fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, PyParam)>> {
     let dict = value.cast::<pyo3::types::PyDict>()?;
     let entries = match dict.get_item("kind")? {
         Some(kind) if kind.extract::<String>().is_ok_and(|kind| kind == "map") => Some(
@@ -8609,7 +8788,7 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
         Some(entries) => entries.cast::<pyo3::types::PyDict>()?,
         None => dict,
     };
-    let mut pairs: Vec<(String, ParamInput)> = Vec::with_capacity(dict.len());
+    let mut pairs: Vec<(String, PyParam)> = Vec::with_capacity(dict.len());
     for (key, item) in dict.iter() {
         let key: String = key.extract().map_err(|_| {
             PyTypeError::new_err(format!(
@@ -8626,7 +8805,13 @@ fn extract_param_dict(value: &Bound<'_, PyAny>) -> PyResult<Vec<(String, ParamIn
 }
 
 /// Extracts a sequence parameter recursively, for `ParamInput::Sequence`.
-fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<ParamInput>> {
+fn extract_param_sequence(value: &Bound<'_, PyAny>) -> PyResult<Vec<PyParam>> {
+    // Iterating an undecodable string yields the same one-character string.
+    if value.is_instance_of::<pyo3::types::PyString>() {
+        return Err(PyTypeError::new_err(
+            "a string parameter must be valid UTF-8",
+        ));
+    }
     // A mapping has its own variant, and a set has no order: iterating either
     // here would record something the caller never wrote (its keys, or an
     // arbitrary order), and a parameter is part of a content address.
@@ -8883,6 +9068,14 @@ enum ParameterReferenceKind {
 }
 
 impl ParameterReferenceKind {
+    fn parse(kind: &str) -> Option<Self> {
+        match kind {
+            "cell" => Some(Self::Cell),
+            "cross_section" => Some(Self::CrossSection),
+            _ => None,
+        }
+    }
+
     fn as_str(self) -> &'static str {
         match self {
             Self::Cell => "cell",
@@ -8892,13 +9085,10 @@ impl ParameterReferenceKind {
 }
 
 fn extract_reference_kind(value: &Bound<'_, PyAny>) -> PyResult<ParameterReferenceKind> {
-    match value.extract::<String>()?.as_str() {
-        "cell" => Ok(ParameterReferenceKind::Cell),
-        "cross_section" => Ok(ParameterReferenceKind::CrossSection),
-        kind => Err(PyTypeError::new_err(format!(
-            "unsupported parameter reference kind {kind:?}"
-        ))),
-    }
+    let kind = value.extract::<String>()?;
+    ParameterReferenceKind::parse(&kind).ok_or_else(|| {
+        PyTypeError::new_err(format!("unsupported parameter reference kind {kind:?}"))
+    })
 }
 
 /// A kind-tagged definition reference from Python:
@@ -8910,7 +9100,7 @@ struct ReferenceInput {
     #[pyo3(item)]
     definition: String,
     #[pyo3(item)]
-    params: std::collections::HashMap<String, ParamInput>,
+    params: std::collections::HashMap<String, PyParam>,
 }
 
 /// A Python routing config as a `Materializer`.
@@ -9015,9 +9205,9 @@ impl ReferenceInput {
     }
 }
 
-impl From<ParamInput> for ParamValue {
-    fn from(value: ParamInput) -> Self {
-        match value {
+impl From<PyParam> for ParamValue {
+    fn from(value: PyParam) -> Self {
+        match value.0 {
             ParamInput::None(()) => ParamValue::None,
             ParamInput::Bool(value) => ParamValue::Bool(value),
             ParamInput::Int(value) => ParamValue::Int(value),
@@ -9179,7 +9369,7 @@ impl From<gdsf_sdk::gdsf_types::Setting> for ParamOutput {
 /// side cannot key a built-in differently from the store.
 ///
 #[pyfunction]
-fn builtin_key(definition: &str, params: Vec<(String, ParamInput)>) -> Option<u64> {
+fn builtin_key(definition: &str, params: Vec<(String, PyParam)>) -> Option<u64> {
     let mut resolved = Params::new();
     for (key, value) in params {
         resolved.set(key, ParamValue::from(value));
@@ -9196,7 +9386,7 @@ fn builtin_key(definition: &str, params: Vec<(String, ParamInput)>) -> Option<u6
 fn content_key(
     name: &str,
     code_hash: u64,
-    params: Vec<(String, ParamInput)>,
+    params: Vec<(String, PyParam)>,
     dependency_keys: Vec<u64>,
 ) -> u64 {
     let mut resolved = Params::new();
@@ -9698,7 +9888,7 @@ fn _endpoint_spine(
 /// `isinstance(x, tuple)` is the one difference. `technology.source.literal`
 /// reads its `to_source`, so a named pair renders as the name.
 ///
-#[pyclass(name = "LayerValue", frozen)]
+#[pyclass(module = "gdsfactory._gdsf", name = "LayerValue", frozen)]
 struct LayerValue {
     layer: i16,
     datatype: i16,

@@ -247,7 +247,10 @@ so new code can be written in the module's own terms:
   - `files`: each `ClosureFile { path, digest, mtime_ns, size }` of the
     closure, in path order;
   - `watched`: each directory where an import probed for a module and found
-    none (or its nearest existing ancestor), with its modification time.
+    none (or its nearest existing ancestor), plus files consulted during
+    symbol resolution that lie outside the hashed closure. A package can
+    redirect a re-export without changing any directory entries. An edit
+    to an unrelated export leaves the fingerprint unchanged.
 
   It is `None` when `start` is not a relevant file, or when a module the walk
   reaches cannot be read. A closure whose vouching directories (see below)
@@ -272,6 +275,8 @@ so new code can be written in the module's own terms:
     its candidates were probed in vain (or their nearest existing ancestors,
     found top-down from cached directory listings), and those of the modules
     found. A module appearing or disappearing in one moves its time.
+    The scanner also checks the time and size of each file whose symbols
+    it read to resolve the imports.
 
   `ScanCache::analysis(root, path)` is one file's analysis through it.
   A missing or unreadable file, or bytes that aren't UTF-8, are the error a

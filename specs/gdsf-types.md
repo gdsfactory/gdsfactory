@@ -801,9 +801,9 @@ materializer), reconciles endpoints that are the same cross-section apart from
 their core-band extents at the **narrowest** core; otherwise it is `None`.
 
 The free [`extrude`]`(path, cross_section, ports, extra_ports, simplify)` sweeps a profile
-along a polyline of database-unit points: one boundary polygon per band (a
-mitered offset of the path between `min` and `max`, on the band's own `(layer,
-datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
+along a polyline of database-unit points: one or more boundary polygons per
+band (a mitered offset of the path between `min` and `max`, on the band's own
+`(layer, datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
 `None` to omit); each `extra_ports` entry `(band, start, end)` adds a port on
 that band at each end, offset to the band's centre and naming the built-in rect
 of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifies
@@ -824,6 +824,25 @@ uses the unrounded endpoints within 1e-6 DBU, not just their snapped positions.
 A closed path with only two distinct grid vertices is swept as one open strip
 with its own segment heading and insets. A closed loop needs its sampled band
 offsets to match at the first and last sample; otherwise the extrusion is empty.
+Long snapped outlines are checked for self-contact by sweeping edge boxes
+along the longer axis and testing candidate pairs with integer orientations.
+If too many boxes overlap along that axis, the check switches to the spatial
+index rather than scanning all pairs.
+
+Where a segment quad folds over itself (opposite edges cross strictly or the
+quad inverts to negative area) or the rounded outline crosses itself — because
+the path turns tighter than an edge is far from it or a later part of the path
+passes over an earlier one — the band is written as the union of the quads its
+segments sweep instead of one crossing walk. Each crossed (bow-tie) quad is
+split at its scaled crossing point into two positively wound triangles before
+unioning so opposite lobes reinforce even when their signed areas cancel, and
+any contour pinched or self-touching after snapping to database units is
+resolved on the integer grid. A remaining contact, such as a hole touching
+its shell, is decomposed into validated triangles with the same coverage.
+If this cannot be certified, `try_extrude` returns an error and the infallible
+`extrude` returns an empty sweep, never a partial set of bands. When
+`keep_exact` is set, unfolded band outlines and port centres retain their
+unrounded coordinates when off grid.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which

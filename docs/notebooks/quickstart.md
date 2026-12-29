@@ -147,7 +147,7 @@ The call raises if any spine is left unplaced. See [Planners and materializers](
 for custom cells and failed connections.
 
 ```gdsf
-from gdsfactory._materializers import bends_and_straights
+from gdsfactory.materialize import bends_and_straights
 
 
 @gf.materializer(bend=gf.expr("radius"))

@@ -1,0 +1,7 @@
+[data-md-color-scheme="slate"] .md-logo {
+    background: url("gdsf-logo-dark.png") center / contain no-repeat content-box;
+}
+
+[data-md-color-scheme="slate"] .md-logo img {
+    visibility: hidden;
+}

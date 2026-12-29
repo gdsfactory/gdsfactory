@@ -1,10 +1,13 @@
 """Plan ordered port pairs without placing geometry.
 
+Every planner works standalone with explicit geometric arguments (such as
+``bend``, ``separation``, ``width`` or ``radius``) and also accepts an
+optional ``properties=mat.properties`` mapping as defaults; explicit
+arguments always take precedence.
+
 Every planner returns one ``Spine`` or ``ErrorSpine`` per input pair. Only
-``sort_ports`` re-pairs banks. Pass ``properties=mat.properties`` to plan for
-a materializer, then ``mat(component, results)`` to place the whole batch.
-Lengths are in µm. Infeasibility is local to a connection; invalid settings
-and unexpected exceptions are not routing failures and still raise.
+``sort_ports`` re-pairs banks. Lengths are in µm. Infeasibility is local to
+a connection; invalid settings and unexpected exceptions still raise.
 """
 
 from __future__ import annotations
@@ -17,7 +20,15 @@ import numpy.typing as npt
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Port
 from gdsfactory._materializers import Spine
-from gdsfactory._planning import ErrorSpine, NoRoute, bend_arms, length, pairs_list
+from gdsfactory._planning import (
+    ErrorSpine,
+    NoRoute,
+    length,
+    pairs_list,
+    resolve_bend,
+    resolve_bend_handed,
+    resolve_sbend_max_offset,
+)
 from gdsfactory._routes import route_spine
 from gdsfactory.routing import _astar, _dubins, _manhattan, _shapes
 from gdsfactory.routing._bundle import bundle, sort_ports
@@ -67,45 +78,60 @@ def _batch(
 def manhattan(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
+    bend: object = None,
     start_straight: float = 0.0,
     end_straight: float = 0.0,
     invert: bool = False,
+    sbend_max_offset: float | None = None,
+    properties: _Properties = None,
 ) -> _Results:
-    """Plan independently, reserving the advertised entry and exit at turns.
+    """Plan independently, reserving the entry and exit arms at each turn.
 
-    ``start_straight`` and ``end_straight`` reserve additional clear leads.
-    ``invert`` searches backwards but always returns paths in input direction.
+    ``bend`` is a 90° corner allowance in µm: a scalar ``r``, an ordered
+    ``(entry, exit)`` pair, or handed ``((l_in, l_out), (r_in, r_out))`` /
+    ``{"left": ..., "right": ...}``. When omitted, falls back to
+    ``properties["bend"]`` (or ``0``). ``start_straight`` and ``end_straight``
+    reserve additional clear leads. ``invert`` searches backwards while
+    returning paths in input direction. ``sbend_max_offset`` (or
+    ``properties["sbend"]``) permits a centered tight Z-step for opposing
+    parallel ports when the lateral offset is smaller than that threshold.
     """
-    arms = bend_arms(properties)
+    left_arms, right_arms = resolve_bend_handed(bend, properties)
     start = length(start_straight, "start_straight", allow_zero=True)
     end = length(end_straight, "end_straight", allow_zero=True)
-    return _batch(
-        pairs,
-        properties,
-        lambda a, b: _manhattan.plan_points(a, b, arms, start, end, invert),
-    )
+    sbend = resolve_sbend_max_offset(sbend_max_offset, properties)
+
+    def search(a: Port, b: Port) -> list[tuple[float, float]]:
+        if left_arms == right_arms:
+            return _manhattan.plan_points(a, b, left_arms, start, end, invert, sbend)
+        return _manhattan.plan_handed(
+            a, b, left_arms, right_arms, start, end, invert, sbend
+        )
+
+    return _batch(pairs, properties, search)
 
 
 def astar(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
     blocked_grid: npt.NDArray[np.bool_],
+    bend: object = None,
     resolution: float = 1.0,
     x: npt.NDArray[np.float64] | None = None,
     y: npt.NDArray[np.float64] | None = None,
     start_node: tuple[int, int] | None = None,
     end_node: tuple[int, int] | None = None,
+    properties: _Properties = None,
 ) -> _Results:
     """Search a shared occupancy grid independently for each pair.
 
     ``blocked_grid[i, j]`` forbids a centerline through that cell; inflate
-    obstacles for the desired clearance before calling. ``x`` and ``y`` are
-    cell lower edges, starting at zero by default. Supply explicit grid nodes
-    for a single pair or let the port positions select them.
+    obstacles for the desired clearance before calling. ``bend`` reserves
+    corner leg space in µm (falling back to ``properties["bend"]``). ``x``
+    and ``y`` are cell lower edges, starting at zero by default. Supply
+    explicit grid nodes for a single pair or let the port positions select them.
     """
-    arms = bend_arms(properties)
+    arms = resolve_bend(bend, properties)
     step = length(resolution, "resolution")
     if (
         blocked_grid.ndim != 2
@@ -180,11 +206,11 @@ def astar(
 def spine(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
     waypoints: npt.ArrayLike = (),
     free: bool | None = None,
     from_direction: str | None = None,
     to_direction: str | None = None,
+    properties: _Properties = None,
 ) -> _Results:
     """Join ports through authored waypoints. No automatic bend allowances."""
     return _batch(
@@ -204,15 +230,16 @@ def spine(
 def loopback(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
+    bend: object = None,
     bend180_radius: float | None = None,
     start_straight: float = 0.0,
     end_straight: float = 0.0,
     d_loop: float = 200.0,
     inside: bool = False,
+    properties: _Properties = None,
 ) -> _Results:
     """Join parallel ports using a loop of depth ``d_loop``."""
-    arms = bend_arms(properties)
+    arms = resolve_bend(bend, properties)
     start = length(start_straight, "start_straight", allow_zero=True)
     end = length(end_straight, "end_straight", allow_zero=True)
     depth = length(d_loop, "d_loop", allow_zero=True)
@@ -242,7 +269,7 @@ def L(pairs: _Pairs, *, properties: _Properties = None) -> _Results:
 
 
 def U(
-    pairs: _Pairs, *, properties: _Properties = None, length1: float = 200
+    pairs: _Pairs, *, length1: float = 200, properties: _Properties = None
 ) -> _Results:
     """Join parallel ports with a U of the specified first leg length."""
     first = length(length1, "length1", allow_zero=True)
@@ -252,9 +279,9 @@ def U(
 def J(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
     length1: float = 200,
     length2: float = 200,
+    properties: _Properties = None,
 ) -> _Results:
     """Join orthogonal ports with a J and two specified leads."""
     first = length(length1, "length1", allow_zero=True)
@@ -267,10 +294,10 @@ def J(
 def C(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
     length1: float = 100,
     left1: float = 100,
     length2: float = 100,
+    properties: _Properties = None,
 ) -> _Results:
     """Join parallel ports with a C; ``left1`` is the signed side step."""
     first = length(length1, "length1", allow_zero=True)
@@ -285,9 +312,9 @@ def C(
 def Z(
     pairs: _Pairs,
     *,
-    properties: _Properties = None,
     length1: float = 100,
     length2: float = 100,
+    properties: _Properties = None,
 ) -> _Results:
     """Connect two specified leads with a diagonal or orthogonal leg."""
     first = length(length1, "length1", allow_zero=True)
@@ -302,16 +329,18 @@ def V(pairs: _Pairs, *, properties: _Properties = None) -> _Results:
     return _batch(pairs, properties, lambda a, b: _shapes.path_V(a, b).points)
 
 
-def manhattan_shape(pairs: _Pairs, *, properties: _Properties = None) -> _Results:
+def manhattan_shape(
+    pairs: _Pairs, *, bend: object = None, properties: _Properties = None
+) -> _Results:
     """Choose a sharp shape with a conservative equal-arm reserve."""
-    reserve = max(bend_arms(properties))
+    reserve = max(resolve_bend(bend, properties))
     return _batch(
         pairs, properties, lambda a, b: _shapes.path_manhattan(a, b, reserve).points
     )
 
 
 def dubins(
-    pairs: _Pairs, *, properties: _Properties = None, radius: float | None = None
+    pairs: _Pairs, *, radius: float | None = None, properties: _Properties = None
 ) -> _Results:
     """Return tangent-line corners of circular Dubins paths.
 

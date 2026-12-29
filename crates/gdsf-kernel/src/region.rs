@@ -7,6 +7,7 @@
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
 
+use std::cell::OnceCell;
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -22,7 +23,8 @@ mod sizing;
 use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
-use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
+use crate::geometry::index::BoxTree;
+use crate::geometry::{Bbox, Contour, PointLocation, Polygon, RingEdges, ValidationError, Vec2};
 
 /// A planar region: a collection of polygons with KLayout-style raw and merged
 /// views.
@@ -31,7 +33,8 @@ use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Ve
 /// and preserves it. With `merged_semantics` enabled (the default), queries
 /// and geometry operations use the merged envelope; with it disabled they use
 /// the raw polygons directly and overlapping area is counted more than once.
-/// The merged form is cached until the next mutation.
+/// The merged form is cached until the next mutation. `bounding_box` is the
+/// exception: it always unions the raw inserted polygons without merging.
 #[derive(Clone, Copy, Debug)]
 struct RegionMetrics {
     signed_area2: i128,
@@ -146,7 +149,8 @@ impl Region {
     /// polygons are stored as given, `each()` returns them in order, and
     /// queries resolve them on demand when `merged_semantics` is enabled.
     pub fn from_raw(polygons: Vec<Polygon>) -> Self {
-        let merged_state = polygons.len() <= 1;
+        // A raw invalid polygon still needs resolving, even when it is alone.
+        let merged_state = polygons.len() <= 1 && polygons.iter().all(polygon_is_valid_fast);
         Self {
             polygons,
             merged_cache: OnceLock::new(),
@@ -160,12 +164,14 @@ impl Region {
         }
     }
 
-    /// Appends a raw polygon. The region becomes unmerged unless it was empty.
+    /// Appends a raw polygon. The region becomes unmerged unless it was empty
+    /// and the polygon is valid.
     pub fn insert(&mut self, polygon: Polygon) {
         let was_empty = self.polygons.is_empty();
+        let valid = polygon_is_valid_fast(&polygon);
         self.polygons.push(polygon);
         self.invalidate();
-        self.merged_state = was_empty;
+        self.merged_state = was_empty && valid;
     }
 
     /// Removes every polygon.
@@ -419,10 +425,12 @@ impl Region {
         self.metrics().perimeter
     }
 
-    /// The smallest box containing every effective component; empty for an
-    /// empty region.
+    /// The smallest box containing every polygon as inserted, read without
+    /// merging them; empty for an empty region.
     pub fn bounding_box(&self) -> Bbox {
-        self.metrics().bbox
+        self.polygons.iter().fold(Bbox::EMPTY, |bbox, polygon| {
+            bbox.union(polygon.bounding_box())
+        })
     }
 
     /// Classifies a point against the whole region.
@@ -623,6 +631,17 @@ fn polygon_is_valid_fast(polygon: &Polygon) -> bool {
     polygon.is_valid()
 }
 
+/// Resolves one invalid polygon: its outer contour with NonZero fill, then
+/// its explicit holes subtracted as exclusions rather than wound contours.
+fn resolve_invalid_polygon(polygon: &Polygon) -> Vec<Polygon> {
+    let outer = boolean::fill_walks(std::slice::from_ref(&polygon.outer), FillRule::NonZero);
+    if polygon.holes.is_empty() {
+        return outer;
+    }
+    let holes: Vec<Polygon> = polygon.holes.iter().cloned().map(Polygon::from).collect();
+    boolean::boolean(&outer, &holes, BooleanRule::Difference, FillRule::NonZero)
+}
+
 fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
     if polygons.iter().all(polygon_is_valid_fast) {
         let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
@@ -635,23 +654,20 @@ fn merge_polygons(polygons: &[Polygon], min_coherence: bool) -> Vec<Polygon> {
             };
         }
     }
-    // KLayout keeps raw invalid (self-intersecting) polygons and resolves
-    // them with winding fill on merge. Valid polygons normalize to CCW outer
-    // / CW holes, so feeding all raw contours to NonZero preserves holes
-    // while giving self-crossing contours a non-empty resolved area.
-    let mut walks = Vec::new();
+    // Raw invalid (self-intersecting) polygons are resolved with winding fill.
+    // Each one on its own: in one fill with its neighbours, a contour that
+    // runs the other way would cancel their material instead of adding to it.
+    let mut resolved = Vec::with_capacity(polygons.len());
     for polygon in polygons {
         if polygon_is_valid_fast(polygon) {
             if let Some(normalized) = polygon.normalized() {
-                walks.push(normalized.outer);
-                walks.extend(normalized.holes);
+                resolved.push(normalized);
+                continue;
             }
-        } else {
-            walks.push(polygon.outer.clone());
-            walks.extend(polygon.holes.iter().cloned());
         }
+        resolved.extend(resolve_invalid_polygon(polygon));
     }
-    let merged = boolean::fill_walks(&walks, FillRule::NonZero);
+    let merged = union_all(resolved);
     if min_coherence {
         merged
     } else {
@@ -698,6 +714,13 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
     // them only for modest component counts to keep merges of many disjoint
     // polygons linear.
     if n <= 256 {
+        let indexes: Vec<OnceCell<RingEdges<'_>>> = (0..n).map(|_| OnceCell::new()).collect();
+        // Whether a vertex of `from` lies on the outer contour of `onto`.
+        let touches = |from: usize, onto: usize| {
+            let index = indexes[onto].get_or_init(|| RingEdges::for_contour(&polygons[onto].outer));
+            let points = polygons[from].outer.points();
+            points.iter().any(|&point| index.contains_point(point))
+        };
         for i in 0..n {
             let bi = polygons[i].bounding_box();
             for j in (i + 1)..n {
@@ -707,17 +730,7 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
                 if find(&mut parent, i) == find(&mut parent, j) {
                     continue;
                 }
-                let touches = polygons[j]
-                    .outer
-                    .points()
-                    .iter()
-                    .any(|p| point_on_contour(*p, &polygons[i].outer))
-                    || polygons[i]
-                        .outer
-                        .points()
-                        .iter()
-                        .any(|p| point_on_contour(*p, &polygons[j].outer));
-                if touches {
+                if touches(j, i) || touches(i, j) {
                     let a = find(&mut parent, i);
                     let b = find(&mut parent, j);
                     parent[a] = b;
@@ -741,32 +754,103 @@ fn join_touching_components(polygons: Vec<Polygon>) -> Vec<Polygon> {
             result.push(polygons[members[0]].clone());
             continue;
         }
-        let mut combined = polygons[members[0]].outer.0.clone();
-        let mut combined_holes = polygons[members[0]].holes.clone();
-        let mut remaining: Vec<usize> = members[1..].to_vec();
-        while !remaining.is_empty() {
-            let mut progressed = false;
-            let mut pos = 0;
-            while pos < remaining.len() {
-                let index = remaining[pos];
-                if try_splice_contour(&mut combined, &polygons[index].outer.0) {
-                    combined_holes.extend(polygons[index].holes.iter().cloned());
-                    remaining.remove(pos);
-                    progressed = true;
-                } else {
-                    pos += 1;
-                }
-            }
-            if !progressed {
-                break;
-            }
-        }
+        let (combined, combined_holes, remaining) = splice_group(&polygons, &members);
         result.push(Polygon::new(Contour(combined), combined_holes));
         for index in remaining {
             result.push(polygons[index].clone());
         }
     }
     result
+}
+
+/// Splices the outer contours of `members` (indices into `polygons`) into one
+/// contour starting from the first member. Passes over the remaining members
+/// in order, splicing each one that touches the contour built so far, until a
+/// pass splices nothing. Returns the contour, its holes and the members left
+/// over.
+///
+/// A member can only touch the contour through a member with an overlapping
+/// box, so after a member is spliced its box-overlapping neighbours are marked
+/// dirty; the others wait until one of their neighbours is spliced.
+fn splice_group(polygons: &[Polygon], members: &[usize]) -> (Vec<Vec2>, Vec<Contour>, Vec<usize>) {
+    let mut combined = polygons[members[0]].outer.0.clone();
+    let mut combined_holes = polygons[members[0]].holes.clone();
+    let boxes: Vec<Bbox> = members
+        .iter()
+        .map(|&index| Bbox::from_points(polygons[index].outer.iter().copied()))
+        .collect();
+    let tree = BoxTree::new(boxes.iter().copied());
+    let mut dirty = vec![false; members.len()];
+    mark_neighbors(&tree, &boxes, 0, &mut dirty);
+    let mut remaining: Vec<usize> = (1..members.len()).collect();
+    while !remaining.is_empty() {
+        let mut progressed = false;
+        let mut pos = 0;
+        while pos < remaining.len() {
+            let k = remaining[pos];
+            if dirty[k] {
+                dirty[k] = false;
+                if try_splice_contour(&mut combined, &polygons[members[k]].outer.0) {
+                    combined_holes.extend(polygons[members[k]].holes.iter().cloned());
+                    remaining.remove(pos);
+                    progressed = true;
+                    mark_neighbors(&tree, &boxes, k, &mut dirty);
+                    continue;
+                }
+            }
+            pos += 1;
+        }
+        if !progressed {
+            break;
+        }
+    }
+    (
+        combined,
+        combined_holes,
+        remaining.into_iter().map(|k| members[k]).collect(),
+    )
+}
+
+fn mark_neighbors(tree: &BoxTree, boxes: &[Bbox], k: usize, dirty: &mut [bool]) {
+    tree.query(boxes[k], |id| {
+        let id = id as usize;
+        if id != k {
+            dirty[id] = true;
+        }
+    });
+}
+
+/// The retry-all order `splice_group` is tested against.
+#[cfg(test)]
+fn splice_group_retry_all(
+    polygons: &[Polygon],
+    members: &[usize],
+) -> (Vec<Vec2>, Vec<Contour>, Vec<usize>) {
+    let mut combined = polygons[members[0]].outer.0.clone();
+    let mut combined_holes = polygons[members[0]].holes.clone();
+    let mut remaining: Vec<usize> = (1..members.len()).collect();
+    while !remaining.is_empty() {
+        let mut progressed = false;
+        let mut pos = 0;
+        while pos < remaining.len() {
+            let k = remaining[pos];
+            if try_splice_contour(&mut combined, &polygons[members[k]].outer.0) {
+                combined_holes.extend(polygons[members[k]].holes.iter().cloned());
+                remaining.remove(pos);
+                progressed = true;
+                continue;
+            }
+            pos += 1;
+        }
+        if !progressed {
+            break;
+        }
+    }
+    (
+        combined,
+        combined_holes,
+        remaining.into_iter().map(|k| members[k]).collect(),
+    )
 }
 
 fn try_splice_contour(combined: &mut Vec<Vec2>, other: &[Vec2]) -> bool {
@@ -817,36 +901,6 @@ fn splice_cycles(a: &mut Vec<Vec2>, b: &[Vec2], ia: usize, ib: usize, p: Vec2) {
         merged.push(old[(ia + k) % n]);
     }
     *a = merged;
-}
-
-fn point_on_contour(point: Vec2, contour: &Contour) -> bool {
-    let points = contour.points();
-    let n = points.len();
-    if n == 0 {
-        return false;
-    }
-    let px = i128::from(point.x);
-    let py = i128::from(point.y);
-    for i in 0..n {
-        let a = points[i];
-        let b = points[(i + 1) % n];
-        if a == point || b == point {
-            return true;
-        }
-        let ax = i128::from(a.x);
-        let ay = i128::from(a.y);
-        let bx = i128::from(b.x);
-        let by = i128::from(b.y);
-        let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-        if cross != 0 {
-            continue;
-        }
-        let dot = (px - ax) * (px - bx) + (py - ay) * (py - by);
-        if dot <= 0 {
-            return true;
-        }
-    }
-    false
 }
 
 fn insert_on_edge(contour: &mut Vec<Vec2>, point: Vec2) -> bool {
@@ -1502,6 +1556,88 @@ mod tests {
     }
 
     #[test]
+    fn bounding_box_does_not_merge() {
+        let region = Region::from_raw(vec![
+            Polygon::from(square(0, 0, 10, 10)),
+            Polygon::from(square(5, -3, 20, 4)),
+        ]);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, -3), v(20, 10)));
+        assert!(region.merged_cache.get().is_none());
+    }
+
+    #[test]
+    fn bounding_box_is_raw_for_a_zero_area_retraced_contour() {
+        let retraced = Polygon::from(Contour(vec![
+            v(0, 0),
+            v(10, 0),
+            v(0, 10),
+            v(10, 0),
+            v(0, 0),
+        ]));
+        let mut region = Region::from_raw(vec![retraced]);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, 0), v(10, 10)));
+        assert!(region.merged_cache.get().is_none());
+        assert_close(region.area(), 0.0);
+        region.set_merged_semantics(false);
+        let bbox = region.bounding_box();
+        assert_eq!((bbox.min, bbox.max), (v(0, 0), v(10, 10)));
+    }
+
+    #[test]
+    fn single_self_crossing_polygon_resolves_on_merge() {
+        let bow_tie = Polygon::from(Contour(vec![v(0, 0), v(10, 0), v(0, 10), v(10, 10)]));
+        let mut region = Region::from_raw(vec![bow_tie.clone()]);
+        assert!(!region.is_merged());
+        assert!(!region.each()[0].is_valid());
+        let merged = region.merged();
+        assert!(merged.is_merged());
+        assert_close(merged.area(), 50.0);
+        assert_eq!(merged.each()[0].outer.0.len(), 6);
+        region.merge();
+        assert!(region.is_merged());
+        assert_close(region.area(), 50.0);
+        let mut inserted = Region::empty();
+        inserted.insert(bow_tie);
+        assert!(!inserted.is_merged());
+        assert_close(inserted.merged().area(), 50.0);
+    }
+
+    #[test]
+    fn self_crossing_polygon_subtracts_its_holes() {
+        let outer = Contour(vec![v(0, 0), v(10, 0), v(0, 10), v(10, 10)]);
+        let hole = Contour(vec![v(4, 7), v(4, 9), v(6, 9), v(6, 7)]);
+        let polygon = Polygon::new(outer, vec![hole]);
+        let merged = Region::from_raw(vec![polygon]).merged();
+        assert_close(merged.area(), 46.0);
+    }
+
+    #[test]
+    fn self_crossing_polygon_adds_to_its_neighbours_in_either_direction() {
+        // Runs up its right edge twice, as the stub of a route does.
+        let mut stub = Contour(vec![
+            v(20, 0),
+            v(20, 10),
+            v(5, 10),
+            v(5, 0),
+            v(20, 0),
+            v(20, 10),
+            v(15, 10),
+            v(15, 0),
+        ]);
+        for _ in 0..2 {
+            let region = Region::from_raw(vec![
+                Polygon::from(square(0, 0, 10, 10)),
+                Polygon::from(stub.clone()),
+            ]);
+            assert_close(region.merged().area(), 200.0);
+            assert_eq!(region.merged().len(), 1);
+            stub.0.reverse();
+        }
+    }
+
+    #[test]
     fn merge_joins_components_touching_at_a_vertex_or_edge_point() {
         let corner = Region::from_raw(vec![
             Polygon::from(square(0, 0, 10, 10)),
@@ -1527,6 +1663,26 @@ mod tests {
     }
 
     #[test]
+    fn indexed_point_contacts_match_a_full_edge_scan() {
+        let zigzag: Vec<Vec2> = (0..60)
+            .map(|i| v(i * 3, if i % 2 == 0 { 0 } else { 6 }))
+            .chain((0..60).rev().map(|i| v(i * 3, 20 + i % 5)))
+            .collect();
+        let contour = Contour(zigzag);
+        let index = RingEdges::for_contour(&contour);
+        let points = contour.points();
+        let mut on = 0;
+        for x in -1..180 {
+            for y in -1..26 {
+                let every = contour.edges().any(|edge| v(x, y).point_on_segment(edge));
+                assert_eq!(index.contains_point(v(x, y)), every, "({x}, {y})");
+                on += usize::from(every);
+            }
+        }
+        assert!(on > points.len(), "only {on} points lie on the contour");
+    }
+
+    #[test]
     fn walk_fills_stay_valid_when_a_hole_touches_an_outer_boundary() {
         let touching = Contour(vec![v(5, 0), v(4, 4), v(6, 4)]);
         let touching_region =
@@ -1537,5 +1693,51 @@ mod tests {
             Region::from_walks(&[square(0, 0, 10, 10), first, second], FillRule::NonZero).unwrap();
         assert_region_invariants(&touching_region);
         assert_region_invariants(&holes_region);
+    }
+
+    #[test]
+    fn pruned_splicing_matches_trying_every_member_every_pass() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move |modulus: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % modulus) as Scalar
+        };
+        let mut spliced = 0;
+        for _ in 0..400 {
+            let rects: Vec<Polygon> = (0..2 + next(40))
+                .map(|_| {
+                    let (x, y) = (next(14), next(14));
+                    square_polygon(x, y, x + 1 + next(3), y + 1 + next(3))
+                })
+                .collect();
+            let components = union_all(rects);
+            let members: Vec<usize> = (0..components.len()).collect();
+            let pruned = splice_group(&components, &members);
+            let every = splice_group_retry_all(&components, &members);
+            assert_eq!(pruned, every, "{components:?}");
+            spliced += members.len() - pruned.2.len();
+        }
+        assert!(spliced > 100, "only {spliced} members were spliced");
+    }
+
+    #[test]
+    fn merging_many_corner_touching_tiles_joins_them_into_one_polygon() {
+        let side = 30;
+        let tiles: Vec<Polygon> = (0..side * side)
+            .filter(|i| (i % side + i / side) % 2 == 0)
+            .map(|i| {
+                square_polygon(
+                    i % side * 10,
+                    i / side * 10,
+                    i % side * 10 + 10,
+                    i / side * 10 + 10,
+                )
+            })
+            .collect();
+        let merged = merge_polygons(&tiles, false);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].signed_area2(), tiles.len() as i128 * 200);
     }
 }

@@ -43,7 +43,8 @@ def resistance_sheet(
     pad = gf.get_cell(pad)(size=(pad_size[0], pad_size[1]))
     length = pad_pitch - pad_size[0]
     bar = c << gf.get_cell(compass)(
-        size=(length + layer_offsets[0], width + layer_offsets[0]), layer=layers[0]
+        size=(length + 2 * layer_offsets[0], width + 2 * layer_offsets[0]),
+        layer=layers[0],
     )
     for layer, offset in zip(layers[1:], layer_offsets[1:]):
         c << gf.get_cell(compass)(

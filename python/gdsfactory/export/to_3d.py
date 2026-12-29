@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from gdsfactory._component import PolygonContours
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
-    from gdsfactory.technology.layer_views import LayerViews
+    from gdsfactory.technology.layer_views import LayerView, LayerViews
     from gdsfactory.typings import LayerSpecs, PathType
 
 
@@ -136,6 +136,22 @@ def _background_mesh(
     return mesh
 
 
+def _face_color(view: LayerView) -> np.ndarray | None:
+    """The hex `fill_color` of a view as RGBA at half opacity, as gdsfactory9's."""
+    from trimesh.visual.color import hex_to_rgba
+
+    from gdsfactory.technology.color_utils import ensure_six_digit_hex_color
+
+    if not view.fill_color:
+        return None
+    try:
+        rgba = hex_to_rgba(ensure_six_digit_hex_color(str(view.fill_color)))
+    except ValueError:  # not hex, e.g. a color name
+        return None
+    rgba[3] = 128
+    return rgba
+
+
 @mirrors("gdsfactory.export.to_3d.to_3d")
 def to_3d(
     component: Component,
@@ -148,6 +164,10 @@ def to_3d(
     Each level's own polygons are extruded; a `background` level fills the
     component's bounding box. `exclude_layers` are names or `(layer, datatype)`
     pairs. A stack that yields no geometry raises `ValueError`.
+
+    A level takes the hex `fill_color` of the view of its layer at half opacity,
+    and stays grey without one. It is left out if the view is not visible, unless
+    it is a `background` level.
 
     Args:
         component: to extrude in 3D.
@@ -171,7 +191,13 @@ def to_3d(
         ```
     """
     import trimesh
+    from trimesh.visual import ColorVisuals
 
+    from gdsfactory.pdk import get_technology
+
+    views = (
+        _gdsf.LayerViews(layer_views) if layer_views else get_technology().layer_views
+    )
     if layer_stack is None:
         from gdsfactory.pdk import get_layer_stack
 
@@ -196,6 +222,9 @@ def to_3d(
             continue
         if layer_tuple in exclude:
             continue
+        view = views.get_from_tuple(layer_tuple) if views else None
+        if view and not view.visible and not level.background:
+            continue
         if level.zmin is None or level.thickness is None:
             raise ValueError(f"layer {name!r}: zmin and thickness are both required")
         if level.background:
@@ -205,6 +234,9 @@ def to_3d(
                 polygons_of(layer_tuple), level.zmin, level.thickness
             )
         if mesh is not None and len(mesh.faces):
+            color = _face_color(view) if view else None
+            if color is not None and isinstance(mesh.visual, ColorVisuals):
+                mesh.visual.face_colors = color
             geometry[name] = mesh
     if not geometry:
         raise ValueError("to_3d: no polygons to extrude")

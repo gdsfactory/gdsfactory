@@ -2105,12 +2105,6 @@
     ],
     "python/gdsfactory/add_pins.py": [
       {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 36,
-        "lineCount": 1
-      },
-      {
         "rule": "invalid-parameter-default",
         "startColumn": 4,
         "endColumn": 56,
@@ -2777,14 +2771,6 @@
         "lineCount": 1
       }
     ],
-    "python/gdsfactory/labels/add_labels.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 36,
-        "lineCount": 1
-      }
-    ],
     "python/gdsfactory/pack.py": [
       {
         "rule": "invalid-assignment",
@@ -3446,12 +3432,6 @@
       }
     ],
     "python/gdsfactory/symbols.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 8,
-        "endColumn": 25,
-        "lineCount": 1
-      },
       {
         "rule": "missing-attribute",
         "startColumn": 4,

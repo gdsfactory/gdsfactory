@@ -10,7 +10,7 @@ from pathlib import Path
 
 import gdsfactory as gf
 import numpy as np
-from gdsfactory._materializers import (
+from gdsfactory.materialize import (
     Spine,
     place_all,
     place_bends_at_corners,
@@ -114,7 +114,7 @@ spine
 ```
 
 ```gdsf
-# The spine visualizer now lives in `gdsfactory._materializers.plot_spines` (shared by both
+# The spine visualizer now lives in `gdsfactory.materialize.plot_spines` (shared by both
 # notebooks, and it plots every spine rather than one).
 ```
 

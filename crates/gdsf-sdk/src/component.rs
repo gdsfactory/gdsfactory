@@ -10,7 +10,7 @@
 
 use gdsf_types::ports::normalize_port_angle;
 use gdsf_types::{
-    cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
+    cell_name, definition_id, parse_cell_name, try_extrude, Aref, Bbox, Boundary, Cell, CellId,
     CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
     Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec, Property, Realization,
     Reference, Sref, Terminal, Text, Units,
@@ -120,6 +120,38 @@ struct Placed {
     /// off grid; any other off-grid one is baked when the cell returns.
     ///
     exact: bool,
+}
+
+impl Placed {
+    fn bounds(&self) -> Bbox {
+        let at = |offset| {
+            let placement = self.placement.compose(&Placement::translation(offset));
+            placed_bbox(&placement, &self.child, self.exact)
+        };
+        let a = self.array;
+        if a.is_single() {
+            return at(a.offset(0, 0));
+        }
+        let last = a.offset(a.columns - 1, a.rows - 1);
+        // Only axis-aligned steps keep each coordinate monotone through rounding.
+        if a.column[1] == 0.0
+            && a.row[0] == 0.0
+            && last.into_iter().all(f64::is_finite)
+            && self.placement.mag.abs() <= f64::from(i32::MAX)
+            && self.placement.origin.into_iter().all(f64::is_finite)
+            && self.placement.angle.is_finite()
+        {
+            let ends = at(a.offset(0, 0)).union(at(last));
+            if a.rows == 1 || a.columns == 1 {
+                return ends;
+            }
+            return ends
+                .union(at(a.offset(a.columns - 1, 0)))
+                .union(at(a.offset(0, a.rows - 1)));
+        }
+        a.offsets()
+            .fold(Bbox::EMPTY, |bbox, (x, y)| bbox.union(at([x, y])))
+    }
 }
 
 /// The GDS property attribute gdsfactory names an instance with
@@ -363,6 +395,9 @@ pub enum ComponentError {
     /// A setback would leave no usable path, or cannot be applied to the band.
     #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
     InvalidInset,
+    /// A folded band could not be represented on the database grid.
+    #[error("cannot resolve snapped extrusion: {0}")]
+    InvalidSweep(&'static str),
     /// No reference has that handle.
     #[error("no reference {0} in this component")]
     NoInstance(usize),
@@ -811,6 +846,19 @@ impl Component {
         (circuit, recorded.report)
     }
 
+    /// The recorded nets whose ends a later move separated.
+    #[must_use]
+    pub fn stale_circuit_nets(&self) -> Vec<String> {
+        if let Some(adopted) = &self.adopted {
+            return adopted.report.stale_nets.clone();
+        }
+        let mut stale = Vec::new();
+        for intent in &self.connects {
+            self.check_stale_net(intent, &mut stale);
+        }
+        stale
+    }
+
     /// This component as a [`Realization`](gdsf_types::Realization): its
     /// geometry, its realized ports, and the body it recorded.
     ///
@@ -961,21 +1009,7 @@ impl Component {
             let Some(second) = self.remote_terminal(&intent.remote, report) else {
                 continue;
             };
-            let is_stale = match intent.kind {
-                ConnectKind::Abutted => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != other.position),
-                ConnectKind::Routed(Some((pos1, pos2))) => self
-                    .intent_ports(intent)
-                    .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
-                ConnectKind::Routed(None) => false,
-            };
-            if is_stale {
-                let net = terminal_name(&first);
-                if !report.stale_nets.contains(&net) {
-                    report.stale_nets.push(net);
-                }
-            }
+            self.check_stale_net(intent, &mut report.stale_nets);
             for terminal in [&first, &second] {
                 let key = terminal_key(terminal);
                 if terminals.insert(key.clone(), terminal.clone()).is_none() {
@@ -1001,6 +1035,27 @@ impl Component {
             .into_iter()
             .map(|(name, terminals)| ModuleNet { name, terminals })
             .collect()
+    }
+
+    fn check_stale_net(&self, intent: &ConnectIntent, stale: &mut Vec<String>) {
+        let moved = match intent.kind {
+            ConnectKind::Abutted => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != other.position),
+            ConnectKind::Routed(Some((pos1, pos2))) => self
+                .intent_ports(intent)
+                .is_some_and(|(one, other)| one.position != pos1 || other.position != pos2),
+            ConnectKind::Routed(None) => false,
+        };
+        if !moved {
+            return;
+        }
+        if let Some(first) = self.remote_terminal(&intent.first, &mut CircuitReport::default()) {
+            let name = terminal_name(&first);
+            if !stale.contains(&name) {
+                stale.push(name);
+            }
+        }
     }
 
     /// Resolves one end of a recorded connect to its circuit `Terminal`,
@@ -1187,10 +1242,7 @@ impl Component {
             }
         }
         for placed in self.placed.iter().filter(|placed| !placed.removed) {
-            for (x, y) in placed.array.offsets() {
-                let placement = placed.placement.compose(&Placement::translation([x, y]));
-                bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-            }
+            bbox = bbox.union(placed.bounds());
         }
         bbox
     }
@@ -2000,7 +2052,7 @@ impl Component {
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
         profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
     ) -> Result<(), ComponentError> {
-        let result = extrude(
+        self.extrude_with_precision(
             path,
             cross_section,
             ports,
@@ -2011,7 +2063,43 @@ impl Component {
             exact,
             band_offsets,
             profiles,
-        );
+            false,
+        )
+    }
+
+    /// As [Self::extrude], optionally retaining off-grid geometry.
+    ///
+    /// # Errors
+    /// Invalid insets and unresolved folds reject the entire sweep.
+    #[allow(clippy::too_many_arguments)]
+    pub fn extrude_with_precision(
+        &mut self,
+        path: &[[i32; 2]],
+        cross_section: &CrossSection,
+        ports: Option<(&str, &str)>,
+        extra_ports: &[(usize, &str, &str)],
+        simplify: &[(usize, f64)],
+        insets: &[(usize, f64, f64)],
+        angles: Option<(f64, f64)>,
+        exact: Option<&[[f64; 2]]>,
+        band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
+        profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
+        keep_exact: bool,
+    ) -> Result<(), ComponentError> {
+        let result = try_extrude(
+            path,
+            cross_section,
+            ports,
+            extra_ports,
+            simplify,
+            insets,
+            angles,
+            exact,
+            band_offsets,
+            profiles,
+            keep_exact,
+        )
+        .map_err(ComponentError::InvalidSweep)?;
         if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
             return Err(ComponentError::InvalidInset);
         }
@@ -2274,6 +2362,90 @@ impl Component {
         Ok(out)
     }
 
+    /// Copies all drawn elements (shapes, paths, labels) and placed references
+    /// from `source` into `self`, preserving exact transforms (including
+    /// off-grid `exact`, magnification, arrays and explicit instance names)
+    /// and internal connect intents between copied references.
+    ///
+    /// Returns `(source_id, copied_id)` pairs in placement order so a caller
+    /// can remap ports or route links from `source` onto the new instances.
+    pub fn copy_from(&mut self, source: &Component) -> Vec<(InstanceId, InstanceId)> {
+        if source.elements.is_empty() && source.placed.iter().all(|p| p.removed) {
+            return Vec::new();
+        }
+        self.changed();
+        for imported in &source.imports {
+            if !self.imports.iter().any(|s| Arc::ptr_eq(s, imported)) {
+                self.imports.push(imported.clone());
+            }
+        }
+        if !source.in_memory.is_empty() {
+            if self.in_memory.is_empty() {
+                self.in_memory = source.in_memory.clone();
+            } else if !Arc::ptr_eq(&self.in_memory, &source.in_memory) {
+                let memory = Arc::make_mut(&mut self.in_memory);
+                for (name, cell) in source.in_memory.iter() {
+                    memory.entry(name.clone()).or_insert_with(|| cell.clone());
+                }
+            }
+        }
+        self.dependencies.extend_from_slice(&source.dependencies);
+
+        let mut copied = Vec::new();
+        let mut id_map = HashMap::new();
+        for (old_idx, placed) in source.placed.iter().enumerate() {
+            if placed.removed {
+                continue;
+            }
+            let Some(element) = source.elements.get(placed.element) else {
+                continue;
+            };
+            let new_element = self.elements.len();
+            self.elements.push(element.clone());
+            let new_id = InstanceId(self.placed.len());
+            self.placed.push(Placed {
+                element: new_element,
+                name: placed.name.clone(),
+                child: placed.child.clone(),
+                placement: placed.placement,
+                array: placed.array,
+                removed: false,
+                exact: placed.exact,
+            });
+            let old_id = InstanceId(old_idx);
+            copied.push((old_id, new_id));
+            id_map.insert(old_id, new_id);
+        }
+
+        for element in &source.elements {
+            if !matches!(element, Element::Sref(_) | Element::Aref(_)) {
+                self.elements.push(element.clone());
+            }
+        }
+
+        let remap_remote = |remote: &Remote| -> Option<Remote> {
+            match remote {
+                Remote::Instance(old_id, port) => id_map
+                    .get(old_id)
+                    .map(|&new_id| Remote::Instance(new_id, port.clone())),
+                _ => None,
+            }
+        };
+        for intent in &source.connects {
+            if let (Some(first), Some(remote)) =
+                (remap_remote(&intent.first), remap_remote(&intent.remote))
+            {
+                self.connects.push(ConnectIntent {
+                    first,
+                    remote,
+                    kind: intent.kind,
+                });
+            }
+        }
+
+        copied
+    }
+
     /// The name of the cell reference `id` places (gdsfactory's
     /// `Instance.cell.name`).
     ///
@@ -2370,13 +2542,7 @@ impl Component {
     ///
     /// [`ComponentError::NoInstance`] for a handle of another component.
     pub fn instance_bbox(&self, id: InstanceId) -> Result<Bbox, ComponentError> {
-        let placed = self.placed(id)?;
-        let mut bbox = Bbox::EMPTY;
-        for (x, y) in placed.array.offsets() {
-            let placement = placed.placement.compose(&Placement::translation([x, y]));
-            bbox = bbox.union(placed_bbox(&placement, &placed.child, placed.exact));
-        }
-        Ok(bbox)
+        Ok(self.placed(id)?.bounds())
     }
 
     /// The name of reference `id`: the explicit name set by
@@ -2994,16 +3160,48 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
+fn discard_interior(points: &mut Vec<[i32; 2]>) {
+    let sum = |[x, y]: [i32; 2]| i64::from(x) + i64::from(y);
+    let diff = |[x, y]: [i32; 2]| i64::from(x) - i64::from(y);
+    let [mut sw, mut ne, mut nw, mut se] = [points[0]; 4];
+    for &p in &points[1..] {
+        if sum(p) < sum(sw) {
+            sw = p;
+        }
+        if sum(p) > sum(ne) {
+            ne = p;
+        }
+        if diff(p) < diff(nw) {
+            nw = p;
+        }
+        if diff(p) > diff(se) {
+            se = p;
+        }
+    }
+
+    // Every point strictly inside has a witness in each open quadrant.
+    let left = sw[0].max(nw[0]);
+    let right = se[0].min(ne[0]);
+    let bottom = sw[1].max(se[1]);
+    let top = nw[1].min(ne[1]);
+    if left < right && bottom < top {
+        points.retain(|&[x, y]| x <= left || x >= right || y <= bottom || y >= top);
+    }
+}
+
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
+    if points.len() >= 256 {
+        discard_interior(&mut points);
+    }
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {
         return points;
     }
     let cross = |o: [i32; 2], a: [i32; 2], b: [i32; 2]| {
-        (i64::from(a[0]) - i64::from(o[0])) * (i64::from(b[1]) - i64::from(o[1]))
-            - (i64::from(a[1]) - i64::from(o[1])) * (i64::from(b[0]) - i64::from(o[0]))
+        (i128::from(a[0]) - i128::from(o[0])) * (i128::from(b[1]) - i128::from(o[1]))
+            - (i128::from(a[1]) - i128::from(o[1])) * (i128::from(b[0]) - i128::from(o[0]))
     };
     let mut hull: Vec<[i32; 2]> = Vec::with_capacity(points.len() * 2);
     for pass in 0..2 {
@@ -3635,6 +3833,38 @@ mod tests {
     }
 
     #[test]
+    fn hull_preserves_extrema_around_dense_interiors() {
+        let corners = [[-90, -100], [100, -90], [90, 100], [-100, 90]];
+        let mut points = corners.to_vec();
+        points.extend((-80..=80).flat_map(|x| (-1..=1).map(move |y| [x, y])));
+        points.extend([[0, -110], [105, 0], [0, 110], [-105, 0]]);
+        assert_eq!(
+            convex_hull(points),
+            [
+                [-105, 0],
+                [-90, -100],
+                [0, -110],
+                [100, -90],
+                [105, 0],
+                [90, 100],
+                [0, 110],
+                [-100, 90]
+            ]
+        );
+        let diagonal = (-200..=200).map(|x| [x, -x]).collect();
+        assert_eq!(convex_hull(diagonal), [[-200, 200], [200, -200]]);
+    }
+
+    #[test]
+    fn hull_spanning_the_grid_keeps_all_four_corners() {
+        let (lo, hi) = (i32::MIN, i32::MAX);
+        let corners = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
+        let mut points = corners.to_vec();
+        points.push([0, 0]);
+        assert_eq!(convex_hull(points), corners);
+    }
+
+    #[test]
     fn an_array_keeps_its_copies_whichever_way_it_steps() {
         let unit = child();
         for quarter in 0..4 {
@@ -3671,6 +3901,45 @@ mod tests {
                     placed.sort_unstable();
                     expected.sort_unstable();
                     assert_eq!(placed, expected, "R{angle} {reflection} {corners:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn array_bounds_match_all_placements() {
+        let unit = child();
+        for (columns, rows) in [(1, 1), (1, 8), (9, 1), (3, 5), (21, 17)] {
+            for (dx, dy) in [(-7.5, 0.5), (0., -19.), (11.125, 3.75), (5e8, -4e8)] {
+                for angle in [0., 90., 37., -12.5] {
+                    for mirror in [false, true] {
+                        let mut top = Component::new("top");
+                        let id = top.add_ref_array(
+                            &unit,
+                            [-1, 2],
+                            angle,
+                            mirror,
+                            1.25,
+                            columns,
+                            rows,
+                            dx,
+                            dy,
+                        );
+                        for exact in [false, true] {
+                            top.placed[id.0].exact = exact;
+                            for skew in [0., 0.125] {
+                                top.placed[id.0].array.column[1] = skew;
+                                let p = top.placed(id).unwrap();
+                                let mut expected = Bbox::EMPTY;
+                                for (x, y) in p.array.offsets() {
+                                    let t = p.placement.compose(&Placement::translation([x, y]));
+                                    expected = expected.union(placed_bbox(&t, &p.child, exact));
+                                }
+                                assert_eq!(top.instance_bbox(id).unwrap(), expected);
+                                assert_eq!(top.bbox(), expected);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -5164,8 +5433,10 @@ mod tests {
         let mut adopted = top.clone();
         adopted.adopt_recorded(top.recorded_circuit());
         assert!(adopted.circuit("top").1.stale_nets.is_empty());
+        assert!(adopted.stale_circuit_nets().is_empty());
         top.remove_instance(b).unwrap();
         assert!(top.circuit("top").1.stale_nets.is_empty());
+        assert!(top.stale_circuit_nets().is_empty());
     }
 
     #[test]
@@ -5213,6 +5484,27 @@ mod tests {
         assert_eq!(circuit.nets.len(), 1);
         assert_eq!(circuit.nets[0].terminals.len(), 3);
         assert!(report.stale_nets.is_empty());
+    }
+
+    #[test]
+    fn stale_routed_interface_nets_are_deduplicated_without_projection() {
+        let mut top = Component::new("top");
+        let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
+        top.set_instance_name(a, Some("a")).unwrap();
+        top.add_port("input", [0, 0], 180.0, profile());
+        let input = Remote::Interface("input".to_owned());
+        let output = Remote::Instance(a, "o1".to_owned());
+        top.record_route_connect(input.clone(), output.clone());
+        top.record_route_connect(input, output);
+        assert!(top.stale_circuit_nets().is_empty());
+        top.move_instance(a, [5000.0, 0.0], None).unwrap();
+
+        let stale = top.stale_circuit_nets();
+        let (circuit, report) = top.circuit("top");
+        assert_eq!(stale, vec!["input"]);
+        assert_eq!(stale, report.stale_nets);
+        assert_eq!(circuit.nets.len(), 1);
+        assert_eq!(circuit.nets[0].terminals.len(), 2);
     }
 
     #[test]
@@ -5491,6 +5783,90 @@ mod units_tests {
         assert_eq!(
             gdsf_types::bus_pin_members(component.pins(), "o[3]"),
             Some(vec!["o3"])
+        );
+    }
+
+    #[test]
+    fn copy_from_preserves_transforms_paths_labels_names_and_links() {
+        let mut child = Component::new("wg");
+        child.add_rectangle((1, 0), [0, -250], [1000, 250]);
+        child.add_port(
+            "o1",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
+        child.add_port(
+            "o2",
+            [1000, 0],
+            0.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
+
+        let mut scratch = Component::new("scratch");
+        let a = scratch.add_ref(&child, [0, 0], 0.0, false, 1.0);
+        scratch.set_instance_name(a, Some("first")).unwrap();
+        let b = scratch.add_ref(&child, [1000, 0], 0.0, false, 2.0);
+        let c = scratch.add_ref_exact(
+            &child,
+            Placement {
+                angle: 37.5,
+                mirror: false,
+                mag: 1.0,
+                origin: [500.25, 100.75],
+            },
+        );
+        let arr = scratch.add_ref_array(&child, [0, 2000], 0.0, false, 1.0, 3, 1, 1500.0, 0.0);
+        scratch.record_route_connect(
+            Remote::Instance(a, "o2".into()),
+            Remote::Instance(b, "o1".into()),
+        );
+        scratch.add_rectangle((2, 0), [0, 0], [500, 500]);
+        scratch.add_path((3, 0), 200, &[[0, 0], [1000, 0]]);
+        scratch.add_label((4, 0), [100, 200], "trace");
+
+        let mut target = Component::new("target");
+        let existing = target.add_ref(&child, [-2000, 0], 0.0, false, 1.0);
+        let mapping = target.copy_from(&scratch);
+        assert_eq!(mapping.len(), 4);
+        assert_eq!(mapping[0].0, a);
+        assert_eq!(mapping[1].0, b);
+        assert_eq!(mapping[2].0, c);
+        assert_eq!(mapping[3].0, arr);
+        assert_ne!(mapping[0].1, existing);
+
+        assert_eq!(
+            target
+                .instance_explicit_name(mapping[0].1)
+                .unwrap()
+                .as_deref(),
+            Some("first")
+        );
+        assert_eq!(target.instance_placement(mapping[1].1).unwrap().mag, 2.0);
+        assert_eq!(
+            target.instance_placement(mapping[2].1).unwrap().origin,
+            [500.25, 100.75]
+        );
+        assert_eq!(
+            target.instance_array(mapping[3].1).unwrap(),
+            (3, 1, 1500.0, 0.0)
+        );
+        assert!(target
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Path(_))));
+        assert!(target
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Text(_))));
+        assert_eq!(target.connects.len(), 1);
+        assert_eq!(
+            target.connects[0].first,
+            Remote::Instance(mapping[0].1, "o2".into())
+        );
+        assert_eq!(
+            target.connects[0].remote,
+            Remote::Instance(mapping[1].1, "o1".into())
         );
     }
 }

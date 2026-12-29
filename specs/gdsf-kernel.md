@@ -176,9 +176,12 @@ envelope lazily. It mirrors KLayout's two views: `each()` returns the stored
 raw polygons (a raw `insert` appends without validating or merging), while
 queries and geometry operations use the merged components when
 `merged_semantics` is enabled (the default) and the raw polygons when it is
-disabled. `components()` always returns the merged components, whose contours
-are simple and normalized with pairwise-disjoint interiors. `merge()` replaces
-the stored polygons with the merged form; `merged()` returns a merged copy.
+disabled. `bounding_box()` is the exception: it always unions the inserted raw
+polygons and does not merge. `components()` always returns the merged
+components, whose contours are simple and normalized with pairwise-disjoint
+interiors. `merge()` replaces the stored polygons with the merged form;
+`merged()` returns a merged copy. A single raw invalid polygon is not treated
+as already merged; `merge()` and `merged()` resolve it.
 The resolved region's component order follows the overlay output and is not a
 stability guarantee; callers that need an order should impose one themselves.
 
@@ -200,7 +203,8 @@ union uses a balanced fold to limit peak memory on dense layouts.
 `into_polygons`, `each`, `each_merged`, `len`/`count`, `is_empty`,
 `is_merged`, `merged_semantics`/`set_merged_semantics`, `merge`, `merged`,
 `iter`, `signed_area2`, `area`, `area_in`, `perimeter`, `bounding_box`,
-`point_in_region` and `contains`. Point classification is boundary-first across
+`point_in_region` and `contains`. `bounding_box` is the raw box over the
+inserted polygons and does not merge. Point classification is boundary-first across
 all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
 a polygon or polygon vector, `Default`, `Clone` and `Debug`.
 
@@ -220,17 +224,25 @@ join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
 `not_with`, `xor_with`). Relations use exact overlay area for interior overlap
 and exact segment predicates for boundary contact.
 
-`interacting`, `not_interacting`, their count-range forms and `split_interacting`
-decide each pair of polygons only near the other polygon (`region::shape`). The
-shared box of the two polygons is the window: only vertices, edges and holes
-whose boxes meet it are probed, edges of large polygons through a box tree, and
-holes outside it are dropped before the overlay area test. Geometry outside
-the window cannot change the answer, so the result is the same as testing the
-whole polygons. Candidate edges and holes are probed only near the window;
-point location still scans the outer ring. The polygons of the other region
-are indexed by their boxes once per call, so each polygon is tested only
-against those whose boxes meet its own. The result keeps the order of the
-polygons of the receiving region.
+`interacting`, `not_interacting`, `overlapping`, `not_overlapping`, `covering`,
+`not_covering`, `inside`, `not_inside`, `outside`, `not_outside`, their
+count-range forms and their `split_` forms decide each pair of polygons through
+`region::shape`. For overlap and interaction, the shared box of the two
+polygons is the window: only vertices, edges and holes whose boxes meet it are
+probed, edges of large polygons through a box tree, and holes outside it are
+dropped before the overlay area test. Geometry outside the window cannot change
+the answer, so the result is the same as testing the whole polygons. Candidate
+edges and holes are probed only near the window; point location still scans
+the outer ring. Containment rejects a query with a vertex outside the
+candidate, an edge crossing its boundary, or a candidate boundary vertex
+strictly inside the query. When the boundaries touch, the query minus the
+candidate must have no material: a polygon matching a hole is not inside.
+Conversely, a polygon inscribed in a solid can overlap it even when all
+vertices touch the boundary. The polygons of the other region are indexed
+by their boxes once per call, so each
+polygon is tested only against indexed boxes that meet its own. The result
+keeps the order of the polygons of the receiving region, whether or not merged
+semantics are on.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
@@ -298,6 +310,15 @@ behaviour, and preserves holes when hole-bearing components are joined. With
 `min_coherence` enabled (property or per-call `merge(True, min_wc)` argument),
 kissing corners remain separate polygons instead.
 
+Joining splices the members of a touching group into the first one, repeating
+passes in member order until a pass splices nothing. A member is retried only
+after a member with an overlapping box was spliced, since it cannot touch the
+joined contour otherwise. The members' boxes are indexed once per group; each
+spliced member queries the tree for its box-overlapping neighbours and marks
+them dirty. The joined contours are the same as with the retry-all loop.
+Dense groups where many boxes overlap, or groups that splice one member per
+pass, can still take quadratic time.
+
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
 rotation/displacement with DBU rounding), `transformed_matrix2`/`transformed_matrix3`
@@ -315,8 +336,9 @@ polygons (row 0 at the bottom).
 `size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.
 Raw invalid (self-intersecting) polygons are preserved by `each()` and
 resolved with NonZero winding fill on merge, matching KLayout's non-empty
-merged area; `strange_polygon_check` reports the negatively wound (relative to
-the stored contour) self-intersection lobes.
+merged area. Each one is resolved on its own before the union, so its
+direction never cancels a neighbour. `strange_polygon_check` reports the
+negatively wound (relative to the stored contour) self-intersection lobes.
 
 Anisotropic sizing is performed in coordinates normalized by `(|dx|, |dy|)`
 and scaled back, which gives KLayout's edge shift vector; offset lines are

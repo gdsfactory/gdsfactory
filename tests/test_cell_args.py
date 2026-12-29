@@ -6,6 +6,7 @@ Runs under `just python-test`.
 
 import pathlib
 import warnings
+from collections.abc import Iterator
 
 import gdsfactory as gf
 import pytest
@@ -272,3 +273,79 @@ def test_precomputed_parameter_types_still_validate() -> None:
 
     with pytest.raises(TypeError, match="is a tuple parameter"):
         sequence_param(3)  # ty: ignore[invalid-argument-type]
+
+
+def test_flat_settings_preserve_scalar_types() -> None:
+    values = [None, False, 1, 1.0, "Å", -(2**63), 2**63 - 1]
+    c = gf.Component()
+    c._set_settings([("items", values)])
+    items = c.settings.model_dump()["items"]
+    assert items == tuple(values)
+    assert tuple(map(type, items)) == tuple(map(type, values))
+
+
+def test_mixed_settings_call_conversion_hooks_once_in_order() -> None:
+    calls: list[str] = []
+
+    class Index(float):
+        def __index__(self) -> int:
+            calls.append("index")
+            return 234
+
+    class Ratio(str):
+        def __float__(self) -> float:
+            calls.append("float")
+            return 4.5
+
+    c = gf.Component()
+    c._set_settings([("items", [0.5, Index(11), Ratio("chip"), 3])])
+    assert c.settings.model_dump()["items"] == (0.5, 234, 4.5, 3)
+    assert calls == ["index", "float"]
+
+
+def test_settings_use_the_iterator_of_a_list_subclass() -> None:
+    class Reverse(list[int]):
+        def __iter__(self) -> Iterator[int]:
+            return reversed(self)
+
+    c = gf.Component()
+    c._set_settings([("items", Reverse([1, 2, 3]))])
+    assert c.settings.model_dump()["items"] == (3, 2, 1)
+
+
+def test_settings_keep_large_integer_conversion_and_reject_invalid_items() -> None:
+    c = gf.Component()
+    c._set_settings([("items", [2**63])])
+    value = c.settings.model_dump()["items"][0]
+    assert isinstance(value, float)
+    assert value == 2**63
+    for invalid in [10**330, {1: "not a string key"}]:
+        with pytest.raises(TypeError):
+            c._set_settings([("items", [1, invalid])])
+
+
+def test_settings_reject_invalid_text_consistently() -> None:
+    c = gf.Component()
+    for value in ["\ud800", [1, "\ud800"], (1, "\ud800")]:
+        with pytest.raises(TypeError):
+            c._set_settings([("items", value)])
+
+
+def test_incomplete_map_parameter_is_rejected() -> None:
+    c = gf.Component()
+    for value in [{"kind": "map"}, [{"kind": "map"}]]:
+        with pytest.raises(TypeError):
+            c._set_settings([("items", value)])
+
+
+@pytest.mark.parametrize("kind", ["cell", "cross_section"])
+def test_reference_key_ignores_field_order(kind: str) -> None:
+    from gdsfactory import _gdsf
+
+    ref = {"kind": kind, "definition": "pkg.line", "params": {"length": 5.0}}
+
+    def key(value: object) -> int:
+        return _gdsf.content_key("test.cell", 43, [("value", value)], [])
+
+    assert key(ref) == key(dict(reversed(ref.items())))
+    assert key(ref) != key({**ref, "params": {"length": 6.0}})

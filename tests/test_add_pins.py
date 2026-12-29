@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import gdsfactory as gf
 from gdsfactory.gpdk import LAYER
+from gdsfactory.labels.add_labels import add_port_labels
+from gdsfactory.symbols import floorplan_with_block_letters
 
 
 def test_add_electrical_pins_without_layer_map() -> None:
@@ -278,6 +280,20 @@ def test_add_instance_label() -> None:
     ref = c << gf.components.straight()
     gf.add_pins.add_instance_label(c, ref)
     assert len(c.get_labels(LAYER.LABEL_INSTANCE)) == 1
+
+
+def test_label_helpers_accept_a_layer_name() -> None:
+    c = gf.Component()
+    ref = c << gf.components.straight()
+    add_port_labels(c, ref.ports, layer="TEXT")
+    gf.add_pins.add_instance_label(c, ref, layer="TEXT")
+    assert len(c.get_labels(LAYER.TEXT)) == 3
+
+
+def test_symbol_accepts_a_layer_name() -> None:
+    c = gf.components.straight(length=10, width=0.5)
+    symbol = floorplan_with_block_letters(c, bbox_layer="DEVREC")
+    assert symbol.area(LAYER.DEVREC) == 5
 
 
 def test_add_pins_and_outline() -> None:

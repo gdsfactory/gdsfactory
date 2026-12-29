@@ -115,7 +115,7 @@ def test_factories_validate_before_lookup_and_placement() -> None:
 
     c = gf.Component()
     draw.configure(width=0.4)
-    assert draw(c, [], width=0.4) is c
+    assert draw(c, [], width=0.4) == []
     with pytest.raises(ValueError, match="draw.width"):
         draw.configure(width=0.9)
     with pytest.raises(ValueError, match="draw.width"):

@@ -1,5 +1,5 @@
 [project]
-site_name = "GDSFactory — the SDK guide"
+site_name = "GDSFactory"
 site_url = "https://gdsfactory.github.io/gdsfactory/"
 site_description = "GDSFactory: a re-implementation of gdsfactory, with a browser-executable guide."
 site_author = "GDSFactory"
@@ -9,7 +9,7 @@ edit_uri = "edit/main/docs/"
 extra_javascript = [
   { path = "javascripts/gdsf-exec.js", type = "module" },
 ]
-extra_css = ["stylesheets/gdsf-exec.css"]
+extra_css = ["stylesheets/gdsf-exec.css", "assets/branding.css"]
 
 nav = [
   { "Home" = "index.md" },
@@ -197,6 +197,7 @@ gdsfactory10 status.
 
 [project.theme]
 language = "en"
+logo = "assets/gdsf-logo.png"
 features = [
   "announce.dismiss",
   "content.action.edit",

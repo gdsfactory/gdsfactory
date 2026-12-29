@@ -111,7 +111,7 @@ from . import (
     typings,
     write_cells,
 )
-from . import kdb, kf, plan
+from . import kdb, kf, materialize, plan
 from ._cell import cell_with_module_name, schematic_cell, vcell
 from .config import CONF as CONF
 from ._kcl import clear_cache
@@ -398,8 +398,10 @@ __all__ = [
     "qr_matrix",
     "route",
     "route_spine",
+    "Route",
     "Spine",
     "ErrorSpine",
+    "UnplacedError",
     "simplify",
     "text_freetype",
     "revision",
@@ -467,6 +469,7 @@ __all__ = [
     "port",
     "read",
     "routing",
+    "materialize",
     "plan",
     "schematic_cell",
     "show",
@@ -536,7 +539,7 @@ def __getattr__(name: str) -> ModuleType | str | int | None:
 # registers with the extension when it is imported.
 #
 from gdsfactory._materializers import bends_and_straights as _bends_and_straights  # noqa: F401
-from gdsfactory._materializers import Spine
+from gdsfactory._materializers import Route, Spine, UnplacedError
 from gdsfactory._planning import ErrorSpine
 
 # The build context is derived in `_context`; importing it hands the extension

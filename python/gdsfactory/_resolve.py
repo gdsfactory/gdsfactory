@@ -312,6 +312,7 @@ class _ExtrudeOptions(TypedDict, total=False):
     band_offsets: dict[int, tuple[Sequence[float], Sequence[float]]] | None
     profiles: tuple[_gdsf.CrossSection, _gdsf.CrossSection] | None
     port_types: dict[str, str] | None
+    keep_exact: bool
 
 
 def extrude(

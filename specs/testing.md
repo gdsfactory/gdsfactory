@@ -22,9 +22,7 @@ Post-merge pushes to `main` run on Blacksmith flex scheduling
 release calls run on standard runners. Prek runs separately. Every job
 in these workflows runs on Blacksmith, including the required `correctness`
 gate, `prek`, the docs archive and deploy jobs, and the release control
-jobs. The only GitHub-hosted leg is the `x86_64-apple-darwin` wheel smoke
-test, which needs `macos-15-intel`; Blacksmith's macOS runners are Apple
-Silicon only.
+jobs.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
 Prek checks file integrity, merge conflicts, private keys, Python debug

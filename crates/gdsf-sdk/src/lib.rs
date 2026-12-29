@@ -23,8 +23,8 @@ use std::path::Path;
 
 use gdsf_db::{DbError, InsertPolicy, Store};
 use gdsf_types::{
-    builtin_materializer, builtin_profile, call_key, cell_name, definition_id, extrude,
-    flatten_inputs, parse_cell_name, to_gds, unify_route_profile, Artifact, Bbox, Cell, CellId,
+    builtin_materializer, builtin_profile, call_key, cell_name, definition_id, flatten_inputs,
+    parse_cell_name, to_gds, try_extrude, unify_route_profile, Artifact, Bbox, Cell, CellId,
     CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord, CrossSection,
     CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta, FactoryRecord,
     FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamValue, Params,

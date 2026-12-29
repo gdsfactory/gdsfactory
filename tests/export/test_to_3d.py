@@ -1,9 +1,17 @@
+import pathlib
+
 import gdsfactory as gf
 import pytest
 import trimesh
 from gdsfactory.export.to_3d import to_3d
 from gdsfactory.gpdk.layer_map import LAYER
-from gdsfactory.technology import LayerLevel, LayerStack, LogicalLayer
+from gdsfactory.technology import (
+    LayerLevel,
+    LayerStack,
+    LayerView,
+    LayerViews,
+    LogicalLayer,
+)
 
 
 def get_layer_stack() -> LayerStack:
@@ -25,6 +33,27 @@ def test_valid_component() -> None:
     c = gf.components.rectangle()
     scene = to_3d(c)
     assert isinstance(scene, trimesh.Scene)
+
+
+def test_layer_views(tmp_path: pathlib.Path) -> None:
+    """A level takes the color of its layer view and is left out if that is hidden."""
+    c = gf.Component()
+    for layer in (LAYER.WG, LAYER.SLAB90, LAYER.M1):
+        c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=layer)
+    views = LayerViews(
+        {
+            "core": LayerView(layer=(1, 0), color="#f80"),
+            "slab90": LayerView(layer=(3, 0), color="#0f0", visible=False),
+            "metal1": LayerView(layer=(41, 0), color="red"),
+        }
+    )
+    path = tmp_path / "views.yaml"
+    views.to_yaml(path)
+    for layer_views in (views, path):
+        scene = to_3d(c, layer_views=layer_views)
+        assert set(scene.geometry) == {"core", "metal1"}
+        color = scene.geometry["core"].visual.face_colors[0].tolist()
+        assert color == [255, 136, 0, 128]
 
 
 def test_no_polygons_defined() -> None:

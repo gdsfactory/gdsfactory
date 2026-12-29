@@ -67,8 +67,8 @@ pub use circuit::{
     CircuitPort, CircuitPortSchematic, CircuitRepair, NoSchematic, CIRCUIT_MARKER,
 };
 pub use cross_section::{
-    builtin_profile, extrude, unify_route_profile, Band, CrossSection, CrossSectionRealization,
-    Extrusion,
+    builtin_profile, extrude, try_extrude, unify_route_profile, Band, CrossSection,
+    CrossSectionRealization, Extrusion,
 };
 pub use definition::{
     cell_name, definition_id, interface_from_ports, interface_on_grid, parse_cell_name,

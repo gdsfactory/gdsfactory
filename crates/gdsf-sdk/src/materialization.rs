@@ -9,7 +9,7 @@ fn meta() -> DefinitionMeta {
         FACTORY,
         DefinitionKind::Composite,
         vec![ParamSpec::required("request", ParamType::Str)],
-        CodeHash(4),
+        CodeHash(5),
     )
 }
 
@@ -172,7 +172,21 @@ pub(super) fn sweep_route(
             samples = &reversed;
         }
     }
-    Ok(extrude(samples, profile, None, &[], &[], &[], None, None, &[], None).elements)
+    Ok(try_extrude(
+        samples,
+        profile,
+        None,
+        &[],
+        &[],
+        &[],
+        None,
+        None,
+        &[],
+        None,
+        false,
+    )
+    .map_err(|message| SdkError::Routing(message.into()))?
+    .elements)
 }
 
 // A wildcard terminal does not bridge two different known domains.

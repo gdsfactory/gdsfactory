@@ -18,6 +18,7 @@ from gdsfactory._materializers import (
     Spine,
     UnplacedError,
     chain,
+    link,
     place,
     place_all,
     place_bends,
@@ -779,26 +780,37 @@ def test_an_atomic_run_copies_an_array_reference() -> None:
     assert [inst.array for inst in atomic.insts] == [(4, 1, 10.0, 0.0)]
 
 
-def test_an_atomic_run_refuses_a_transform_it_cannot_copy() -> None:
-    """A magnified reference carries a scale the instance does not expose, so
-    the copy cannot reproduce it: refuse instead of shrinking the geometry,
-    and copy none of the run, not even the instances before it."""
+def test_an_atomic_run_copies_magnified_paths_names_and_links() -> None:
+    """Rust-level atomic copy preserves magnification, paths, explicit instance
+    names and explicit `link()` connectivity without losing geometry."""
     _open_store()
     xs = gf.get_cross_section("strip")
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
     spine = Spine([(0.0, 0.0), (40.0, 0.0)], xs, xs)
 
-    def magnified(c: gf.Component, spines: list[Spine]) -> list[Spine]:
+    def rich_materializer(c: gf.Component, spines: list[Spine]) -> list[Spine]:
         for _ in spines:
-            c.add_ref(straight(length=8.0), 0, 0)
-            c.add_ref(straight(length=8.0), 0, 0, mag=2.0)
+            first = c.add_ref(straight(length=8.0), 0, 0, name="seg_a")
+            second = c.add_ref(straight(length=8.0), 10, 0, mag=2.0, name="seg_b")
+            c.add_path((2, 0), 0.5, [(0.0, 0.0), (40.0, 0.0)])
+            link(c, first.ports["o2"], second.ports["o1"])
         return []
 
-    component = gf.Component("magnified")
-    with pytest.raises(ValueError, match="cannot copy the instance"):
-        place_all(component, magnified, [spine])
-    # The copyable instance before the refused one is not copied either.
-    assert list(component.insts) == []
+    direct = gf.Component("rich_direct")
+    rich_materializer(direct, [spine])
+    atomic = gf.Component("rich_atomic")
+    routes = place_all(atomic, rich_materializer, [spine])
+
+    assert len(routes) == 1
+    assert isinstance(routes[0], gf.Route)
+    assert routes[0].spine is spine
+    assert atomic.bbox == direct.bbox
+    assert [inst.explicit_name for inst in atomic.insts] == ["seg_a", "seg_b"]
+    assert len(atomic.paths((2, 0))) == 1
+    # Explicit link() survived the scratch copy even though seg_a.o2 (8, 0)
+    # and seg_b.o1 (10, 0) do not geometrically coincide.
+    nets = atomic.get_netlist()["nets"]
+    assert any({"seg_a,o2", "seg_b,o1"} == {net["p1"], net["p2"]} for net in nets)
 
 
 def test_a_failed_batch_leaves_no_connection_behind() -> None:

@@ -10,13 +10,17 @@
 def to_3d(component: Component, layer_views: LayerViews | str | PathType | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None) -> trimesh.Scene
 ```
 
-*Source: [`python/gdsfactory/export/to_3d.py:139`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L139)*
+*Source: [`python/gdsfactory/export/to_3d.py:155`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L155)*
 
 A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
 Each level's own polygons are extruded; a `background` level fills the
 component's bounding box. `exclude_layers` are names or `(layer, datatype)`
 pairs. A stack that yields no geometry raises `ValueError`.
+
+A level takes the hex `fill_color` of the view of its layer at half opacity,
+and stays grey without one. It is left out if the view is not visible, unless
+it is a `background` level.
 
 Args:
     component: to extrude in 3D.
@@ -331,7 +335,7 @@ any(pathlib.Path(".").glob("slab*.stl"))
 def to_svg(component: Component, layer_views: LayerViews | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, filename: str = 'component.svg', scale: float = 1.0) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_svg.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L27)*
+*Source: [`python/gdsfactory/export/to_svg.py:26`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L26)*
 
 Write a 2D SVG file from a component, as gdsfactory9's.
 

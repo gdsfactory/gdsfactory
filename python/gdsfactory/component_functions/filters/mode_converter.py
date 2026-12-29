@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions.tapers._helpers import at_width
 
 __all__ = ["mode_converter"]
 
@@ -74,7 +75,7 @@ def mode_converter(
     )
     left = (c << bot).connect("o1", dc["o1"])
     right = (c << bot).connect("o1", dc["o4"])
-    bend = gf.get_component(bend, cross_section=cross_section)
+    bend = gf.get_component(bend, cross_section=at_width(cross_section, sm_width))
     right_bend = (c << bend).connect("o1", dc["o3"])
     left_bend = (c << bend).connect("o1", dc["o2"], mirror=True)
     c.add_port("o1", port=left["o2"])

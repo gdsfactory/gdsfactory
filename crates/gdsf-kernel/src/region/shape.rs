@@ -149,6 +149,9 @@ impl<'a> Shape<'a> {
 
 /// Whether the interiors of `a` and `b` share area.
 fn overlap(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
+    if window.min.x == window.max.x || window.min.y == window.max.y {
+        return false;
+    }
     for (x, y) in [(a, b), (b, a)] {
         if x.any_edge_near(window, |edge| {
             window.contains(edge.start) && y.locate(edge.start) == PointLocation::Inside
@@ -160,7 +163,9 @@ fn overlap(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
     let crossed = a.any_edge_near(window, |ea| {
         b.any_edge_near(ea.bounding_box(), |eb| match ea.segments_relation(eb) {
             SegmentRelation::Cross => true,
-            SegmentRelation::Overlap(_) => {
+            // Even without a shared edge, all vertices of an inscribed
+            // polygon can lie on the other boundary.
+            SegmentRelation::Overlap(_) | SegmentRelation::Touch(_) => {
                 boundary_overlap = true;
                 false
             }
@@ -199,22 +204,82 @@ fn touch(a: &Shape<'_>, b: &Shape<'_>, window: Bbox) -> bool {
     })
 }
 
-/// Counts how many of a fixed list of polygons interact with a query polygon.
-pub(super) struct InteractionIndex<'a> {
+/// Whether the interiors of `a` and `b` share area.
+fn overlap_pair(a: &Shape<'_>, b: &Shape<'_>) -> bool {
+    a.bbox.overlaps(&b.bbox) && overlap(a, b, intersection(a.bbox, b.bbox))
+}
+
+/// Whether `a` lies completely inside `b`, boundary contact allowed.
+fn inside_pair(a: &Shape<'_>, b: &Shape<'_>) -> bool {
+    if !b.bbox.contains(a.bbox.min) || !b.bbox.contains(a.bbox.max) {
+        return false;
+    }
+    if b.polygon.holes.is_empty() && b.polygon.outer.len() == 4 && b.polygon.is_box() {
+        return true;
+    }
+    if a.polygon.contours().any(|contour| {
+        contour
+            .iter()
+            .any(|&p| b.locate(p) == PointLocation::Outside)
+    }) {
+        return false;
+    }
+    if b.any_edge_near(a.bbox, |edge| a.locate(edge.start) == PointLocation::Inside) {
+        return false;
+    }
+    let mut contact = false;
+    let crossed = a.polygon.contours().any(|contour| {
+        contour.edges().any(|ea| {
+            b.any_edge_near(ea.bounding_box(), |eb| match ea.segments_relation(eb) {
+                SegmentRelation::Cross => true,
+                SegmentRelation::Disjoint => false,
+                _ => {
+                    contact = true;
+                    false
+                }
+            })
+        })
+    });
+    if crossed {
+        return false;
+    }
+    // A query exactly filling a hole has only boundary vertices and no
+    // crossing. Only in the ambiguous contact case pay for a difference.
+    !contact
+        || boolean::difference(
+            std::slice::from_ref(a.polygon),
+            std::slice::from_ref(b.restricted(a.bbox).as_ref()),
+            FillRule::NonZero,
+        )
+        .is_empty()
+}
+
+/// The pair relation a count is taken over.
+#[derive(Clone, Copy)]
+pub(super) enum Relation {
+    /// Interiors overlap or boundaries touch.
+    Interact,
+    /// Interiors share area.
+    Overlap,
+}
+
+/// A fixed list of polygons that selectors test a query polygon against,
+/// looking only at those whose boxes can matter.
+pub(super) struct PolygonIndex<'a> {
     shapes: Vec<Shape<'a>>,
     tree: BoxTree,
 }
 
-impl<'a> InteractionIndex<'a> {
+impl<'a> PolygonIndex<'a> {
     pub(super) fn new(polygons: &'a [Polygon]) -> Self {
         let shapes: Vec<Shape<'a>> = polygons.iter().map(Shape::new).collect();
         let tree = BoxTree::new(shapes.iter().map(Shape::bbox));
         Self { shapes, tree }
     }
 
-    /// The number of indexed polygons interacting with `polygon`, counting
+    /// The number of indexed polygons in `relation` with `polygon`, counting
     /// no further than `cap`.
-    pub(super) fn count(&self, polygon: &Polygon, cap: usize) -> usize {
+    pub(super) fn count(&self, polygon: &Polygon, cap: usize, relation: Relation) -> usize {
         if cap == 0 {
             return 0;
         }
@@ -225,11 +290,42 @@ impl<'a> InteractionIndex<'a> {
         let shape = Shape::new(polygon);
         let mut count = 0;
         self.tree.query_while(shape.bbox, |id| {
-            if count < cap && interact(&shape, &self.shapes[id as usize]) {
+            let other = &self.shapes[id as usize];
+            let related = match relation {
+                Relation::Interact => interact(&shape, other),
+                Relation::Overlap => overlap_pair(&shape, other),
+            };
+            if related {
                 count += 1;
             }
             count >= cap
         });
         count
+    }
+
+    /// Whether `polygon` is completely inside one indexed polygon.
+    pub(super) fn contains(&self, polygon: &Polygon) -> bool {
+        let shape = Shape::new(polygon);
+        self.tree.query_while(shape.bbox, |id| {
+            inside_pair(&shape, &self.shapes[id as usize])
+        })
+    }
+
+    /// How many indexed polygons `polygon` completely covers, or `None` if
+    /// one of them overlaps it without being covered.
+    pub(super) fn covered_count(&self, polygon: &Polygon) -> Option<usize> {
+        let shape = Shape::new(polygon);
+        let mut count = 0;
+        let mut partial = false;
+        self.tree.query_while(shape.bbox, |id| {
+            let other = &self.shapes[id as usize];
+            if inside_pair(other, &shape) {
+                count += 1;
+            } else if overlap_pair(&shape, other) {
+                partial = true;
+            }
+            partial
+        });
+        (!partial).then_some(count)
     }
 }

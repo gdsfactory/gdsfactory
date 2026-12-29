@@ -89,3 +89,26 @@ def test_coupler_bend_checks_the_designated_core() -> None:
     shifted = gf.CrossSection("shifted", [((1, 0), -0.15, 0.35)], domain="optical")
     with pytest.raises(ValueError, match="centred"):
         gf.c.coupler_bend(bend=bend, cross_section_outer=shifted)
+
+
+@pytest.mark.parametrize("name", ["coupler_bend", "coupler_ring_bend"])
+def test_output_bend_meets_a_bus_that_is_no_arc(name: str) -> None:
+    bend = partial(gf.c.bend_euler, with_arc_floorplan=False)
+    coupler = getattr(gf.c, name)(bend=bend)
+    c = coupler if name == "coupler_bend" else coupler.insts[0].cell
+    _, bus, output = c.insts
+    assert output["o1"].center == pytest.approx(bus["o2"].center, abs=c.kcl.dbu)
+    assert len(c.get_netlist()["nets"]) == 1
+
+
+def test_output_bend_checks_non_arc_buses_too() -> None:
+    with pytest.raises(ValueError, match="bend_output"):
+        gf.c.coupler_bend(bend_output=gf.c.bend_modified_hermite180())
+
+
+def test_output_bend_tolerance_follows_the_database_unit() -> None:
+    bend = partial(gf.c.bend_euler, with_arc_floorplan=False)
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=0.0005)):
+        c = gf.c.coupler_bend(bend=bend)
+        _, bus, output = c.insts
+        assert output["o1"].center == pytest.approx(bus["o2"].center, abs=c.kcl.dbu)

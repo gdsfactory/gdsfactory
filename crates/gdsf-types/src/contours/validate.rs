@@ -127,6 +127,37 @@ fn integer_simplicity_matches_robust_predicates() {
     };
     check(&[[0, 0], [2, 1], [3, 3], [1, 2], [0, 0]]);
     check(&[[i32::MIN, 0], [i32::MAX, 1], [0, 1], [1, 0], [i32::MIN, 0]]);
+    // Long rings: both sweep axes, extreme coordinates, distant crossings,
+    // repeated vertices, and a comb that exhausts the linear scan budget.
+    for n in [8, 16, 80, 512] {
+        let mut strip: Vec<_> = (0..n).map(|i| [i, i % 3]).collect();
+        strip.extend((0..n).rev().map(|i| [i, 6 + i % 3]));
+        strip.push(strip[0]);
+        check(&strip);
+        check(&strip.iter().map(|&[x, y]| [y, x]).collect::<Vec<_>>());
+        strip[3][1] = 12;
+        check(&strip);
+        strip[3][1] = 0;
+        strip[1][1] = i32::MIN;
+        strip[n as usize][1] = i32::MAX;
+        check(&strip);
+        strip[3] = strip[n as usize + 2];
+        check(&strip);
+        let mut comb: Vec<_> = (0..n)
+            .flat_map(|i| {
+                [
+                    [i * 2, 0],
+                    [i * 2, 3 * n],
+                    [i * 2 + 1, 3 * n],
+                    [i * 2 + 1, 0],
+                ]
+            })
+            .collect();
+        comb.extend([[2 * n - 1, -1], [0, -1], [0, 0]]);
+        check(&comb);
+        comb[2][0] = 4;
+        check(&comb);
+    }
     // All ordered quads on a small grid, including contacts and reversals.
     for mut code in 0..9_i32.pow(4) {
         let mut ring = [[0; 2]; 5];
@@ -139,6 +170,12 @@ fn integer_simplicity_matches_robust_predicates() {
     }
 }
 
+/// Adjacent edges already share a vertex; only a zero-length edge or
+/// a collinear reversal makes that contact invalid.
+fn continues<T: GridCoord>(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> bool {
+    a != b && (orient::<T>(a, b, c) != T::from(0) || (a < b && b < c) || (c < b && b < a))
+}
+
 fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
     let n = points.len() - 1;
     let mut boxes = [(0_i32, 0_i32, 0_i32, 0_i32); 16];
@@ -146,8 +183,7 @@ fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
         let a = points[i];
         let b = points[i + 1];
         let c = points[(i + 2) % n];
-        if a == b || (orient::<T>(a, b, c) == T::from(0) && !((a < b && b < c) || (c < b && b < a)))
-        {
+        if !continues::<T>(a, b, c) {
             return false;
         }
         let bounds = (
@@ -174,7 +210,55 @@ fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
     true
 }
 
-/// Integer mirror of `simple` for small imported rings. i32 coordinates are
+/// A sweep of closed edge boxes for long sampled outlines. Most edges on
+/// a bend span just a few samples along the longer axis. If many boxes span
+/// that axis (e.g. a comb), switch to the general spatial index instead of
+/// scanning a quadratic number of pairs.
+fn simple_long_grid<T: GridCoord>(points: &[[i32; 2]], axis: usize) -> bool {
+    let n = points.len() - 1;
+    let mut edges = Vec::with_capacity(n);
+    for i in 0..n {
+        let [a, b] = [points[i], points[i + 1]];
+        let c = points[(i + 2) % n];
+        if !continues::<T>(a, b, c) {
+            return false;
+        }
+        let (x, y) = (axis, 1 - axis);
+        edges.push((
+            a[x].min(b[x]),
+            a[x].max(b[x]),
+            a[y].min(b[y]),
+            a[y].max(b[y]),
+            i,
+        ));
+    }
+    edges.sort_unstable_by_key(|e| e.0);
+    let mut budget = n.saturating_mul(32);
+    for (k, &(_, end, low, high, i)) in edges.iter().enumerate() {
+        for &(start, _, lo, hi, j) in &edges[k + 1..] {
+            if start > end {
+                break;
+            }
+            if budget == 0 {
+                let floats: Vec<_> = points.iter().map(|p| p.map(f64::from)).collect();
+                return simple(&floats);
+            }
+            budget -= 1;
+            let gap = i.abs_diff(j);
+            if lo <= high
+                && low <= hi
+                && gap != 1
+                && gap != n - 1
+                && crosses_grid::<T>([points[i], points[i + 1]], [points[j], points[j + 1]])
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Integer mirror of `simple` for snapped rings. i32 coordinates are
 /// exact in f64, so i128 orientations match robust's signs.
 pub(crate) fn simple_grid(points: &[[i32; 2]]) -> bool {
     if points.len() < 4 || points.first() != points.last() {
@@ -193,10 +277,13 @@ pub(crate) fn simple_grid(points: &[[i32; 2]]) -> bool {
         max[0] = max[0].max(p[0]);
         max[1] = max[1].max(p[1]);
     }
-    if max[0].abs_diff(min[0]) <= 1_000_000_000 && max[1].abs_diff(min[1]) <= 1_000_000_000 {
-        simple_grid_impl::<i64>(points)
-    } else {
-        simple_grid_impl::<i128>(points)
+    let [dx, dy] = [0, 1].map(|axis| max[axis].abs_diff(min[axis]));
+    let narrow = dx.max(dy) <= 1_000_000_000;
+    match (points.len() <= 17, narrow) {
+        (true, true) => simple_grid_impl::<i64>(points),
+        (true, false) => simple_grid_impl::<i128>(points),
+        (false, true) => simple_long_grid::<i64>(points, usize::from(dy > dx)),
+        (false, false) => simple_long_grid::<i128>(points, usize::from(dy > dx)),
     }
 }
 

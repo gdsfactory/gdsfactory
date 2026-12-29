@@ -868,7 +868,7 @@ def get_ports_facing(ports: Sequence[Port], direction: str = "W") -> list[Port]:
     if direction not in ("E", "N", "W", "S"):
         raise PortOrientationError(f"{direction} must be in ['E', 'N', 'W', 'S'] ")
     if isinstance(ports, dict):
-        ports = list(ports)
+        ports = list(ports.values())
     elif isinstance(ports, (Component, Instance)):
         ports = list(ports.ports)
 

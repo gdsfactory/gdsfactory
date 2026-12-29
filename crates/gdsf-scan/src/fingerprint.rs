@@ -185,8 +185,7 @@ pub fn digest(content: &[u8]) -> u64 {
 // ---------------------------------------------------------------------------
 // The closure walk
 
-/// A directory a resolution depends on: its stamp, and the **relevant** names
-/// it held when the resolution was made.
+/// A directory listing or a file consulted while resolving a symbol.
 ///
 /// The stamp alone is too coarse a vouch. Importing a module writes its
 /// `__pycache__`, which moves the mtime of the directory that holds it without
@@ -197,9 +196,21 @@ pub fn digest(content: &[u8]) -> u64 {
 /// move the vouch either.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vouch {
-    dir: PathBuf,
+    path: PathBuf,
     mtime_ns: i128,
-    relevant: Arc<[OsString]>,
+    check: Check,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Check {
+    Directory(Arc<[OsString]>),
+    File(u64),
+}
+
+#[derive(Default)]
+struct Resolution {
+    seen: BTreeSet<(String, String)>,
+    inputs: BTreeMap<String, Vouch>,
 }
 
 /// What a module's imports resolved to, and the directories that vouch for
@@ -211,33 +222,40 @@ struct Links {
     found: Vec<String>,
     absent_dirs: Vec<Vouch>,
     found_dirs: Vec<Vouch>,
+    inputs: BTreeMap<String, Vouch>,
 }
 
 impl Vouch {
     /// The map key: raw `OsString` bytes, so the hot path hashes and compares
     /// bytes rather than walking `Path` components.
     fn key(&self) -> OsString {
-        self.dir.as_os_str().to_os_string()
+        self.path.as_os_str().to_os_string()
     }
 }
 
-/// Whether a vouch still holds: the directory's stamp, or — when the stamp
-/// moved — the same relevant names.
 fn vouch_is_current(vouch: &Vouch) -> bool {
+    let names = match &vouch.check {
+        Check::File(size) => {
+            return std::fs::metadata(&vouch.path).is_ok_and(|metadata| {
+                stamp(&metadata) == vouch.mtime_ns && metadata.len() == *size
+            });
+        }
+        Check::Directory(names) => names,
+    };
     // NTFS updates a directory's modification time lazily, so on Windows its
     // stamp alone can miss a module that appeared in the same tick it was
     // written; the relevant entries are the authority there. Elsewhere the
     // stamp is reliable and avoids the directory read while it holds.
     #[cfg(windows)]
     {
-        relevant_names(&vouch.dir).as_slice() == &*vouch.relevant
+        relevant_names(&vouch.path).as_slice() == names.as_ref()
     }
     #[cfg(not(windows))]
     {
-        if dir_stamp(&vouch.dir) == Some(vouch.mtime_ns) {
+        if dir_stamp(&vouch.path) == Some(vouch.mtime_ns) {
             return true;
         }
-        relevant_names(&vouch.dir).as_slice() == &*vouch.relevant
+        relevant_names(&vouch.path).as_slice() == names.as_ref()
     }
 }
 
@@ -391,6 +409,7 @@ struct Walked {
     /// walking path components.
     absent_dirs: BTreeMap<OsString, Vouch>,
     vouching: BTreeMap<OsString, Vouch>,
+    inputs: BTreeMap<String, Vouch>,
 }
 
 /// The modules `start` imports by name, transitively, with itself.
@@ -402,6 +421,7 @@ fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked
         modules: BTreeSet::from([start.to_owned()]),
         absent_dirs: BTreeMap::new(),
         vouching: BTreeMap::new(),
+        inputs: BTreeMap::new(),
     };
     let mut queue = vec![start.to_owned()];
     while let Some(current) = queue.pop() {
@@ -417,6 +437,11 @@ fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked
             continue;
         }
         let links = source.links(&current, pyproject);
+        for (path, input) in &links.inputs {
+            if !walked.inputs.contains_key(path) {
+                walked.inputs.insert(path.clone(), input.clone());
+            }
+        }
         for vouch in &links.absent_dirs {
             let key = vouch.key();
             walked.absent_dirs.insert(key.clone(), vouch.clone());
@@ -578,15 +603,12 @@ pub struct DiskClosure {
     pub fingerprint: u64,
     /// The closure, in path order.
     pub files: Vec<ClosureFile>,
-    /// Each directory where an import probed for a module and found none (or
-    /// its nearest existing ancestor), with its stamp and the relevant names
-    /// it held: a module appearing there moves it.
+    /// Directories probed in vain and resolution inputs outside the hashed closure.
     pub watched: Vec<Vouch>,
 }
 
 impl DiskClosure {
-    /// Whether the closure still describes the disk under `root`: every file
-    /// of it has its stamp, and every watched directory its time.
+    /// Whether the hashed files and resolution inputs are current under `root`.
     #[must_use]
     pub fn is_current(&self, root: &Path) -> bool {
         self.files.iter().all(|file| {
@@ -798,13 +820,16 @@ impl ScanCache {
     /// Returns `(is_current, refreshed_mtime_ns)` when the mtime moved without
     /// changing relevant entries (e.g. `__pycache__` was created).
     fn check_vouch_in_gen(&mut self, vouch: &Vouch) -> (bool, Option<i128>) {
-        let cached = self.dir(&vouch.dir);
+        let Check::Directory(names) = &vouch.check else {
+            return (vouch_is_current(vouch), None);
+        };
+        let cached = self.dir(&vouch.path);
         let Some(mtime_ns) = cached.mtime_ns else {
             return (false, None);
         };
         #[cfg(windows)]
         {
-            if cached.relevant == vouch.relevant {
+            if cached.relevant == *names {
                 let updated = (mtime_ns != vouch.mtime_ns).then_some(mtime_ns);
                 (true, updated)
             } else {
@@ -816,7 +841,7 @@ impl ScanCache {
             if mtime_ns == vouch.mtime_ns {
                 return (true, None);
             }
-            if cached.relevant == vouch.relevant {
+            if cached.relevant == *names {
                 (true, Some(mtime_ns))
             } else {
                 (false, None)
@@ -919,6 +944,7 @@ impl ScanCache {
         let mut found = Vec::new();
         let mut absent_dirs: BTreeSet<OsString> = BTreeSet::new();
         let mut found_dirs: BTreeSet<OsString> = BTreeSet::new();
+        let mut resolution = Resolution::default();
         let bases = match scope {
             PackageScope::Project => bases(relative, pyproject),
             PackageScope::Package { .. } => vec![String::new()],
@@ -968,13 +994,14 @@ impl ScanCache {
                     symbol_splits(name)
                         .into_iter()
                         .find_map(|(parent, symbol)| {
+                            resolution.seen.clear();
                             self.resolve_symbol(
                                 root,
                                 parent,
                                 symbol,
                                 &bases,
                                 scope,
-                                &mut BTreeSet::new(),
+                                &mut resolution,
                             )
                         });
                 if let Some(found_path) = resolved_symbol {
@@ -1018,9 +1045,9 @@ impl ScanCache {
                     continue;
                 };
                 stamped.push(Vouch {
-                    dir: directory,
+                    path: directory,
                     mtime_ns,
-                    relevant: Arc::clone(&cached.relevant),
+                    check: Check::Directory(Arc::clone(&cached.relevant)),
                 });
             }
             stamped
@@ -1030,6 +1057,7 @@ impl ScanCache {
             found,
             absent_dirs,
             found_dirs,
+            inputs: resolution.inputs,
         }
     }
 
@@ -1147,14 +1175,19 @@ impl ScanCache {
 
     /// The file's resolved imports, from the cache while the directories that
     /// vouch for them keep their times (or relevant names).
-    fn links(&mut self, path: &Path, pyproject: bool) -> Arc<Links> {
+    fn links(&mut self, root: &Path, path: &Path, pyproject: bool) -> Arc<Links> {
         let key = path.as_os_str();
         let cached_links = self.files.get(key).and_then(|file| {
             let (cached_pyproject, links) = file.links.as_ref()?;
             (*cached_pyproject == pyproject).then(|| Arc::clone(links))
         });
         if let Some(links) = cached_links {
-            let mut all_current = true;
+            let mut all_current = links.inputs.values().all(|input| {
+                self.file_for_fingerprint(root, &input.path)
+                    .is_ok_and(|file| {
+                        file.mtime_ns == input.mtime_ns && input.check == Check::File(file.size)
+                    })
+            });
             let mut any_mtime_updated = false;
             for vouch in links.absent_dirs.iter().chain(&links.found_dirs) {
                 let (current, updated) = self.check_vouch_in_gen(vouch);
@@ -1179,7 +1212,7 @@ impl ScanCache {
                     .iter_mut()
                     .chain(&mut refreshed.found_dirs)
                 {
-                    if let Some(mtime_ns) = self.dir(&vouch.dir).mtime_ns {
+                    if let Some(mtime_ns) = self.dir(&vouch.path).mtime_ns {
                         vouch.mtime_ns = mtime_ns;
                     }
                 }
@@ -1207,12 +1240,27 @@ impl ScanCache {
 
     /// One module's indexed [`SymbolFacts`], for tracing a symbol to its module
     /// without cloning.
-    fn symbol_facts(&mut self, root: &Path, relative: &str) -> Option<Arc<SymbolFacts>> {
+    fn symbol_facts(
+        &mut self,
+        root: &Path,
+        relative: &str,
+        resolution: &mut Resolution,
+    ) -> Option<Arc<SymbolFacts>> {
         if !is_relevant_relative(relative) {
             return None;
         }
         let path = full(root, relative);
         let file = self.file_for_fingerprint(root, &path).ok()?;
+        if !resolution.inputs.contains_key(relative) {
+            resolution.inputs.insert(
+                relative.to_owned(),
+                Vouch {
+                    path,
+                    mtime_ns: file.mtime_ns,
+                    check: Check::File(file.size),
+                },
+            );
+        }
         file.facts.clone()
     }
 
@@ -1251,7 +1299,7 @@ impl ScanCache {
         name: &str,
         bases: &[String],
         scope: PackageScope<'_>,
-        seen: &mut BTreeSet<(String, String)>,
+        resolution: &mut Resolution,
     ) -> Option<String> {
         if let PackageScope::Package { top, .. } = scope {
             let first = module.split('.').next().unwrap_or(module);
@@ -1259,14 +1307,14 @@ impl ScanCache {
                 return None;
             }
         }
-        if !seen.insert((module.to_owned(), name.to_owned())) {
+        if !resolution.seen.insert((module.to_owned(), name.to_owned())) {
             return None;
         }
         if let Some(path) = self.module_path(root, &format!("{module}.{name}"), bases, scope) {
             return Some(path);
         }
         let module_path = self.module_path(root, module, bases, scope)?;
-        let facts = self.symbol_facts(root, &module_path)?;
+        let facts = self.symbol_facts(root, &module_path, resolution)?;
         if facts.defined.contains(name) {
             return Some(module_path);
         }
@@ -1282,14 +1330,16 @@ impl ScanCache {
         if let Some(sources) = facts.re_exports.get(name) {
             for source_module in sources {
                 if let Some(path) =
-                    self.resolve_symbol(root, source_module, name, bases, scope, seen)
+                    self.resolve_symbol(root, source_module, name, bases, scope, resolution)
                 {
                     return Some(path);
                 }
             }
         }
         for source_module in &facts.star_exports {
-            if let Some(path) = self.resolve_symbol(root, source_module, name, bases, scope, seen) {
+            if let Some(path) =
+                self.resolve_symbol(root, source_module, name, bases, scope, resolution)
+            {
                 return Some(path);
             }
         }
@@ -1356,7 +1406,8 @@ impl Source for OnDisk<'_> {
     }
 
     fn links(&mut self, relative: &str, pyproject: bool) -> Arc<Links> {
-        self.cache.links(&full(self.root, relative), pyproject)
+        self.cache
+            .links(self.root, &full(self.root, relative), pyproject)
     }
 }
 
@@ -1386,8 +1437,17 @@ pub fn disk_closure_cached(
         // once each, and the next iteration reads them again, so a directory
         // that moved while we walked is seen and the walk converges.
         cache.generation = cache.generation.wrapping_add(1).max(1);
-        let walked = walk(&mut OnDisk { cache, root }, start, pyproject)?;
-        if !walked.vouching.values().all(vouch_is_current) {
+        let mut walked = walk(&mut OnDisk { cache, root }, start, pyproject)?;
+        // A re-export can select a dependency without contributing its bytes.
+        walked
+            .inputs
+            .retain(|path, _| !walked.modules.contains(path));
+        if !walked
+            .vouching
+            .values()
+            .chain(walked.inputs.values())
+            .all(vouch_is_current)
+        {
             continue;
         }
         // Every module the walk kept was read into the cache.
@@ -1417,7 +1477,11 @@ pub fn disk_closure_cached(
         return Some(DiskClosure {
             fingerprint,
             files,
-            watched: walked.absent_dirs.into_values().collect(),
+            watched: walked
+                .absent_dirs
+                .into_values()
+                .chain(walked.inputs.into_values())
+                .collect(),
         });
     }
 }
@@ -1856,7 +1920,7 @@ mod tests {
                 "sibling installed packages in {container} must not enter the closure"
             );
             assert!(
-                before.watched.iter().all(|vouch| vouch.dir != sp),
+                before.watched.iter().all(|vouch| vouch.path != sp),
                 "{container} itself must not be watched"
             );
 
