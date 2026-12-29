@@ -8448,33 +8448,85 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyParam {
     const INPUT_TYPE: pyo3::inspect::PyStaticExpr = ParamInput::INPUT_TYPE;
 
     fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        use pyo3::types::{PyDict, PyList};
-
-        if let Some(scalar) = exact_param_scalar(&value)? {
-            return Ok(Self(scalar));
-        }
-        if let Ok(list) = value.cast_exact::<PyList>() {
-            let mut values = Vec::with_capacity(list.len());
-            for item in list.iter() {
-                let Some(scalar) = exact_param_scalar(&item)? else {
-                    return Ok(Self(value.extract()?));
-                };
-                values.push(Self(scalar));
-            }
-            return Ok(Self(ParamInput::Sequence(values)));
-        }
-        if let Some(reference) = value
-            .cast_exact::<PyDict>()
-            .ok()
-            .and_then(|dict| exact_param_reference(&dict))
-        {
-            return Ok(Self(ParamInput::Reference(reference)));
+        if let Some(plain) = exact_param(&value, 0)? {
+            return Ok(Self(plain));
         }
         Ok(Self(value.extract()?))
     }
 }
 
-fn exact_param_reference(dict: &Bound<'_, pyo3::types::PyDict>) -> Option<ReferenceInput> {
+/// How deep [`exact_param`] looks into containers, so one that holds itself ends.
+const EXACT_PARAM_DEPTH: usize = 16;
+
+/// Reads plain values, and the lists, tuples and dicts made of them, by their
+/// exact types. `None` leaves the value to the extraction of [`ParamInput`],
+/// which tries one variant after another and raises an error for each miss.
+fn exact_param(value: &Bound<'_, PyAny>, depth: usize) -> PyResult<Option<ParamInput>> {
+    use pyo3::types::{PyDict, PyList, PyTuple};
+
+    if let Some(scalar) = exact_param_scalar(value)? {
+        return Ok(Some(scalar));
+    }
+    if depth == EXACT_PARAM_DEPTH {
+        return Ok(None);
+    }
+    let sequence = |items: &mut dyn Iterator<Item = Bound<'_, PyAny>>| {
+        items
+            .map(|item| Ok(exact_param(&item, depth + 1)?.map(PyParam)))
+            .collect::<PyResult<Option<Vec<_>>>>()
+            .map(|values| values.map(ParamInput::Sequence))
+    };
+    if let Ok(list) = value.cast_exact::<PyList>() {
+        return sequence(&mut list.iter());
+    }
+    if let Ok(tuple) = value.cast_exact::<PyTuple>() {
+        return sequence(&mut tuple.iter());
+    }
+    let Ok(dict) = value.cast_exact::<PyDict>() else {
+        return Ok(None);
+    };
+    if let Some(reference) = exact_param_reference(dict, depth) {
+        return Ok(Some(ParamInput::Reference(reference)));
+    }
+    exact_param_dict(dict, depth)
+}
+
+/// The sorted pairs of a dict that has no `kind`, which a reference and an
+/// encoded map have.
+fn exact_param_dict(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+    depth: usize,
+) -> PyResult<Option<ParamInput>> {
+    let mut pairs = Vec::with_capacity(dict.len());
+    for (key, value) in exact_items(dict) {
+        let Some(key) = exact_key(&key).filter(|key| key != "kind") else {
+            return Ok(None);
+        };
+        let Some(value) = exact_param(&value, depth + 1)? else {
+            return Ok(None);
+        };
+        pairs.push((key, PyParam(value)));
+    }
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(Some(ParamInput::Dict(pairs)))
+}
+
+fn exact_key(key: &Bound<'_, PyAny>) -> Option<String> {
+    let key = key.cast_exact::<pyo3::types::PyString>().ok()?;
+    Some(key.to_str().ok()?.to_owned())
+}
+
+/// The items of `dict`, taken before anything that can run Python code and edit it.
+fn exact_items<'py>(
+    dict: &Bound<'py, pyo3::types::PyDict>,
+) -> Vec<(Bound<'py, PyAny>, Bound<'py, PyAny>)> {
+    pyo3::sync::critical_section::with_critical_section(dict.as_any(), || dict.iter().collect())
+}
+
+fn exact_param_reference(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+    depth: usize,
+) -> Option<ReferenceInput> {
     use pyo3::sync::critical_section::with_critical_section;
     use pyo3::types::{PyDict, PyString};
 
@@ -8510,11 +8562,11 @@ fn exact_param_reference(dict: &Bound<'_, pyo3::types::PyDict>) -> Option<Refere
         .to_owned();
     let params = params?;
     let dict = params.cast_exact::<PyDict>().ok()?;
-    let entries = with_critical_section(&params, || dict.iter().collect::<Vec<_>>());
+    let entries = exact_items(dict);
     let mut params = std::collections::HashMap::with_capacity(entries.len());
     for (key, value) in entries {
-        let key = key.cast_exact::<PyString>().ok()?.to_str().ok()?.to_owned();
-        params.insert(key, PyParam(exact_param_scalar(&value).ok()??));
+        let value = exact_param(&value, depth + 1).ok()??;
+        params.insert(exact_key(&key)?, PyParam(value));
     }
     Some(ReferenceInput {
         kind,
