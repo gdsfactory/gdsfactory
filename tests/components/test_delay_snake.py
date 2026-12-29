@@ -34,3 +34,18 @@ def test_delay_snake_sbend_length(length: float, settings: dict[str, float]) -> 
 def test_delay_snake_sbend_too_short() -> None:
     with pytest.raises(ValueError, match="increase length"):
         gf.c.delay_snake_sbend(length=100.0)
+
+
+def test_delay_snake_sbend_shortest_length() -> None:
+    bend = gf.c.bend_euler(radius=5.0, angle=180.0, cross_section="strip")
+    sbend = gf.c.bend_s(size=(100.0, 5.0), cross_section="strip")
+    length = 2 * bend.info["length"] + sbend.info["length"]
+    c = gf.c.delay_snake_sbend(length=length)
+    assert c.info["length"] == pytest.approx(length)
+    assert c.area(layer=(1, 0)) / 0.5 == pytest.approx(length, abs=0.05)
+
+
+@pytest.mark.parametrize("name", ["length1", "length4"])
+def test_delay_snake_sbend_rejects_a_negative_straight(name: str) -> None:
+    with pytest.raises(ValueError, match=f"{name} = -10"):
+        gf.c.delay_snake_sbend(length=300.0, **{name: -10.0})
