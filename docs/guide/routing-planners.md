@@ -281,6 +281,11 @@ mat(corridor_cell, guided_lanes)
 corridor_cell.plot()
 ```
 
+The planner snaps waypoints to the layout grid and keeps the full pitch
+between adjacent lanes. If the span from the first lane to the last is an
+odd number of grid steps, the bundle center sits half a step to the right
+of the snapped corridor, looking in the direction of travel.
+
 ### Pitch, width and boxes
 
 - `separation` (nonnegative) and `properties["spacing"]` (positive) are
@@ -293,8 +298,10 @@ corridor_cell.plot()
   the run width.
 - `bboxes` is a sequence of boxes in µm, or `None` for no boxes. Each may be
   a `Bounds`, `(x0, y0, x1, y1)` or `((x0, y0), (x1, y1))`. A box touching
-  a bank extends that bank: both turns above occur past `x=18`. A box in the
-  middle of the channel **does not** create a keep-out. Use `astar` for that.
+  a bank extends that bank: both turns above occur past `x=18`. With
+  `waypoints`, the same rule applies as lanes fan into and out of the
+  corridor. A box in the middle of the channel **does not** create a
+  keep-out. Use `astar` for that.
 
 Overlapping routes can form a joint group. Its **end ports must share one
 heading**. A group failure can put the same message in several slots while

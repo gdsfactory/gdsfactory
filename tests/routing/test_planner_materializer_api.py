@@ -261,6 +261,7 @@ def test_checked_materializer_returns_routes_with_physical_length_and_zero_lengt
     assert routes[1].n_bend90 == 2
     assert len(routes[1].instances) == 4  # 2 bends + 2 straights (first leg == bend)
     # Euler bends are shorter than sharp Manhattan corners.
+    assert routes[1].physical_length is not None
     assert 0 < routes[1].physical_length < routes[1].length
     assert math.isclose(
         routes[1].physical_length,

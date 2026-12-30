@@ -246,13 +246,14 @@ def materializer(
 
     def place_all(c: _gdsf.Component, spines: _Work, **config: object) -> list[Route]:
         """Run the body and require that every spine is placed (checked)."""
+        from gdsfactory._materializers import _run_atomic, require_placed
         from gdsfactory._materializers import place_all as place_checked
-        from gdsfactory._materializers import require_placed
 
         # The atomic route driver skips an empty batch. Direct materializer
         # calls still bind, validate and run the implementation in this case.
         if not spines:
-            require_placed(place(c, spines, **config))
+            leftover, _ = _run_atomic(c, functools.partial(run_pass, **config), [])
+            require_placed(leftover)
             return []
         return place_checked(c, functools.partial(run_pass, **config), spines)
 

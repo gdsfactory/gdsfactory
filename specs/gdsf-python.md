@@ -2222,12 +2222,23 @@ pass. Explicit `link()` calls recorded on the scratch component are remapped
 onto the copied instance ports (`Component._port_origin`) and replayed onto
 the target component; geometric port-proximity matching (`_record_routes`)
 runs only as a fallback when a materializer recorded no links itself.
+Port access, route attribution and link resolution are checked on scratch
+before copying. A scaled aperture outside the layout grid rejects the batch,
+including coincident joins, without adding any geometry.
 Both `place_all` (`mat(c, spines)`) and `gf.route` treat coincident-port
 spines shorter than 0.0005 µm as direct joins (recorded only once the rest of
 the batch succeeds) and return `list[gf.Route]` in input order, where each
 `gf.Route` exposes `.spine`, `.instances`, `.n_bend90`, `.length` (sharp
-polyline µm), `.physical_length` (realized cell length in µm), and
-`.route_length`. Points and `radius` are
+polyline µm), `.physical_length` (placed path length in µm, or `None` when
+unknown), and `.route_length`. The passes track each input occurrence through
+splits, even when the same spine appears twice. A crossing belongs to both
+routes and contributes the traversed arm span, not a bend. A custom reference
+outside the passes is attributed geometrically in a batch only when at least
+two of its ports lie on the spine. Ambiguous matches for the same port set
+are omitted and make the affected lengths unknown. Physical length adds the swept centerline
+lengths of polygon runs and tapers to cell `info["length"]` values scaled by
+`Instance.magnification`. An array, an unmeasured cell or an untracked polygon-only
+route has no known length; a direct join contributes zero. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
 key. A materializer's `properties` map passes through the store and
@@ -2300,8 +2311,11 @@ connection remains in its own slot for inspection or retry.
   `start_straight`, `end_straight`, `bboxes` and optional axis-aligned
   corridor `waypoints`. `separation` and declared `spacing` are minimum centre
   pitches (3 µm if neither is supplied). The run width is `width`,
-  `properties["width"]`, or the widest involved port; bank boxes are not
-  general obstacles.
+  `properties["width"]`, or the widest involved port. Bank boxes extend
+  both fans, including with waypoints; they are not general obstacles.
+  Corridor vertices and pitch are in integer grid steps. An odd total
+  span shifts the lane group half a grid step right of the guide rather
+  than rounding individual lanes and changing their pitch.
 - `astar` searches a supplied boolean occupancy grid, independently per pair,
   with explicit `bend` (or `properties["bend"]`). Each blocked cell forbids
   the centerline; the caller includes clearance. It checks the final port

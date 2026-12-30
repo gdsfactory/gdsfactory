@@ -4766,6 +4766,14 @@ impl Instance {
             .angle)
     }
 
+    /// Scale applied to lengths in the child cell, including route lengths.
+    #[getter]
+    fn magnification(&self, py: Python<'_>) -> PyResult<f64> {
+        Ok(self
+            .read(py, |parent, id| parent.instance_placement(id))?
+            .mag)
+    }
+
     /// Whether the child is reflected (about the x axis, before the rotation).
     #[getter]
     fn mirrored(&self, py: Python<'_>) -> PyResult<bool> {

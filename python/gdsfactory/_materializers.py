@@ -60,6 +60,7 @@ from __future__ import annotations
 import math
 import weakref
 from collections.abc import Callable, Iterable, Sequence
+from copy import copy
 from dataclasses import dataclass, field
 from hashlib import md5
 from typing import TYPE_CHECKING, cast
@@ -336,7 +337,7 @@ class Route:
     `points`, `start`, `end`, `length` and `uniform` are the spine's;
     `backbone`, `start_port` and `end_port` are gdsfactory9's names for them.
     `length` is the sharp polyline length in microns; `physical_length` is the
-    realized path length in microns through the placed cells; `route_length` is
+    placed path length in microns (or `None` when unknown); `route_length` is
     the length gdsfactory9's route reports. `instances` and `n_bend90` are what
     was placed.
     """
@@ -349,6 +350,10 @@ class Route:
     width: float | None = None
     # An explicit `route_length` (an all-angle or Dubins route, µm).
     _length: float | None = field(default=None, repr=False)
+    # Polygon spans contribute without instances. A crossing contributes
+    # only the arm traversed by this route, not the entire cell.
+    _swept: float | None = field(default=0.0, repr=False)
+    _through: dict[int, float] = field(default_factory=dict, repr=False)
 
     @property
     def points(self) -> np.ndarray:
@@ -369,27 +374,26 @@ class Route:
         return self.spine.length
 
     @property
-    def physical_length(self) -> float:
-        """The physical path length through the placed cells, in microns."""
+    def physical_length(self) -> float | None:
+        """Placed path length in µm, or None if a contribution is unknown."""
         if self._length is not None:
             return float(self._length)
-        if self.instances:
-            lengths = [
-                instance.cell.info["length"]
-                for instance in self.instances
-                if "length" in instance.cell.info
-            ]
-            if len(lengths) == len(self.instances):
-                return float(sum(lengths))
-            if self.layer is not None and self.width:
-                return float(
-                    sum(
-                        float(instance.cell.area(self.layer))
-                        for instance in self.instances
-                    )
-                    / float(self.width)
-                )
-        return self.length
+        if self._swept is None:
+            return None
+        if not self.instances and not self._swept:
+            return 0.0 if self.length < 5e-4 else None
+        total = self._swept
+        for i, instance in enumerate(self.instances):
+            if i in self._through:
+                total += self._through[i]
+                continue
+            if instance.array[:2] != (1, 1):
+                return None  # No traversal order is defined for an array.
+            value = instance.cell.info.get("length")
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                return None
+            total += float(value) * instance.magnification
+        return total
 
     @property
     def uniform(self) -> bool:
@@ -525,15 +529,29 @@ class _Group:
         self.reals = []
 
 
+@dataclass
+class _Trace:
+    """Work attributed to one input slot during a checked pass.
+
+    Keep scratch IDs, not live references: an Instance owns its parent and
+    would keep the weakly keyed scratch component alive.
+    """
+
+    cells: dict[int, float | None] = field(default_factory=dict)
+    swept: float = 0.0
+    ambiguous: bool = False
+
+
 class _LinkState:
     """Per-component free-port union-find and link counter."""
 
-    __slots__ = ("groups", "links", "capture", "recorded")
+    __slots__ = ("groups", "links", "capture", "recorded", "traces")
 
     def __init__(self) -> None:
         self.groups: dict[object, _Group] = {}
         self.links: int = 0
         self.capture: bool = False
+        self.traces: dict[Spine, _Trace] = {}
         self.recorded: list[tuple[gf.Port, gf.Port]] = []
 
     def group(self, port: gf.Port) -> _Group:
@@ -564,6 +582,17 @@ def _link_state(component: gf.Component) -> _LinkState:
     return state
 
 
+def _claim(
+    component: gf.Component,
+    spine: Spine,
+    instance: gf.Instance,
+    through: float | None = None,
+) -> None:
+    trace = _link_state(component).traces.get(spine)
+    if trace is not None:
+        trace.cells[instance.instance] = through
+
+
 def _links_on(component: gf.Component) -> int:
     """How many links have been recorded on `component` so far."""
     state = _link_states.get(component)
@@ -585,6 +614,7 @@ def link(component: gf.Component, a: gf.Port, b: gf.Port) -> None:
     state.links += 1
     if state.capture:
         state.recorded.append((a, b))
+        return  # Replay once on the destination, after all validation.
     a_free, b_free = _is_free_port(a), _is_free_port(b)
     if not a_free and not b_free:
         component.record_route_connect(a, b)
@@ -1002,6 +1032,7 @@ def _split_at_corners(
         placed[i] = _add_ref(
             component, bend, x, y, angle=theta, reflection=reflection, off_grid=off_grid
         )
+        _claim(component, spine, placed[i])
     if not placed:
         # No corner fits: hand the spine on as it came, ports and all.
         return [spine]
@@ -1011,6 +1042,7 @@ def _split_at_corners(
         end_port = placed[i].ports[in_port] if i in placed else spine.end
         _piece(
             component,
+            spine,
             leftover,
             [begin_port.center, *points[begin + 1 : i], end_port.center],
             begin_port,
@@ -1023,6 +1055,7 @@ def _split_at_corners(
 
 def _piece(
     component: gf.Component,
+    parent: Spine,
     leftover: list[Spine],
     points: np.ndarray | list[np.ndarray | tuple[float, float]],
     start: gf.Port,
@@ -1038,7 +1071,11 @@ def _piece(
     if length < 5e-4:
         link(component, start, end)
         return
-    leftover.append(Spine(points, start, end))
+    piece = Spine(points, start, end)
+    traces = _link_state(component).traces
+    if parent in traces:
+        traces[piece] = traces[parent]
+    leftover.append(piece)
 
 
 # ---------------------------------------------------------------------------
@@ -1252,6 +1289,7 @@ def place_straights[E: ErrorSpine](
             reflection=reflection,
             off_grid=off_grid,
         )
+        _claim(component, one, ref)
         link(component, one.start, ref.ports[in_port])
         link(component, ref.ports[out_port], one.end)
 
@@ -1419,9 +1457,10 @@ def place_tapers[E: ErrorSpine](
             reflection=reflection,
             off_grid=off_grid,
         )
+        _claim(component, one, ref)
         tin, tout = ref.ports[in_port], ref.ports[out_port]
-        _piece(component, leftover, [a, tin.center], one.start, tin)
-        _piece(component, leftover, [tout.center, b], tout, one.end)
+        _piece(component, one, leftover, [a, tin.center], one.start, tin)
+        _piece(component, one, leftover, [tout.center, b], tout, one.end)
 
     return [*leftover, *errors]
 
@@ -1614,13 +1653,20 @@ def _place_sbends_on_spine(
 
         # Split at the placed cell's two ports and recurse on each side: the
         # pieces end at those ports.
+        _claim(component, spine, ref)
         placed_in, placed_out = ref.ports[in_port], ref.ports[out_port]
         sides: list[Spine] = []
         _piece(
-            component, sides, [*points[:i], placed_in.center], spine.start, placed_in
+            component,
+            spine,
+            sides,
+            [*points[:i], placed_in.center],
+            spine.start,
+            placed_in,
         )
         _piece(
             component,
+            spine,
             sides,
             [placed_out.center, *points[j + 1 :]],
             placed_out,
@@ -1891,6 +1937,7 @@ def place_crossings[E: ErrorSpine](
                                 np.hypot(*(np.asarray(port.center, float) - near))
                             ),
                         )
+                        _claim(component, batch[index], ref, through=2 * half)
                         consumed[index].append(
                             (s_mid - half, s_mid + half, ports[0], ports[1])
                         )
@@ -1908,6 +1955,7 @@ def place_crossings[E: ErrorSpine](
             piece = _subspine(points, cum, prev, s0)
             _piece(
                 component,
+                one,
                 leftover,
                 [produced.center, *piece[1:-1], port_in.center],
                 produced,
@@ -1918,6 +1966,7 @@ def place_crossings[E: ErrorSpine](
         piece = _subspine(points, cum, prev, cum[-1])
         _piece(
             component,
+            one,
             leftover,
             [produced.center, *piece[1:-1], one.end.center],
             produced,
@@ -1947,6 +1996,8 @@ def _sweep(
         if ports is not None:
             ports = (ports[1], ports[0])
     gf.extrude(component, spine.start.cross_section, points, ports=ports)
+    if (trace := _link_state(component).traces.get(spine)) is not None:
+        trace.swept += spine.length
     link(component, spine.start, spine.end)
 
 
@@ -2081,18 +2132,25 @@ def place_taper_polygon[E: ErrorSpine](
         gf.extrude(
             component, sweep_xs, sweep_pts, band_offsets=offsets, ports=sweep_ports
         )
+        if (trace := _link_state(component).traces.get(one)) is not None:
+            trace.swept += float(np.sum(np.hypot(*np.diff(taper_pts, axis=0).T)))
         if length >= total - 5e-4:
             link(component, one.start, one.end)
         elif where == "start":
             cut = _cut(taper_pts, end_xs, mirror=reflected)
             link(component, one.start, cut)
             _piece(
-                component, leftover, _subspine(points, cum, length, total), cut, one.end
+                component,
+                one,
+                leftover,
+                _subspine(points, cum, length, total),
+                cut,
+                one.end,
             )
         else:
             rest = _subspine(points, cum, 0.0, total - length)
             cut = _cut(rest, start_xs, mirror=not reflected)
-            _piece(component, leftover, rest, one.start, cut)
+            _piece(component, one, leftover, rest, one.start, cut)
             link(component, cut, one.end)
     return [*leftover, *errors]
 
@@ -2195,51 +2253,64 @@ def measure_bend(bend: gf.Component) -> tuple[float, float]:
     return _measure_bend(bend).arms
 
 
-def _run_atomic_with_copies(
+def _run_atomic(
     component: gf.Component,
-    run: Callable[[gf.Component], list[Spine] | None],
-    spines: Spine | Sequence[Spine],
-) -> tuple[list[Spine], list[gf.Instance]]:
-    """Run ``run`` on a scratch component and copy its work only if complete.
+    run: Callable[[gf.Component, list[Spine]], list[Spine] | None],
+    batch: list[Spine],
+) -> tuple[list[Spine], list[Route]]:
+    """Stage geometry, connectivity and route attribution before copying."""
+    from gdsfactory._routes import _build_routes, _record_routes
 
-    Uses Rust ``_copy_from`` to preserve every transform (on/off-grid,
-    magnification, arrays, explicit names), polygon, path, label and internal
-    connect intent in one pass. Replays explicit ``link()`` calls recorded on
-    the scratch component onto the copied instances; falls back to geometric
-    port matching only when the materializer recorded no links itself.
-    """
-    batch = [spines] if isinstance(spines, Spine) else list(spines)
-    if not batch:
-        return [], []
     scratch = gf.Component(f"{component.name}__route_{_scratch_serial()}")
     state = _link_state(scratch)
     state.capture = True
-    leftover = list(run(scratch) or ())
+    # Repeated inputs are distinct jobs even when the caller passed the
+    # same object twice. A shallow copy shares the immutable points and ports.
+    work = []
+    for spine in batch:
+        slot = copy(spine) if spine in state.traces else spine
+        state.traces[slot] = _Trace()
+        work.append(slot)
+    traces = [state.traces[slot] for slot in work]
+    leftover = list(run(scratch, work) or ())
     if leftover:
         return leftover, []
 
-    mapping = component._copy_from(scratch)
-    copied_by_idx = dict(mapping)
-    copies = [inst for _, inst in mapping]
+    placed = list(scratch.insts)
+    if not state.recorded:
+        _record_routes(scratch, placed, batch)
+    routes = _build_routes(batch, placed, traces)
 
-    if state.recorded:
-
-        def remap(port: gf.Port) -> gf.Port:
+    # Resolve every scratch port while failure can still discard the whole
+    # batch. In particular a legal reference can have an unrepresentable
+    # magnified aperture, or a pass can remove an instance it linked.
+    originals = {inst.instance: inst for inst in placed}
+    origins = {}
+    for pair in state.recorded:
+        for port in pair:
+            if not isinstance(port, gf.Port):
+                raise TypeError("a route link requires two gf.Port endpoints")
             origin = scratch._port_origin(port)
             if origin is not None:
                 idx, name = origin
-                copied = copied_by_idx.get(idx)
-                if copied is not None:
-                    return copied.ports[name]
+                if idx not in originals:
+                    raise UnplacedError("route links a removed instance")
+                originals[idx].ports[name]
+                origins[port] = origin
+
+    copies = dict(component._copy_from(scratch))
+
+    def remap(port: gf.Port) -> gf.Port:
+        if port not in origins:
             return port
+        idx, name = origins[port]
+        return copies[idx].ports[name]
 
-        for first, second in state.recorded:
-            link(component, remap(first), remap(second))
-    else:
-        from gdsfactory._routes import _record_routes
-
-        _record_routes(component, copies, batch)
-    return leftover, copies
+    for first, second in state.recorded:
+        link(component, remap(first), remap(second))
+    for route in routes:
+        route.instances = tuple(copies[inst.instance] for inst in route.instances)
+    return [], routes
 
 
 def run_atomic(
@@ -2255,7 +2326,10 @@ def run_atomic(
     A complete run is copied over, and its routes are recorded from the copies.
     Returns the leftovers.
     """
-    leftover, _ = _run_atomic_with_copies(component, run, spines)
+    batch = [spines] if isinstance(spines, Spine) else list(spines)
+    if not batch:
+        return []
+    leftover, _ = _run_atomic(component, lambda c, _: run(c), batch)
     return leftover
 
 
@@ -2287,37 +2361,21 @@ def place_all(
     listing every span that was not placed, so a route is never silently
     incomplete. Returns one :class:`Route` per input spine in input order.
     """
-    from gdsfactory._routes import _build_routes
-
-    all_spines = _checked_batch(spines)
-    if not all_spines:
-        return []
-    joined_indices = [i for i, one in enumerate(all_spines) if one.length < 5e-4]
-    active_indices = [i for i, one in enumerate(all_spines) if one.length >= 5e-4]
-    active = [all_spines[i] for i in active_indices]
-    if not active:
-        routes: list[Route] = []
-        for one in all_spines:
-            link(component, one.start, one.end)
-            routes.append(
-                Route(one, instances=(), layer=one.start.layer, width=one.start.width)
-            )
-        return routes
-    leftover, copies = _run_atomic_with_copies(
-        component, lambda c: materializer(c, active), active
-    )
-    require_placed(leftover)
-    for i in joined_indices:
-        one = all_spines[i]
-        link(component, one.start, one.end)
-    active_routes = _build_routes(active, copies)
-    by_index: dict[int, Route] = dict(zip(active_indices, active_routes, strict=True))
-    for i in joined_indices:
-        one = all_spines[i]
-        by_index[i] = Route(
-            one, instances=(), layer=one.start.layer, width=one.start.width
-        )
-    return [by_index[i] for i in range(len(all_spines))]
+    batch = _checked_batch(spines)
+    joins = {
+        i: Route(one, layer=one.start.layer, width=one.start.width)
+        for i, one in enumerate(batch)
+        if one.length < 5e-4
+    }
+    active = [one for i, one in enumerate(batch) if i not in joins]
+    placed: list[Route] = []
+    if active:
+        leftover, placed = _run_atomic(component, materializer, active)
+        require_placed(leftover)
+    for join in joins.values():
+        link(component, join.start, join.end)
+    results = iter(placed)
+    return [joins[i] if i in joins else next(results) for i in range(len(batch))]
 
 
 def require_placed(leftover: Sequence[Spine | ErrorSpine] | None) -> None:
@@ -2496,6 +2554,8 @@ def _place_run(
     # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
     # matching for this spine so a multi-spine batch cannot drop it.
     placed = [component.add_ref(cell, *transform) for cell, transform in pieces]
+    for instance in placed:
+        _claim(component, spine, instance)
     domain = getattr(spine.start, "domain", None) or getattr(spine.end, "domain", None)
     chain = [_route_ports(inst, domain) for inst in placed]
     if any(len(ports) < 2 for ports in chain):
