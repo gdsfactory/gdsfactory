@@ -2098,6 +2098,9 @@ bare child port (`ports["o1"]`) is the array's `(1, 1)` element and records as
 `{instance},o1`, as a plain reference does. The
 exported netlist writes gdsfactory's spelling of an element
 (`{instance}<{column}.{row}>,{port}`), and the reader turns it back.
+An instance namer changes only the base name of an array endpoint. The
+dangling port check counts each element separately and accepts a bare port
+as another spelling of the first element.
 A `.pic.yml` terminal's port part may be an **inclusive, directional range** —
 `o1-3` is `o1, o2, o3`, `o3-1` is `o3, o2, o1` — which resolves into a bundle of
 pairs, each with its own route key named by its two ports.
