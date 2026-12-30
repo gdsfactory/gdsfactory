@@ -1,7 +1,5 @@
 """texts.text_rectangular_font: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from functools import lru_cache
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._stub import stub_value
@@ -259,11 +257,10 @@ _
 """
 
 
-@lru_cache(maxsize=1)
-def _glyphs(font: str) -> dict[str, list[str]]:
+def _font() -> dict[str, list[str]]:
     """The pixel table as `{character: [row, ...]}`, rows top to bottom."""
     characters: dict[str, list[str]] = {}
-    lines = font.split("\n")
+    lines = FONT.split("\n")
     while lines:
         line = lines.pop(0)
         if not line:
@@ -273,10 +270,6 @@ def _glyphs(font: str) -> dict[str, list[str]]:
         ]
         characters[line[0]] = rows
     return characters
-
-
-def _font() -> dict[str, list[str]]:
-    return {char: rows.copy() for char, rows in _glyphs(FONT).items()}
 
 
 CHARACTERS = _font()
