@@ -551,7 +551,9 @@ converts microns to database units and back, and holds no geometry logic:
   the store or a `.gds` file exposes its instances too: their names come from
   the stored properties, and their child `ports`/`bbox` are resolved from the
   store (or the file's own cells). An `Instance`
-  reads `name` (the explicit name, or the derived one when none was set),
+  reads `name` (the explicit name, or the derived one when none was set: a
+  negative coordinate in that derived name reads `m`, so the name is a Python
+  identifier),
   `ports` (a `Ports`, placed), `bbox` and `xmin` … `ysize`, `origin`
   (microns), `angle` and `mirrored`, and `to_component(levels=0)` (this
   reference as a new flat component, the parent untouched). It moves like
@@ -1219,6 +1221,14 @@ the module the reference's qualified name names (the reference is data).
 - **`export.to_3d` reads the layer views in the same way**: a level takes the
   `fill_color` at half opacity, grey without a hex one, and is left out if the
   view is not visible. A `background` level is always drawn.
+- **`Component.to_blackbox(layer="FLOORPLAN")`** returns a new, unrealized
+  component named `blackbox`: one rectangle on `layer` over the bounding box,
+  with the ports (cross-section, domain, handedness and `info` included) and the
+  pins of the original. Child cells, labels, nets, settings and `info` stay
+  behind, and a component without area is a `ValueError`. It is
+  `component_functions.blackbox`. The cell `components.blackbox` draws the same
+  outline, but like every cell it records its arguments, so its name and the
+  metadata of a written file still describe the component it outlines.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
@@ -1503,7 +1513,7 @@ selects the cells carrying one. After the off-grid flatten, every **explicitly n
 name set later) gets an instance label, a divergence from gdsfactory, which
 labels only `from_yaml`'s instances: `add_instance_label` writes the name at
 the reference's centre on `LABEL_INSTANCE`. A reference with a derived name
-(`<leaf>_<x>_<y>`) gets none, a label whose text is already on that layer is
+(`<leaf>_<x>_<y>`, a negative coordinate written `m`) gets none, a label whose text is already on that layer is
 not repeated, and a component `from_yaml` already labelled is skipped, so its
 `label_instance_function` decides. The labels are ordinary text elements, so
 they are in the stored cell and its content key. gdsfactory's post-build
@@ -2360,7 +2370,9 @@ gdsfactory's router of that name, and each implemented one carrying
 carries gdsfactory's routers as convenience calls
 over a spine and a materializer. `route_manhattan(port1, port2, radius,
 start_straight=0, end_straight=0)` is kfactory's `place_manhattan` backbone in
-microns; `route_single(component, port1, port2, bend=…, straight=…,
+microns, which goes around collinear ports that face away from each other when
+the radius is not zero;
+`route_single(component, port1, port2, bend=…, straight=…,
 cross_section=…, radius=…, start_straight_length=…, end_straight_length=…,
 waypoints=…, steps=…, auto_taper=True)` derives that backbone and materializes
 it as a port-ended `gf.Spine` through `gf.route`, and returns that spine as a
@@ -2832,6 +2844,16 @@ keeps its measured midpoint. Auxiliary ports and changed sampled spans
 report just the measured strip. Both APIs mirror an asymmetric input
 according to the profile at that port, so a straight connected by its
 start continues the bands on the same side.
+
+A strip without a partner, and each core of a pair on two layers, follows
+`unpaired` in both APIs: `"tip"` sweeps it to or from a tip `tip_width` wide
+around its own centre, `"drop"` leaves it out, `"error"` raises, and None (the
+default) leaves it out with a warning that names the layers. With `"tip"`, a core
+whose partner is on another layer first pairs with a leftover band on its own
+layer, so silicon that goes on as an auxiliary band under nitride is not pinched.
+A tip has no port. The two cores share the port names of their pair, and output
+strips that start from a tip are numbered after the input bands. In explicit
+`section_pairs` a None is a tip, and unlisted bands are skipped without a warning.
 
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops

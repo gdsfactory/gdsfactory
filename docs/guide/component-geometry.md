@@ -174,6 +174,26 @@ both.copy_layers(layers_mapping={"WG": (2, 0)})
 print("original:", wg.layers(), "copy_layers:", both.layers())
 ```
 
+## Hiding the geometry
+
+`Component.to_blackbox(layer)` returns an outline to share with someone who
+should place and route a device but not see inside it: one rectangle over the
+bounding box, with the same ports and pins.
+
+```gdsf
+mzi = gf.components.mzi(delta_length=20)
+outline = mzi.to_blackbox(layer="FLOORPLAN")
+print("same box:", outline.bbox == mzi.bbox)
+print("ports:", [port.name for port in outline.ports])
+print("child cells:", outline.called_cells(), "settings:", dict(outline.settings))
+outline.plot()
+```
+
+The ports keep their cross-sections and `info`, so routes connect as they would to
+the device. `gf.components.blackbox(component, layer)` draws the same outline as a
+cell. A cell records its arguments, and a written file then holds the name and the
+parameters of the outlined component, so use the method to keep those private.
+
 ## Fixing spacing and width
 
 Two operations repair rule violations without redrawing: `fix_spacing` closes

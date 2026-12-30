@@ -198,6 +198,21 @@ xt = gf.path.transition(cross_section1=x1, cross_section2=x2, width_type="sine")
 gf.path.extrude_transition(gf.path.straight(length=15, npoints=100), xt).plot()
 ```
 
+Strips pair by layer. One that has no partner is left out, with a warning, unless
+`unpaired="tip"` tapers it to a `tip_width` at the end it is missing from. That
+also connects waveguides on two layers, such as silicon to silicon nitride:
+
+```gdsf
+gf.components.taper_cross_section(
+    "strip", "nitride", length=20, unpaired="tip", tip_width=0.15
+).plot()
+```
+
+`tip_width` can also be given by layer, `{"WG": 0.15, "WGN": 0.2}`. To taper some
+strips and leave out others, name them in `extrude_transition(section_pairs=)`:
+`(1, None)` narrows band 1 of the first profile to a tip, and `(None, 2)` starts
+band 2 of the second one from a tip.
+
 ## Next
 
 - [Component basics](geometry.md) — the polygons and references a path becomes.

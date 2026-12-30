@@ -1,5 +1,7 @@
 """waveguides.straight_heater_doped: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import warnings
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.xsections import (
@@ -124,13 +126,14 @@ def straight_heater_doped_rib(
             heater_width=heater_width, heater_gap=heater_gap, width=width
         )
     )
-    taper_component = (
-        gf.get_component(
-            taper, cross_section1=cross_section, cross_section2=cross_section_heater
-        )
-        if taper
-        else None
-    )
+    taper_component = None
+    if taper:
+        with warnings.catch_warnings():
+            # The doped strips start behind the taper, on purpose.
+            warnings.filterwarnings("ignore", "the transition finds no strip to pair")
+            taper_component = gf.get_component(
+                taper, cross_section1=cross_section, cross_section2=cross_section_heater
+            )
     if taper_component is not None:
         length -= taper_component.xsize * 2
     wg = c << gf.get_cell(straight)(

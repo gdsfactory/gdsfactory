@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar, cast
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, TypeVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -30,7 +30,12 @@ if TYPE_CHECKING:
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.cross_section.base import Transition, TransitionAsymmetric
-    from gdsfactory.typings import ComponentSpec, CrossSectionSpec, WidthTypes
+    from gdsfactory.typings import (
+        ComponentSpec,
+        CrossSectionSpec,
+        LayerSpec,
+        WidthTypes,
+    )
 
 
 __all__ = [
@@ -324,7 +329,7 @@ class Path:
         all_angle: bool = False,
         *,
         ports: dict[int, tuple[str, str, str]] | None = None,
-        section_pairs: Sequence[tuple[int, int]] | None = None,
+        section_pairs: Sequence[tuple[int | None, int | None]] | None = None,
         skip_transition: Sequence[int] = (),
         hidden: Sequence[int] = (),
         simplify: float | dict[int, float] | None = None,
@@ -1203,7 +1208,7 @@ def extrude_transition(
     ] = False,
     *,
     ports: dict[int, tuple[str, str, str]] | None = None,
-    section_pairs: Sequence[tuple[int, int]] | None = None,
+    section_pairs: Sequence[tuple[int | None, int | None]] | None = None,
     skip_transition: Sequence[int] = (),
     hidden: Sequence[int] = (),
     simplify: Annotated[float | None, MirrorAdded] = None,
@@ -1224,10 +1229,13 @@ def extrude_transition(
         transition: Transition or TransitionAsymmetric object describing the cross-sections and default transition types.
         all_angle: [removed: gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return] if True, returns a ComponentAllAngle.
         ports: Map original input band indices to port names and type. Default
-            names count input cores first, then auxiliary bands.
+            names count input cores first, then auxiliary bands, then output bands
+            that start from a tip. A strip has no port at its tip.
         section_pairs: Explicit pairs of original input and output band indices.
-            By default, cores pair in profile order and auxiliary bands pair by
-            layer and occurrence. Unmatched bands are skipped.
+            None in a pair is a tip, `transition.tip_width` wide, and bands that
+            no pair names are skipped. By default, cores pair in profile order and
+            auxiliary bands pair by layer and occurrence, and
+            `transition.unpaired` says what happens to the others.
         skip_transition: Skip transition.
         hidden: Hidden.
         simplify: [review -> pending: polygon simplification tolerance can be forwarded to Rust extrusion] Simplify.
@@ -1256,12 +1264,29 @@ def extrude_transition(
     x1 = get_cross_section(transition.cross_section1)
     x2 = get_cross_section(transition.cross_section2)
     s1, s2 = x1.bands(), x2.bands()
-    if section_pairs is None:
-        from gdsfactory.cross_section.utils import _transition_pairs
+    from gdsfactory.cross_section.utils import (
+        _sweep_bands,
+        _transition_pairs,
+        _transition_sweeps,
+    )
 
+    # `faces` pairs the strips whose ports share a name: the two cores of a
+    # silicon to nitride transition are the ends of one waveguide.
+    faces: list[tuple[int | None, int | None]]
+    sweeps: list[tuple[int | None, int | None]]
+    if section_pairs is None:
         pairs = _transition_pairs(s1, s2, x1.core_bands, x2.core_bands)
+        faces = [*pairs]
+        sweeps = _transition_sweeps(
+            x1, x2, pairs, transition.unpaired, skip=skip_transition
+        )
+        # A pair on two layers draws nothing by default, but has its ports.
+        if transition.unpaired != "tip":
+            sweeps = faces
     else:
-        pairs = list(section_pairs)
+        faces = sweeps = list(section_pairs)
+    sweeps = [(i, j) for i, j in sweeps if i is None or i not in skip_transition]
+    bands = _sweep_bands(s1, s2, sweeps, transition.tip_width)
     if isinstance(transition, TransitionAsymmetric):
         wt1, wt2 = transition.width_type1, transition.width_type2
         ot1, ot2 = transition.offset_type1, transition.offset_type2
@@ -1286,6 +1311,14 @@ def extrude_transition(
         }[kind](a, b)(t)
 
     selected_ports = _section_ports(s1, ports, x1.core_bands)
+    partners = {j: i for i, j in faces if i is not None and j is not None}
+    # The strips at the end that share no face with the start have their own names.
+    others = [j for _, j in sweeps if j is not None and j not in partners]
+    end_ports = {
+        j: (f"o{2 * n + 1}", f"o{2 * n + 2}", "optical")
+        for n, j in enumerate(others, start=len(s1))
+        if ports is None
+    }
     c = Component()
     c.name = (
         "transition_"
@@ -1294,11 +1327,9 @@ def extrude_transition(
         + "/".join(f"{layer}-{lo:g}-{hi:g}" for layer, lo, hi in s2)
     )
     directions = _compute_offset_directions(p.points)
-    for i, j in pairs:
-        if i in skip_transition:
-            continue
-        layer_a, lo_a, hi_a = s1[i]
-        layer_b, lo_b, hi_b = s2[j]
+    for (i, j), (first, last) in zip(sweeps, bands):
+        layer_a, lo_a, hi_a = first
+        layer_b, lo_b, hi_b = last
         o1, o2 = (lo_a + hi_a) / 2, (lo_b + hi_b) / 2
         upper = (
             interpolate(ot1, o1, o2) + interpolate(wt1, hi_a - lo_a, hi_b - lo_b) / 2
@@ -1316,8 +1347,8 @@ def extrude_transition(
         )
         if i not in hidden and layer_a == layer_b and p.length() > 1e-3:
             c.add_polygon(np.concatenate((points1, points2[::-1])), tuple(layer_a))
-        if i in selected_ports:
-            start, end, port_type = selected_ports[i]
+        if i is not None and i in selected_ports:
+            start, _, port_type = selected_ports[i]
             # The start port of an asymmetric profile is the reflected one, as
             # gdsfactory's.
             _add_section_port(
@@ -1331,6 +1362,10 @@ def extrude_transition(
                 0,
                 (p.start_angle + 180) % 360,
             )
+        source = i if (i, j) in faces else partners.get(j)
+        named = end_ports.get(j) if source is None else selected_ports.get(source)
+        if j is not None and named is not None:
+            _, end, port_type = named
             _add_section_port(
                 c,
                 end,
@@ -1684,12 +1719,15 @@ def topic(
     return path
 
 
-@mirrors("gdsfactory.path.transition")
+@mirrors("gdsfactory.path.transition", adds=("tip_width", "unpaired"))
 def transition(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
     width_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
     offset_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    *,
+    unpaired: Literal["drop", "tip", "error"] | None = None,
+    tip_width: float | Mapping[str, float] | Mapping[LayerSpec, float] | None = None,
 ) -> Transition:
     """A smoothly-transitioning `Transition` between two cross-sections.
 
@@ -1700,6 +1738,11 @@ def transition(
         cross_section2: Second CrossSection.
         width_type: 'sine', 'parabolic', 'linear' or Callable. type of width transition used if any widths are different between the two input CrossSections.
         offset_type: 'sine', 'parabolic', 'linear' or Callable. type of width transition used if any widths are different between the two input CrossSections.
+        unpaired: what happens to a strip that has no partner on its layer in the
+            other cross-section. "tip" tapers it to `tip_width` at the end it is
+            missing from, around its own centre. "drop" leaves it out, "error"
+            raises, and None leaves it out with a warning.
+        tip_width: width of the tips in um, for every layer or by layer.
 
     Returns:
         Result of type `Transition`.
@@ -1719,11 +1762,12 @@ def transition(
     x2 = get_cross_section(cross_section2)
     layers1 = {band[0] for band in x1.bands()}
     layers2 = {band[0] for band in x2.bands()}
-    if not layers1.intersection(layers2):
+    if unpaired != "tip" and not layers1.intersection(layers2):
         raise ValueError(
-            f"transition() found no common layers X1 {layers1} and X2 {layers2}"
+            f"transition() found no common layers X1 {layers1} and X2 {layers2}. "
+            "Pass unpaired='tip' and a tip_width to taper each strip to a tip"
         )
-    return Transition(x1, x2, width_type, offset_type)
+    return Transition(x1, x2, width_type, offset_type, unpaired, tip_width)
 
 
 @mirrors("gdsfactory.path.transition_adiabatic")
@@ -1778,7 +1822,7 @@ def transition_adiabatic(
     )
 
 
-@mirrors("gdsfactory.path.transition_asymmetric")
+@mirrors("gdsfactory.path.transition_asymmetric", adds=("tip_width", "unpaired"))
 def transition_asymmetric(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
@@ -1788,6 +1832,9 @@ def transition_asymmetric(
     | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
     offset_type2: WidthTypes
     | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    *,
+    unpaired: Literal["drop", "tip", "error"] | None = None,
+    tip_width: float | Mapping[str, float] | Mapping[LayerSpec, float] | None = None,
 ) -> TransitionAsymmetric:
     """A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's.
 
@@ -1798,6 +1845,11 @@ def transition_asymmetric(
         width_type2: transition type for upper edge width.
         offset_type1: transition type for lower edge offset.
         offset_type2: transition type for upper edge offset.
+        unpaired: what happens to a strip that has no partner on its layer in the
+            other cross-section. "tip" tapers it to `tip_width` at the end it is
+            missing from, around its own centre. "drop" leaves it out, "error"
+            raises, and None leaves it out with a warning.
+        tip_width: width of the tips in um, for every layer or by layer.
 
     Returns:
         Result of type `TransitionAsymmetric`.
@@ -1818,12 +1870,20 @@ def transition_asymmetric(
     x2 = get_cross_section(cross_section2)
     layers1 = {band[0] for band in x1.bands()}
     layers2 = {band[0] for band in x2.bands()}
-    if not layers1.intersection(layers2):
+    if unpaired != "tip" and not layers1.intersection(layers2):
         raise ValueError(
-            f"transition_asymmetric() found no common layers X1 {layers1} and X2 {layers2}"
+            f"transition_asymmetric() found no common layers X1 {layers1} and X2 {layers2}. "
+            "Pass unpaired='tip' and a tip_width to taper each strip to a tip"
         )
     return TransitionAsymmetric(
-        x1, x2, width_type1, width_type2, offset_type1, offset_type2
+        x1,
+        x2,
+        width_type1,
+        width_type2,
+        offset_type1,
+        offset_type2,
+        unpaired,
+        tip_width,
     )
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from inspect import signature
 from types import ModuleType
 from typing import TYPE_CHECKING, Annotated, ParamSpec, Protocol
@@ -707,6 +707,9 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
     )
 
 
+type Band = tuple[tuple[int, int], float, float]
+
+
 def _transition_pairs(
     start: Sequence[tuple[tuple[int, int], float, float]],
     end: Sequence[tuple[tuple[int, int], float, float]],
@@ -724,6 +727,109 @@ def _transition_pairs(
         b = (i for i, band in enumerate(end) if i not in right and band[0] == layer)
         pairs.extend(zip(a, b))
     return pairs
+
+
+def _sweep_bands(
+    start: Sequence[Band],
+    end: Sequence[Band],
+    sweeps: Sequence[tuple[int | None, int | None]],
+    tip_width: float | Mapping[str, float] | Mapping[LayerSpec, float] | None,
+) -> list[tuple[Band, Band]]:
+    """The bands at both ends of each `(start, end)` sweep. None is a tip: the layer
+    and centre of the other end, `tip_width` wide."""
+    from gdsfactory.pdk import get_layer_tuple
+
+    by_layer = (
+        {get_layer_tuple(layer): width for layer, width in tip_width.items()}
+        if isinstance(tip_width, Mapping)
+        else None
+    )
+
+    def tip(band: Band) -> Band:
+        layer, low, high = band
+        width = tip_width if by_layer is None else by_layer.get(layer)
+        if not isinstance(width, (int, float)):
+            raise ValueError(
+                f"the strip on {layer} ends in a tip, but tip_width={tip_width!r} "
+                "gives no width for that layer"
+            )
+        if not 0 <= width <= high - low + 1e-9:
+            raise ValueError(
+                f"the tip on {layer} is {width:g} um wide: it must be between 0 and "
+                f"the {high - low:g} um of its strip"
+            )
+        center = (low + high) / 2
+        return layer, center - width / 2, center + width / 2
+
+    bands = []
+    for i, j in sweeps:
+        first = None if i is None else start[i]
+        last = None if j is None else end[j]
+        if first is not None:
+            bands.append((first, tip(first) if last is None else last))
+        elif last is not None:
+            bands.append((tip(last), last))
+        else:
+            raise ValueError("a section pair needs a strip at one end at least")
+    return bands
+
+
+def _transition_sweeps(
+    start: CrossSection,
+    end: CrossSection,
+    pairs: Sequence[tuple[int, int]],
+    unpaired: str | None = None,
+    skip: Collection[int] = (),
+) -> list[tuple[int | None, int | None]]:
+    """The strips that a transition draws, as `(start, end)` band indices.
+
+    `pairs` come from `_transition_pairs`. A pair on two layers can't morph, so it
+    counts as two unpaired strips. None stands for a tip, which only
+    `unpaired="tip"` gives. `skip` leaves out bands of `start`, and their partners.
+    """
+    if unpaired not in (None, "drop", "tip", "error"):
+        raise ValueError(
+            f"unpaired must be 'drop', 'tip', 'error' or None, got {unpaired!r}"
+        )
+    s1, s2 = start.bands(), end.bands()
+    left = [i for i in range(len(s1)) if i not in skip]
+    right = [j for j in range(len(s2)) if j not in {b for a, b in pairs if a in skip}]
+    pairs = [(i, j) for i, j in pairs if i not in skip]
+    drawn = [(i, j) for i, j in pairs if s1[i][0] == s2[j][0]]
+    if unpaired == "drop":
+        return [*drawn]
+    crossed = [(i, j) for i, j in pairs if s1[i][0] != s2[j][0]]
+    if unpaired == "tip":
+        # A core whose partner is on another layer may go on as an auxiliary
+        # band there, such as silicon under nitride. Two tips would pinch it.
+        crossed1, crossed2 = {i for i, _ in crossed}, {j for _, j in crossed}
+        for i in left:
+            for j in right:
+                if (
+                    s1[i][0] == s2[j][0]
+                    and (i in crossed1 or j in crossed2)
+                    and all(i != a and j != b for a, b in drawn)
+                ):
+                    drawn.append((i, j))
+    left = [i for i in left if i not in {a for a, _ in drawn}]
+    right = [j for j in right if j not in {b for _, b in drawn}]
+    if unpaired == "tip":
+        return [*drawn, *((i, None) for i in left), *((None, j) for j in right)]
+    if left or right:
+        only = " and ".join(
+            f"{[s[i][0] for i in at]} of cross_section{n}"
+            for n, s, at in ((1, s1, left), (2, s2, right))
+            if at
+        )
+        message = f"the transition finds no strip to pair with {only}"
+        if unpaired == "error":
+            raise ValueError(message)
+        warnings.warn(
+            f"{message}, and leaves them out. Pass unpaired='tip' and a tip_width to "
+            "taper them, or unpaired='drop' to silence this warning.",
+            stacklevel=3,
+        )
+    return [*drawn]
 
 
 __all__ = [
