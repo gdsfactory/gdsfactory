@@ -1218,6 +1218,14 @@ the module the reference's qualified name names (the reference is data).
 - **`export.to_3d` reads the layer views in the same way**: a level takes the
   `fill_color` at half opacity, grey without a hex one, and is left out if the
   view is not visible. A `background` level is always drawn.
+- **`Component.to_blackbox(layer="FLOORPLAN")`** returns a new, unrealized
+  component named `blackbox`: one rectangle on `layer` over the bounding box,
+  with the ports (cross-section, domain, handedness and `info` included) and the
+  pins of the original. Child cells, labels, nets, settings and `info` stay
+  behind, and a component without area is a `ValueError`. It is
+  `component_functions.blackbox`. The cell `components.blackbox` draws the same
+  outline, but like every cell it records its arguments, so its name and the
+  metadata of a written file still describe the component it outlines.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any

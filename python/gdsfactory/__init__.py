@@ -336,6 +336,7 @@ from ._component import (
     _component_read as _component_read,
     _component_show as _component_show,
     _component_to_3d as _component_to_3d,
+    _component_to_blackbox as _component_to_blackbox,
     _component_to_dict as _component_to_dict,
     _component_vinsts as _component_vinsts,
     _component_write as _component_write,
