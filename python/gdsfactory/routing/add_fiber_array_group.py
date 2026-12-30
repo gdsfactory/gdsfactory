@@ -21,6 +21,7 @@ from ._fanout import (
     _first_slot,
     _floor_grid,
     _leg_reserve,
+    _materializer_leg,
     _Rules,
     _snap,
     _tolerance,
@@ -30,6 +31,8 @@ from .route_single import (
     _bend_radius,
     _default_cells,
     _resolve_bend_hands,
+    _spine_between,
+    _without_collinear,
     route_single,
 )
 
@@ -44,6 +47,8 @@ if TYPE_CHECKING:
         Port,
         SelectPorts,
     )
+
+    from ._fanout import MaterializerArg
 
 
 __all__ = ["add_fiber_array_group"]
@@ -233,6 +238,7 @@ def add_fiber_array_group(
     bend: ComponentSpecOrComponent | None = None,
     straight: ComponentSpecOrComponent | None = None,
     radius: float | None = None,
+    materializer: MaterializerArg | None = None,
 ) -> Component:
     """A group of components on one fiber array, as `add_fiber_array` for a single one.
 
@@ -269,7 +275,8 @@ def add_fiber_array_group(
         separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the components and the gratings, in um.
         bend: bend spec. If None, the default bend of the cross_section. One that cuts its corner deeper than a quarter circle, such as a chamfer, can pass the corner of a component closer than separation.
         straight: straight spec.
-        radius: bend radius in um. If None, as `route_single`.
+        radius: bend radius in um. If None, as `route_single`, or read from `materializer.properties["bend"]` when a materializer is passed.
+        materializer: optional `@gf.materializer`, configured materializer, pass callable or config mapping used to place all planned spines (including the loopback) in one batch call instead of `route_single`. Mutually exclusive with `bend` and `straight`.
 
     Returns:
         Resulting component.
@@ -292,6 +299,8 @@ def add_fiber_array_group(
         )
     if not components:
         raise ValueError("components is empty")
+    if materializer is not None and (bend is not None or straight is not None):
+        raise ValueError("pass either materializer or bend/straight, not both")
 
     devices = [_as_component(component) for component in components]
     grating = _as_component(grating_coupler)
@@ -319,15 +328,14 @@ def add_fiber_array_group(
         for port in ports:
             _check_width(port, owner.name, xs.width)
 
-    if radius is None:
-        radius = _default_radius(xs, _bend_radius(bend))
-    corner, run = _default_cells(xs, radius, bend, straight)
-    rules = _Rules(
-        leg=_leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs)),
-        width=xs.width,
-        separation=separation,
-    )
-    leg = rules.leg
+    if materializer is not None:
+        leg = _materializer_leg(materializer, xs, radius)
+    else:
+        if radius is None:
+            radius = _default_radius(xs, _bend_radius(bend))
+        corner, run = _default_cells(xs, radius, bend, straight)
+        leg = _leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs))
+    rules = _Rules(leg=leg, width=xs.width, separation=separation)
 
     # Measure a grating apart, with its chip port on the origin.
     probe = _place_grating(gf.Component(), grating, chip, 0.0, 0.0)
@@ -390,19 +398,33 @@ def add_fiber_array_group(
     y = _floor_grid(y)
 
     ends: dict[tuple[int, str], Port] = {}
+    spines: list[gf.Spine] = []
     for (i, lane), slot in zip(lanes, slots, strict=True):
         end = _place_grating(c, grating, chip, slot, y)
-        route_single(
-            c,
-            refs[i].ports[lane.port_name],
-            end.ports[gc_port_name],
-            waypoints=[*lane.points, (slot, y)],
-            bend=bend,
-            straight=straight,
-            cross_section=xs,
-            radius=radius,
-            auto_taper=False,
-        )
+        waypoints = [*lane.points, (slot, y)]
+        if materializer is not None:
+            spines.append(
+                _spine_between(
+                    refs[i].ports[lane.port_name],
+                    end.ports[gc_port_name],
+                    _without_collinear(waypoints),
+                    xs,
+                    check_start=True,
+                    check_end=True,
+                )
+            )
+        else:
+            route_single(
+                c,
+                refs[i].ports[lane.port_name],
+                end.ports[gc_port_name],
+                waypoints=waypoints,
+                bend=bend,
+                straight=straight,
+                cross_section=xs,
+                radius=radius,
+                auto_taper=False,
+            )
         ends[i, lane.port_name] = end.ports[gc_port_name_fiber]
 
     for i, ref in enumerate(refs):
@@ -414,7 +436,7 @@ def add_fiber_array_group(
         gc1 = _place_grating(c, grating, chip, x1, y)
         gc2 = _place_grating(c, grating, chip, x2, y)
         step = aside if with_loopback_inside else -aside
-        above = y + leg
+        above = y + (leg if leg > 0 else rules.clearance)
         under = min(gc1.ymin - rules.clearance, y - leg)
         points = [
             (x1, y),
@@ -426,17 +448,32 @@ def add_fiber_array_group(
             (x2, above),
             (x2, y),
         ]
-        route_single(
-            c,
-            gc1.ports[gc_port_name],
-            gc2.ports[gc_port_name],
-            waypoints=[(_snap(px), _snap(py)) for px, py in points],
-            bend=bend,
-            straight=straight,
-            cross_section=xs,
-            radius=radius,
-            auto_taper=False,
-        )
+        loop_waypoints = [(_snap(px), _snap(py)) for px, py in points]
+        if materializer is not None:
+            spines.append(
+                _spine_between(
+                    gc1.ports[gc_port_name],
+                    gc2.ports[gc_port_name],
+                    _without_collinear(loop_waypoints),
+                    xs,
+                    check_start=True,
+                    check_end=True,
+                )
+            )
+        else:
+            route_single(
+                c,
+                gc1.ports[gc_port_name],
+                gc2.ports[gc_port_name],
+                waypoints=loop_waypoints,
+                bend=bend,
+                straight=straight,
+                cross_section=xs,
+                radius=radius,
+                auto_taper=False,
+            )
         c.add_port("loopback1", port=gc1.ports[gc_port_name_fiber])
         c.add_port("loopback2", port=gc2.ports[gc_port_name_fiber])
+    if materializer is not None:
+        gf.route(c, spines, materializer)
     return c

@@ -19,6 +19,7 @@ from ._fanout import (
     _check_width,
     _first_slot,
     _leg_reserve,
+    _materializer_leg,
     _Rules,
     _snap,
     _tolerance,
@@ -28,6 +29,8 @@ from .route_single import (
     _bend_radius,
     _default_cells,
     _resolve_bend_hands,
+    _spine_between,
+    _without_collinear,
     route_single,
 )
 
@@ -41,6 +44,8 @@ if TYPE_CHECKING:
         SelectPorts,
         Strs,
     )
+
+    from ._fanout import MaterializerArg
 
 
 __all__ = ["add_edge_couplers"]
@@ -270,6 +275,7 @@ def add_edge_couplers(
     bend: ComponentSpecOrComponent | None = None,
     straight: ComponentSpecOrComponent | None = None,
     radius: float | None = None,
+    materializer: MaterializerArg | None = None,
 ) -> Component:
     """A component with an edge coupler per optical port, the facet counterpart of `add_fiber_array`.
 
@@ -305,7 +311,8 @@ def add_edge_couplers(
         separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the component and the couplers, in um.
         bend: bend spec. If None, the default bend of the cross_section. One that cuts its corner deeper than a quarter circle, such as a chamfer, can pass the corner of a component closer than separation.
         straight: straight spec.
-        radius: bend radius in um. If None, as `route_single`.
+        radius: bend radius in um. If None, as `route_single`, or read from `materializer.properties["bend"]` when a materializer is passed.
+        materializer: optional `@gf.materializer`, configured materializer, pass callable or config mapping used to place all planned spines in one batch call instead of `route_single`. Mutually exclusive with `bend` and `straight`.
 
     Returns:
         Resulting component.
@@ -323,6 +330,8 @@ def add_edge_couplers(
     """
     if facet is not None and facet not in get_args(Facet):
         raise ValueError(f"facet = {facet!r} is not one of {get_args(Facet)} or None")
+    if materializer is not None and (bend is not None or straight is not None):
+        raise ValueError("pass either materializer or bend/straight, not both")
 
     device = _as_component(component)
     coupler = _as_component(edge_coupler)
@@ -344,14 +353,14 @@ def add_edge_couplers(
     for port in ports:
         _check_width(port, device.name, xs.width)
 
-    if radius is None:
-        radius = _default_radius(xs, _bend_radius(bend))
-    corner, run = _default_cells(xs, radius, bend, straight)
-    rules = _Rules(
-        leg=_leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs)),
-        width=xs.width,
-        separation=separation,
-    )
+    if materializer is not None:
+        leg = _materializer_leg(materializer, xs, radius)
+    else:
+        if radius is None:
+            radius = _default_radius(xs, _bend_radius(bend))
+        corner, run = _default_cells(xs, radius, bend, straight)
+        leg = _leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs))
+    rules = _Rules(leg=leg, width=xs.width, separation=separation)
 
     facets: dict[int, list[Port]]
     if facet is None:
@@ -410,6 +419,7 @@ def add_edge_couplers(
         )
 
     ends: dict[str, Port] = {}
+    spines: list[gf.Spine] = []
     for sign, lanes in plans.items():
         for lane in lanes:
             end_ref = _place_coupler(
@@ -421,18 +431,33 @@ def add_edge_couplers(
             if lane.u is not None:
                 points += [(lane.u, lane.y_in), (lane.u, lane.slot)]
             points.append((sign * target.x, lane.slot))
-            route_single(
-                c,
-                lane.port,
-                target,
-                waypoints=[(sign * u, y) for u, y in points],
-                bend=bend,
-                straight=straight,
-                cross_section=xs,
-                radius=radius,
-                auto_taper=False,
-            )
+            waypoints = [(sign * u, y) for u, y in points]
+            if materializer is not None:
+                spines.append(
+                    _spine_between(
+                        lane.port,
+                        target,
+                        _without_collinear(waypoints),
+                        xs,
+                        check_start=True,
+                        check_end=True,
+                    )
+                )
+            else:
+                route_single(
+                    c,
+                    lane.port,
+                    target,
+                    waypoints=waypoints,
+                    bend=bend,
+                    straight=straight,
+                    cross_section=xs,
+                    radius=radius,
+                    auto_taper=False,
+                )
             ends[lane.port.name] = end_ref.ports[edge_coupler_port_name_facet]
+    if materializer is not None:
+        gf.route(c, spines, materializer)
 
     for name in port_names:
         c.add_port(name, port=ends[name])

@@ -2583,7 +2583,11 @@ its ports until their first bend. Each facet port takes the name of its device p
 and the ports not selected are exported unchanged. It raises `ValueError` when
 a port or the coupler is not as wide as the cross-section, when a port faces
 neither facet and no `facet` is given, and when the component, routes and
-couplers do not fit in `width`, naming the width that does.
+couplers do not fit in `width`, naming the width that does. Passing
+`materializer=` (mutually exclusive with `bend`/`straight`) places all planned
+spines in one `gf.route(c, spines, materializer)` batch call and reads the bend
+leg reserve from `radius`, else `materializer.properties["bend"]`, else the
+cross-section radius.
 `add_fiber_array_group` is gdsfactory10's own container for several components
 on one fiber array. It places them in a `row` or a bottom-to-top `column`,
 `spacing` apart including the lanes around them, and routes each selected port
@@ -2601,6 +2605,10 @@ selected are exported under the same prefix. The loopback takes one more
 grating at each end, `loopback1` and `loopback2`. It raises `ValueError` when a
 component has no port to route, when a port or the grating is not as wide as
 the cross-section, and when the pitch is too small, naming the one that fits.
+Passing `materializer=` (mutually exclusive with `bend`/`straight`) places all
+planned spines including the loopback in one `gf.route(c, spines, materializer)`
+batch call and reads the bend leg reserve from `radius`, else
+`materializer.properties["bend"]`, else the cross-section radius.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
