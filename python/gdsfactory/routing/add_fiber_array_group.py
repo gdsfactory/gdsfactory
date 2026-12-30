@@ -9,7 +9,6 @@ because the gratings are taken in the order the lanes leave the group.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, get_args
 
@@ -17,12 +16,14 @@ import gdsfactory as gf
 from gdsfactory._routes import _default_radius
 
 from ._fanout import (
-    _TOLERANCE,
+    _ceil_grid,
     _check_width,
     _first_slot,
+    _floor_grid,
     _leg_reserve,
     _Rules,
     _snap,
+    _tolerance,
 )
 from .route_fiber_array import _as_component, _optical
 from .route_single import (
@@ -189,12 +190,13 @@ def _fan_out(
     two part or stay a grating apart.
     """
     leg = rules.leg
+    tol = _tolerance()
     start = min(below, *(lane.points[-1][1] - lane.reach(leg) for lane in lanes))
-    start = math.floor(start * 1000 + 1e-3) / 1000
+    start = _floor_grid(start)
     lowest = start + leg
     pairs = list(zip(lanes, slots, strict=True))
-    west = [pair for pair in pairs if pair[1] < pair[0].points[-1][0] - _TOLERANCE]
-    east = [pair for pair in pairs if pair[1] > pair[0].points[-1][0] + _TOLERANCE]
+    west = [pair for pair in pairs if pair[1] < pair[0].points[-1][0] - tol]
+    east = [pair for pair in pairs if pair[1] > pair[0].points[-1][0] + tol]
     for turning in (west, east[::-1]):
         for i, (lane, slot) in enumerate(turning):
             y = _snap(start - i * rules.lane)
@@ -336,8 +338,8 @@ def add_fiber_array_group(
         needed = max(
             needed, aside + max(probe.xmax, -probe.xmin, leg) + rules.clearance
         )
-    if pitch < needed - _TOLERANCE:
-        fits = math.ceil(needed * 1000 - 1e-3) / 1000
+    if pitch < needed - _tolerance():
+        fits = _ceil_grid(needed)
         raise ValueError(
             f"pitch = {pitch:g} um is smaller than the {fits:.10g} um that the "
             "grating couplers and the routes between them take"
@@ -385,7 +387,7 @@ def add_fiber_array_group(
     )
     if with_loopback:
         y = min(y, lowest - rules.lane - leg)
-    y = math.floor(y * 1000 + 1e-3) / 1000
+    y = _floor_grid(y)
 
     ends: dict[tuple[int, str], Port] = {}
     for (i, lane), slot in zip(lanes, slots, strict=True):

@@ -8,7 +8,6 @@ fit between the component and the couplers raises instead of overlapping them.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, get_args
 
@@ -16,12 +15,13 @@ import gdsfactory as gf
 from gdsfactory._routes import _default_radius
 
 from ._fanout import (
-    _TOLERANCE,
+    _ceil_grid,
     _check_width,
     _first_slot,
     _leg_reserve,
     _Rules,
     _snap,
+    _tolerance,
 )
 from .route_fiber_array import _as_component, _optical
 from .route_single import (
@@ -106,12 +106,13 @@ def _wrap(
         height = max(height, side * port.y + (2 if away else 1) * rules.leg)
         if away:
             around = min(around, sign * port.x - rules.leg)
+    tol = _tolerance()
     for port, slot in zip(ports, slots, strict=True):
         # The slot is fixed and the height is free, so move the lane out until
         # it meets the slot or leaves room for the two bends down to it.
         drop = height - side * slot
         if abs(drop) < 2 * rules.leg:
-            height = side * slot + (0.0 if drop <= _TOLERANCE else 2 * rules.leg)
+            height = side * slot + (0.0 if drop <= tol else 2 * rules.leg)
         height = _snap(height)
         u = _snap(sign * port.x)
         y = _snap(port.y)
@@ -205,10 +206,9 @@ def _facet_lanes(
     for lane in lanes:
         turned = len(lane.points) > 1
         end = max(end, lane.points[-1][0] + (rules.leg if turned else 0.0))
+    tol = _tolerance()
     for side in (1, -1):
-        turning = [
-            lane for lane in lanes if side * (lane.slot - lane.y_in) > _TOLERANCE
-        ]
+        turning = [lane for lane in lanes if side * (lane.slot - lane.y_in) > tol]
         turning.sort(key=lambda lane: -side * lane.y_in)
         for i, lane in enumerate(turning):
             lane.u = _snap(start + i * rules.lane)
@@ -402,8 +402,8 @@ def add_edge_couplers(
         back = min(u for lane in lanes for u, _ in lane.points) - xs.width / 2
         needed = max(needed, -facet_x - min(box[0], back))
         plans[sign] = lanes
-    if needed > _TOLERANCE:
-        fits = math.ceil((facet_x + needed) * 1000 - 1e-3) / 500
+    if needed > _tolerance():
+        fits = _snap(2 * _ceil_grid(facet_x + needed))
         raise ValueError(
             f"width = {width:g} um leaves no room for the component, the "
             f"routes and the edge couplers; it needs {fits:.10g} um"

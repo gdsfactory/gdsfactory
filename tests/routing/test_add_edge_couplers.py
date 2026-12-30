@@ -290,3 +290,21 @@ def test_raises_on_ports_and_options_it_cannot_route() -> None:
         gf.routing.add_edge_couplers(edge_coupler_port_name_facet="missing")
     with pytest.raises(ValueError, match="no optical ports"):
         gf.routing.add_edge_couplers(device())
+
+
+def test_respects_active_project_dbu() -> None:
+    dbu = 0.005
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=dbu)):
+        dev = device(west=(-6.0, 0.0, 6.0), east=(-4.0, 4.0))
+        c = gf.routing.add_edge_couplers(dev, width=600.01, pitch=50.005)
+        _check(c)
+        for port in c.ports:
+            assert port.x / dbu == pytest.approx(round(port.x / dbu), abs=1e-6)
+            assert port.y / dbu == pytest.approx(round(port.y / dbu), abs=1e-6)
+            assert abs(port.x) == pytest.approx(300.005, abs=1e-6)
+
+        with pytest.raises(ValueError, match="leaves no room") as error:
+            gf.routing.add_edge_couplers(dev, width=250.0, facet="east")
+        needed = float(str(error.value).split("it needs ")[1].split()[0])
+        assert (needed / 2) / dbu == pytest.approx(round((needed / 2) / dbu), abs=1e-6)
+        _check(gf.routing.add_edge_couplers(dev, width=needed, facet="east"))
