@@ -83,6 +83,7 @@ print("planned points:", spine.points.tolist())
 c = gf.Component("first_turn")
 routes = mat(c, spines)
 print("placed cells:", [inst.cell.function_name for inst in routes[0].instances])
+assert routes[0].physical_length is not None
 print("physical length:", round(routes[0].physical_length, 2), "µm")
 plot_spines(spine, c)
 ```

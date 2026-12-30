@@ -180,7 +180,7 @@ def test_straight_elbow_and_invalid_paths() -> None:
         (13, 17),
     ]
     with pytest.raises(NoRoute, match="headings"):
-        plan_points(start, (-100, 0, 180), (10, 13))
+        validate_points(start, (-100, 0, 180), [(0, 0), (-100, 0)], (10, 13))
     with pytest.raises(NoRoute, match="cardinal"):
         plan_points(start, (100, 100, 45), (10, 13))
     with pytest.raises(NoRoute, match="doubles back"):
@@ -232,3 +232,37 @@ def test_automatic_single_reuses_bend_measured_before_search() -> None:
     route = gf.routing.route_single(c, p, q, bend=partial(live_bend, sign=1))
     assert calls == [10]
     np.testing.assert_array_equal(route.points, planned.points)
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+@pytest.mark.parametrize("straight", [0, 20])
+def test_collinear_ports_that_face_away_are_routed_around(
+    angle: int, straight: float
+) -> None:
+    dx, dy = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[angle]
+    end = (-80 * dx, -80 * dy, (angle + 180) % 360)
+    points = plan_points((0, 0, angle), end, (10, 10), straight)
+    assert len(points) == 6
+    validate_points((0, 0, angle), end, points, (10, 10), straight)
+
+
+def test_route_single_goes_around_ports_that_face_away() -> None:
+    c = gf.Component()
+    a = c.add_port("a", center=(0, 0), orientation=180, cross_section="strip")
+    b = c.add_port("b", center=(80, 0), orientation=0, cross_section="strip")
+    route = gf.routing.route_single(
+        c, a, b, cross_section="strip", start_straight_length=20
+    )
+    assert route.points.tolist() == [
+        [0, 0],
+        [-30, 0],
+        [-30, -20],
+        [90, -20],
+        [90, 0],
+        [80, 0],
+    ]
+
+
+def test_a_path_without_a_radius_has_no_detour() -> None:
+    points = gf.routing.route_manhattan((0, 0, 270), (0, 70, 90), 0)
+    assert points.tolist() == [[0, 0], [0, 70]]

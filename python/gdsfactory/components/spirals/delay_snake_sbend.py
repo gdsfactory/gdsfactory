@@ -7,7 +7,7 @@ __all__ = ["delay_snake_sbend"]
 
 @gf.cell(symbol="sbend")
 def delay_snake_sbend(
-    length: float = 100.0,
+    length: float = 300.0,
     length1: float = 0.0,
     length4: float = 0.0,
     radius: float = 5.0,

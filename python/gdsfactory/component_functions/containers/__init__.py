@@ -8,6 +8,7 @@ from .add_trenches import add_trenches, add_trenches90
 from .array_component import array
 from .array_hexagonal import array_hexagonal
 from .array_polar import array_polar
+from .blackbox import blackbox
 from .copy_layers import copy_layers
 from .extend_ports_list import extend_ports_list
 from .extension import extend_ports, line, move_polar_rad_copy
@@ -23,6 +24,7 @@ __all__ = [
     "array",
     "array_hexagonal",
     "array_polar",
+    "blackbox",
     "copy_layers",
     "extend_ports",
     "extend_ports_list",

@@ -188,6 +188,9 @@ sweep reports.
 - `resistance_meander` draws one connected wire of `num_squares` squares. It
   uses fewer rows when they would be shorter than a square, snaps the row
   length to the 2 nm grid, and rejects fewer than 3 squares.
+- `straight_heater_meander` and `straight_heater_meander_doped` draw the heater
+  from the west to the east end of the first row, tapers included; gdsfactory9
+  draws it `taper_length` too far east when the rows are tapered.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
@@ -302,6 +305,9 @@ sweep reports.
   `gf.get_cell(via)`: a PDK's own via name (`via12`) or
   the cell function itself fills the stack, with no private table of allowed via
   names (`via_stack`, `via_stack_with_offset`).
+- `delay_snake_sbend` draws a waveguide of `length`, S-bend and turns included.
+  gdsfactory9 draws it two S-bend lengths longer. The default `length` is 300 um,
+  because the default S-bend and turns alone take 143 um.
 - A via array has as many rows and columns as fit inside the via's enclosure. A
   size that holds a whole number of pitches keeps its last row and column,
   whatever the float error of the division (`_fit_count`).
@@ -548,7 +554,9 @@ converts microns to database units and back, and holds no geometry logic:
   the store or a `.gds` file exposes its instances too: their names come from
   the stored properties, and their child `ports`/`bbox` are resolved from the
   store (or the file's own cells). An `Instance`
-  reads `name` (the explicit name, or the derived one when none was set),
+  reads `name` (the explicit name, or the derived one when none was set: a
+  negative coordinate in that derived name reads `m`, so the name is a Python
+  identifier),
   `ports` (a `Ports`, placed), `bbox` and `xmin` … `ysize`, `origin`
   (microns), `angle` and `mirrored`, and `to_component(levels=0)` (this
   reference as a new flat component, the parent untouched). It moves like
@@ -1216,6 +1224,14 @@ the module the reference's qualified name names (the reference is data).
 - **`export.to_3d` reads the layer views in the same way**: a level takes the
   `fill_color` at half opacity, grey without a hex one, and is left out if the
   view is not visible. A `background` level is always drawn.
+- **`Component.to_blackbox(layer="FLOORPLAN")`** returns a new, unrealized
+  component named `blackbox`: one rectangle on `layer` over the bounding box,
+  with the ports (cross-section, domain, handedness and `info` included) and the
+  pins of the original. Child cells, labels, nets, settings and `info` stay
+  behind, and a component without area is a `ValueError`. It is
+  `component_functions.blackbox`. The cell `components.blackbox` draws the same
+  outline, but like every cell it records its arguments, so its name and the
+  metadata of a written file still describe the component it outlines.
 
 `Session.revision()` (and the free function `gf.revision()`) is the store's
 revision: how many write transactions have committed changes to it, in any
@@ -1500,7 +1516,7 @@ selects the cells carrying one. After the off-grid flatten, every **explicitly n
 name set later) gets an instance label, a divergence from gdsfactory, which
 labels only `from_yaml`'s instances: `add_instance_label` writes the name at
 the reference's centre on `LABEL_INSTANCE`. A reference with a derived name
-(`<leaf>_<x>_<y>`) gets none, a label whose text is already on that layer is
+(`<leaf>_<x>_<y>`, a negative coordinate written `m`) gets none, a label whose text is already on that layer is
 not repeated, and a component `from_yaml` already labelled is skipped, so its
 `label_instance_function` decides. The labels are ordinary text elements, so
 they are in the stored cell and its content key. gdsfactory's post-build
@@ -2088,6 +2104,9 @@ bare child port (`ports["o1"]`) is the array's `(1, 1)` element and records as
 `{instance},o1`, as a plain reference does. The
 exported netlist writes gdsfactory's spelling of an element
 (`{instance}<{column}.{row}>,{port}`), and the reader turns it back.
+An instance namer changes only the base name of an array endpoint. The
+dangling port check counts each element separately and accepts a bare port
+as another spelling of the first element.
 A `.pic.yml` terminal's port part may be an **inclusive, directional range** —
 `o1-3` is `o1, o2, o3`, `o3-1` is `o3, o2, o1` — which resolves into a bundle of
 pairs, each with its own route key named by its two ports.
@@ -2222,12 +2241,23 @@ pass. Explicit `link()` calls recorded on the scratch component are remapped
 onto the copied instance ports (`Component._port_origin`) and replayed onto
 the target component; geometric port-proximity matching (`_record_routes`)
 runs only as a fallback when a materializer recorded no links itself.
+Port access, route attribution and link resolution are checked on scratch
+before copying. A scaled aperture outside the layout grid rejects the batch,
+including coincident joins, without adding any geometry.
 Both `place_all` (`mat(c, spines)`) and `gf.route` treat coincident-port
 spines shorter than 0.0005 µm as direct joins (recorded only once the rest of
 the batch succeeds) and return `list[gf.Route]` in input order, where each
 `gf.Route` exposes `.spine`, `.instances`, `.n_bend90`, `.length` (sharp
-polyline µm), `.physical_length` (realized cell length in µm), and
-`.route_length`. Points and `radius` are
+polyline µm), `.physical_length` (placed path length in µm, or `None` when
+unknown), and `.route_length`. The passes track each input occurrence through
+splits, even when the same spine appears twice. A crossing belongs to both
+routes and contributes the traversed arm span, not a bend. A custom reference
+outside the passes is attributed geometrically in a batch only when at least
+two of its ports lie on the spine. Ambiguous matches for the same port set
+are omitted and make the affected lengths unknown. Physical length adds the swept centerline
+lengths of polygon runs and tapers to cell `info["length"]` values scaled by
+`Instance.magnification`. An array, an unmeasured cell or an untracked polygon-only
+route has no known length; a direct join contributes zero. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
 key. A materializer's `properties` map passes through the store and
@@ -2300,8 +2330,11 @@ connection remains in its own slot for inspection or retry.
   `start_straight`, `end_straight`, `bboxes` and optional axis-aligned
   corridor `waypoints`. `separation` and declared `spacing` are minimum centre
   pitches (3 µm if neither is supplied). The run width is `width`,
-  `properties["width"]`, or the widest involved port; bank boxes are not
-  general obstacles.
+  `properties["width"]`, or the widest involved port. Bank boxes extend
+  both fans, including with waypoints; they are not general obstacles.
+  Corridor vertices and pitch are in integer grid steps. An odd total
+  span shifts the lane group half a grid step right of the guide rather
+  than rounding individual lanes and changing their pitch.
 - `astar` searches a supplied boolean occupancy grid, independently per pair,
   with explicit `bend` (or `properties["bend"]`). Each blocked cell forbids
   the centerline; the caller includes clearance. It checks the final port
@@ -2343,7 +2376,9 @@ gdsfactory's router of that name, and each implemented one carrying
 carries gdsfactory's routers as convenience calls
 over a spine and a materializer. `route_manhattan(port1, port2, radius,
 start_straight=0, end_straight=0)` is kfactory's `place_manhattan` backbone in
-microns; `route_single(component, port1, port2, bend=…, straight=…,
+microns, which goes around collinear ports that face away from each other when
+the radius is not zero;
+`route_single(component, port1, port2, bend=…, straight=…,
 cross_section=…, radius=…, start_straight_length=…, end_straight_length=…,
 waypoints=…, steps=…, auto_taper=True)` derives that backbone and materializes
 it as a port-ended `gf.Spine` through `gf.route`, and returns that spine as a
@@ -2557,7 +2592,32 @@ its ports until their first bend. Each facet port takes the name of its device p
 and the ports not selected are exported unchanged. It raises `ValueError` when
 a port or the coupler is not as wide as the cross-section, when a port faces
 neither facet and no `facet` is given, and when the component, routes and
-couplers do not fit in `width`, naming the width that does.
+couplers do not fit in `width`, naming the width that does. Passing
+`materializer=` (mutually exclusive with `bend`/`straight`) places all planned
+spines in one `gf.route(c, spines, materializer)` batch call and reads the bend
+leg reserve from `radius`, else `materializer.properties["bend"]`, else the
+cross-section radius.
+`add_fiber_array_group` is gdsfactory10's own container for several components
+on one fiber array. It places them in a `row` or a bottom-to-top `column`,
+`spacing` apart including the lanes around them, and routes each selected port
+(the optical ones by default) to its own grating south of the group. The
+gratings are `pitch` apart, in the order of the components, centred on the
+middle of the lanes; the row of gratings moves by the least that leaves each
+lane straight or two bends from its grating. Lanes leave a component on one
+side, southward in a row and eastward in a column: ports facing another way are
+led around it, clear of the corners that their bends cut. All lanes are planned
+before anything is routed, so none cross, and they keep `separation` from each
+other and from the bounding boxes of the components and gratings; beside a
+component they run as close together as its ports until their first bend. Port
+`p` of component `i` becomes the fiber port `{i}_{p}`, and the ports not
+selected are exported under the same prefix. The loopback takes one more
+grating at each end, `loopback1` and `loopback2`. It raises `ValueError` when a
+component has no port to route, when a port or the grating is not as wide as
+the cross-section, and when the pitch is too small, naming the one that fits.
+Passing `materializer=` (mutually exclusive with `bend`/`straight`) places all
+planned spines including the loopback in one `gf.route(c, spines, materializer)`
+batch call and reads the bend leg reserve from `radius`, else
+`materializer.properties["bend"]`, else the cross-section radius.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the
@@ -2798,6 +2858,16 @@ keeps its measured midpoint. Auxiliary ports and changed sampled spans
 report just the measured strip. Both APIs mirror an asymmetric input
 according to the profile at that port, so a straight connected by its
 start continues the bands on the same side.
+
+A strip without a partner, and each core of a pair on two layers, follows
+`unpaired` in both APIs: `"tip"` sweeps it to or from a tip `tip_width` wide
+around its own centre, `"drop"` leaves it out, `"error"` raises, and None (the
+default) leaves it out with a warning that names the layers. With `"tip"`, a core
+whose partner is on another layer first pairs with a leftover band on its own
+layer, so silicon that goes on as an auxiliary band under nitride is not pinched.
+A tip has no port. The two cores share the port names of their pair, and output
+strips that start from a tip are numbered after the input bands. In explicit
+`section_pairs` a None is a tip, and unlisted bands are skipped without a warning.
 
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops

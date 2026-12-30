@@ -3,19 +3,48 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from gdsfactory import _gdsf, _planning
+from gdsfactory._routes import _default_radius
+
 if TYPE_CHECKING:
+    import gdsfactory as gf
+    from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
+    from gdsfactory._materializers import Spine
     from gdsfactory._routes import _BendHands
     from gdsfactory.typings import Port
 
-_TOLERANCE = 5e-4
-"""Half a database unit, in um: positions closer than this are the same."""
+    type MaterializerArg = (
+        _Materializer
+        | ConfiguredMaterializer
+        | Callable[..., list[Spine] | None]
+        | Mapping[str, object]
+    )
+
+
+def _tolerance() -> float:
+    """Half a database unit, in um: positions closer than this are the same."""
+    return _gdsf.dbu() / 2
 
 
 def _snap(value: float) -> float:
-    return round(value * 1000) / 1000
+    """Snap `value` to the active project grid."""
+    return _gdsf.snap(float(value))
+
+
+def _ceil_grid(value: float) -> float:
+    """Smallest active-grid multiple at or above `value`."""
+    dbu = _gdsf.dbu()
+    return _snap(math.ceil(value / dbu - 1e-3) * dbu)
+
+
+def _floor_grid(value: float) -> float:
+    """Largest active-grid multiple at or below `value`."""
+    dbu = _gdsf.dbu()
+    return _snap(math.floor(value / dbu + 1e-3) * dbu)
 
 
 @dataclass(frozen=True)
@@ -69,9 +98,11 @@ def _first_slot(positions: list[float], pitch: float, bends: float) -> float:
     # The first slot that would run each position straight.
     straight = [position - i * pitch for i, position in enumerate(positions)]
 
+    tol = _tolerance()
+
     def fits(first: float) -> bool:
         jogs = [abs(first - other) for other in straight]
-        return all(jog <= _TOLERANCE or jog >= bends - _TOLERANCE for jog in jogs)
+        return all(jog <= tol or jog >= bends - tol for jog in jogs)
 
     moved = [_snap(other + jog) for other in straight for jog in (0.0, bends, -bends)]
     moved.sort(key=lambda first: abs(first - centred))
@@ -80,12 +111,19 @@ def _first_slot(positions: list[float], pitch: float, bends: float) -> float:
 
 def _check_width(port: Port, owner: str, width: float) -> None:
     """Raise `ValueError` when `port` is not as wide as `width`."""
-    if abs(port.width - width) > _TOLERANCE:
+    if abs(port.width - width) > _tolerance():
         raise ValueError(
             f"port {port.name!r} of {owner!r} is {port.width:g} um wide and the "
             f"cross-section is {width:g} um wide. Taper the port or pass a "
             "matching cross_section"
         )
+
+
+def _leg_reserve_length(leg: float) -> float:
+    """Round a bend leg length up to the active grid with one database unit of margin."""
+    if leg <= 0:
+        return 0.0
+    return _snap(_ceil_grid(leg) + _gdsf.dbu())
 
 
 def _leg_reserve(hands: _BendHands) -> float:
@@ -96,5 +134,25 @@ def _leg_reserve(hands: _BendHands) -> float:
     between grid points, and a corner next to one is rounded to the grid: one
     more unit keeps the bend from coming out short.
     """
-    leg = max(*hands.left.arms, *hands.right.arms)
-    return math.ceil(leg * 1000 - 1e-3) / 1000 + 0.001
+    return _leg_reserve_length(max(*hands.left.arms, *hands.right.arms))
+
+
+def _materializer_leg(
+    materializer: object,
+    xs: gf.CrossSection,
+    radius: float | None,
+) -> float:
+    """Corner reserve for a custom materializer, in um.
+
+    Uses an explicit `radius` when given, else `materializer.properties['bend']`
+    (taking the longest arm across both hands), else the cross-section radius.
+    """
+    if not (callable(materializer) or isinstance(materializer, Mapping)):
+        raise TypeError(f"not a materializer: {materializer!r}")
+    if radius is not None:
+        return _leg_reserve_length(radius)
+    props = getattr(materializer, "properties", None)
+    if isinstance(props, Mapping) and "bend" in props:
+        left, right = _planning.resolve_bend_handed(None, props)
+        return _leg_reserve_length(max(*left, *right))
+    return _leg_reserve_length(_default_radius(xs, None))

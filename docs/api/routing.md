@@ -111,7 +111,7 @@ Args:
     route_width: [adds] width of the route. If None, defaults to cross_section.width.
     start_straight_length: [adds] minimum straight length in um after the component ports.
     end_straight_length: [adds] minimum straight length in um before the pad ports.
-    separation: [adds] bundle separation (center to center) in um.
+    separation: [adds] edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     sort_ports: [adds] sort port coordinates.
     auto_taper: [adds] with taper, tapers each port whose width differs from the route's.
     taper: [adds] with auto_taper, the taper placed on each port whose width differs from the route's.
@@ -1039,7 +1039,7 @@ simplify_path([(0, 0), (5, 0.01), (10, 0), (10, 10)], tolerance=0.1)
 def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None = None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:486`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L486)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:488`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L488)*
 
 Legacy · gdsfactory9. Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
@@ -1062,7 +1062,7 @@ Args:
         10 um raised to the cross-section's minimum if necessary.
     start_straight_length: minimum straight length in um after the start ports.
     end_straight_length: minimum straight length in um before the end ports.
-    separation: bundle separation (center to center) in um.
+    separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     bboxes: [type_divergence: gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box] list of bounding boxes to avoid collisions.
     sort_ports: sort port coordinates.
     layer_label: layer to place length labels on the route.
@@ -1125,7 +1125,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1064`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1064)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1066`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1066)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1207,7 +1207,7 @@ c.plot()
 def route_bundle_electrical(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, layer: Annotated[LayerSpec | None, MirrorAlternative('cross_section')] = None, width: Annotated[float | None, MirrorAdded] = None, route_width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, sort_ports: bool = False, auto_taper: bool = False, taper: ComponentSpec | None = None, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:815`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L815)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:817`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L817)*
 
 Legacy · gdsfactory9. Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
@@ -1228,7 +1228,7 @@ Args:
     cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
     start_straight_length: minimum straight length in um after the start ports.
     end_straight_length: minimum straight length in um before the end ports.
-    separation: bundle separation (center to center) in um.
+    separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     sort_ports: sort port coordinates.
     auto_taper: if True, auto-tapers ports to the cross-section of the route.
     taper: with auto_taper, the taper placed on each port whose width differs from the route's.

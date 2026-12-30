@@ -10,7 +10,7 @@
 def get_import_gds_script(dirpath: PathType, module: str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:102`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L102)*
+*Source: [`python/gdsfactory/write_cells.py:101`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L101)*
 
 The import script for every GDS in a directory, as gdsfactory9's.
 
@@ -38,7 +38,7 @@ gf.write_gds([gf.components.straight(length=10)], str(d / "wg.gds"))
 def get_script(gdspath: PathType, module: str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:46`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L46)*
+*Source: [`python/gdsfactory/write_cells.py:45`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L45)*
 
 The import script for one fixed cell, as gdsfactory9's.
 

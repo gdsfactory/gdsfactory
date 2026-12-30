@@ -34,6 +34,7 @@ nav = [
       { "Choose a planner" = "guide/routing-planners.md" },
       { "Write a materializer" = "guide/routing-materializers.md" },
       { "Electrical routing" = "guide/routing-electrical.md" },
+      { "Fiber arrays and edge couplers" = "guide/routing-fanout.md" },
       { "Legacy · gdsfactory9" = [
         { "One-call routers" = "guide/routing-legacy.md" },
         { "Electrical and pad routers" = "guide/routing-electrical-legacy.md" },

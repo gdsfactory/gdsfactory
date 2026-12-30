@@ -290,3 +290,94 @@ def test_raises_on_ports_and_options_it_cannot_route() -> None:
         gf.routing.add_edge_couplers(edge_coupler_port_name_facet="missing")
     with pytest.raises(ValueError, match="no optical ports"):
         gf.routing.add_edge_couplers(device())
+
+
+def test_respects_active_project_dbu() -> None:
+    dbu = 0.005
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=dbu)):
+        dev = device(west=(-6.0, 0.0, 6.0), east=(-4.0, 4.0))
+        c = gf.routing.add_edge_couplers(dev, width=600.01, pitch=50.005)
+        _check(c)
+        for port in c.ports:
+            assert port.x / dbu == pytest.approx(round(port.x / dbu), abs=1e-6)
+            assert port.y / dbu == pytest.approx(round(port.y / dbu), abs=1e-6)
+            assert abs(port.x) == pytest.approx(300.005, abs=1e-6)
+
+        with pytest.raises(ValueError, match="leaves no room") as error:
+            gf.routing.add_edge_couplers(dev, width=250.0, facet="east")
+        needed = float(str(error.value).split("it needs ")[1].split()[0])
+        assert (needed / 2) / dbu == pytest.approx(round((needed / 2) / dbu), abs=1e-6)
+        _check(gf.routing.add_edge_couplers(dev, width=needed, facet="east"))
+
+
+def test_materializer_places_all_spines_in_one_batch() -> None:
+    @gf.materializer(domain="optical", bend=gf.expr("radius"))
+    def custom_waveguide(
+        c: gf.Component, spines: list[gf.Spine], radius: float = 10.0
+    ) -> None:
+        gf.materialize.bends_and_straights(c, spines, radius=radius)
+
+    dev = device(west=(-6.0, 6.0), east=(-6.0, 6.0))
+    c = gf.routing.add_edge_couplers(
+        dev,
+        width=600,
+        pitch=60,
+        materializer=custom_waveguide.configure(radius=15.0),
+    )
+    assert {port.name for port in c.ports} == {"w0", "w1", "e0", "e1"}
+    netlist = c.get_netlist()
+    assert len(netlist["ports"]) == 4
+    bends = [i for i in c.insts if "bend" in i.cell.name]
+    assert bends
+    assert all(i.cell.settings["radius"] == 15.0 for i in bends)
+
+    batches: list[int] = []
+
+    def batch_pass(comp: gf.Component, spines: list[gf.Spine]) -> None:
+        batches.append(len(spines))
+        gf.materialize.bends_and_straights(comp, spines, radius=10.0)
+
+    gf.routing.add_edge_couplers(dev, width=600, pitch=60, materializer=batch_pass)
+    assert batches == [4]
+
+
+def test_materializer_respects_handed_and_zero_bend_properties() -> None:
+    @gf.materializer(
+        domain="optical", bend={"left": (18.0, 12.0), "right": (10.0, 10.0)}
+    )
+    def handed(c: gf.Component, spines: list[gf.Spine]) -> None:
+        gf.materialize.bends_and_straights(c, spines, radius=18.0)
+
+    c = gf.routing.add_edge_couplers(
+        device(west=(-6.0, 6.0), east=(0.0,)),
+        width=700,
+        pitch=60,
+        materializer=handed,
+    )
+    assert len(c.get_netlist()["ports"]) == 3
+
+    @gf.materializer(domain="optical", bend=0.0)
+    def poly(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+        return gf.materialize.place_extrude(c, spines)
+
+    c_poly = gf.routing.add_edge_couplers(
+        gf.components.mmi1x2(),
+        width=500,
+        pitch=30,
+        materializer=poly,
+    )
+    assert {port.name for port in c_poly.ports} == {"o1", "o2", "o3"}
+    assert c_poly.area(WG) > 0
+
+
+def test_materializer_validation() -> None:
+    @gf.materializer(domain="optical", bend=10.0)
+    def mat(c: gf.Component, spines: list[gf.Spine]) -> None:
+        gf.materialize.bends_and_straights(c, spines, radius=10.0)
+
+    with pytest.raises(ValueError, match="either materializer or bend/straight"):
+        gf.routing.add_edge_couplers(bend="bend_circular", materializer=mat)
+    with pytest.raises(ValueError, match="either materializer or bend/straight"):
+        gf.routing.add_edge_couplers(straight="straight", materializer=mat)
+    with pytest.raises(TypeError, match="not a materializer"):
+        gf.routing.add_edge_couplers(materializer=123)  # ty: ignore[invalid-argument-type]
