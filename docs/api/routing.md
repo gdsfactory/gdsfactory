@@ -111,7 +111,7 @@ Args:
     route_width: [adds] width of the route. If None, defaults to cross_section.width.
     start_straight_length: [adds] minimum straight length in um after the component ports.
     end_straight_length: [adds] minimum straight length in um before the pad ports.
-    separation: [adds] bundle separation (center to center) in um.
+    separation: [adds] edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     sort_ports: [adds] sort port coordinates.
     auto_taper: [adds] with taper, tapers each port whose width differs from the route's.
     taper: [adds] with auto_taper, the taper placed on each port whose width differs from the route's.
@@ -1062,7 +1062,7 @@ Args:
         10 um raised to the cross-section's minimum if necessary.
     start_straight_length: minimum straight length in um after the start ports.
     end_straight_length: minimum straight length in um before the end ports.
-    separation: bundle separation (center to center) in um.
+    separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     bboxes: [type_divergence: gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box] list of bounding boxes to avoid collisions.
     sort_ports: sort port coordinates.
     layer_label: layer to place length labels on the route.
@@ -1228,7 +1228,7 @@ Args:
     cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
     start_straight_length: minimum straight length in um after the start ports.
     end_straight_length: minimum straight length in um before the end ports.
-    separation: bundle separation (center to center) in um.
+    separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
     sort_ports: sort port coordinates.
     auto_taper: if True, auto-tapers ports to the cross-section of the route.
     taper: with auto_taper, the taper placed on each port whose width differs from the route's.

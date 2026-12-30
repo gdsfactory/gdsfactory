@@ -583,7 +583,7 @@ def route_bundle(
             10 um raised to the cross-section's minimum if necessary.
         start_straight_length: minimum straight length in um after the start ports.
         end_straight_length: minimum straight length in um before the end ports.
-        separation: bundle separation (center to center) in um.
+        separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
         bboxes: [type_divergence: gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box] list of bounding boxes to avoid collisions.
         sort_ports: sort port coordinates.
         layer_label: layer to place length labels on the route.
@@ -907,7 +907,7 @@ def route_bundle_electrical(
         cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
         start_straight_length: minimum straight length in um after the start ports.
         end_straight_length: minimum straight length in um before the end ports.
-        separation: bundle separation (center to center) in um.
+        separation: edge-to-edge gap between neighbouring routes in um. Their center-to-center pitch is the route width plus this.
         sort_ports: sort port coordinates.
         auto_taper: if True, auto-tapers ports to the cross-section of the route.
         taper: with auto_taper, the taper placed on each port whose width differs from the route's.
