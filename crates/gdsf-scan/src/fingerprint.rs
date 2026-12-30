@@ -226,16 +226,10 @@ struct Links {
 }
 
 impl Vouch {
-    fn record(&self, dirs: &mut BTreeMap<OsString, Self>) {
-        if let Some(previous) = dirs.get_mut(self.path.as_os_str()) {
-            previous.mtime_ns = self.mtime_ns;
-            match (&previous.check, &self.check) {
-                (Check::Directory(a), Check::Directory(b)) if Arc::ptr_eq(a, b) => {}
-                _ => previous.check = self.check.clone(),
-            }
-        } else {
-            dirs.insert(self.path.as_os_str().to_owned(), self.clone());
-        }
+    /// The map key: raw `OsString` bytes, so the hot path hashes and compares
+    /// bytes rather than walking `Path` components.
+    fn key(&self) -> OsString {
+        self.path.as_os_str().to_os_string()
     }
 }
 
@@ -449,11 +443,12 @@ fn walk(source: &mut impl Source, start: &str, pyproject: bool) -> Option<Walked
             }
         }
         for vouch in &links.absent_dirs {
-            vouch.record(&mut walked.absent_dirs);
-            vouch.record(&mut walked.vouching);
+            let key = vouch.key();
+            walked.absent_dirs.insert(key.clone(), vouch.clone());
+            walked.vouching.insert(key, vouch.clone());
         }
         for vouch in &links.found_dirs {
-            vouch.record(&mut walked.vouching);
+            walked.vouching.insert(vouch.key(), vouch.clone());
         }
         for found in &links.found {
             if walked.modules.insert(found.clone()) {
@@ -1792,24 +1787,6 @@ mod tests {
         let bom = disk_closure(dir.path(), "bom.py", true).unwrap();
         assert!(bom.files.iter().any(|file| file.path == "pkg/c.py"));
         assert!(disk_closure(dir.path(), "pkg/missing.py", true).is_none());
-    }
-
-    #[test]
-    fn repeated_directory_probes_keep_the_last_observation() {
-        let mut dirs = BTreeMap::new();
-        let mut observation = Vouch {
-            path: PathBuf::from("pkg"),
-            mtime_ns: 10,
-            check: Check::Directory(Arc::from([])),
-        };
-        observation.record(&mut dirs);
-        observation.mtime_ns += 1;
-        observation.record(&mut dirs);
-        assert_eq!(dirs[OsStr::new("pkg")], observation);
-        observation.check = Check::Directory(Arc::from([OsString::from("cells.py")]));
-        observation.record(&mut dirs);
-        assert_eq!(dirs.len(), 1);
-        assert_eq!(dirs[OsStr::new("pkg")], observation);
     }
 
     /// A resolution is cached across walks, and the **walk** owns the
