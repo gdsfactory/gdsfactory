@@ -113,6 +113,7 @@ SLIVER_DIVERGENCE = frozenset(
         "dash",
         "delay_snake",
         "delay_snake2",
+        "delay_snake_sbend",
         "grating_coupler_rectangular",
         "polarization_splitter_rotator_bend",
         "ring_double_bend_coupler",

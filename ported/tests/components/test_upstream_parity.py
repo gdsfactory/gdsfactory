@@ -104,6 +104,7 @@ _TIME_DEPENDENT = frozenset(
         "dash",
         "delay_snake",
         "delay_snake2",
+        "delay_snake_sbend",
         "grating_coupler_loss",
         "mzi_pads_center",
         "polarization_splitter_rotator",

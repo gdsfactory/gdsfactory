@@ -140,6 +140,11 @@ checks = ["gds", "netlist", "parity"]
 reason = "gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not"
 page = "instance-labels"
 
+[cells.delay_snake_sbend]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9 draws the snake two S-bend lengths longer than `length`; gdsfactory10 draws `length`, and its default is 300 um because the default S-bend and turns alone take 143 um"
+
 [cells.grating_coupler_loss]
 kind = "uncomparable"
 checks = ["parity"]

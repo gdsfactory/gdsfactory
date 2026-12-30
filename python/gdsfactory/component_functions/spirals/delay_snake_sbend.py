@@ -7,7 +7,7 @@ __all__ = ["delay_snake_sbend"]
 
 
 def delay_snake_sbend(
-    length: float = 100.0,
+    length: float = 300.0,
     length1: float = 0.0,
     length4: float = 0.0,
     radius: float = 5.0,
@@ -57,6 +57,8 @@ def delay_snake_sbend(
         straights. gdsfactory9 takes the bend and sbend as components; here they
         are `bend_euler` and `bend_s`.
     """
+    if length1 < 0 or length4 < 0:
+        raise ValueError(f"length1 = {length1} and length4 = {length4} must be >= 0")
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("delay_snake_sbend")
     bend180_radius = (radius + waveguide_spacing) / 2
@@ -71,10 +73,13 @@ def delay_snake_sbend(
     bs = (c << sbend_component).mirror()
     length23 = (
         length
-        - (2 * bend_component.info["length"] - sbend_component.info["length"])
+        - 2 * bend_component.info["length"]
+        - sbend_component.info["length"]
         - length1
         - length4
     )
+    if abs(length23) < 1e-9:
+        length23 = 0.0  # float error at the shortest possible length
     if length23 / 2 < 0:
         raise ValueError(
             f"length2 = {length23 / 2} < 0; reduce length1 or length4 or increase length"
