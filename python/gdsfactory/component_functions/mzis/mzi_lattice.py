@@ -85,9 +85,11 @@ def mzi_lattice(
     for length, gap, delta_length in zip(
         coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
     ):
-        splitter = gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1])
+        splitter_component = gf.get_cell(splitter)(
+            gap=coupler_gaps[1], length=coupler_lengths[1]
+        )
         combiner = gf.get_cell(splitter)(length=length, gap=gap)
-        stages.append(c << stage(splitter, combiner, False, delta_length))
+        stages.append(c << stage(splitter_component, combiner, False, delta_length))
     for s in stages:
         s.connect("o1", sprevious["o4"])
         sprevious = s
