@@ -325,3 +325,31 @@ def test_raises_on_a_small_pitch_and_names_the_one_that_fits(
     _check(array(needed if inside else needed + 5), 2, separation=3)
     with pytest.raises(ValueError, match="is smaller"):
         array(needed - 0.1)
+
+
+@pytest.mark.parametrize("arrangement", ARRANGEMENTS)
+def test_respects_active_project_dbu(arrangement: Arrangement) -> None:
+    dbu = 0.005
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=dbu)):
+        devices = [device(west=(-6.0, 6.0), east=(0.0,))] * 2
+        c = gf.routing.add_fiber_array_group(
+            devices, arrangement=arrangement, pitch=127.005
+        )
+        _check(c, 2)
+        for port in c.ports:
+            assert port.x / dbu == pytest.approx(round(port.x / dbu), abs=1e-6)
+            assert port.y / dbu == pytest.approx(round(port.y / dbu), abs=1e-6)
+
+        with pytest.raises(ValueError, match="pitch = 10 um is smaller") as error:
+            gf.routing.add_fiber_array_group(
+                devices, arrangement=arrangement, pitch=10.0
+            )
+        needed = float(str(error.value).split("than the ")[1].split()[0])
+        assert needed / dbu == pytest.approx(round(needed / dbu), abs=1e-6)
+        _check(
+            gf.routing.add_fiber_array_group(
+                devices, arrangement=arrangement, pitch=needed
+            ),
+            2,
+            separation=3,
+        )
