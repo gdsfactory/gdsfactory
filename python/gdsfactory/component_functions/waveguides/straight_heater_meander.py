@@ -19,7 +19,7 @@ def straight_heater_meander(
     extension_length: float = 15.0,
     layer_heater: gt.LayerSpec = "HEATER",
     radius: float | None = 0.0,
-    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    via_stack: gt.ComponentSpecOrComponent | None = "via_stack_heater_mtop",
     port_orientation1: float | None = -1.0,
     port_orientation2: float | None = -1.0,
     heater_taper_length: float = 10.0,
@@ -47,7 +47,7 @@ def straight_heater_meander(
         extension_length: of input and output optical ports.
         layer_heater: for top heater, if None, it does not add a heater.
         radius: for the meander bends. Defaults to cross_section radius.
-        via_stack: for the heater to via_stack metal.
+        via_stack: heater contacts, or None to omit them.
         port_orientation1: in degrees. None adds all orientations.
         port_orientation2: in degrees. None adds all orientations.
         heater_taper_length: minimizes current concentrations from heater to via_stack.
