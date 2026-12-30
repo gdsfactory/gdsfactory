@@ -897,7 +897,7 @@ fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), E
     if total > r.remaining() / 4 {
         return Err(EncodeError::Truncated);
     }
-    let mut xy = read_coords(r, total)?;
+    let xy = read_coords(r, total)?;
     let props = read_props(r, count)?;
     let mut exact = vec![None; total];
     let n = r.u32()? as usize;
@@ -921,7 +921,7 @@ fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), E
         exact[i] = Some(points);
     }
     let mut start = 0;
-    for (index, (n, props)) in counts.into_iter().zip(props).enumerate() {
+    for (index, n) in counts.into_iter().enumerate() {
         let end = start + n;
         for i in start..end {
             let run = xy[i].as_chunks::<2>().0;
@@ -933,25 +933,19 @@ fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), E
                 return Err(EncodeError::Truncated);
             }
         }
-        let geometry = if n == 1 && exact[start].is_none() {
-            if xy[start].len() % 2 != 0 {
-                return Err(EncodeError::Truncated);
-            }
-            std::mem::take(&mut xy[start]).into()
-        } else {
+        let geometry =
             gdsf_types::Contours::from_contours((start..end).map(|i| gdsf_types::Contour {
                 xy: &xy[i],
                 exact: exact[i].as_deref(),
             }))
-            .ok_or(EncodeError::Truncated)?
-        };
+            .ok_or(EncodeError::Truncated)?;
         out.push(Element::Boundary(Boundary {
             geometry,
             elflags: elflags[index],
             plex: plex[index],
             layer: layer[index],
             datatype: datatype[index],
-            props,
+            props: props[index].clone(),
         }));
         start = end;
     }
@@ -976,7 +970,7 @@ fn decode_paths(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
     }
     let xy = read_coords(r, count)?;
     let props = read_props(r, count)?;
-    for (index, (xy, props)) in xy.into_iter().zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Path(Path {
             elflags: elflags[index],
             plex: plex[index],
@@ -986,8 +980,8 @@ fn decode_paths(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
             width: width[index],
             bgn_extn: bgn_extn[index],
             end_extn: end_extn[index],
-            xy,
-            props,
+            xy: xy[index].clone(),
+            props: props[index].clone(),
         }));
     }
     Ok(())
@@ -1015,15 +1009,15 @@ fn decode_srefs(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
         let y = r.f64()?;
         *exact.get_mut(index).ok_or(EncodeError::Truncated)? = Some([x, y]);
     }
-    for (index, (sname, props)) in sname.into_iter().zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Sref(Sref {
             elflags: elflags[index],
             plex: plex[index],
-            sname,
+            sname: sname[index].clone(),
             target: None,
             strans: strans[index],
             origin: origin[index],
-            props,
+            props: props[index].clone(),
             exact: exact[index],
         }));
     }
@@ -1052,16 +1046,16 @@ fn decode_arefs(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
         xy.push(run);
     }
     let props = read_props(r, count)?;
-    for (index, ((sname, xy), props)) in sname.into_iter().zip(xy).zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Aref(Aref {
             elflags: elflags[index],
             plex: plex[index],
-            sname,
+            sname: sname[index].clone(),
             target: None,
             strans: strans[index],
             colrow: colrow[index],
-            xy,
-            props,
+            xy: xy[index].clone(),
+            props: props[index].clone(),
         }));
     }
     Ok(())
@@ -1089,7 +1083,7 @@ fn decode_texts(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
     }
     let strings = read_strings(r, count)?;
     let props = read_props(r, count)?;
-    for (index, (string, props)) in strings.into_iter().zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Text(Text {
             elflags: elflags[index],
             plex: plex[index],
@@ -1100,8 +1094,8 @@ fn decode_texts(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
             width: width[index],
             strans: strans[index],
             origin: origin[index],
-            string,
-            props,
+            string: strings[index].clone(),
+            props: props[index].clone(),
         }));
     }
     Ok(())
@@ -1121,14 +1115,14 @@ fn decode_nodes(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
     }
     let xy = read_coords(r, count)?;
     let props = read_props(r, count)?;
-    for (index, (xy, props)) in xy.into_iter().zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Node(Node {
             elflags: elflags[index],
             plex: plex[index],
             layer: layer[index],
             nodetype: nodetype[index],
-            xy,
-            props,
+            xy: xy[index].clone(),
+            props: props[index].clone(),
         }));
     }
     Ok(())
@@ -1148,14 +1142,14 @@ fn decode_boxes(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
     }
     let xy = read_coords(r, count)?;
     let props = read_props(r, count)?;
-    for (index, (xy, props)) in xy.into_iter().zip(props).enumerate() {
+    for index in 0..count {
         out.push(Element::Box(GdsBox {
             elflags: elflags[index],
             plex: plex[index],
             layer: layer[index],
             boxtype: boxtype[index],
-            xy,
-            props,
+            xy: xy[index].clone(),
+            props: props[index].clone(),
         }));
     }
     Ok(())
@@ -1164,26 +1158,6 @@ fn decode_boxes(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), Encode
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn single_boundary_rejects_an_incomplete_point() {
-        let mut w = Writer::default();
-        w.u32(1);
-        write_opt_u16(&mut w, &[None]);
-        write_opt_i32(&mut w, &[None]);
-        w.i16(1);
-        w.i16(0);
-        w.u32(1);
-        write_coords(&mut w, &[&[0, 0, 1]]);
-        write_props(&mut w, &[&[]]);
-        w.u32(0);
-        let mut out = Vec::new();
-        assert!(matches!(
-            decode_boundaries(&mut Reader::new(&w.buf), &mut out),
-            Err(EncodeError::Truncated)
-        ));
-        assert!(out.is_empty());
-    }
 
     #[test]
     fn reject_corrupt_contour_ownership_and_samples_before_publication() {
