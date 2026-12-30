@@ -98,6 +98,22 @@ has a 10 µm footprint on either leg. The 50 and 40 µm legs of the elbow
 therefore leave straight runs of 40 and 30 µm. Changing the factory can
 change that footprint even at the same nominal radius.
 
+### Reading a placed route
+
+Each route keeps its own instances even if two routes touch or repeat the
+same path. A crossing belongs to both routes, but each counts only its
+through arm. Use the placement passes when writing a custom recipe: for
+references added directly to a batch, the fallback can only look for ports
+on each spine. If the same port pair matches multiple paths, it omits the
+ambiguous instance and reports an unknown length for those routes.
+
+`route.length` measures the sharp polyline. `route.physical_length` adds
+the swept polygon spans (including tapers) to the lengths of the placed
+cells, accounting for magnification. A direct join has length zero. If
+the length is unknown, for example for a cell without `info["length"]` or
+an array with no traversal order, it returns `None` instead of estimating
+from area. Check for `None` before using custom routes in a length budget.
+
 | Call | Result | When to use it |
 | --- | --- | --- |
 | `mat(c, spines)` | `list[gf.Route]` | Normal checked placement of one spine or a batch |

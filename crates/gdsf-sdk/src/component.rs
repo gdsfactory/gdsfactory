@@ -229,7 +229,7 @@ struct Child {
     /// both placed, and the definition's leaf alone makes them collide.
     ///
     display_name: Option<String>,
-    ports: Vec<Port>,
+    ports: Arc<[Port]>,
     bbox: Bbox,
     /// The convex hull of the child's geometry (issue #29), so a reference
     /// turned off the quarter turns is bounded by what it draws, not by its
@@ -246,7 +246,7 @@ struct Child {
 
 /// What a placed reference needs from its child after loading it.
 struct ChildSummary {
-    ports: Vec<Port>,
+    ports: Arc<[Port]>,
     bbox: Bbox,
     hull: Vec<[i32; 2]>,
     labels: Vec<(String, [i32; 2], i16, i16)>,
@@ -544,7 +544,7 @@ impl Component {
                     // A re-read placement names the child by its cell name only;
                     // its settings-bearing display name is not in the element.
                     display_name: None,
-                    ports: Vec::new(),
+                    ports: Arc::default(),
                     bbox: Bbox::EMPTY,
                     hull: Vec::new(),
                     labels: Vec::new(),
@@ -603,7 +603,7 @@ impl Component {
             if !summaries.contains_key(&placed.child.cell_name) {
                 let summary = load(&placed.child.cell_name).map(|cell| ChildSummary {
                     hull: cell_hull(&cell),
-                    ports: cell.ports,
+                    ports: Arc::from(cell.ports),
                     bbox: cell.bbox,
                     labels: element_labels(&cell.elements),
                 });
@@ -611,7 +611,7 @@ impl Component {
             }
             if let Some(summary) = &summaries[&placed.child.cell_name] {
                 placed.child.hull.clone_from(&summary.hull);
-                placed.child.ports.clone_from(&summary.ports);
+                placed.child.ports = Arc::clone(&summary.ports);
                 placed.child.bbox = summary.bbox;
                 placed.child.labels.clone_from(&summary.labels);
             }
@@ -1501,83 +1501,66 @@ impl Component {
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
         apply: &mut dyn FnMut(&mut Component),
     ) -> Result<(), SdkError> {
-        let mut placed = std::mem::take(&mut self.placed);
-        let mut memo: HashMap<String, String> = HashMap::new();
-        let mut summaries: HashMap<
-            String,
-            (
-                Vec<Port>,
-                Bbox,
-                Vec<[i32; 2]>,
-                Vec<(String, [i32; 2], i16, i16)>,
-            ),
-        > = HashMap::new();
-        for reference in placed.iter_mut().filter(|reference| !reference.removed) {
-            let element = reference.element;
-            let sname = match self.elements.get(element) {
-                Some(Element::Sref(sref)) => sref.sname.clone(),
-                Some(Element::Aref(aref)) => aref.sname.clone(),
+        let mut edits = HashMap::new();
+        let mut copies = HashMap::new();
+        for reference in self.placed.iter().filter(|reference| !reference.removed) {
+            let sname = match self.elements.get(reference.element) {
+                Some(Element::Sref(sref)) => &sref.sname,
+                Some(Element::Aref(aref)) => &aref.sname,
                 _ => continue,
             };
-            let new_name = match memo.get(&sname) {
-                Some(name) => name.clone(),
-                None => {
-                    let original = resolve(&sname)?;
-                    let mut child = Component::from_cell(original.clone());
-                    child.layer_op_recursive(resolve, apply)?;
-                    apply(&mut child);
-                    summaries.insert(
-                        sname.clone(),
-                        (
-                            child.ports.clone(),
-                            child.bbox(),
-                            child.hull(),
-                            element_labels(&child.elements),
-                        ),
-                    );
-                    let cell = child.to_cell();
-                    let name = if crate::same_content(&cell, &original) {
-                        sname.clone()
-                    } else {
-                        let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
-                            cell.name.clone()
-                        } else {
-                            crate::content_addressed_name(&cell)
-                        };
-                        // The child's own copies would go with it.
-                        let copies = Arc::make_mut(&mut self.in_memory);
-                        copies.extend(
-                            child
-                                .in_memory()
-                                .iter()
-                                .map(|(name, cell)| (name.clone(), cell.clone())),
-                        );
-                        copies.insert(name.clone(), cell);
-                        name
-                    };
-                    memo.insert(sname.clone(), name.clone());
-                    name
-                }
+            if edits.contains_key(sname) {
+                continue;
+            }
+            let original = resolve(sname)?;
+            let mut child = Component::from_cell(original.clone());
+            child.layer_op_recursive(resolve, apply)?;
+            apply(&mut child);
+            let summary = ChildSummary {
+                ports: Arc::from(child.ports.as_slice()),
+                bbox: child.bbox(),
+                hull: child.hull(),
+                labels: element_labels(&child.elements),
             };
-            // The reference is both the element's `sname` and the recorded
-            // child — what `instance_cell_name`, `Instance.cell` and
-            // `instance_ports` read — so the two move together.
-            if let Some((ports, bbox, hull, labels)) = summaries.get(&sname) {
-                reference.child.ports.clone_from(ports);
-                reference.child.bbox = *bbox;
-                reference.child.hull.clone_from(hull);
-                reference.child.labels.clone_from(labels);
-            }
-            reference.child.cell_name = new_name.clone();
-            match self.elements.get_mut(element) {
-                Some(Element::Sref(sref)) => sref.sname = new_name,
-                Some(Element::Aref(aref)) => aref.sname = new_name,
-                _ => {}
-            }
+            let cell = child.to_cell();
+            let name = if crate::same_content(&cell, &original) {
+                sname.clone()
+            } else {
+                let name = if crate::is_content_addressed_cell(&cell.name, &cell) {
+                    cell.name.clone()
+                } else {
+                    crate::content_addressed_name(&cell)
+                };
+                copies.extend(Arc::unwrap_or_clone(child.in_memory));
+                copies.insert(name.clone(), cell);
+                name
+            };
+            edits.insert(sname.clone(), (name, summary));
         }
-        self.placed = placed;
-        // Like flattening, editing through copies still consumes the
-        // original realizations whose geometry is baked into the result.
+        // A later read can fail, so keep the original hierarchy intact until here.
+        if !copies.is_empty() {
+            Arc::make_mut(&mut self.in_memory).extend(copies);
+        }
+        for reference in self
+            .placed
+            .iter_mut()
+            .filter(|reference| !reference.removed)
+        {
+            let target = match self.elements.get_mut(reference.element) {
+                Some(Element::Sref(sref)) => &mut sref.sname,
+                Some(Element::Aref(aref)) => &mut aref.sname,
+                _ => continue,
+            };
+            let Some((name, summary)) = edits.get(target.as_str()) else {
+                continue;
+            };
+            reference.child.ports = Arc::clone(&summary.ports);
+            reference.child.bbox = summary.bbox;
+            reference.child.hull.clone_from(&summary.hull);
+            reference.child.labels.clone_from(&summary.labels);
+            reference.child.cell_name.clone_from(name);
+            target.clone_from(name);
+        }
         self.changed();
         Ok(())
     }
@@ -2259,7 +2242,7 @@ impl Component {
                     .as_ref()
                     .map(|_| child.factory_name().to_owned())
                     .or_else(|| child.display_name().map(str::to_owned)),
-                ports: child.ports.clone(),
+                ports: Arc::from(child.ports.as_slice()),
                 bbox: child.bbox(),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
@@ -2489,7 +2472,7 @@ impl Component {
         for (x, y) in placed.array.offsets() {
             let placement = placed.placement.compose(&Placement::translation([x, y]));
             ports.reserve(placed.child.ports.len());
-            for port in &placed.child.ports {
+            for port in placed.child.ports.iter() {
                 ports.push(placement.try_port(port)?);
             }
         }
@@ -3160,40 +3143,8 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
-fn discard_interior(points: &mut Vec<[i32; 2]>) {
-    let sum = |[x, y]: [i32; 2]| i64::from(x) + i64::from(y);
-    let diff = |[x, y]: [i32; 2]| i64::from(x) - i64::from(y);
-    let [mut sw, mut ne, mut nw, mut se] = [points[0]; 4];
-    for &p in &points[1..] {
-        if sum(p) < sum(sw) {
-            sw = p;
-        }
-        if sum(p) > sum(ne) {
-            ne = p;
-        }
-        if diff(p) < diff(nw) {
-            nw = p;
-        }
-        if diff(p) > diff(se) {
-            se = p;
-        }
-    }
-
-    // Every point strictly inside has a witness in each open quadrant.
-    let left = sw[0].max(nw[0]);
-    let right = se[0].min(ne[0]);
-    let bottom = sw[1].max(se[1]);
-    let top = nw[1].min(ne[1]);
-    if left < right && bottom < top {
-        points.retain(|&[x, y]| x <= left || x >= right || y <= bottom || y >= top);
-    }
-}
-
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
-    if points.len() >= 256 {
-        discard_interior(&mut points);
-    }
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {
@@ -3276,10 +3227,7 @@ impl Component {
                 elements.push(element.clone());
             }
         }
-        let placed = std::mem::take(&mut self.placed);
-        // An absorbed or removed handle keeps its slot, but its old
-        // element index may now belong to a different child.
-        for reference in placed.iter().filter(|reference| !reference.removed) {
+        for reference in self.placed.iter().filter(|reference| !reference.removed) {
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
@@ -3296,6 +3244,10 @@ impl Component {
         }
         self.changed();
         self.elements = elements;
+        // A new placement must never inherit an old handle or its connections.
+        for reference in &mut self.placed {
+            reference.removed = true;
+        }
         if merge {
             self.merge(None);
         }
@@ -3322,29 +3274,17 @@ impl Component {
         levels: usize,
         resolve: &mut dyn FnMut(&str) -> Result<Cell, SdkError>,
     ) -> Result<(), SdkError> {
-        let (element, placement, array, target) = {
+        let (placement, array, target) = {
             let reference = self.placed(id)?;
             let target = match self.elements.get(reference.element) {
                 Some(Element::Sref(sref)) => sref.sname.clone(),
                 Some(Element::Aref(aref)) => aref.sname.clone(),
                 _ => return Err(ComponentError::NoInstance(id.0).into()),
             };
-            (
-                reference.element,
-                reference.placement,
-                reference.array,
-                target,
-            )
+            (reference.placement, reference.array, target)
         };
         let cell = resolve(&target)?;
-        self.changed();
-        self.placed[id.0].removed = true;
-        self.elements.remove(element);
-        for other in self.placed.iter_mut().filter(|other| !other.removed) {
-            if other.element > element {
-                other.element -= 1;
-            }
-        }
+        let mut promoted = Self::default();
         let mut baked: Vec<Element> = Vec::new();
         let mut filter = LayerFilter::new(None);
         for (x, y) in array.offsets() {
@@ -3352,9 +3292,16 @@ impl Component {
             if levels == 0 {
                 bake_cell(&cell, &placed, resolve, &mut filter, &mut baked)?;
             } else {
-                self.insert_cell(&cell, &placed, levels, resolve, &mut baked)?;
+                promoted.insert_cell(&cell, &placed, levels, resolve, &mut baked)?;
             }
         }
+        self.remove_instance(id)?;
+        for reference in &mut promoted.placed {
+            reference.element += self.elements.len();
+        }
+        self.placed.extend(promoted.placed);
+        self.dependencies.extend(promoted.dependencies);
+        self.elements.extend(promoted.elements);
         self.elements.extend(baked);
         Ok(())
     }
@@ -3443,7 +3390,7 @@ impl Component {
             child: Child {
                 cell_name: sname.to_owned(),
                 display_name: None,
-                ports: cell.ports.clone(),
+                ports: Arc::from(cell.ports.as_slice()),
                 bbox,
                 hull: cell_hull(cell),
                 labels: element_labels(&cell.elements),
@@ -3833,35 +3780,78 @@ mod tests {
     }
 
     #[test]
-    fn hull_preserves_extrema_around_dense_interiors() {
-        let corners = [[-90, -100], [100, -90], [90, 100], [-100, 90]];
-        let mut points = corners.to_vec();
-        points.extend((-80..=80).flat_map(|x| (-1..=1).map(move |y| [x, y])));
-        points.extend([[0, -110], [105, 0], [0, 110], [-105, 0]]);
-        assert_eq!(
-            convex_hull(points),
-            [
-                [-105, 0],
-                [-90, -100],
-                [0, -110],
-                [100, -90],
-                [105, 0],
-                [90, 100],
-                [0, 110],
-                [-100, 90]
-            ]
-        );
-        let diagonal = (-200..=200).map(|x| [x, -x]).collect();
-        assert_eq!(convex_hull(diagonal), [[-200, 200], [200, -200]]);
-    }
-
-    #[test]
     fn hull_spanning_the_grid_keeps_all_four_corners() {
         let (lo, hi) = (i32::MIN, i32::MAX);
         let corners = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
         let mut points = corners.to_vec();
         points.push([0, 0]);
         assert_eq!(convex_hull(points), corners);
+    }
+
+    #[test]
+    fn layer_edit_can_retry_a_failed_child_read() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut block = Component::new("block");
+        block.set_key(8);
+        block.add_ref(&tile, [100, 0], 0.0, false, 1.0);
+        let mut top = Component::new("top");
+        let first = top.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        let array = top.add_ref_array(&tile, [400, 0], 0.0, false, 1.0, 2, 1, 200.0, 0.0);
+        let nested = top.add_ref(&block, [1000, 0], 0.0, false, 1.0);
+        let original = top.clone();
+        let mut edit = |child: &mut Component| child.remap_layers(&[((1, 0), (2, 0))]);
+        let mut reads = 0;
+        let result = top.layer_op_recursive(
+            &mut |name| {
+                if name == block.cell_name() {
+                    return Ok(block.to_cell());
+                }
+                reads += 1;
+                if reads == 1 {
+                    Ok(tile.to_cell())
+                } else {
+                    Err(SdkError::NotFound(name.to_owned()))
+                }
+            },
+            &mut edit,
+        );
+        assert!(matches!(result, Err(SdkError::NotFound(_))));
+        assert_eq!(
+            top.instances(),
+            original.instances(),
+            "layer edit lost placements"
+        );
+        assert_eq!(top.elements(), original.elements());
+        assert_eq!(top.in_memory().len(), original.in_memory().len());
+        assert_eq!(top.instance_cell_name(first).unwrap(), tile.cell_name());
+
+        top.layer_op_recursive(
+            &mut |name| {
+                if name == block.cell_name() {
+                    Ok(block.to_cell())
+                } else {
+                    assert_eq!(name, tile.cell_name());
+                    Ok(tile.to_cell())
+                }
+            },
+            &mut edit,
+        )
+        .unwrap();
+        let name = top.instance_cell_name(first).unwrap();
+        assert_ne!(name, tile.cell_name());
+        assert_eq!(top.instance_cell_name(array).unwrap(), name);
+        assert_ne!(top.instance_cell_name(nested).unwrap(), block.cell_name());
+        let copies = top.in_memory().clone();
+        top.flatten_with(&mut |name| Ok(copies[name].clone()), false)
+            .unwrap();
+        assert_eq!(top.elements().len(), 4);
+        assert!(top
+            .elements()
+            .iter()
+            .all(|e| element_layer(e) == Some((2, 0))));
+        assert_eq!(top.bbox().max, [1200, 100]);
     }
 
     #[test]
@@ -4740,6 +4730,10 @@ mod tests {
         });
         assert_eq!(loaded_names.as_slice(), std::slice::from_ref(&tile_name));
         assert_eq!(loaded.placed[0].child.ports.len(), 1);
+        assert!(Arc::ptr_eq(
+            &loaded.placed[0].child.ports,
+            &loaded.placed[1].child.ports
+        ));
         assert_eq!(loaded.placed[0].child.bbox, tile.bbox());
         assert!(!loaded.placed[0].child.hull.is_empty());
         assert!(loaded.placed[0].child.labels.is_empty());
@@ -5021,6 +5015,92 @@ mod tests {
         cell.name = "imported".to_owned();
         let c = Component::from_cell(cell);
         assert_eq!((c.name(), c.key()), ("imported", 0));
+    }
+
+    #[test]
+    fn flatten_keeps_handles_on_a_failed_read() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut parent = Component::new("parent");
+        let id = parent.add_ref(&tile, [100, 0], 0.0, false, 1.0);
+        let result =
+            parent.flatten_with(&mut |name| Err(SdkError::NotFound(name.to_owned())), false);
+        assert!(matches!(result, Err(SdkError::NotFound(_))));
+        assert!(parent.instance_bbox(id).is_ok(), "lost parent handle");
+        parent
+            .flatten_with(&mut |_| Ok(tile.to_cell()), false)
+            .unwrap();
+        assert_eq!(parent.bbox().max, [200, 100]);
+    }
+
+    #[test]
+    fn flatten_keeps_old_handles_dead_after_placing_again() {
+        let mut tile = Component::new("tile");
+        tile.set_key(7);
+        tile.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut parent = Component::new("parent");
+        let old = parent.add_ref(&tile, [0, 0], 0.0, false, 1.0);
+        parent
+            .flatten_with(&mut |_| Ok(tile.to_cell()), false)
+            .unwrap();
+        let new = parent.add_ref(&tile, [200, 0], 0.0, false, 1.0);
+        assert!(
+            parent.remove_instance(old).is_err(),
+            "reused a retired handle"
+        );
+        assert_eq!(parent.instance_bbox(new).unwrap().min, [200, 0]);
+    }
+
+    #[test]
+    fn flatten_keeps_the_original_when_promotion_fails() {
+        let mut leaf = Component::new("leaf");
+        leaf.set_key(7);
+        leaf.add_rectangle((1, 0), [0, 0], [100, 100]);
+        let mut missing = leaf.clone();
+        missing.set_name("missing");
+        missing.set_key(9);
+        let mut block = Component::new("block");
+        block.set_key(8);
+        block.add_ref(&leaf, [0, 0], 0.0, false, 1.0);
+        block.add_ref(&missing, [200, 0], 0.0, false, 1.0);
+        let mut parent = Component::new("parent");
+        let id = parent.add_ref(&block, [100, 0], 0.0, false, 1.0);
+        let sibling = parent.add_ref(&leaf, [600, 0], 0.0, false, 1.0);
+        for levels in [0, 1] {
+            let mut failed = parent.clone();
+            let result = failed.flatten_reference_with(id, levels, &mut |name| {
+                if name == block.cell_name() {
+                    Ok(block.to_cell())
+                } else if name == leaf.cell_name() {
+                    Ok(leaf.to_cell())
+                } else {
+                    Err(SdkError::NotFound(name.to_owned()))
+                }
+            });
+            assert!(matches!(result, Err(SdkError::NotFound(_))));
+            assert_eq!(
+                failed.instances(),
+                parent.instances(),
+                "partially opened a child"
+            );
+            assert_eq!(failed.elements(), parent.elements());
+            assert_eq!(failed.dependency_keys(), parent.dependency_keys());
+            failed
+                .flatten_reference_with(id, levels, &mut |name| {
+                    if name == block.cell_name() {
+                        Ok(block.to_cell())
+                    } else if name == leaf.cell_name() {
+                        Ok(leaf.to_cell())
+                    } else {
+                        Ok(missing.to_cell())
+                    }
+                })
+                .unwrap();
+            assert!(failed.instance_bbox(id).is_err());
+            assert_eq!(failed.instance_bbox(sibling).unwrap().min, [600, 0]);
+            assert_eq!(failed.instances().len(), if levels == 0 { 1 } else { 3 });
+        }
     }
 
     #[test]

@@ -2225,12 +2225,23 @@ pass. Explicit `link()` calls recorded on the scratch component are remapped
 onto the copied instance ports (`Component._port_origin`) and replayed onto
 the target component; geometric port-proximity matching (`_record_routes`)
 runs only as a fallback when a materializer recorded no links itself.
+Port access, route attribution and link resolution are checked on scratch
+before copying. A scaled aperture outside the layout grid rejects the batch,
+including coincident joins, without adding any geometry.
 Both `place_all` (`mat(c, spines)`) and `gf.route` treat coincident-port
 spines shorter than 0.0005 µm as direct joins (recorded only once the rest of
 the batch succeeds) and return `list[gf.Route]` in input order, where each
 `gf.Route` exposes `.spine`, `.instances`, `.n_bend90`, `.length` (sharp
-polyline µm), `.physical_length` (realized cell length in µm), and
-`.route_length`. Points and `radius` are
+polyline µm), `.physical_length` (placed path length in µm, or `None` when
+unknown), and `.route_length`. The passes track each input occurrence through
+splits, even when the same spine appears twice. A crossing belongs to both
+routes and contributes the traversed arm span, not a bend. A custom reference
+outside the passes is attributed geometrically in a batch only when at least
+two of its ports lie on the spine. Ambiguous matches for the same port set
+are omitted and make the affected lengths unknown. Physical length adds the swept centerline
+lengths of polygon runs and tapers to cell `info["length"]` values scaled by
+`Instance.magnification`. An array, an unmeasured cell or an untracked polygon-only
+route has no known length; a direct join contributes zero. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
 key. A materializer's `properties` map passes through the store and
@@ -2303,8 +2314,11 @@ connection remains in its own slot for inspection or retry.
   `start_straight`, `end_straight`, `bboxes` and optional axis-aligned
   corridor `waypoints`. `separation` and declared `spacing` are minimum centre
   pitches (3 µm if neither is supplied). The run width is `width`,
-  `properties["width"]`, or the widest involved port; bank boxes are not
-  general obstacles.
+  `properties["width"]`, or the widest involved port. Bank boxes extend
+  both fans, including with waypoints; they are not general obstacles.
+  Corridor vertices and pitch are in integer grid steps. An odd total
+  span shifts the lane group half a grid step right of the guide rather
+  than rounding individual lanes and changing their pitch.
 - `astar` searches a supplied boolean occupancy grid, independently per pair,
   with explicit `bend` (or `properties["bend"]`). Each blocked cell forbids
   the centerline; the caller includes clearance. It checks the final port
@@ -2561,6 +2575,23 @@ and the ports not selected are exported unchanged. It raises `ValueError` when
 a port or the coupler is not as wide as the cross-section, when a port faces
 neither facet and no `facet` is given, and when the component, routes and
 couplers do not fit in `width`, naming the width that does.
+`add_fiber_array_group` is gdsfactory10's own container for several components
+on one fiber array. It places them in a `row` or a bottom-to-top `column`,
+`spacing` apart including the lanes around them, and routes each selected port
+(the optical ones by default) to its own grating south of the group. The
+gratings are `pitch` apart, in the order of the components, centred on the
+middle of the lanes; the row of gratings moves by the least that leaves each
+lane straight or two bends from its grating. Lanes leave a component on one
+side, southward in a row and eastward in a column: ports facing another way are
+led around it, clear of the corners that their bends cut. All lanes are planned
+before anything is routed, so none cross, and they keep `separation` from each
+other and from the bounding boxes of the components and gratings; beside a
+component they run as close together as its ports until their first bend. Port
+`p` of component `i` becomes the fiber port `{i}_{p}`, and the ports not
+selected are exported under the same prefix. The loopback takes one more
+grating at each end, `loopback1` and `loopback2`. It raises `ValueError` when a
+component has no port to route, when a port or the grating is not as wide as
+the cross-section, and when the pitch is too small, naming the one that fits.
 `add_pads_bot`/`add_pads_top` place a pad row and route to it through
 `route_fiber_array`; a pad that exposes a **pin** instead of a `pad_port_name`
 port routes through the pin's port facing the component and the one facing the

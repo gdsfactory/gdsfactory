@@ -635,6 +635,9 @@ because gdsfactory justifies the already-quantized glyph components.
 reference and drops the references, keeping the component's `dependencies`.
 It skips tombstones before looking up elements because another reference
 can now occupy a removed reference's element index.
+A flattened handle stays invalid even after another child is placed.
+If a child read fails, both whole and single-reference flatten leave the
+component unchanged so the caller can retry.
 An array reference bakes one copy per step. Its step vectors are measured after
 its own rotation and mirror, so they move the copy that is already turned.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
@@ -674,7 +677,9 @@ levels)` is the store-aware form. `Component::layer_op_recursive`
 (and `Session::layer_op_recursive`) applies an operation to the component and to
 every placed child, the children through **copies**: a child is
 resolved like a flatten's, copied once per distinct child, and the reference's
-`sname` **and** its recorded child are re-pointed at the copy. Flattening also drops the dropped
+`sname` **and** its recorded child are re-pointed at the copy. If any child read fails, the operation leaves the
+parent's references and remembered copies unchanged.
+Flattening also drops the dropped
 children's recorded connectivity: a connect whose instance is no longer placed
 closes into no net, so a flattened cell's netlist records the ports and nets it
 still has an instance for — none, when every child was baked, as gdsfactory's

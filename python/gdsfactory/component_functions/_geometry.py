@@ -94,8 +94,21 @@ def arc(
             (r * cos(t), r * (sin(t) + 1))
             for t in linspace(math.radians(-90), math.radians(angle - 90), npoints)
         ]
+    x, y = _arc_xy(r, angle, npoints)
+    return list(zip(x.tolist(), y.tolist()))
+
+
+def _arc_xy(r: float, angle: float, npoints: int) -> tuple[np.ndarray, np.ndarray]:
     t = np.linspace(math.radians(-90), math.radians(angle - 90), npoints)
-    return list(zip((r * np.cos(t)).tolist(), (r * (np.sin(t) + 1)).tolist()))
+    return r * np.cos(t), r * (np.sin(t) + 1)
+
+
+def arc_array(radius: float, angle: float) -> np.ndarray:
+    """The same samples as arc, in an (n, 2) array."""
+    npoints = bend_npoints(angle, radius)
+    if npoints < _VECTORIZE_MIN_POINTS:
+        return np.asarray(arc(radius, angle, npoints))
+    return np.column_stack(_arc_xy(radius if angle >= 0 else -radius, angle, npoints))
 
 
 def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]]:
@@ -105,6 +118,15 @@ def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]
 
 def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
+    if (
+        isinstance(points, np.ndarray)
+        and points.dtype == np.float64
+        and points.ndim == 2
+        and points.shape[1] == 2
+        and len(points) >= _VECTORIZE_MIN_POINTS
+    ):
+        steps = np.diff(points, axis=0)
+        return float(np.hypot(steps[:, 0], steps[:, 1]).sum())
     hypot = math.hypot
     return sum([hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in pairwise(points)])
 
@@ -802,32 +824,23 @@ def topic(
             16 * Rc**4 * theta_p**3
         )
 
-    def x0_y0(Rc: float) -> tuple[float, float]:
-        """Numerically integrate the Fresnel-like integrals for `Rc`."""
-        s_max = 2 * Rc * theta_p
-        x0_int = _numerics.quad(lambda s: np.cos(theta_of_s(s, Rc)), 0, s_max)
-        y0_int = _numerics.quad(lambda s: np.sin(theta_of_s(s, Rc)), 0, s_max)
-        return x0_int - Rc * math.sin(theta_p), y0_int + Rc * math.cos(theta_p)
-
-    def constraint(Rc: float) -> float:
-        if Rc <= 0:
-            return 1e9
-        x0, y0 = x0_y0(Rc)
-        return x0 * math.cos(theta_t / 2) + (y0 - radius) * math.sin(theta_t / 2)
-
-    try:
-        Rc = _numerics.brentq(constraint, 1e-3 * radius, radius, xtol=1e-9, maxiter=500)
-    except ValueError:
-        scanned = np.linspace(1e-3 * radius, radius, 1000)
-        residuals = [constraint(value) for value in scanned]
-        sign_changes = np.where(np.diff(np.sign(residuals)))[0]
-        if len(sign_changes) == 0:
-            raise RuntimeError("no root found for the TOPIC constraint")
-        Rc = _numerics.brentq(
-            constraint, scanned[sign_changes[0]], scanned[sign_changes[0] + 1]
-        )
-
-    x0, y0 = x0_y0(Rc)
+    # With s = 2 Rc theta_p u the heading is theta_p u^3 (2 - u).
+    # The arc center therefore scales linearly with Rc.
+    span = 2 * theta_p
+    x_unit = _numerics.quad(lambda s: np.cos(theta_of_s(s, 1.0)), 0, span) - math.sin(
+        theta_p
+    )
+    y_unit = _numerics.quad(lambda s: np.sin(theta_of_s(s, 1.0)), 0, span) + math.cos(
+        theta_p
+    )
+    sin_half = math.sin(theta_t / 2)
+    projection = x_unit * math.cos(theta_t / 2) + y_unit * sin_half
+    if projection == 0:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    Rc = radius * sin_half / projection
+    if radius <= 0 or not 1e-3 * radius <= Rc <= radius:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    x0, y0 = x_unit * Rc, y_unit * Rc
 
     n_points_circ = int(npoints * (Rc * (theta_t - 2 * theta_p)) / (radius * theta_t))
     n_points_top = max(2, (npoints - n_points_circ) // 2)

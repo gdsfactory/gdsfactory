@@ -871,32 +871,24 @@ impl ScanCache {
     /// stops immediately at its nearest existing ancestor with zero `ENOENT`
     /// `stat` syscalls.
     fn probe_from(&mut self, mut cur_dir: PathBuf, relative: &str) -> Probe {
-        if self.dir(&cur_dir).mtime_ns.is_none() {
+        let mut current = self.dir(&cur_dir);
+        if current.mtime_ns.is_none() {
             return Probe::Absent(self.existing_dir(&cur_dir));
         }
-        let (dir_part, file_name) = match relative.rsplit_once('/') {
-            Some((dirs, file)) => (Some(dirs), file),
-            None => (None, relative),
-        };
-        if let Some(dirs) = dir_part {
-            for comp in dirs.split('/') {
-                let kind = self.dir(&cur_dir).entries.get(OsStr::new(comp)).copied();
-                if kind != Some(EntryKind::Dir) {
-                    return Probe::Absent(cur_dir);
-                }
-                cur_dir.push(comp);
-                if self.dir(&cur_dir).mtime_ns.is_none() {
-                    cur_dir.pop();
-                    return Probe::Absent(cur_dir);
-                }
+        let mut parts = relative.split('/');
+        let file_name = parts.next_back().unwrap_or_default();
+        for part in parts {
+            if current.entries.get(OsStr::new(part)) != Some(&EntryKind::Dir) {
+                return Probe::Absent(cur_dir);
+            }
+            cur_dir.push(part);
+            current = self.dir(&cur_dir);
+            if current.mtime_ns.is_none() {
+                cur_dir.pop();
+                return Probe::Absent(cur_dir);
             }
         }
-        let kind = self
-            .dir(&cur_dir)
-            .entries
-            .get(OsStr::new(file_name))
-            .copied();
-        if kind == Some(EntryKind::File) {
+        if current.entries.get(OsStr::new(file_name)) == Some(&EntryKind::File) {
             Probe::Found(cur_dir)
         } else {
             Probe::Absent(cur_dir)
@@ -1976,6 +1968,34 @@ mod tests {
         assert_eq!(analysis2.pcells.len(), 1);
         let fp2 = disk_closure_cached(&mut cache2, &root, "cells.py", true).unwrap();
         assert_eq!(fp.fingerprint, fp2.fingerprint);
+    }
+
+    #[test]
+    fn nested_probes_report_the_nearest_existing_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let nested = root.join("pkg/sub");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("cells.py"), "").unwrap();
+        let mut cache = ScanCache::default();
+        assert!(matches!(
+            cache.probe_from(root.to_owned(), "pkg/sub/cells.py"),
+            Probe::Found(path) if path == nested
+        ));
+        for name in [
+            "pkg/sub/new.py",
+            "pkg/sub/missing/a.py",
+            "pkg/sub/cells.py/a.py",
+        ] {
+            assert!(matches!(
+                cache.probe_from(root.to_owned(), name),
+                Probe::Absent(path) if path == nested
+            ));
+        }
+        assert!(matches!(
+            cache.probe_from(nested.join("missing"), "a.py"),
+            Probe::Absent(path) if path == nested
+        ));
     }
 
     #[test]

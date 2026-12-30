@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
-    from gdsfactory._materializers import Route, Spine
+    from gdsfactory._materializers import Route, Spine, _Trace
     from gdsfactory._planning import ErrorSpine
 
 
@@ -976,97 +976,61 @@ def _record_route(
             _connect(component, open_start, open_stop)
 
 
-def _run_materializer(
-    component: _gdsf.Component,
-    materializer: _Materializer
-    | ConfiguredMaterializer
-    | Callable[..., list[Spine] | None]
-    | Mapping[str, object]
-    | None,
-    spines: list[Spine],
-) -> list[_gdsf.Instance]:
-    """Materialize the work-list `spines` into `component`, checked.
-
-    `materializer` is a materializer in any of its faces: `None` (the built-in
-    profile sweep), a serializable config dict, a configured or
-    declared materializer (`.place`), or a plain `(c, spines) -> leftovers`
-    callable such as a `chain` of passes. Each sees every spine in **one** call
-    (the materializer contract is a work-list), and the route
-    must be complete.
-
-    It runs over a scratch component and its work is copied into `component`
-    only when every spine was placed, so a route that fails part-way leaves
-    nothing behind instead of half of itself. Returns the newly copied
-    instances in placement order.
-    """
-    from gdsfactory._materializers import _run_atomic_with_copies, require_placed
-
-    if materializer is None:
-        # The built-in fallback: sweep the route's own profile.
-        materializer = {"kind": {"polygons": {}}}
-
-    def run(target: _gdsf.Component) -> list[Spine]:
-        if isinstance(materializer, Mapping):
-            _materialize_config_spines(target, materializer, spines)
-            return []
-        if _has_placement_pass(materializer):
-            return list(materializer.place(target, spines) or ())
-        if callable(materializer):
-            return list(materializer(target, spines) or ())
-        raise TypeError(f"not a materializer: {materializer!r}")
-
-    leftover, copies = _run_atomic_with_copies(component, run, spines)
-    require_placed(leftover)
-    return copies
-
-
-def _count_bends90(instances: Sequence[_gdsf.Instance]) -> int:
-    """Count placed cells whose two route ports are perpendicular."""
-    count = 0
-    for inst in instances:
-        ports = _route_ports(inst)
-        if len(ports) == 2:
-            p1, p2 = ports
-            if (round(p2.angle - p1.angle) % 180) == 90:
-                count += 1
-    return count
-
-
 def _build_routes(
-    spines: Sequence[Spine], placed: Sequence[_gdsf.Instance]
+    spines: Sequence[Spine], placed: Sequence[_gdsf.Instance], traces: Sequence[_Trace]
 ) -> list[Route]:
-    """Build one `Route` per spine from the instances placed for the batch."""
+    """Attribute pass output by lineage. Only custom, unclaimed cells need a
+    geometric fallback; a single touching port never establishes ownership.
+    """
     from gdsfactory._materializers import Route
 
-    if not spines:
-        return []
-    if len(spines) == 1:
-        one = spines[0]
-        insts = tuple(placed)
-        return [
-            Route(
-                one,
-                instances=insts,
-                n_bend90=_count_bends90(insts),
-                layer=one.start.layer,
-                width=one.start.width,
-            )
-        ]
-    boxes = _instance_boxes(placed) if placed else []
-    routes: list[Route] = []
-    for one in spines:
-        insts = (
-            tuple(inst for inst, _ in _on_spine(placed, one.points, boxes=boxes))
-            if placed
-            else ()
-        )
+    cells = {inst.instance: inst for inst in placed}
+    claimed = {idx for trace in traces for idx in trace.cells}
+    unknown = [inst for inst in placed if inst.instance not in claimed]
+    if unknown and len(spines) == 1:
+        for inst in unknown:
+            traces[0].cells[inst.instance] = None
+    elif unknown and spines:
+        # Never attribute the same through path twice. A custom crossing
+        # can still have distinct pairs of ports on different routes.
+        boxes = _instance_boxes(unknown)
+        candidates: dict[tuple[int, frozenset[str]], list[_Trace]] = {}
+        for spine, trace in zip(spines, traces, strict=True):
+            for inst, picked in _on_spine(unknown, spine.points, boxes=boxes):
+                if len(picked) >= 2:
+                    key = inst.instance, frozenset(p.name for p in picked)
+                    candidates.setdefault(key, []).append(trace)
+        for (idx, _), matches in candidates.items():
+            if len(matches) == 1:
+                matches[0].cells[idx] = None
+            else:
+                for trace in matches:
+                    trace.ambiguous = True
+
+    # Read every port before commit, including for cells without links.
+    ports = {idx: list(inst.ports) for idx, inst in cells.items()}
+    routes = []
+    for one, trace in zip(spines, traces, strict=True):
+        owned = sorted(idx for idx in trace.cells if idx in cells)
+        through = {}
+        bends = 0
+        for i, idx in enumerate(owned):
+            span = trace.cells[idx]
+            if span is not None:
+                through[i] = span
+            elif len(ports[idx]) == 2:
+                a, b = ports[idx]
+                if round(b.angle - a.angle) % 180 == 90:
+                    bends += 1
         routes.append(
             Route(
                 one,
-                instances=insts,
-                n_bend90=_count_bends90(insts),
+                instances=tuple(cells[idx] for idx in owned),
+                n_bend90=bends,
                 layer=one.start.layer,
                 width=one.start.width,
+                _swept=None if trace.ambiguous else trace.swept,
+                _through=through,
             )
         )
     return routes
@@ -1216,44 +1180,24 @@ def route(
     gets it from geometry instead: coincident ports along each spine. Returns
     one `gf.Route` per input spine in input order.
     """
-    from gdsfactory._materializers import (
-        Route,
-        Spine,
-        _checked_batch,
-        _placed_hint,
-        link,
-    )
+    from gdsfactory._materializers import Spine, _placed_hint, place_all
     from gdsfactory._planning import ErrorSpine
 
     if not isinstance(spines, (Spine, ErrorSpine, list, tuple)):
         raise TypeError(
             f"gf.route takes a gf.Spine or a list of them: {_placed_hint(spines)}"
         )
-    all_spines = _checked_batch(spines)
-    # A spine of no length (two coincident ports) has nothing to place: its
-    # ends are simply joined. The join is recorded only once the rest of the
-    # batch placed, so a batch that fails leaves no connection behind either --
-    # with every spine of no length, the joins are the whole route.
-    joined_indices = [i for i, one in enumerate(all_spines) if one.length < 5e-4]
-    active_indices = [i for i, one in enumerate(all_spines) if one.length >= 5e-4]
-    active = [all_spines[i] for i in active_indices]
-    if not active:
-        routes = []
-        for one in all_spines:
-            link(component, one.start, one.end)
-            routes.append(
-                Route(one, instances=(), layer=one.start.layer, width=one.start.width)
-            )
-        return routes
-    copies = _run_materializer(component, materializer, active)
-    for i in joined_indices:
-        one = all_spines[i]
-        link(component, one.start, one.end)
-    active_routes = _build_routes(active, copies)
-    by_index: dict[int, Route] = dict(zip(active_indices, active_routes, strict=True))
-    for i in joined_indices:
-        one = all_spines[i]
-        by_index[i] = Route(
-            one, instances=(), layer=one.start.layer, width=one.start.width
-        )
-    return [by_index[i] for i in range(len(all_spines))]
+    if materializer is None:
+        materializer = {"kind": {"polygons": {}}}
+
+    def run(target: _gdsf.Component, work: list[Spine]) -> list[Spine]:
+        if isinstance(materializer, Mapping):
+            _materialize_config_spines(target, materializer, work)
+            return []
+        if _has_placement_pass(materializer):
+            return list(materializer.place(target, work) or ())
+        if callable(materializer):
+            return list(materializer(target, work) or ())
+        raise TypeError(f"not a materializer: {materializer!r}")
+
+    return place_all(component, run, spines)
