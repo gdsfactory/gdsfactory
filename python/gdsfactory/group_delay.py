@@ -15,7 +15,11 @@ metadata plus a check, without depending on any solver:
   residual over vacuum, and the dimensionless residual coefficient
   ``kappa_t = tau / (L / c) - 1`` for a structure of length ``L``.
   ``kappa_t`` lets a delay measured/simulated on one structure predict
-  the band-averaged delay of a scaled copy: ``tau = (1 + kappa_t) L / c``.
+  the band-averaged delay of a scaled copy: ``tau = (1 + kappa_t) L / c``,
+  assuming the delay per unit length (equivalently the group index) stays
+  constant.  Scaling geometry and wavelength together in a dispersive
+  material can change the group index, so reusing ``kappa_t`` across such
+  a scaling can give the wrong delay.
 - :func:`check_group_delay` flags delay variation (RMS deviation and
   percentile spread) above a tolerance, for use in design checks next
   to the existing grid/DRC-style assertions.
@@ -68,6 +72,8 @@ def group_delay_from_phase(
         raise ValueError("wavelength_um and phase_rad must be 1-D, same shape")
     if wavelength.size < 2:
         raise ValueError("need at least two spectral points")
+    if not np.all(np.isfinite(wavelength)) or not np.all(np.isfinite(phase)):
+        raise ValueError("wavelength_um and phase_rad must be finite")
     if np.any(wavelength <= 0):
         raise ValueError("wavelength_um must be positive")
     omega = 2 * np.pi * C_UM_PER_FS / wavelength  # rad/fs
@@ -90,8 +96,16 @@ def group_delay_metadata(
     Records the group delay, the vacuum transit time ``L / c``, the
     residual delay over vacuum, and ``kappa_t = tau / (L / c) - 1``,
     the dimensionless coefficient that predicts the delay of a scaled
-    copy of the same structure over the same relative band.
+    copy of the same structure over the same relative band, assuming the
+    delay per unit length (equivalently the group index) stays constant.
+    Scaling geometry and wavelength together in a dispersive material
+    can change the group index, so reusing ``kappa_t`` across such a
+    scaling can give the wrong delay.
     """
+    if not np.isfinite(length_um) or not np.isfinite(group_delay_fs):
+        raise ValueError("length_um and group_delay_fs must be finite")
+    if wavelength_um is not None and not np.isfinite(wavelength_um):
+        raise ValueError("wavelength_um must be finite")
     if length_um <= 0:
         raise ValueError("length_um must be positive")
     vacuum_fs = length_um / C_UM_PER_FS
@@ -134,11 +148,17 @@ def check_group_delay(
     tau = np.asarray(group_delay_fs, dtype=np.float64)
     if tau.ndim != 1 or tau.size < 2:
         raise ValueError("group_delay_fs must be 1-D with at least two points")
+    if not np.all(np.isfinite(tau)) or not np.isfinite(tolerance_fs):
+        raise ValueError("group_delay_fs and tolerance_fs must be finite")
     if tolerance_fs < 0:
         raise ValueError("tolerance_fs must be non-negative")
-    mean = float(np.mean(tau))
-    rms = float(np.sqrt(np.mean((tau - mean) ** 2)))
-    spread = float(np.percentile(tau, 95) - np.percentile(tau, 5))
+    # Center on the first sample so a flat trace has exactly zero RMS
+    # deviation instead of a rounding residue from the mean.
+    centered = tau - tau[0]
+    mean_centered = float(np.mean(centered))
+    mean = float(tau[0] + mean_centered)
+    rms = float(np.sqrt(np.mean((centered - mean_centered) ** 2)))
+    spread = float(np.percentile(centered, 95) - np.percentile(centered, 5))
     return GroupDelayCheck(
         mean_fs=mean,
         rms_deviation_fs=rms,
@@ -153,12 +173,20 @@ def phase_compensation_rad(
 ) -> float:
     """Phase to pre-apply to cancel systematic group delay at an offset.
 
-    ``phi = -2 * pi * df * kappa_t * L / c``.  Programming this phase
+    ``phi = +2 * pi * df * kappa_t * L / c``.  Programming this phase
     (e.g. on interferometer phase shifters) removes the delay-induced
     phase error at ``frequency_offset_hz`` from the design frequency;
     it does not remove random per-device phase error.
     """
+    if not (
+        np.isfinite(frequency_offset_hz)
+        and np.isfinite(kappa_t)
+        and np.isfinite(length_um)
+    ):
+        raise ValueError("frequency_offset_hz, kappa_t and length_um must be finite")
     if length_um <= 0:
         raise ValueError("length_um must be positive")
     residual_s = kappa_t * (length_um * 1e-6) / 299_792_458.0
-    return float(-2 * np.pi * frequency_offset_hz * residual_s)
+    # With tau = -d(phi)/d(omega), the residual delay contributes phase
+    # -2*pi*df*tau_residual at the offset; the correction is its negative.
+    return float(2 * np.pi * frequency_offset_hz * residual_s)
