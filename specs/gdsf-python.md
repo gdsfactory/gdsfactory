@@ -2842,6 +2842,16 @@ report just the measured strip. Both APIs mirror an asymmetric input
 according to the profile at that port, so a straight connected by its
 start continues the bands on the same side.
 
+A strip without a partner, and each core of a pair on two layers, follows
+`unpaired` in both APIs: `"tip"` sweeps it to or from a tip `tip_width` wide
+around its own centre, `"drop"` leaves it out, `"error"` raises, and None (the
+default) leaves it out with a warning that names the layers. With `"tip"`, a core
+whose partner is on another layer first pairs with a leftover band on its own
+layer, so silicon that goes on as an auxiliary band under nitride is not pinched.
+A tip has no port. The two cores share the port names of their pair, and output
+strips that start from a tip are numbered after the input bands. In explicit
+`section_pairs` a None is a tip, and unlisted bands are skipped without a warning.
+
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
 `register_cross_section`, which gdsfactory 9.51 does not read either. On a

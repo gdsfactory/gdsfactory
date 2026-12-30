@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from gdsfactory._gdsf import CrossSection, LayerValue
 from gdsfactory.kf import AsymmetricCrossSection, SymmetricCrossSection
@@ -103,6 +103,8 @@ class Transition:
     cross_section2: gt.CrossSectionSpec | None = None
     width_type: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
     offset_type: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    unpaired: Literal["drop", "tip", "error"] | None = None
+    tip_width: float | Mapping[str, float] | Mapping[gt.LayerSpec, float] | None = None
 
 
 @dataclass
@@ -115,6 +117,8 @@ class TransitionAsymmetric:
     width_type2: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
     offset_type1: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
     offset_type2: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    unpaired: Literal["drop", "tip", "error"] | None = None
+    tip_width: float | Mapping[str, float] | Mapping[gt.LayerSpec, float] | None = None
 
 
 # gdsfactory's extrusion-time cladding defaults: none at the cross-section
