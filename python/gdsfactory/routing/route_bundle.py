@@ -8,6 +8,7 @@ call. No multi-route type is introduced.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby
@@ -326,6 +327,80 @@ class _PlannedBundle:
     run: gt.ComponentSpecOrComponent | None
     radius: float
     hands: dict[tuple[str | None, gf.CrossSection | None], _BendHands]
+    lanes: list[tuple[_TaperedEnd, _TaperedEnd]]
+    """The ends of each planned lane, with the taper each still needs."""
+
+
+@dataclass(eq=False)
+class _TaperedEnd:
+    """One end of a route: its port, and the taper to place there, if any.
+
+    Planning runs from `far`, the port the taper's far end will have, so a
+    route that does not fit is refused before any taper is placed.
+    """
+
+    port: gf.Port | SimpleNamespace
+    taper: gf.Component | None
+    far: gf.Port | SimpleNamespace
+
+    def place(self, component: gf.Component) -> gf.Port | SimpleNamespace:
+        from .auto_taper import attach_auto_taper
+
+        if self.taper is None:
+            return self.port
+        return attach_auto_taper(component, cast("gf.Port", self.port), self.taper)
+
+
+def _tapered_ends(
+    ports: Sequence[gf.Port | SimpleNamespace],
+    cross_section: CrossSectionSpec | None,
+) -> list[_TaperedEnd]:
+    """The ends of a bundle, tapered to `cross_section` where it is given.
+
+    A port on the route's layer whose width differs takes the taper
+    `add_auto_tapers` would place; an `(x, y, angle)` end has no width.
+    """
+    from .auto_taper import attach_auto_taper, plan_auto_tapers
+
+    ends = []
+    for port in ports:
+        taper = None
+        if cross_section is not None and not isinstance(port, SimpleNamespace):
+            ((_, taper),) = plan_auto_tapers([port], cross_section)
+        far = (
+            port
+            if taper is None
+            else attach_auto_taper(gf.Component(), cast("gf.Port", port), taper)
+        )
+        ends.append(_TaperedEnd(port, taper, far))
+    return ends
+
+
+def _tapers_meet(start: _TaperedEnd, end: _TaperedEnd) -> bool:
+    """Whether the tapers of two ports that face each other touch end to end,
+    which leaves nothing to route. Raises when there is no room for them."""
+    if start.taper is None and end.taper is None:
+        return False
+    turn = float(end.port.orientation) - float(start.port.orientation)
+    if abs((turn % 360) - 180) > 1e-3:
+        return False
+    angle = math.radians(float(start.port.orientation))
+    ahead = np.array([math.cos(angle), math.sin(angle)])
+    span = np.subtract(end.port.center, start.port.center)
+    gap = float(np.dot(np.subtract(end.far.center, start.far.center), ahead))
+    distance = float(np.dot(span, ahead))
+    offset = abs(float(ahead[0] * span[1] - ahead[1] * span[0]))
+    widths = [getattr(one.port, "width", 0.0) for one in (start, end)]
+    if distance <= 0 or offset >= sum(widths) / 2:
+        return False
+    if gap < -5e-4:
+        names = [one.port.name for one in (start, end) if one.taper is not None]
+        raise ValueError(
+            f"the tapers on ports {names} need {distance - gap:.3f} um, but the "
+            f"ports face each other {distance:.3f} um apart: leave more room, "
+            "or pass auto_taper=False"
+        )
+    return gap < 5e-4 and offset < 5e-4
 
 
 def _plan_bundle(
@@ -348,8 +423,12 @@ def _plan_bundle(
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    auto_taper: bool = False,
 ) -> _PlannedBundle:
-    """Compute a bundle's port-ended spines without placing any geometry."""
+    """Compute a bundle's port-ended spines without placing any geometry.
+
+    With `auto_taper` the spines run between the far ends of the tapers the
+    ports need, which the caller places."""
     if ports1 is None:
         raise TypeError(
             "route_bundle() missing 1 required positional argument: 'ports1'"
@@ -372,6 +451,10 @@ def _plan_bundle(
     pairs = [(_anchor(a), _anchor(b)) for a, b in pairs]
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
+    taper_to = cross_section if auto_taper else None
+    first = _tapered_ends([a for a, _ in pairs], taper_to)
+    second = _tapered_ends([b for _, b in pairs], taper_to)
+    pairs = [(a.far, b.far) for a, b in zip(first, second, strict=True)]
     if radius is None:
         fixed = _bend_radius(bend)
         if cross_section is None and fixed is None:
@@ -421,7 +504,16 @@ def _plan_bundle(
     # A caller's `waypoints` is the corridor each route follows (gdsfactory's
     # `waypoints`), the route still starting and ending at its ports; without one
     # the planner's spine is what the route follows.
-    given = None if waypoints is None else np.asarray(waypoints, dtype=np.float64)
+    given = None if waypoints is None else np.array(waypoints, dtype=np.float64)
+    if given is not None:
+        # A corridor that starts or stops at a port does so at its taper.
+        for index, ends in ((0, first), (-1, second)):
+            for one in ends:
+                if one.taper is not None and np.allclose(
+                    given[index], one.port.center, rtol=0, atol=5e-4
+                ):
+                    given[index] = one.far.center
+                    break
     corridors = (
         _waypoint_lanes(
             [
@@ -445,12 +537,15 @@ def _plan_bundle(
         if corridors is None
         else [(pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors]
     )
+    lanes = [(first[i], second[j]) for i, j, _ in corridors or []]
     for index, router in enumerate([] if corridors is not None else routers):
         if given is not None:
-            endpoint1, endpoint2 = pairs[index]
+            i = j = index
         else:
-            endpoint1 = pairs[router.start_index][0]
-            endpoint2 = pairs[router.end_index][1]
+            i, j = router.start_index, router.end_index
+        endpoint1, endpoint2 = pairs[i][0], pairs[j][1]
+        lanes.append((first[i], second[j]))
+        meet = _tapers_meet(*lanes[-1])
         spine = (
             _join_ends(
                 given,
@@ -459,20 +554,32 @@ def _plan_bundle(
                 planning_radius,
             )
             if given is not None
+            else np.array([endpoint1.center, endpoint2.center])
+            if meet
             else lane_points(router)
         )
         planned.append((endpoint1, endpoint2, spine))
-    bundle = [
-        _spine_between(
-            endpoint1,
-            endpoint2,
-            _without_collinear(spine),
-            cross_section,
-            check_start=start_angles is None,
-            check_end=end_angles is None,
-        )
-        for endpoint1, endpoint2, spine in planned
-    ]
+    bundle = []
+    for (endpoint1, endpoint2, spine), ends in zip(planned, lanes, strict=True):
+        try:
+            bundle.append(
+                _spine_between(
+                    endpoint1,
+                    endpoint2,
+                    _without_collinear(spine),
+                    cross_section,
+                    check_start=start_angles is None,
+                    check_end=end_angles is None,
+                )
+            )
+        except ValueError as error:
+            tapered = [end.port.name for end in ends if end.taper is not None]
+            if not tapered:
+                raise
+            raise ValueError(
+                f"{error}. The route starts at the far end of the tapers on "
+                f"{tapered}: leave room for them, or pass auto_taper=False"
+            ) from error
     return _PlannedBundle(
         planned=planned,
         bundle=bundle,
@@ -482,6 +589,7 @@ def _plan_bundle(
         run=run,
         radius=radius,
         hands=hands,
+        lanes=lanes,
     )
 
 
@@ -509,7 +617,6 @@ def _plan_bundle(
         "name": "only names kfactory constraints, which gdsfactory10 does not have",
     },
     pending=(
-        "auto_taper",
         "min_straight_taper",
         "path_length_matching_config",
         "sbend",
@@ -556,6 +663,7 @@ def route_bundle(
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    auto_taper: bool = True,
 ) -> Annotated[
     list[Route],
     MirrorTypeDivergence(
@@ -570,6 +678,11 @@ def route_bundle(
     route whose first or last leg leaves its port more than 0.001 radians off
     the port orientation raises `ValueError`; `start_angles` skips the start
     check and `end_angles` the end check. Returns the spines.
+
+    With `auto_taper` and a `cross_section`, a port on the route's layer whose
+    width differs from the route's takes a taper first, as in `route_single`.
+    The bundle is planned between the far ends of the tapers, and the returned
+    routes start and end there.
 
     Args:
         component: component to add the routes to.
@@ -595,6 +708,7 @@ def route_bundle(
         end_angles: overrides the orientation of the end ports: one value for every port, or one per port.
         show_waypoints: if True, places markers at each waypoint or step. gdsfactory10 has no global marker layer, so it needs layer_marker.
         layer_marker: layer for the waypoint and step markers. Setting it places markers even when show_waypoints=False.
+        auto_taper: if True, tapers each port to the width of `cross_section`. Without a `cross_section` the route takes the width of its start port and places no taper.
 
     gdsfactory9 Args:
         layer: [alternative -> cross_section] Use `cross_section` instead (layer to use for the route. Requires route_width. Mutually exclusive with cross_section.).
@@ -612,7 +726,6 @@ def route_bundle(
         port_type: [removed] a route's port type is its cross-section's domain.
         raise_on_error: [removed] gdsfactory10 routes place or raise — there is no error policy.
         router: [removed] use route_bundle_electrical for the electrical model.
-        auto_taper: [pending] port-width tapers are picked from layer_transitions, which gdsfactory10 does not model; place a taper on the port before routing.
         min_straight_taper: [pending] only meaningful with taper.
         path_length_matching_config: [pending] the bundle planner has no path-length-matching pass yet.
         sbend: [pending] the bundle planner has no S-bend fallback for ports offset by less than two bend radii.
@@ -671,18 +784,17 @@ def route_bundle(
         end_angles=end_angles,
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
+        auto_taper=auto_taper,
     )
-    bundle = result.bundle
+    planned, bundle = result.planned, result.bundle
+    plans = []
     if config is None:
-        from gdsfactory._materializers import _place_run
-
         from .route_single import _plan_builtin
 
         assert result.run is not None and result.resolved is not None
         # Preflight every lane before committing the first placement. Group
         # only adjacent lanes so the caller's order survives mixed profiles.
-        plans = []
-        lanes = zip(result.planned, bundle, strict=True)
+        lanes = zip(planned, bundle, strict=True)
         for key, group in groupby(lanes, key=lambda lane: _bend_key(lane[0][0])):
             plans.extend(
                 _plan_builtin(
@@ -694,6 +806,19 @@ def route_bundle(
                     hands=result.hands[key],
                 )
             )
+    if any(end.taper is not None for ends in result.lanes for end in ends):
+        # The same spines, now joining the tapers placed in this component.
+        planned = [
+            (start.place(component), end.place(component), spine)
+            for (start, end), (_, _, spine) in zip(result.lanes, planned, strict=True)
+        ]
+        bundle = [
+            _spine_between(start, end, one.points, result.cross_section)
+            for (start, end, _), one in zip(planned, bundle, strict=True)
+        ]
+    if config is None:
+        from gdsfactory._materializers import _place_run
+
         placements = [
             _place_run(component, one, pieces)
             for one, pieces in zip(bundle, plans, strict=True)
@@ -708,9 +833,7 @@ def route_bundle(
             [inst for inst, _ in _on_spine(placed, one.points)] for one in bundle
         ]
     spines: list[Route] = []
-    for (endpoint1, endpoint2, spine), placed in zip(
-        result.planned, placements, strict=True
-    ):
+    for (endpoint1, endpoint2, spine), placed in zip(planned, placements, strict=True):
         spines.append(
             _route(
                 endpoint1,
@@ -779,6 +902,7 @@ def route_bundle_from_waypoints(
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: gt.LayerSpec | None = None,
+    auto_taper: bool = True,
 ) -> list[Route]:
     """Legacy · gdsfactory9. A bundle routed through an explicit corridor.
 
@@ -811,6 +935,7 @@ def route_bundle_from_waypoints(
         end_angles=end_angles,
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
+        auto_taper=auto_taper,
     )
 
 

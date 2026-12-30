@@ -113,6 +113,27 @@ gf.routing.route_bundle(
 c.plot()
 ```
 
+When the ports are wider or narrower than the `cross_section`, each one gets a
+taper and the bundle runs between the tapers. The tapers need room: ports that
+face each other closer than their two tapers raise an error. Pass
+`auto_taper=False` to route from the ports themselves.
+
+```gdsf
+c = gf.Component("tapered")
+c1 = c << gf.components.mmi2x2(width=1.0)
+c2 = c << gf.components.mmi2x2(width=0.8)
+c2.move((150, 50))
+
+gf.routing.route_bundle(
+    c,
+    [c1.ports["o4"], c1.ports["o3"]],
+    [c2.ports["o1"], c2.ports["o2"]],
+    sort_ports=True,
+    cross_section="strip",
+)
+c.plot()
+```
+
 A bundle can also turn a corner. Route each pair of groups into the same
 component; `sort_ports` keeps the two bundles aligned.
 

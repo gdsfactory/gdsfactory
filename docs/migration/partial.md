@@ -82,17 +82,17 @@ The callable exists and works; these gdsfactory9 arguments are not implemented b
 | `gdsfactory.routing.add_pads.add_pads_top` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
 | `gdsfactory.routing.add_pads_bot` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
 | `gdsfactory.routing.add_pads_top` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_bundle` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_bundle.route_bundle` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_bundle` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_bundle.route_bundle` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
 | `gdsfactory.routing.route_bundle.route_bundle_electrical` | `path_length_matching_config` |
 | `gdsfactory.routing.route_bundle_electrical` | `path_length_matching_config` |
 | `gdsfactory.routing.route_fiber_array.route_fiber_array` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_side` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_side.route_ports_to_side` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_side.route_ports_to_x` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_side.route_ports_to_y` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_x` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
-| `gdsfactory.routing.route_ports_to_y` | `auto_taper`, `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_side` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_side.route_ports_to_side` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_side.route_ports_to_x` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_side.route_ports_to_y` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_x` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
+| `gdsfactory.routing.route_ports_to_y` | `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper` |
 
 ### Removed arguments
 

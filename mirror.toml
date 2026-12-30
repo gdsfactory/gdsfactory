@@ -7551,7 +7551,7 @@ note = "Douglas-Peucker-simplified waypoints, as gdsfactory9's."
 [names."gdsfactory.routing.route_bundle"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_bundle".type_divergence]
 bboxes = "gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box"
@@ -7597,7 +7597,7 @@ note = "The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`."
 [names."gdsfactory.routing.route_bundle.route_bundle"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_bundle.route_bundle".type_divergence]
 bboxes = "gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box"
@@ -7804,7 +7804,7 @@ router = "use route_bundle_electrical for the electrical model"
 [names."gdsfactory.routing.route_ports_to_side"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_side".type_divergence]
 return = "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]"
@@ -7833,7 +7833,7 @@ router = "use route_bundle_electrical for the electrical model"
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_side"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_side".type_divergence]
 return = "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]"
@@ -7862,7 +7862,7 @@ router = "use route_bundle_electrical for the electrical model"
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_x"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_x".type_divergence]
 return = "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
@@ -7891,7 +7891,7 @@ router = "use route_bundle_electrical for the electrical model"
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_y"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_side.route_ports_to_y".type_divergence]
 return = "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
@@ -7936,7 +7936,7 @@ status = "fully-ported"
 [names."gdsfactory.routing.route_ports_to_x"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_x".type_divergence]
 return = "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
@@ -7965,7 +7965,7 @@ router = "use route_bundle_electrical for the electrical model"
 [names."gdsfactory.routing.route_ports_to_y"]
 kind = "function"
 status = "semi-ported"
-pending = ["auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"]
+pending = ["min_straight_taper", "path_length_matching_config", "sbend", "taper"]
 
 [names."gdsfactory.routing.route_ports_to_y".type_divergence]
 return = "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
