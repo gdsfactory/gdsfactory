@@ -64,12 +64,9 @@ def find_min_curv_bezier_control_points(
             # Rounding from regrouping the terms can change the optimizer's steps.
             path = first + left * p[:2] + right * p[2:] + last
         max_curv = float(np.abs(_numerics.curvature(path, t)).max())
-        # Only the first and last segments contribute to the angle penalty.
-        stride = len(path) - 2
-        deltas = path[1::stride] - path[:-1:stride]
-        angles = np.degrees(np.arctan2(deltas[:, 1], deltas[:, 0]))
+        angles = _numerics.angles_deg(path)
         return float(
-            (abs(angles[0] - start_angle) + abs(angles[1] - end_angle)) * alpha
+            (abs(angles[0] - start_angle) + abs(angles[-2] - end_angle)) * alpha
             + max_curv
         )
 
