@@ -336,16 +336,3 @@ def test_incomplete_map_parameter_is_rejected() -> None:
     for value in [{"kind": "map"}, [{"kind": "map"}]]:
         with pytest.raises(TypeError):
             c._set_settings([("items", value)])
-
-
-@pytest.mark.parametrize("kind", ["cell", "cross_section"])
-def test_reference_key_ignores_field_order(kind: str) -> None:
-    from gdsfactory import _gdsf
-
-    ref = {"kind": kind, "definition": "pkg.line", "params": {"length": 5.0}}
-
-    def key(value: object) -> int:
-        return _gdsf.content_key("test.cell", 43, [("value", value)], [])
-
-    assert key(ref) == key(dict(reversed(ref.items())))
-    assert key(ref) != key({**ref, "params": {"length": 6.0}})

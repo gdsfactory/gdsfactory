@@ -241,6 +241,11 @@ def add_edge_couplers(bend: ComponentSpec) -> Result:
     return Result(c, 1)
 
 
+def add_fiber_array_group(bend: ComponentSpec) -> Result:
+    c = gf.routing.add_fiber_array_group([gf.components.mmi2x2()] * 2, bend=bend)
+    return Result(c, None)
+
+
 def spiral(bend: ComponentSpec) -> Result:
     # spacing is center to center
     return Result(gf.components.spiral(bend=bend, spacing=3), 1, spacing=2.5)
@@ -441,6 +446,7 @@ MANHATTAN_USES: list[Callable[[ComponentSpec], Result]] = [
     route_astar,
     add_fiber_array,
     add_edge_couplers,
+    add_fiber_array_group,
     spiral,
     spiral_double,
     spiral_racetrack,

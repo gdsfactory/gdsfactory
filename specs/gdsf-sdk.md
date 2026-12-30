@@ -635,6 +635,9 @@ because gdsfactory justifies the already-quantized glyph components.
 reference and drops the references, keeping the component's `dependencies`.
 It skips tombstones before looking up elements because another reference
 can now occupy a removed reference's element index.
+A flattened handle stays invalid even after another child is placed.
+If a child read fails, both whole and single-reference flatten leave the
+component unchanged so the caller can retry.
 An array reference bakes one copy per step. Its step vectors are measured after
 its own rotation and mirror, so they move the copy that is already turned.
 `resolve` returns the cell a reference's `sname` names. `merge` unions the
@@ -644,7 +647,9 @@ pieces.
 An instance's **derived name** is `<child>_<x>_<y>`, plus the angle and a mirror
 suffix, where `<child>` is the placed child's settings-bearing name when the
 placement has one (`Component::display_name`, carried as `Child::display_name`)
-and the reference's leaf otherwise. The settings matter: two children of one
+and the reference's leaf otherwise. A negative coordinate reads `m`, as a cell
+name already spells a negative setting (`m1500`, not `-1500`), so the name is a
+Python identifier. The settings matter: two children of one
 factory with different parameters at the same place would otherwise derive the
 same name, and a netlist's instance map silently keeps only one
 (the internal deferred-decisions log entry 19).
@@ -674,7 +679,9 @@ levels)` is the store-aware form. `Component::layer_op_recursive`
 (and `Session::layer_op_recursive`) applies an operation to the component and to
 every placed child, the children through **copies**: a child is
 resolved like a flatten's, copied once per distinct child, and the reference's
-`sname` **and** its recorded child are re-pointed at the copy. Flattening also drops the dropped
+`sname` **and** its recorded child are re-pointed at the copy. If any child read fails, the operation leaves the
+parent's references and remembered copies unchanged.
+Flattening also drops the dropped
 children's recorded connectivity: a connect whose instance is no longer placed
 closes into no net, so a flattened cell's netlist records the ports and nets it
 still has an instance for — none, when every child was baked, as gdsfactory's

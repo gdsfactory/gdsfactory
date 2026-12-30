@@ -141,8 +141,15 @@ SLIVER_DIVERGENCE = frozenset(
 # gen:divergences:gds:end
 
 
+# Cells that gdsfactory9 lacks, so `vendor/gdsfactory-test-data` has no reference
+# for them. The named test checks their geometry instead.
+NO_REFERENCE = {"blackbox": "tests/components/containers/test_blackbox.py"}
+
+
 def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
+    if component_name in NO_REFERENCE:
+        pytest.skip(f"no reference GDS: see {NO_REFERENCE[component_name]}")
     component = get_component_with_defaults(component_name)
     if component_name in SLIVER_DIVERGENCE:
         ref = gds_ref / f"{component_name}.gds"

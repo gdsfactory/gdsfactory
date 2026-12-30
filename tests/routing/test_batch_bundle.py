@@ -10,11 +10,11 @@ from gdsfactory.routing import _smart
 
 
 def _pair(
-    y: float, *, dy: float = 30, angle: float = 180, width: float = 0.5
+    y: float, *, x: float = 100, dy: float = 30, angle: float = 180, width: float = 0.5
 ) -> tuple[gf.Port, gf.Port]:
     return (
         gf.Port(center=(0, y), orientation=0, width=0.5, layer=(1, 0)),
-        gf.Port(center=(100, y + dy), orientation=angle, width=width, layer=(1, 0)),
+        gf.Port(center=(x, y + dy), orientation=angle, width=width, layer=(1, 0)),
     )
 
 
@@ -132,6 +132,53 @@ def test_bundle_shared_bank_and_lane_geometry() -> None:
         assert isinstance(lane, gf.Spine)
         np.testing.assert_array_equal(route.points, lane.points)
         assert lane.points[1, 0] > 18
+
+
+@pytest.mark.parametrize(
+    "waypoints",
+    [
+        [(60, 80), (120, 80)],
+        [(60.0004, 80.0002), (90.0004, 80.0002), (90.0004, 120.0002), (120, 120.0002)],
+    ],
+)
+def test_bundle_waypoints_keep_odd_grid_pitch(
+    waypoints: list[tuple[float, float]],
+) -> None:
+    xs = gf.get_cross_section("strip")
+    pairs = [
+        (
+            gf.Port(center=(0, y), orientation=0, cross_section=xs),
+            gf.Port(center=(180, y), orientation=180, cross_section=xs),
+        )
+        for y in (0, 15)
+    ]
+    lower, upper = gf.plan.bundle(pairs, bend=10, separation=5.001, waypoints=waypoints)
+    assert isinstance(lower, gf.Spine) and isinstance(upper, gf.Spine)
+    for lane in (lower, upper):
+        np.testing.assert_array_equal(lane.points, np.round(lane.points, 3))
+        assert np.all(np.count_nonzero(np.diff(lane.points, axis=0), axis=1) == 1)
+    # Snap the corridor as a unit: rounding the two half-grid offsets
+    # separately would shrink the 5001 dbu pitch to 5000 dbu.
+    assert lower.points[2, 1] == 77.499
+    assert upper.points[2, 1] == 82.5
+    gf.materialize.bends_and_straights(gf.Component(), [lower, upper], radius=10)
+
+
+@pytest.mark.parametrize("ys", [(0,), (0, 20)])
+def test_bundle_waypoints_extend_both_banks(ys: tuple[int, ...]) -> None:
+    pairs = [_pair(y, x=180, dy=40) for y in ys]
+    # Each box contains just the first port, not the entire bank.
+    lanes = gf.plan.bundle(
+        pairs,
+        bend=10,
+        waypoints=[(60, 80), (120, 80)],
+        bboxes=[(-5, -10, 40, 15), (140, 30, 185, 55)],
+    )
+    for lane, (a, b) in zip(lanes, pairs, strict=True):
+        assert isinstance(lane, gf.Spine)
+        assert lane.start is a and lane.end is b
+        assert lane.points[1, 0] > 40
+        assert lane.points[-2, 0] < 140
 
 
 def test_sort_ports_keeps_repeated_occurrences() -> None:

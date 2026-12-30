@@ -11,7 +11,7 @@ the routines in `_numerics`.
 
 import math
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from itertools import pairwise
 
@@ -523,22 +523,30 @@ def transition_sweep(
     start_angle: float,
     end_angle: float,
     ports: tuple[str | None, str | None] | None = ("o1", "o2"),
+    unpaired: str | None = None,
+    tip_width: float | Mapping[str, float] | Mapping[gt.LayerSpec, float] | None = None,
 ) -> None:
     """Draw the transition from `cross_section1` to `cross_section2` along
     `points` (`gf.path.extrude_transition`): each band's width and centre
     move from the first profile's to the second's by `width_type` and
     `offset_type` (`linear`, `sine` or `parabolic`) over the path's length.
-    The cores pair up, then the other bands layer by layer in order; a pair
-    on two layers is not drawn. Ports at the ends sit on the core, on each
+    The cores pair up, then the other bands layer by layer in order. `unpaired`
+    and `tip_width` handle the others as `gf.path.transition` does. Ports at the ends sit on the core, on each
     end's profile; a name of None leaves that end's out."""
     cross_section1 = _as_cross_section(cross_section1)
     cross_section2 = _as_cross_section(cross_section2)
     bands1, bands2 = cross_section1.bands(), cross_section2.bands()
-    from gdsfactory.cross_section.utils import _transition_pairs
+    from gdsfactory.cross_section.utils import (
+        _sweep_bands,
+        _transition_pairs,
+        _transition_sweeps,
+    )
 
     pairs = _transition_pairs(
         bands1, bands2, cross_section1.core_bands, cross_section2.core_bands
     )
+    sweeps = _transition_sweeps(cross_section1, cross_section2, pairs, unpaired)
+    bands = _sweep_bands(bands1, bands2, sweeps, tip_width)
     pts = np.asarray(points, dtype=float)
     lengths = [0.0]
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
@@ -547,10 +555,7 @@ def transition_sweep(
         t = [length / lengths[-1] for length in lengths]
         trans_bands: list[tuple[tuple[int, int], float, float]] = []
         band_offsets: dict[int, tuple[Sequence[float], Sequence[float]]] = {}
-        for i, j in pairs:
-            (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
-            if layer1 != layer2:
-                continue
+        for (layer1, low1, high1), (_, low2, high2) in bands:
             offsets = _transition(
                 offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t
             )
@@ -824,32 +829,23 @@ def topic(
             16 * Rc**4 * theta_p**3
         )
 
-    def x0_y0(Rc: float) -> tuple[float, float]:
-        """Numerically integrate the Fresnel-like integrals for `Rc`."""
-        s_max = 2 * Rc * theta_p
-        x0_int = _numerics.quad(lambda s: np.cos(theta_of_s(s, Rc)), 0, s_max)
-        y0_int = _numerics.quad(lambda s: np.sin(theta_of_s(s, Rc)), 0, s_max)
-        return x0_int - Rc * math.sin(theta_p), y0_int + Rc * math.cos(theta_p)
-
-    def constraint(Rc: float) -> float:
-        if Rc <= 0:
-            return 1e9
-        x0, y0 = x0_y0(Rc)
-        return x0 * math.cos(theta_t / 2) + (y0 - radius) * math.sin(theta_t / 2)
-
-    try:
-        Rc = _numerics.brentq(constraint, 1e-3 * radius, radius, xtol=1e-9, maxiter=500)
-    except ValueError:
-        scanned = np.linspace(1e-3 * radius, radius, 1000)
-        residuals = [constraint(value) for value in scanned]
-        sign_changes = np.where(np.diff(np.sign(residuals)))[0]
-        if len(sign_changes) == 0:
-            raise RuntimeError("no root found for the TOPIC constraint")
-        Rc = _numerics.brentq(
-            constraint, scanned[sign_changes[0]], scanned[sign_changes[0] + 1]
-        )
-
-    x0, y0 = x0_y0(Rc)
+    # With s = 2 Rc theta_p u the heading is theta_p u^3 (2 - u).
+    # The arc center therefore scales linearly with Rc.
+    span = 2 * theta_p
+    x_unit = _numerics.quad(lambda s: np.cos(theta_of_s(s, 1.0)), 0, span) - math.sin(
+        theta_p
+    )
+    y_unit = _numerics.quad(lambda s: np.sin(theta_of_s(s, 1.0)), 0, span) + math.cos(
+        theta_p
+    )
+    sin_half = math.sin(theta_t / 2)
+    projection = x_unit * math.cos(theta_t / 2) + y_unit * sin_half
+    if projection == 0:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    Rc = radius * sin_half / projection
+    if radius <= 0 or not 1e-3 * radius <= Rc <= radius:
+        raise RuntimeError("no root found for the TOPIC constraint")
+    x0, y0 = x_unit * Rc, y_unit * Rc
 
     n_points_circ = int(npoints * (Rc * (theta_t - 2 * theta_p)) / (radius * theta_t))
     n_points_top = max(2, (npoints - n_points_circ) // 2)

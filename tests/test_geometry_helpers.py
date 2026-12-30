@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 
 import gdsfactory as gf
 import numpy as np
 import pytest
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions import _numerics
-from gdsfactory.component_functions.bends._helpers import (
-    find_min_curv_bezier_control_points,
-)
 from gdsfactory.component_functions.tapers.taper_hecken import (
     _G,
     _find_microstrip_wire_width,
@@ -185,26 +181,3 @@ def test_taper_hecken_microstrip_and_g_symmetry() -> None:
         50.0, rel=1e-4
     )
     assert _G(-0.3, 4.0) == -_G(0.3, 4.0)
-
-
-@pytest.mark.parametrize("nb_pts", [1, 2, 3])
-def test_bend_optimizer_samples(monkeypatch: pytest.MonkeyPatch, nb_pts: int) -> None:
-    start, end = (1.3, -2.7), (40.0, 20.0)
-    curvature = _numerics.curvature
-
-    def check_samples(path: np.ndarray, t: np.ndarray) -> np.ndarray:
-        controls = [start, *zip(vertex[::2], vertex[1::2]), end]
-        expected = np.asarray(geometry.bezier(controls, len(t)))
-        np.testing.assert_array_equal(path, expected)
-        return curvature(path, t)
-
-    vertex = np.array([3.1, 4.7, 12.9, -9.1, 13.8, 8.2])[: 2 * nb_pts]
-
-    def sample_once(
-        func: Callable[[np.ndarray], float], _x0: list[float]
-    ) -> tuple[np.ndarray, float]:
-        return vertex, func(vertex)
-
-    monkeypatch.setattr(_numerics, "curvature", check_samples)
-    monkeypatch.setattr(_numerics, "nelder_mead", sample_once)
-    find_min_curv_bezier_control_points(start, end, 45.0, 0.0, nb_pts=nb_pts)

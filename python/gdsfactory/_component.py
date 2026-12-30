@@ -484,6 +484,22 @@ def _component_to_3d(self: Component) -> trimesh.Scene:
     return to_3d(self)
 
 
+def _component_to_blackbox(
+    self: Component, layer: gt.LayerSpec = "FLOORPLAN"
+) -> Component:
+    """An outline of this component that keeps its ports and pins and hides the
+    rest: one rectangle on `layer` over the bounding box, in a new component.
+
+    Unlike `gdsfactory.components.blackbox`, which draws the same outline as a
+    cell, the result records no settings, so neither its name nor the metadata
+    in a written file says what it stands for. It is called `blackbox`; set its
+    `name` to tell several apart.
+    """
+    from gdsfactory.component_functions.containers.blackbox import blackbox
+
+    return blackbox(self, layer=layer)
+
+
 if not TYPE_CHECKING:
     Component.add_rectangle = _component_add_rectangle
     Component.add_polygon = _component_add_polygon
@@ -496,6 +512,7 @@ Component.add_port = _component_add_port
 Component.fill = _component_fill
 Component.to_dict = _component_to_dict
 Component.to_3d = _component_to_3d
+Component.to_blackbox = _component_to_blackbox
 
 
 class VirtualInstance:

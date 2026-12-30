@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import re
+
 import gdsfactory as gf
 import pytest
 from gdsfactory.get_netlist import legacy_namer
+
+# SAX and other netlist readers accept only Python identifiers.
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def test_netlist_simple() -> None:
@@ -467,3 +472,30 @@ def test_dangling_ports_distinguish_array_elements() -> None:
     assert str(error.value) == "Unconnected ports: ['line<0.1>,o2']"
     c.add_port("d", port=array.ports["o2", 0, 1])
     c.get_netlist(on_dangling_port="error")
+
+
+def test_unnamed_instance_at_negative_coordinates_is_an_identifier() -> None:
+    """A minus in an automatic instance name is written `m`, as cell names do.
+
+    SAX rejects a name that is not a Python identifier, so a routed circuit
+    that goes below zero dropped the whole netlist (issue 5294).
+    """
+    component = gf.Component()
+    ref = component << gf.components.straight(length=5)
+    ref.move((-1.5, -2))
+    component.add_ports(ref.ports)
+
+    names = list(component.get_netlist()["instances"])
+    assert names == [ref.name]
+    assert _IDENTIFIER.fullmatch(ref.name), ref.name
+    assert "-" not in ref.name
+    assert ref.name.endswith("_m1500_m2000"), ref.name
+
+
+def test_unnamed_instance_keeps_positive_coordinates() -> None:
+    """A placement in the first quadrant still spells the grid numbers as they are."""
+    component = gf.Component()
+    ref = component << gf.components.straight(length=5)
+    ref.move((1.5, 2))
+    assert ref.name.endswith("_1500_2000"), ref.name
+    assert _IDENTIFIER.fullmatch(ref.name), ref.name
