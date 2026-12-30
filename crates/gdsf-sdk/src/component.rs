@@ -2531,7 +2531,9 @@ impl Component {
     /// The name of reference `id`: the explicit name set by
     /// [`Component::set_instance_name`], or the derived name
     /// `<definition leaf>_<x>_<y>[_A<angle>][_M]` (kfactory's rule, with the
-    /// realized cell's hash dropped) when none was set.
+    /// realized cell's hash dropped) when none was set. A negative coordinate
+    /// reads `m`, as a cell name already spells a negative setting, so the
+    /// name is a Python identifier.
     ///
     /// # Errors
     ///
@@ -2881,10 +2883,21 @@ struct Recorded {
     derived_from: Option<Reference>,
 }
 
+/// A grid coordinate in a derived instance name. A minus reads `m`, matching
+/// `clean_name` and the names of the cells, so the result is a Python
+/// identifier.
+fn name_coord(value: i32) -> String {
+    if value < 0 {
+        format!("m{}", value.unsigned_abs())
+    } else {
+        value.to_string()
+    }
+}
+
 /// The name an unnamed reference reads back under: `<definition leaf>_<x>_<y>`,
 /// plus `_A<angle>` when turned (a decimal point becomes `p`) and `_M` when
 /// mirrored — kfactory's rule, with a realized child's content-addressed hash
-/// dropped.
+/// dropped. A negative coordinate reads `m1500`, not `-1500`.
 ///
 fn derived_name(placed: &Placed) -> String {
     let origin = placed.placement.grid_origin();
@@ -2919,7 +2932,12 @@ fn derived_name(placed: &Placed) -> String {
         .unwrap_or(leaf)
         .to_owned();
     let base = base.as_str();
-    let mut name = format!("{}_{}_{}", base, origin[0], origin[1]);
+    let mut name = format!(
+        "{}_{}_{}",
+        base,
+        name_coord(origin[0]),
+        name_coord(origin[1])
+    );
     let angle = placed.placement.angle;
     if angle != 0.0 {
         if angle.fract() == 0.0 {
@@ -4098,6 +4116,11 @@ mod tests {
         // An unnamed reference reads back under its derived name.
         let derived = parent.instance_name(unnamed).unwrap();
         assert!(derived.starts_with("child_0_0"), "{derived}");
+
+        let below = parent.add_ref(&child, [-1500, -2000], 0.0, false, 1.0);
+        let negative = parent.instance_name(below).unwrap();
+        assert!(negative.starts_with("child_m1500_m2000"), "{negative}");
+        assert!(!negative.contains('-'), "{negative}");
 
         // A name survives a GDS round-trip (ingest keeps element properties).
         let library = gdsf_types::Library::from_cells(

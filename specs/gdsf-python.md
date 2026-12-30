@@ -548,7 +548,9 @@ converts microns to database units and back, and holds no geometry logic:
   the store or a `.gds` file exposes its instances too: their names come from
   the stored properties, and their child `ports`/`bbox` are resolved from the
   store (or the file's own cells). An `Instance`
-  reads `name` (the explicit name, or the derived one when none was set),
+  reads `name` (the explicit name, or the derived one when none was set: a
+  negative coordinate in that derived name reads `m`, so the name is a Python
+  identifier),
   `ports` (a `Ports`, placed), `bbox` and `xmin` … `ysize`, `origin`
   (microns), `angle` and `mirrored`, and `to_component(levels=0)` (this
   reference as a new flat component, the parent untouched). It moves like
@@ -1500,7 +1502,7 @@ selects the cells carrying one. After the off-grid flatten, every **explicitly n
 name set later) gets an instance label, a divergence from gdsfactory, which
 labels only `from_yaml`'s instances: `add_instance_label` writes the name at
 the reference's centre on `LABEL_INSTANCE`. A reference with a derived name
-(`<leaf>_<x>_<y>`) gets none, a label whose text is already on that layer is
+(`<leaf>_<x>_<y>`, a negative coordinate written `m`) gets none, a label whose text is already on that layer is
 not repeated, and a component `from_yaml` already labelled is skipped, so its
 `label_instance_function` decides. The labels are ordinary text elements, so
 they are in the stored cell and its content key. gdsfactory's post-build
