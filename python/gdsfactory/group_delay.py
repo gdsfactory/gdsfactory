@@ -6,7 +6,7 @@ same drawn length can arrive at different times, and a reflector whose
 penetration depth walks with wavelength distorts reflected pulses even
 when its reflectance is flat.
 
-This module adds the missing time dimension as plain, serialisable
+This module adds the missing time dimension as plain, serializable
 metadata plus a check, without depending on any solver:
 
 - :func:`group_delay_from_phase` differentiates a simulated/measured
@@ -91,7 +91,7 @@ def group_delay_metadata(
     group_delay_fs: float,
     wavelength_um: float | None = None,
 ) -> dict[str, float]:
-    """Serialisable time metadata for a structure of ``length_um``.
+    """Serializable time metadata for a structure of ``length_um``.
 
     Records the group delay, the vacuum transit time ``L / c``, the
     residual delay over vacuum, and ``kappa_t = tau / (L / c) - 1``,
@@ -106,6 +106,8 @@ def group_delay_metadata(
         raise ValueError("length_um and group_delay_fs must be finite")
     if wavelength_um is not None and not np.isfinite(wavelength_um):
         raise ValueError("wavelength_um must be finite")
+    if wavelength_um is not None and wavelength_um <= 0:
+        raise ValueError("wavelength_um must be positive")
     if length_um <= 0:
         raise ValueError("length_um must be positive")
     vacuum_fs = length_um / C_UM_PER_FS

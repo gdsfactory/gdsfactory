@@ -95,6 +95,10 @@ def test_metadata_rejects_bad_input() -> None:
         group_delay_metadata(10.0, np.nan)
     with pytest.raises(ValueError, match="finite"):
         group_delay_metadata(10.0, 10.0, np.inf)
+    with pytest.raises(ValueError, match="positive"):
+        group_delay_metadata(10.0, 10.0, 0.0)
+    with pytest.raises(ValueError, match="positive"):
+        group_delay_metadata(10.0, 10.0, -1.55)
     assert "wavelength_um" not in group_delay_metadata(10.0, 10.0)
 
 
