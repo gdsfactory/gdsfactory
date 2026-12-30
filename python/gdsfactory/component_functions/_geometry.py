@@ -11,7 +11,7 @@ the routines in `_numerics`.
 
 import math
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from itertools import pairwise
 
@@ -525,22 +525,30 @@ def transition_sweep(
     start_angle: float,
     end_angle: float,
     ports: tuple[str | None, str | None] | None = ("o1", "o2"),
+    unpaired: str | None = None,
+    tip_width: float | Mapping[str, float] | Mapping[gt.LayerSpec, float] | None = None,
 ) -> None:
     """Draw the transition from `cross_section1` to `cross_section2` along
     `points` (`gf.path.extrude_transition`): each band's width and centre
     move from the first profile's to the second's by `width_type` and
     `offset_type` (`linear`, `sine` or `parabolic`) over the path's length.
-    The cores pair up, then the other bands layer by layer in order; a pair
-    on two layers is not drawn. Ports at the ends sit on the core, on each
+    The cores pair up, then the other bands layer by layer in order. `unpaired`
+    and `tip_width` handle the others as `gf.path.transition` does. Ports at the ends sit on the core, on each
     end's profile; a name of None leaves that end's out."""
     cross_section1 = _as_cross_section(cross_section1)
     cross_section2 = _as_cross_section(cross_section2)
     bands1, bands2 = cross_section1.bands(), cross_section2.bands()
-    from gdsfactory.cross_section.utils import _transition_pairs
+    from gdsfactory.cross_section.utils import (
+        _sweep_bands,
+        _transition_pairs,
+        _transition_sweeps,
+    )
 
     pairs = _transition_pairs(
         bands1, bands2, cross_section1.core_bands, cross_section2.core_bands
     )
+    sweeps = _transition_sweeps(cross_section1, cross_section2, pairs, unpaired)
+    bands = _sweep_bands(bands1, bands2, sweeps, tip_width)
     pts = np.asarray(points, dtype=float)
     lengths = [0.0]
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
@@ -549,10 +557,7 @@ def transition_sweep(
         t = [length / lengths[-1] for length in lengths]
         trans_bands: list[tuple[tuple[int, int], float, float]] = []
         band_offsets: dict[int, tuple[Sequence[float], Sequence[float]]] = {}
-        for i, j in pairs:
-            (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
-            if layer1 != layer2:
-                continue
+        for (layer1, low1, high1), (_, low2, high2) in bands:
             offsets = _transition(
                 offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t
             )
