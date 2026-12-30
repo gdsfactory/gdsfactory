@@ -188,6 +188,9 @@ sweep reports.
 - `resistance_meander` draws one connected wire of `num_squares` squares. It
   uses fewer rows when they would be shorter than a square, snaps the row
   length to the 2 nm grid, and rejects fewer than 3 squares.
+- `straight_heater_meander` and `straight_heater_meander_doped` draw the heater
+  from the west to the east end of the first row, tapers included; gdsfactory9
+  draws it `taper_length` too far east when the rows are tapered.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
