@@ -160,18 +160,24 @@ def test_report_cleans_up_temp_directory(
     comp.write_gds(ref_dir / "rect.gds")
 
     ledger = gf.report({"rect": comp}, ref_dir)
-    assert ledger["buckets"]["identical"] == 1
+    buckets = ledger["buckets"]
+    assert isinstance(buckets, dict)
+    assert buckets["identical"] == 1
     assert list(scratch_tmp.iterdir()) == []
 
     empty_ledger = gf.report({}, ref_dir)
-    assert empty_ledger["buckets"]["identical"] == 0
+    empty_buckets = empty_ledger["buckets"]
+    assert isinstance(empty_buckets, dict)
+    assert empty_buckets["identical"] == 0
     assert list(scratch_tmp.iterdir()) == []
 
     def _boom() -> gf.Component:
         raise RuntimeError("boom")
 
     failing_ledger = gf.report({"broken": _boom}, ref_dir)
-    assert failing_ledger["buckets"]["failing"] == 1
+    failing_buckets = failing_ledger["buckets"]
+    assert isinstance(failing_buckets, dict)
+    assert failing_buckets["failing"] == 1
     assert list(scratch_tmp.iterdir()) == []
 
     gf.clear_cache()
