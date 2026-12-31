@@ -815,35 +815,36 @@ def report(
     from gdsfactory._session import _store
 
     references = pathlib.Path(references)
-    run_dir = pathlib.Path(tempfile.mkdtemp()) / "gdsf-report"
     rank = {"identical": 0, "diverged": 1, "different": 2, "failing": 3}
     graded = {}
     divergences = []
-    for name in sorted(cases):
-        ref = references / f"{name}.gds"
-        try:
-            case = cases[name]
-            component = case() if callable(case) else case
-            run = run_dir / f"{name}.gds"
-            run.parent.mkdir(parents=True, exist_ok=True)
-            write_gds(_store(), [component], str(run))
-            if not ref.exists():
-                bucket, why = "failing", f"no reference at {ref}"
-            else:
-                with contextlib.redirect_stdout(None):
-                    bucket, _ = classify(ref, run, tolerance=tolerance)
-                why = None
-        except Exception as exc:  # a build or read error is `failing`
-            bucket, why = "failing", f"{type(exc).__name__}: {exc}"
-        graded[name] = bucket
-        if bucket != "identical":
-            divergences.append(
-                {
-                    "cell": name,
-                    "bucket": bucket,
-                    "reason": (gaps or {}).get(name) or why or "",
-                }
-            )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_dir = pathlib.Path(tmp_dir) / "gdsf-report"
+        for name in sorted(cases):
+            ref = references / f"{name}.gds"
+            try:
+                case = cases[name]
+                component = case() if callable(case) else case
+                run = run_dir / f"{name}.gds"
+                run.parent.mkdir(parents=True, exist_ok=True)
+                write_gds(_store(), [component], str(run))
+                if not ref.exists():
+                    bucket, why = "failing", f"no reference at {ref}"
+                else:
+                    with contextlib.redirect_stdout(None):
+                        bucket, _ = classify(ref, run, tolerance=tolerance)
+                    why = None
+            except Exception as exc:  # a build or read error is `failing`
+                bucket, why = "failing", f"{type(exc).__name__}: {exc}"
+            graded[name] = bucket
+            if bucket != "identical":
+                divergences.append(
+                    {
+                        "cell": name,
+                        "bucket": bucket,
+                        "reason": (gaps or {}).get(name) or why or "",
+                    }
+                )
 
     previous = None
     if out is not None and pathlib.Path(out).exists():

@@ -141,3 +141,37 @@ def test_diff_missing_layer(tmp_path: Path) -> None:
     assert layer.polygon_count_ref == 1
 
     gf.clear_cache()
+
+
+def test_report_cleans_up_temp_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """gf.report() removes its temporary working directory after grading."""
+    import tempfile
+
+    ref_dir = tmp_path / "refs"
+    ref_dir.mkdir()
+    scratch_tmp = tmp_path / "scratch_tmp"
+    scratch_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch_tmp))
+
+    comp = gf.Component()
+    comp.add_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], layer=(1, 0))
+    comp.write_gds(ref_dir / "rect.gds")
+
+    ledger = gf.report({"rect": comp}, ref_dir)
+    assert ledger["buckets"]["identical"] == 1
+    assert list(scratch_tmp.iterdir()) == []
+
+    empty_ledger = gf.report({}, ref_dir)
+    assert empty_ledger["buckets"]["identical"] == 0
+    assert list(scratch_tmp.iterdir()) == []
+
+    def _boom() -> gf.Component:
+        raise RuntimeError("boom")
+
+    failing_ledger = gf.report({"broken": _boom}, ref_dir)
+    assert failing_ledger["buckets"]["failing"] == 1
+    assert list(scratch_tmp.iterdir()) == []
+
+    gf.clear_cache()
