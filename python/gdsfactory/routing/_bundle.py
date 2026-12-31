@@ -139,14 +139,19 @@ def waypoint_lanes(
     *,
     start_straight: float = 0.0,
     end_straight: float = 0.0,
+    pitch_dbu: int | None = None,
+    bboxes: Sequence[_Box] = (),
     collect_errors: bool = False,
 ) -> list[tuple[int, int, NDArray[np.float64] | None, str | None]]:
     """Plan one lane per pair through a shared corridor of ``waypoints``.
 
     Returns ``(start_index, end_index, points, error)`` tuples in start-port
     order. ``separation`` is the edge gap added to lane widths (matching
-    ``route_smart``).
+    ``route_smart``). The modern planner supplies a uniform ``pitch_dbu``;
+    legacy callers keep their floating-point, variable-width offsets.
     """
+    if pitch_dbu is not None:
+        waypoints = np.asarray([(_dbu(x), _dbu(y)) for x, y in waypoints])
     corridor = [waypoints[0]]
     for point in waypoints[1:]:
         if np.hypot(*(point - corridor[-1])) > 1e-9:
@@ -165,8 +170,18 @@ def waypoint_lanes(
         float(width if width is not None else getattr(pairs[i][0], "width", 0.0) or 0.0)
         for i in sorted(range(len(pairs)), key=rank)
     ]
-    offsets = _lane_offsets(widths, [separation] * len(pairs))
-    lanes = [_offset_polyline(corridor, offset) for offset in offsets]
+    count = len(pairs)
+    if pitch_dbu is None:
+        offsets = _lane_offsets(widths, [separation] * count)
+        lanes = [_offset_polyline(corridor, offset) for offset in offsets]
+    else:
+        # Round the leftmost offset once, not each lane independently: an
+        # odd span shifts the whole bundle half a grid step to the right.
+        leftmost = (count - 1) * pitch_dbu // 2
+        lanes = []
+        for i in range(count):
+            lane = _offset_polyline(corridor, leftmost - i * pitch_dbu)
+            lanes.append([np.array([_um(round(x)), _um(round(y))]) for x, y in lane])
     middles = [lane[1:-1] if len(lane) > 2 else [lane[1]] for lane in lanes]
 
     def heading(vector: np.ndarray) -> float:
@@ -180,7 +195,6 @@ def waypoint_lanes(
         (middle[-1][0], middle[-1][1], heading(lane[-1] - lane[-2]))
         for lane, middle in zip(lanes, middles)
     ]
-    count = len(pairs)
     dbu_widths = [_dbu(w) for w in widths]
     dbu_radius = _dbu(radius)
     dbu_sep = _dbu(separation)
@@ -192,7 +206,9 @@ def waypoint_lanes(
         separation=dbu_sep,
         starts=[_dbu(start_straight)] * count,
         ends=[0] * count,
+        bboxes=bboxes,
         sort_ports=True,
+        group_by_boxes=False,
         collect_errors=collect_errors,
     )
     start_of = {router.end_index: router for router in fan_in}
@@ -205,7 +221,9 @@ def waypoint_lanes(
             separation=dbu_sep,
             starts=[_dbu(end_straight)] * count,
             ends=[0] * count,
+            bboxes=bboxes,
             sort_ports=True,
+            group_by_boxes=False,
             collect_errors=collect_errors,
         )
         end_of = {router.end_index: router for router in fan_out}
@@ -220,6 +238,7 @@ def waypoint_lanes(
             separation=dbu_sep,
             starts=[_dbu(end_straight)] * count,
             ends=[0] * count,
+            bboxes=bboxes,
             sort_ports=False,
             collect_errors=collect_errors,
         )
@@ -384,6 +403,8 @@ def bundle(
             sort_ports=False,
             start_straight=start,
             end_straight=end,
+            pitch_dbu=_dbu(pitch),
+            bboxes=_boxes(bboxes),
             collect_errors=True,
         )
         for start_idx, _end_idx, points, err in planned:

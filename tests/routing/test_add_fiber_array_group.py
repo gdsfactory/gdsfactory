@@ -325,3 +325,95 @@ def test_raises_on_a_small_pitch_and_names_the_one_that_fits(
     _check(array(needed if inside else needed + 5), 2, separation=3)
     with pytest.raises(ValueError, match="is smaller"):
         array(needed - 0.1)
+
+
+@pytest.mark.parametrize("arrangement", ARRANGEMENTS)
+def test_respects_active_project_dbu(arrangement: Arrangement) -> None:
+    dbu = 0.005
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=dbu)):
+        devices = [device(west=(-6.0, 6.0), east=(0.0,))] * 2
+        c = gf.routing.add_fiber_array_group(
+            devices, arrangement=arrangement, pitch=127.005
+        )
+        _check(c, 2)
+        for port in c.ports:
+            assert port.x / dbu == pytest.approx(round(port.x / dbu), abs=1e-6)
+            assert port.y / dbu == pytest.approx(round(port.y / dbu), abs=1e-6)
+
+        with pytest.raises(ValueError, match="pitch = 10 um is smaller") as error:
+            gf.routing.add_fiber_array_group(
+                devices, arrangement=arrangement, pitch=10.0
+            )
+        needed = float(str(error.value).split("than the ")[1].split()[0])
+        assert needed / dbu == pytest.approx(round(needed / dbu), abs=1e-6)
+        _check(
+            gf.routing.add_fiber_array_group(
+                devices, arrangement=arrangement, pitch=needed
+            ),
+            2,
+            separation=3,
+        )
+
+
+@pytest.mark.parametrize("arrangement", ARRANGEMENTS)
+def test_materializer_places_all_spines_including_loopback_in_one_batch(
+    arrangement: Arrangement,
+) -> None:
+    @gf.materializer(domain="optical", bend=gf.expr("radius"))
+    def custom_waveguide(
+        c: gf.Component, spines: list[gf.Spine], radius: float = 10.0
+    ) -> None:
+        gf.materialize.bends_and_straights(c, spines, radius=radius)
+
+    devices = [device(west=(-6.0, 6.0), east=(0.0,))] * 2
+    c = gf.routing.add_fiber_array_group(
+        devices,
+        arrangement=arrangement,
+        materializer=custom_waveguide.configure(radius=15.0),
+    )
+    netlist = c.get_netlist()
+    assert len(netlist["ports"]) == 8
+    bends = [i for i in c.insts if "bend" in i.cell.name]
+    assert bends
+    assert all(i.cell.settings["radius"] == 15.0 for i in bends)
+
+    batches: list[int] = []
+
+    def batch_pass(comp: gf.Component, spines: list[gf.Spine]) -> None:
+        batches.append(len(spines))
+        gf.materialize.bends_and_straights(comp, spines, radius=10.0)
+
+    gf.routing.add_fiber_array_group(
+        devices, arrangement=arrangement, materializer=batch_pass
+    )
+    # 2 devices * 3 ports + 1 loopback = 7 spines in a single materializer call.
+    assert batches == [7]
+
+
+def test_materializer_zero_bend_polygon_sweep_and_validation() -> None:
+    @gf.materializer(domain="optical", bend=0.0)
+    def poly(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine]:
+        return gf.materialize.place_extrude(c, spines)
+
+    devices = [gf.components.straight(length=20)] * 2
+    c = gf.routing.add_fiber_array_group(devices, materializer=poly)
+    assert {port.name for port in c.ports} == {
+        "0_o1",
+        "0_o2",
+        "1_o1",
+        "1_o2",
+        "loopback1",
+        "loopback2",
+    }
+    assert c.area(WG) > 0
+
+    with pytest.raises(ValueError, match="either materializer or bend/straight"):
+        gf.routing.add_fiber_array_group(
+            devices, bend="bend_circular", materializer=poly
+        )
+    with pytest.raises(ValueError, match="either materializer or bend/straight"):
+        gf.routing.add_fiber_array_group(
+            devices, straight="straight", materializer=poly
+        )
+    with pytest.raises(TypeError, match="not a materializer"):
+        gf.routing.add_fiber_array_group(devices, materializer=123)  # ty: ignore[invalid-argument-type]

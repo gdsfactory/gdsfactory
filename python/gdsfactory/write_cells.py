@@ -7,7 +7,6 @@ gdsfactory10 reads every cell with `gdsfactory.read_gds` and writes each with `w
 from __future__ import annotations
 
 import pathlib
-import tempfile
 from typing import TYPE_CHECKING
 
 from gdsfactory._migration import mirrors
@@ -146,7 +145,8 @@ def _write_each(
 ) -> dict[str, pathlib.Path]:
     """Write every cell, or every top cell, of `gdspath` into its own GDS,
     returning the paths."""
-    from gdsfactory._gdsf import Session, read_gds, write_gds
+    from gdsfactory._gdsf import read_gds, write_gds
+    from gdsfactory._kcl import temporary_kcl
     from gdsfactory.read.import_gds import _top_cells
 
     try:
@@ -159,12 +159,12 @@ def _write_each(
         components = _top_cells(components)
     dirpath = pathlib.Path(dirpath or pathlib.Path.cwd()).absolute()
     dirpath.mkdir(exist_ok=True, parents=True)
-    session = Session(tempfile.mkdtemp() + "/write_cells.gdsf")
     gdspaths = {}
-    for component in components:
-        out = dirpath / f"{component.name}.gds"
-        write_gds(session, [component], str(out))
-        gdspaths[component.name] = out
+    with temporary_kcl("write_cells") as session:
+        for component in components:
+            out = dirpath / f"{component.name}.gds"
+            write_gds(session, [component], str(out))
+            gdspaths[component.name] = out
     return gdspaths
 
 

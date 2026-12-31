@@ -137,6 +137,7 @@ _EXPORTS = {
     "bendu_double": "pcms",
     "bent_beam": "mems",
     "bezier": "bends",
+    "blackbox": "containers",
     "bolometer": "mems",
     "bump_pad": "pads",
     "bump_pad_grid": "pads",

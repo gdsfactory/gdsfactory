@@ -2531,7 +2531,9 @@ impl Component {
     /// The name of reference `id`: the explicit name set by
     /// [`Component::set_instance_name`], or the derived name
     /// `<definition leaf>_<x>_<y>[_A<angle>][_M]` (kfactory's rule, with the
-    /// realized cell's hash dropped) when none was set.
+    /// realized cell's hash dropped) when none was set. A negative coordinate
+    /// reads `m`, as a cell name already spells a negative setting, so the
+    /// name is a Python identifier.
     ///
     /// # Errors
     ///
@@ -2881,10 +2883,21 @@ struct Recorded {
     derived_from: Option<Reference>,
 }
 
+/// A grid coordinate in a derived instance name. A minus reads `m`, matching
+/// `clean_name` and the names of the cells, so the result is a Python
+/// identifier.
+fn name_coord(value: i32) -> String {
+    if value < 0 {
+        format!("m{}", value.unsigned_abs())
+    } else {
+        value.to_string()
+    }
+}
+
 /// The name an unnamed reference reads back under: `<definition leaf>_<x>_<y>`,
 /// plus `_A<angle>` when turned (a decimal point becomes `p`) and `_M` when
 /// mirrored — kfactory's rule, with a realized child's content-addressed hash
-/// dropped.
+/// dropped. A negative coordinate reads `m1500`, not `-1500`.
 ///
 fn derived_name(placed: &Placed) -> String {
     let origin = placed.placement.grid_origin();
@@ -2919,7 +2932,12 @@ fn derived_name(placed: &Placed) -> String {
         .unwrap_or(leaf)
         .to_owned();
     let base = base.as_str();
-    let mut name = format!("{}_{}_{}", base, origin[0], origin[1]);
+    let mut name = format!(
+        "{}_{}_{}",
+        base,
+        name_coord(origin[0]),
+        name_coord(origin[1])
+    );
     let angle = placed.placement.angle;
     if angle != 0.0 {
         if angle.fract() == 0.0 {
@@ -3143,40 +3161,8 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     convex_hull(points)
 }
 
-fn discard_interior(points: &mut Vec<[i32; 2]>) {
-    let sum = |[x, y]: [i32; 2]| i64::from(x) + i64::from(y);
-    let diff = |[x, y]: [i32; 2]| i64::from(x) - i64::from(y);
-    let [mut sw, mut ne, mut nw, mut se] = [points[0]; 4];
-    for &p in &points[1..] {
-        if sum(p) < sum(sw) {
-            sw = p;
-        }
-        if sum(p) > sum(ne) {
-            ne = p;
-        }
-        if diff(p) < diff(nw) {
-            nw = p;
-        }
-        if diff(p) > diff(se) {
-            se = p;
-        }
-    }
-
-    // Every point strictly inside has a witness in each open quadrant.
-    let left = sw[0].max(nw[0]);
-    let right = se[0].min(ne[0]);
-    let bottom = sw[1].max(se[1]);
-    let top = nw[1].min(ne[1]);
-    if left < right && bottom < top {
-        points.retain(|&[x, y]| x <= left || x >= right || y <= bottom || y >= top);
-    }
-}
-
 /// The convex hull of `points` (Andrew's monotone chain), counter-clockwise.
 fn convex_hull(mut points: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
-    if points.len() >= 256 {
-        discard_interior(&mut points);
-    }
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {
@@ -3812,29 +3798,6 @@ mod tests {
     }
 
     #[test]
-    fn hull_preserves_extrema_around_dense_interiors() {
-        let corners = [[-90, -100], [100, -90], [90, 100], [-100, 90]];
-        let mut points = corners.to_vec();
-        points.extend((-80..=80).flat_map(|x| (-1..=1).map(move |y| [x, y])));
-        points.extend([[0, -110], [105, 0], [0, 110], [-105, 0]]);
-        assert_eq!(
-            convex_hull(points),
-            [
-                [-105, 0],
-                [-90, -100],
-                [0, -110],
-                [100, -90],
-                [105, 0],
-                [90, 100],
-                [0, 110],
-                [-100, 90]
-            ]
-        );
-        let diagonal = (-200..=200).map(|x| [x, -x]).collect();
-        assert_eq!(convex_hull(diagonal), [[-200, 200], [200, -200]]);
-    }
-
-    #[test]
     fn hull_spanning_the_grid_keeps_all_four_corners() {
         let (lo, hi) = (i32::MIN, i32::MAX);
         let corners = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
@@ -4153,6 +4116,11 @@ mod tests {
         // An unnamed reference reads back under its derived name.
         let derived = parent.instance_name(unnamed).unwrap();
         assert!(derived.starts_with("child_0_0"), "{derived}");
+
+        let below = parent.add_ref(&child, [-1500, -2000], 0.0, false, 1.0);
+        let negative = parent.instance_name(below).unwrap();
+        assert!(negative.starts_with("child_m1500_m2000"), "{negative}");
+        assert!(!negative.contains('-'), "{negative}");
 
         // A name survives a GDS round-trip (ingest keeps element properties).
         let library = gdsf_types::Library::from_cells(

@@ -1,0 +1,5 @@
+info: {}
+name: blackbox_Cmmi1x2_LFLOORPLAN
+settings:
+  component: mmi1x2
+  layer: FLOORPLAN

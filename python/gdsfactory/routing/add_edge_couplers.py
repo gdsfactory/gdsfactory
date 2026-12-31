@@ -8,7 +8,6 @@ fit between the component and the couplers raises instead of overlapping them.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, get_args
 
@@ -16,18 +15,22 @@ import gdsfactory as gf
 from gdsfactory._routes import _default_radius
 
 from ._fanout import (
-    _TOLERANCE,
+    _ceil_grid,
     _check_width,
     _first_slot,
     _leg_reserve,
+    _materializer_leg,
     _Rules,
     _snap,
+    _tolerance,
 )
 from .route_fiber_array import _as_component, _optical
 from .route_single import (
     _bend_radius,
     _default_cells,
     _resolve_bend_hands,
+    _spine_between,
+    _without_collinear,
     route_single,
 )
 
@@ -41,6 +44,8 @@ if TYPE_CHECKING:
         SelectPorts,
         Strs,
     )
+
+    from ._fanout import MaterializerArg
 
 
 __all__ = ["add_edge_couplers"]
@@ -106,12 +111,13 @@ def _wrap(
         height = max(height, side * port.y + (2 if away else 1) * rules.leg)
         if away:
             around = min(around, sign * port.x - rules.leg)
+    tol = _tolerance()
     for port, slot in zip(ports, slots, strict=True):
         # The slot is fixed and the height is free, so move the lane out until
         # it meets the slot or leaves room for the two bends down to it.
         drop = height - side * slot
         if abs(drop) < 2 * rules.leg:
-            height = side * slot + (0.0 if drop <= _TOLERANCE else 2 * rules.leg)
+            height = side * slot + (0.0 if drop <= tol else 2 * rules.leg)
         height = _snap(height)
         u = _snap(sign * port.x)
         y = _snap(port.y)
@@ -205,10 +211,9 @@ def _facet_lanes(
     for lane in lanes:
         turned = len(lane.points) > 1
         end = max(end, lane.points[-1][0] + (rules.leg if turned else 0.0))
+    tol = _tolerance()
     for side in (1, -1):
-        turning = [
-            lane for lane in lanes if side * (lane.slot - lane.y_in) > _TOLERANCE
-        ]
+        turning = [lane for lane in lanes if side * (lane.slot - lane.y_in) > tol]
         turning.sort(key=lambda lane: -side * lane.y_in)
         for i, lane in enumerate(turning):
             lane.u = _snap(start + i * rules.lane)
@@ -270,6 +275,7 @@ def add_edge_couplers(
     bend: ComponentSpecOrComponent | None = None,
     straight: ComponentSpecOrComponent | None = None,
     radius: float | None = None,
+    materializer: MaterializerArg | None = None,
 ) -> Component:
     """A component with an edge coupler per optical port, the facet counterpart of `add_fiber_array`.
 
@@ -305,7 +311,8 @@ def add_edge_couplers(
         separation: gap between neighbouring routes after they fan out from the component's ports, and between a route and the bounding boxes of the component and the couplers, in um.
         bend: bend spec. If None, the default bend of the cross_section. One that cuts its corner deeper than a quarter circle, such as a chamfer, can pass the corner of a component closer than separation.
         straight: straight spec.
-        radius: bend radius in um. If None, as `route_single`.
+        radius: bend radius in um. If None, as `route_single`, or read from `materializer.properties["bend"]` when a materializer is passed.
+        materializer: optional `@gf.materializer`, configured materializer, pass callable or config mapping used to place all planned spines in one batch call instead of `route_single`. Mutually exclusive with `bend` and `straight`.
 
     Returns:
         Resulting component.
@@ -323,6 +330,8 @@ def add_edge_couplers(
     """
     if facet is not None and facet not in get_args(Facet):
         raise ValueError(f"facet = {facet!r} is not one of {get_args(Facet)} or None")
+    if materializer is not None and (bend is not None or straight is not None):
+        raise ValueError("pass either materializer or bend/straight, not both")
 
     device = _as_component(component)
     coupler = _as_component(edge_coupler)
@@ -344,14 +353,14 @@ def add_edge_couplers(
     for port in ports:
         _check_width(port, device.name, xs.width)
 
-    if radius is None:
-        radius = _default_radius(xs, _bend_radius(bend))
-    corner, run = _default_cells(xs, radius, bend, straight)
-    rules = _Rules(
-        leg=_leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs)),
-        width=xs.width,
-        separation=separation,
-    )
+    if materializer is not None:
+        leg = _materializer_leg(materializer, xs, radius)
+    else:
+        if radius is None:
+            radius = _default_radius(xs, _bend_radius(bend))
+        corner, run = _default_cells(xs, radius, bend, straight)
+        leg = _leg_reserve(_resolve_bend_hands(chip, run, corner, radius, xs))
+    rules = _Rules(leg=leg, width=xs.width, separation=separation)
 
     facets: dict[int, list[Port]]
     if facet is None:
@@ -402,14 +411,15 @@ def add_edge_couplers(
         back = min(u for lane in lanes for u, _ in lane.points) - xs.width / 2
         needed = max(needed, -facet_x - min(box[0], back))
         plans[sign] = lanes
-    if needed > _TOLERANCE:
-        fits = math.ceil((facet_x + needed) * 1000 - 1e-3) / 500
+    if needed > _tolerance():
+        fits = _snap(2 * _ceil_grid(facet_x + needed))
         raise ValueError(
             f"width = {width:g} um leaves no room for the component, the "
             f"routes and the edge couplers; it needs {fits:.10g} um"
         )
 
     ends: dict[str, Port] = {}
+    spines: list[gf.Spine] = []
     for sign, lanes in plans.items():
         for lane in lanes:
             end_ref = _place_coupler(
@@ -421,18 +431,33 @@ def add_edge_couplers(
             if lane.u is not None:
                 points += [(lane.u, lane.y_in), (lane.u, lane.slot)]
             points.append((sign * target.x, lane.slot))
-            route_single(
-                c,
-                lane.port,
-                target,
-                waypoints=[(sign * u, y) for u, y in points],
-                bend=bend,
-                straight=straight,
-                cross_section=xs,
-                radius=radius,
-                auto_taper=False,
-            )
+            waypoints = [(sign * u, y) for u, y in points]
+            if materializer is not None:
+                spines.append(
+                    _spine_between(
+                        lane.port,
+                        target,
+                        _without_collinear(waypoints),
+                        xs,
+                        check_start=True,
+                        check_end=True,
+                    )
+                )
+            else:
+                route_single(
+                    c,
+                    lane.port,
+                    target,
+                    waypoints=waypoints,
+                    bend=bend,
+                    straight=straight,
+                    cross_section=xs,
+                    radius=radius,
+                    auto_taper=False,
+                )
             ends[lane.port.name] = end_ref.ports[edge_coupler_port_name_facet]
+    if materializer is not None:
+        gf.route(c, spines, materializer)
 
     for name in port_names:
         c.add_port(name, port=ends[name])
