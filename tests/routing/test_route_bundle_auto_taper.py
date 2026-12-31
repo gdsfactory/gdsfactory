@@ -178,13 +178,58 @@ def test_waypoints_inside_a_taper_are_refused() -> None:
     assert len(list(c.insts)) == 2
 
 
-def test_config_routes_from_the_tapers() -> None:
+@pytest.mark.parametrize("n", [1, 2])
+@pytest.mark.parametrize("gap", [15.0, 20.0])
+def test_waypoints_need_room_for_the_tapers(n: int, gap: float) -> None:
+    c, first, second = _banks([2.0] * n, [2.0] * n, (gap, 0))
+    with pytest.raises(ValueError, match="auto_taper=False"):
+        gf.routing.route_bundle(
+            c,
+            first,
+            second,
+            cross_section="strip",
+            waypoints=[(50, 100), (-100, 100)],
+        )
+    assert len(list(c.insts)) == 2 * n
+
+
+@pytest.mark.parametrize("gap", [11.0, 15.0, 19.0])
+@pytest.mark.parametrize("widths", [(0.2, 0.2), (0.2, 2.0), (1.0, 3.0)])
+def test_tapers_side_by_side_must_not_overlap(
+    widths: tuple[float, float], gap: float
+) -> None:
+    # Two facing tapers share a stretch of `20 - gap`, where each is wider or
+    # narrower than its port.
+    def overlap(offset: float) -> float:
+        first, second = gf.Component(), gf.Component()
+        for d, width, x, y, angle in (
+            (first, widths[0], 0, 0, 0),
+            (second, widths[1], gap, offset, 180),
+        ):
+            taper = d << gf.components.taper(width1=width, width2=0.5)
+            taper.rotate(angle)
+            taper.move((x, y))
+        both = gf.boolean(first, second, "and", layer=WG, layer1=WG, layer2=WG)
+        return both.area(WG)
+
+    for offset in np.arange(0.05, 2, 0.05).round(3):
+        c, first, second = _banks([widths[0]], [widths[1]], (gap, offset))
+        if overlap(offset) > 1e-3:
+            with pytest.raises(ValueError, match="auto_taper=False"):
+                gf.routing.route_bundle(c, first, second, cross_section="strip")
+            assert not _tapers(c)
+        elif offset >= sum(widths) / 2:
+            gf.routing.route_bundle(c, first, second, cross_section="strip")
+            assert len(_tapers(c)) == 2
+
+
+def _bends_and_straights() -> dict[str, object]:
     params = {
         "straight": json.dumps(gf._param(gf.components.straight)),
         "bend": json.dumps(gf._param(gf.components.bend_euler)),
         "radius": 10.0,
     }
-    config = {
+    return {
         "kind": {
             "function": {
                 "name": "gdsf.builtin.bends_and_straights",
@@ -192,6 +237,25 @@ def test_config_routes_from_the_tapers() -> None:
             }
         }
     }
+
+
+def test_config_that_does_not_fit_leaves_no_tapers() -> None:
+    # The bundle is planned for 5 um bends, and the materializer draws 10 um.
+    c, first, second = _banks([2.0], [2.0], (60, 10))
+    with pytest.raises(ValueError):
+        gf.routing.route_bundle(
+            c,
+            first,
+            second,
+            cross_section=gf.cross_section.strip(radius_min=5),
+            radius=5,
+            config=_bends_and_straights(),
+        )
+    assert len(list(c.insts)) == 2
+
+
+def test_config_routes_from_the_tapers() -> None:
+    config = _bends_and_straights()
     c, first, second = _banks([2.0, 1.0], [1.0, 0.5], (200, 100))
     routes = gf.routing.route_bundle(
         c, first, second, cross_section="strip", config=config
@@ -199,13 +263,23 @@ def test_config_routes_from_the_tapers() -> None:
     assert len(_tapers(c)) == 3
     assert [route.start.width for route in routes] == [0.5, 0.5]
     assert len(c.get_polygons(merge=True)[WG]) == 2
+    # The layout and each route's cells are those of the built-in bends and
+    # straights, which leave the tapers out.
+    d, first, second = _banks([2.0, 1.0], [1.0, 0.5], (200, 100))
+    builtin = gf.routing.route_bundle(d, first, second, cross_section="strip")
+    assert _area_xor(c, d) == 0
+    assert [len(route.instances) for route in routes] == [
+        len(route.instances) for route in builtin
+    ]
 
 
-def test_netlist_links_the_tapers() -> None:
+@pytest.mark.parametrize("with_config", [False, True])
+def test_netlist_links_the_tapers(with_config: bool) -> None:
     @gf.cell
-    def tapered_pair() -> gf.Component:
+    def tapered_pair(with_config: bool = with_config) -> gf.Component:
+        config = _bends_and_straights() if with_config else None
         c, first, second = _banks([2.0], [1.0], (200, 100))
-        gf.routing.route_bundle(c, first, second, cross_section="strip")
+        gf.routing.route_bundle(c, first, second, cross_section="strip", config=config)
         return c
 
     c = tapered_pair()

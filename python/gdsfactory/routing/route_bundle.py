@@ -387,11 +387,32 @@ def _tapers_meet(start: _TaperedEnd, end: _TaperedEnd) -> bool:
     angle = math.radians(float(start.port.orientation))
     ahead = np.array([math.cos(angle), math.sin(angle)])
     span = np.subtract(end.port.center, start.port.center)
+    reach = [
+        abs(float(np.dot(np.subtract(one.far.center, one.port.center), ahead)))
+        for one in (start, end)
+    ]
     gap = float(np.dot(np.subtract(end.far.center, start.far.center), ahead))
     distance = float(np.dot(span, ahead))
     offset = abs(float(ahead[0] * span[1] - ahead[1] * span[0]))
-    widths = [getattr(one.port, "width", 0.0) for one in (start, end)]
-    if distance <= 0 or offset >= sum(widths) / 2:
+
+    def reached(at: float) -> float:
+        """How far the two ends reach towards each other `at` um from the start
+        port: half of each width, a taper being linear between its ports."""
+        total = 0.0
+        for one, length, along in zip(
+            (start, end), reach, (at, distance - at), strict=True
+        ):
+            width = float(getattr(one.port, "width", 0.0))
+            if one.taper is not None:
+                share = min(max(along / length, 0), 1)
+                width += share * (float(one.far.width) - width)
+            total += width / 2
+        return total
+
+    # Two linear widths are widest together where the shared stretch ends.
+    shared = (max(distance - reach[1], 0), min(reach[0], distance))
+    widths = [float(getattr(one.port, "width", 0.0)) for one in (start, end)]
+    if distance <= 0 or offset >= max(sum(widths) / 2, *map(reached, shared)):
         return False
     if gap < -5e-4:
         names = [one.port.name for one in (start, end) if one.taper is not None]
@@ -401,6 +422,55 @@ def _tapers_meet(start: _TaperedEnd, end: _TaperedEnd) -> bool:
             "or pass auto_taper=False"
         )
     return gap < 5e-4 and offset < 5e-4
+
+
+def _require_room_for_waypoints(
+    ends: tuple[_TaperedEnd, _TaperedEnd], spine: np.ndarray
+) -> None:
+    """Raise when `spine` leaves two tapers that already touch: whichever way it
+    goes, it starts on top of the other taper."""
+    if not _tapers_meet(*ends):
+        return
+    if np.hypot(*np.diff(np.asarray(spine, dtype=float), axis=0).T).sum() > 5e-4:
+        names = [one.port.name for one in ends if one.taper is not None]
+        raise ValueError(
+            f"the tapers on ports {names} touch end to end, which leaves no room "
+            "to follow the waypoints: move the ports, or pass auto_taper=False"
+        )
+
+
+def _route_with_tapers(
+    component: gf.Component,
+    lanes: Sequence[tuple[_TaperedEnd, _TaperedEnd]],
+    bundle: Sequence[gf.Spine],
+    cross_section: CrossSectionSpec | None,
+    config: dict[str, object],
+) -> list[tuple[gf.Port | SimpleNamespace, gf.Port | SimpleNamespace]]:
+    """Place the tapers and what `config` makes of the bundle as one step, so
+    that a materializer which fails leaves neither. Returns the lanes' ends."""
+    from gdsfactory._materializers import link, run_atomic
+
+    def run(staged: gf.Component) -> None:
+        spines = []
+        for (start, end), one in zip(lanes, bundle, strict=True):
+            far1, far2 = start.place(staged), end.place(staged)
+            spines.append(_spine_between(far1, far2, one.points, cross_section))
+        tapers = iter(list(staged.insts))
+        for one in (end for lane in lanes for end in lane):
+            if one.taper is not None:
+                near = next(iter(next(tapers).ports))
+                link(staged, cast("gf.Port", one.port), near)
+        gf.route(staged, spines, config)
+
+    before = len(list(component.insts))
+    run_atomic(component, run, list(bundle))
+    tapers = iter(list(component.insts)[before:])
+    placed = [
+        one.port if one.taper is None else list(next(tapers).ports)[1]
+        for lane in lanes
+        for one in lane
+    ]
+    return list(zip(placed[::2], placed[1::2], strict=True))
 
 
 def _plan_bundle(
@@ -532,12 +602,12 @@ def _plan_bundle(
         if given is not None and len(pairs) > 1
         else None
     )
-    planned = (
-        []
-        if corridors is None
-        else [(pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors]
-    )
-    lanes = [(first[i], second[j]) for i, j, _ in corridors or []]
+    planned = []
+    lanes = []
+    for i, j, spine in corridors or []:
+        lanes.append((first[i], second[j]))
+        _require_room_for_waypoints(lanes[-1], spine)
+        planned.append((pairs[i][0], pairs[j][1], spine))
     for index, router in enumerate([] if corridors is not None else routers):
         if given is not None:
             i = j = index
@@ -545,19 +615,18 @@ def _plan_bundle(
             i, j = router.start_index, router.end_index
         endpoint1, endpoint2 = pairs[i][0], pairs[j][1]
         lanes.append((first[i], second[j]))
-        meet = _tapers_meet(*lanes[-1])
-        spine = (
-            _join_ends(
+        if given is not None:
+            spine = _join_ends(
                 given,
                 _with_angle(endpoint1, _per_port(start_angles, len(pairs))[index]),
                 _with_angle(endpoint2, _per_port(end_angles, len(pairs))[index]),
                 planning_radius,
             )
-            if given is not None
-            else np.array([endpoint1.center, endpoint2.center])
-            if meet
-            else lane_points(router)
-        )
+            _require_room_for_waypoints(lanes[-1], spine)
+        elif _tapers_meet(*lanes[-1]):
+            spine = np.array([endpoint1.center, endpoint2.center])
+        else:
+            spine = lane_points(router)
         planned.append((endpoint1, endpoint2, spine))
     bundle = []
     for (endpoint1, endpoint2, spine), ends in zip(planned, lanes, strict=True):
@@ -806,11 +875,19 @@ def route_bundle(
                     hands=result.hands[key],
                 )
             )
-    if any(end.taper is not None for ends in result.lanes for end in ends):
+    tapered = any(end.taper is not None for ends in result.lanes for end in ends)
+    before = len(list(component.insts))
+    if tapered:
         # The same spines, now joining the tapers placed in this component.
+        if config is None:
+            ends = [(a.place(component), b.place(component)) for a, b in result.lanes]
+        else:
+            ends = _route_with_tapers(
+                component, result.lanes, bundle, result.cross_section, config
+            )
         planned = [
-            (start.place(component), end.place(component), spine)
-            for (start, end), (_, _, spine) in zip(result.lanes, planned, strict=True)
+            (start, end, spine)
+            for (start, end), (_, _, spine) in zip(ends, planned, strict=True)
         ]
         bundle = [
             _spine_between(start, end, one.points, result.cross_section)
@@ -826,9 +903,10 @@ def route_bundle(
     else:
         from gdsfactory._routes import _on_spine
 
-        before = len(list(component.insts))
-        gf.route(component, bundle, config)
-        placed = list(component.insts)[before:]
+        if not tapered:
+            gf.route(component, bundle, config)
+        n_tapers = sum(end.taper is not None for ends in result.lanes for end in ends)
+        placed = list(component.insts)[before + n_tapers :]
         placements = [
             [inst for inst, _ in _on_spine(placed, one.points)] for one in bundle
         ]
