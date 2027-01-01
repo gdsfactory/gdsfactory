@@ -2828,6 +2828,14 @@ pin and label layers from the maps keyed by port layer when given, else the
 defaults; `pin_type` is dropped with a `GdsfDivergenceWarning`, as the stored
 pin record is `(name, ports)` and nothing reads a DC/RF tag.
 
+`get_point_inside(component_or_instance, layer)` returns a float64 point in
+microns strictly inside the requested layer, including placed geometry.
+It takes the mean of the distinct vertices of the largest positive-area
+horizontal trapezoid across the polygons, excluding holes. Self-crossing
+walks split at intersections and use nonzero winding. Crossings stay
+off grid when needed to preserve narrow interiors. An empty layer raises
+`ValueError`.
+
 `remove_shapes_near_exclusion(component, target_layer, exclusion_layer,
 margin, remove_entire_shapes=True, flatten=True)` returns a copy with the
 target-layer shapes near the exclusion layer removed. The halo is the
