@@ -343,7 +343,7 @@ dev = [
     { name = "pydantic", specifier = ">=2" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6" },
-    { name = "pytest-regressions", specifier = ">=2" },
+    { name = "pytest-regressions", specifier = ">=3.1.1" },
     { name = "pytest-xdist", specifier = ">=3" },
     { name = "ruff", specifier = "==0.17.7" },
     { name = "scikit-image", specifier = ">=0.24" },
@@ -1149,16 +1149,16 @@ wheels = [
 
 [[package]]
 name = "pytest-regressions"
-version = "3.0.0"
+version = "3.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pytest" },
     { name = "pytest-datadir" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/4b/b795dd851be327860ef30b985f5bbfc6d3318004b2d177aaae96f92d9b2e/pytest_regressions-3.0.0.tar.gz", hash = "sha256:c831742322990eb3f9a7bc7e68699dd0892fe1af819d80e9d398ca1b468c62ff", size = 137741, upload-time = "2026-12-15T11:33:30.015Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/63/69/047f73d9e319d7138156955af600886e32ac763198f7807f7d813a463aed/pytest_regressions-3.1.1.tar.gz", hash = "sha256:98e87a563c7c1c38b0c419f6767d55595c7456b2b24164d23d5f465987633f7e", size = 141145, upload-time = "2026-12-23T18:53:22.442Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/54/8c/0a3e4832a5e7f279e192101bfbbfd2de4e8fa3214d20b8faa4bc1300af72/pytest_regressions-3.0.0-py3-none-any.whl", hash = "sha256:2d4e8f898f7bb3fcdabda47c38d89493fa1e3dde373ba5bf2d1f38df2289f993", size = 32036, upload-time = "2026-12-15T11:33:28.88Z" },
+    { url = "https://files.pythonhosted.org/packages/36/92/208ac33978affb3ef90c7a54f63ed54f0cfb9da37583e7ca89596d9412a4/pytest_regressions-3.1.1-py3-none-any.whl", hash = "sha256:ff0ea9976244a959dc00988a5149b7ad1276406bfdd905d6a54cbe54bef67cd5", size = 32799, upload-time = "2026-12-23T18:53:21.055Z" },
 ]
 
 [[package]]

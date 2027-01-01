@@ -41,7 +41,7 @@ dev = [
     "pydantic>=2",
     "pytest>=8",
     "pytest-cov>=6",
-    "pytest-regressions>=2",
+    "pytest-regressions>=3.1.1",
     # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
     # gives each worker its own store.
     "pytest-xdist>=3",
