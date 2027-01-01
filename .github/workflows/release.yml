@@ -155,7 +155,7 @@ jobs:
           maturin build --release --locked --target "${{ matrix.target }}" --out dist "${args[@]}"
       - name: Report compiler cache usage
         run: mbx stats
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.target }}
           path: dist/*.whl
@@ -189,7 +189,7 @@ jobs:
           cp scripts/smoke_wasm.mjs "$smoke/"
           npm install --prefix "$smoke" --ignore-scripts --no-audit --no-fund pyodide@314.0.7
           node "$smoke/smoke_wasm.mjs" dist/*.whl "$EXPECTED_VERSION"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-wasm32-unknown-emscripten
           path: dist/*.whl
