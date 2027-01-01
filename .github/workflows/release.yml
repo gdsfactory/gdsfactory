@@ -170,7 +170,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - uses: ./.github/actions/setup-mbx-cache
         with:
           scope: wheel-wasm32-unknown-emscripten
