@@ -12,4 +12,4 @@ path = "src/lib.rs"
 [dependencies]
 # Google's pure-Rust OpenType scaler. It gives FreeType-compatible embedded
 # hinting; `read-fonts` is re-exported as `skrifa::raw`.
-skrifa = "0.40"
+skrifa = "0.50"
