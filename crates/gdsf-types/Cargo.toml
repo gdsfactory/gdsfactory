@@ -10,7 +10,7 @@ projection-trace = []
 
 [dependencies]
 gdsii = { path = "../gdsii" }
-earcutr = "0.4"
+earcutr = "0.5"
 # Adaptive orientation for strict validation of unrounded contours.
 robust = "1.2"
 i_overlay = { version = "9.3", default-features = false }
