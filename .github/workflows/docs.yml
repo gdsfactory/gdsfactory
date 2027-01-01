@@ -38,7 +38,7 @@ jobs:
       id-token: write
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -93,7 +93,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The cache is only an optimisation. A miss rebuilds from the pinned
       # source and its lockfile, never from the live Pages site or latest v9.
@@ -105,7 +105,7 @@ jobs:
 
       - name: Check out the archived release
         if: steps.archive.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DOCS_V9_REVISION }}
           path: target/docs-v9-src
@@ -181,7 +181,7 @@ jobs:
       actions: read
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
