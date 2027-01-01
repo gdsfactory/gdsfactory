@@ -36,7 +36,7 @@ jobs:
       # s3://<bucket>/<prefix> holding the benchmark records; unset skips the gate.
       BENCH_S3_PREFIX: ${{ vars.BENCH_S3_PREFIX }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:

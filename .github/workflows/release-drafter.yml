@@ -21,7 +21,7 @@ jobs:
     steps:
       # Keep the stable draft separate from a/b/rc tags. Without an override
       # the previous stable release would still suggest a 9.x version.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
