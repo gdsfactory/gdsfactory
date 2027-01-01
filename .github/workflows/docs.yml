@@ -46,7 +46,7 @@ jobs:
         with:
           toolchain: "1.100.1"
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: |
@@ -111,7 +111,7 @@ jobs:
           path: target/docs-v9-src
           submodules: true
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         if: steps.archive.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
@@ -201,7 +201,7 @@ jobs:
         with:
           scope: docs
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: |
