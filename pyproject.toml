@@ -33,7 +33,7 @@ Migration = "https://gdsfactory.github.io/gdsfactory/migration/gdsfactory9-to-gd
 [dependency-groups]
 dev = [
     "attrs>=23",
-    "hypothesis>=6",
+    "hypothesis>=6.179.0",
     "ipykernel>=7.4.0",
     "jsonschema>=4",
     "mapbox-earcut>=1",
