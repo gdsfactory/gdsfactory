@@ -45,7 +45,7 @@ dev = [
     # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
     # gives each worker its own store.
     "pytest-xdist>=3",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "scikit-image>=0.24",
     "scipy>=1.13",
     "shapely>=2",
