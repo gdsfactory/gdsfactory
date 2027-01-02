@@ -94,7 +94,7 @@ def test_show_waypoints_needs_a_marker_layer() -> None:
         )
 
 
-@pytest.mark.parametrize("name", ["auto_taper", "taper", "sbend"])
+@pytest.mark.parametrize("name", ["min_straight_taper", "taper", "sbend"])
 def test_pending_route_bundle_args_still_warn(name: str) -> None:
     c, port = _straight()
     with pytest.raises(GdsfDivergenceWarning, match=name):

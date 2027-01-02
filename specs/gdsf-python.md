@@ -2390,8 +2390,15 @@ name resolution. With
 `auto_taper` and a `cross_section`, a port whose width differs from the route's
 takes a taper (`add_auto_tapers`) once the route's bend checks pass, and the
 route runs from the taper's far port (an end of caller `waypoints` on that port
-moves with it); `route_bundle`, `route_astar` and `route_fiber_array`, which
-plan their own spines, call it with `auto_taper=False`. The `Route` holds
+moves with it). `route_bundle`, `route_bundle_from_waypoints` and
+`route_ports_to_side`/`_x`/`_y` have the same `auto_taper=True`: with a
+`cross_section`, the bundle is planned between the far ends of the tapers its
+ports need, and each returned route starts and ends there, so its `length` and
+`instances` leave the tapers out. Without a `cross_section` they place no taper.
+Two ports that face each other without room for their tapers raise `ValueError`,
+and a route that does not fit leaves no taper behind. `route_astar` plans its
+own spines and places no tapers, and `route_fiber_array` places its own before
+it calls `route_bundle`. The `Route` holds
 the `gf.Spine` it covers (`route.spine`) rather than being one, so a placed
 route is not mistaken for work still to place. It carries the placed
 `instances` and `n_bend90`, forwards the spine's `points`, `start`, `end`,
