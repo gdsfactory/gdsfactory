@@ -4,7 +4,11 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions._geometry import add_clockwise, add_numbered_ports
+from gdsfactory.component_functions._geometry import (
+    _coincide,
+    add_clockwise,
+    add_numbered_ports,
+)
 
 __all__ = ["mzi_lattice", "mzi_lattice_mmi"]
 
@@ -74,24 +78,21 @@ def mzi_lattice(
             delta_length=delta_length,
         )
 
-    cp1 = gf.get_cell(splitter)(gap=coupler_gaps[0], length=coupler_lengths[0])
-    sfirst = sprevious = c << stage(
-        cp1,
-        gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1]),
-        True,
-        delta_lengths[0],
-    )
-    stages = []
+    coupler = gf.get_cell(splitter)
+    cp1 = coupler(gap=coupler_gaps[0], length=coupler_lengths[0])
+    combiner = coupler(gap=coupler_gaps[1], length=coupler_lengths[1])
+    sfirst = sprevious = c << stage(cp1, combiner, True, delta_lengths[0])
     for length, gap, delta_length in zip(
         coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
     ):
-        splitter_component = gf.get_cell(splitter)(
-            gap=coupler_gaps[1], length=coupler_lengths[1]
-        )
-        combiner = gf.get_cell(splitter)(length=length, gap=gap)
-        stages.append(c << stage(splitter_component, combiner, False, delta_length))
-    for s in stages:
-        s.connect("o1", sprevious["o4"])
+        shared = combiner
+        combiner = coupler(length=length, gap=gap)
+        s = c << stage(shared, combiner, False, delta_length)
+        # Without a splitter, o1 is the upper arm and o2 the lower. Record
+        # the second joint only if connecting it won't move the stage.
+        s.connect("o1", sprevious["o3"])
+        if _coincide(s["o2"], sprevious["o4"]):
+            s.connect("o2", sprevious["o4"])
         sprevious = s
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
