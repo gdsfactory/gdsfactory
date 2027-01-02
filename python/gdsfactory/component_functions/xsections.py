@@ -5,8 +5,7 @@ name, so `"strip"` resolves to the same profile whichever module a project
 imported first, and a library cell's ports carry the profile a user gets from
 `gf.cross_section.strip()`. Each declares its domain.
 
-`cpw` and `pn_with_contacts` are gdsfactory10's own (gdsfactory9 has no preset by
-these names): the resonators' coplanar line and a `pn` with contact bands.
+gdsfactory10 also provides RF profiles and a `pn` with contact bands.
 
 Each is a parametric factory; a cell takes the profile it is drawn
 with as a parameter, `cross_section=strip()`, as gdsfactory9's cells take
@@ -37,10 +36,12 @@ from gdsfactory.pdk import get_layer
 
 __all__ = [
     "cpw",
+    "cpw_with_grounds",
     "gs",
     "gsg",
     "heater_metal",
     "metal_routing",
+    "microstrip",
     "npp",
     "pin",
     "pn",
@@ -77,6 +78,51 @@ def cpw(
         radius_min=0,
         domain="electrical",
     )
+
+
+def check_cpw_gap(gap: float) -> None:
+    # Sub-grid clearances can disappear when the two edges snap to the same DBU.
+    if not gap >= gf.kcl.dbu:
+        raise ValueError("The CPW gap must be positive and at least one grid unit")
+
+
+@gf.xsection
+def cpw_with_grounds(
+    signal_width: float = 20.0,
+    ground_width: float = 40.0,
+    gap: float = 15.0,
+    layer: gt.LayerSpec = "M3",
+) -> gf.CrossSection:
+    """Coplanar signal and two metal grounds, unlike `cpw`'s etched gaps."""
+    check_cpw_gap(gap)
+    metal = get_layer(layer)
+    half = signal_width / 2
+    inner = half + gap
+    return gf.CrossSection(
+        "cpw_with_grounds",
+        [
+            (metal, -half, half),
+            (metal, inner, inner + ground_width),
+            (metal, -inner - ground_width, -inner),
+        ],
+        domain="electrical",
+    )
+
+
+@gf.xsection
+def microstrip(
+    width: float = 14.0,
+    ground_margin: float = 20.0,
+    signal_layer: gt.LayerSpec = "M3",
+    ground_layer: gt.LayerSpec | None = "M1",
+) -> gf.CrossSection:
+    """Signal over a wider ground band, omitted for a shared ground plane."""
+    half = width / 2
+    bands = [(get_layer(signal_layer), -half, half)]
+    if ground_layer is not None:
+        extent = half + ground_margin
+        bands.append((get_layer(ground_layer), -extent, extent))
+    return gf.CrossSection("microstrip", bands, domain="electrical")
 
 
 @gf.xsection

@@ -1,7 +1,10 @@
 """Layout geometry for RF transmission lines and couplers."""
 
+import math
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions import xsections
 
 __all__ = [
     "branch_line_coupler",
@@ -10,6 +13,14 @@ __all__ = [
     "cpw_via_transition",
     "microstrip_straight",
 ]
+
+
+def _zero_length(xs: gf.CrossSection, names: tuple[str, str]) -> gf.Component:
+    # A collapsed path has no faces for the extruder to attach ports to.
+    c = gf.Component()
+    c.add_port(names[0], 0, 0, 180, xs)
+    c.add_port(names[1], 0, 0, 0, xs)
+    return c
 
 
 def coplanar_waveguide(
@@ -26,30 +37,15 @@ def coplanar_waveguide(
         length: Length of all three traces in micrometers.
         signal_width: Width of the center trace in micrometers.
         ground_width: Width of each outer trace in micrometers.
-        gap: Clearance from signal to either ground in micrometers.
+        gap: Signal-to-ground clearance in micrometers, at least one grid unit.
         layer: Layer of the three traces.
         port_names: Electrical port names in west-to-east order.
     """
-    c = gf.Component()
-    ground_center = signal_width / 2 + gap + ground_width / 2
-    for y, width in (
-        (ground_center, ground_width),
-        (0, signal_width),
-        (-ground_center, ground_width),
-    ):
-        c.add_rectangle(layer, -length / 2, y - width / 2, length / 2, y + width / 2)
-    for name, x, angle in zip(
-        port_names, (-length / 2, length / 2), (180, 0), strict=True
-    ):
-        c.add_port(
-            name,
-            center=(x, 0),
-            width=signal_width,
-            orientation=angle,
-            layer=layer,
-            port_type="electrical",
-        )
-    return c
+    xs = xsections.cpw_with_grounds(signal_width, ground_width, gap, layer)
+    if length == 0:
+        return _zero_length(xs, port_names)
+    path = gf.path.straight(length).move((-length / 2, 0))
+    return gf.path.extrude(path, xs, ports={0: port_names})
 
 
 def microstrip_straight(
@@ -57,7 +53,7 @@ def microstrip_straight(
     width: float = 14.0,
     ground_margin: float = 20.0,
     signal_layer: gt.LayerSpec = "M3",
-    ground_layer: gt.LayerSpec = "M1",
+    ground_layer: gt.LayerSpec | None = "M1",
 ) -> gf.Component:
     """Draw a straight microstrip over a rectangular ground plane.
 
@@ -66,35 +62,23 @@ def microstrip_straight(
         width: Signal trace width in micrometers.
         ground_margin: Ground plane overhang beyond each edge in micrometers.
         signal_layer: Signal trace layer.
-        ground_layer: Ground plane layer.
+        ground_layer: Ground plane layer, or None for a shared external plane.
     """
-    c = gf.Component()
-    half_width = width / 2
-    c.add_rectangle(signal_layer, 0, -half_width, length, half_width)
-    c.add_rectangle(
-        ground_layer,
-        -ground_margin,
-        -half_width - ground_margin,
-        length + ground_margin,
-        half_width + ground_margin,
+    xs = xsections.microstrip(width, ground_margin, signal_layer, ground_layer)
+    if length == 0:
+        c = _zero_length(xs, ("e1", "e2"))
+        if ground_layer is not None and ground_margin:
+            half = width / 2 + ground_margin
+            c.add_rectangle(ground_layer, -ground_margin, -half, ground_margin, half)
+        return c
+    return gf.path.extrude(
+        gf.path.straight(length),
+        xs,
+        ports={0: ("e1", "e2")},
+        insets={1: (-ground_margin, -ground_margin)}
+        if ground_layer is not None
+        else None,
     )
-    c.add_port(
-        "e1",
-        center=(0, 0),
-        width=width,
-        orientation=180,
-        layer=signal_layer,
-        port_type="electrical",
-    )
-    c.add_port(
-        "e2",
-        center=(length, 0),
-        width=width,
-        orientation=0,
-        layer=signal_layer,
-        port_type="electrical",
-    )
-    return c
 
 
 def cpw_via_transition(
@@ -124,9 +108,10 @@ def cpw_via_transition(
         via_rows: Number of vias across each trace at each transition.
         signal_width: Width of the center trace in micrometers.
         ground_width: Width of each outer trace in micrometers.
-        gap: Clearance from signal to either ground in micrometers.
+        gap: Signal-to-ground clearance in micrometers, at least one grid unit.
         port_names: Electrical port names in west-to-east order.
     """
+    xsections.check_cpw_gap(gap)
     arrays = tuple(
         (layer, size, size + spacing, enclosure, cols, rows)
         for layer, size, spacing, enclosure, cols, rows in zip(
@@ -214,7 +199,8 @@ def cpw_t_loaded(
 
     Args:
         layer: Conductor layer.
-        gap: Distance between the unloaded traces in micrometers.
+        gap: Unloaded spacing in micrometers. Leave at least one grid unit
+            of clearance between conductors, including any opposing loads.
         signal_width: Width of the unloaded center trace in micrometers.
         ground_width: Width of each unloaded outer trace in micrometers.
         teeth: Number of T shapes on each side of the center trace.
@@ -226,7 +212,8 @@ def cpw_t_loaded(
         port_length: Length of the unloaded launch at each end in micrometers.
         port_names: Electrical port names in west-to-east order.
     """
-    if gap <= 2 * (stem_height + bar_height) and teeth:
+    xsections.check_cpw_gap(gap)
+    if teeth and gap < 2 * (stem_height + bar_height) + gf.kcl.dbu:
         raise ValueError("Opposing T shapes must fit with clearance across each gap")
     c = gf.Component()
     length = teeth * (bar_width + spacing) + spacing + 2 * port_length
@@ -274,6 +261,38 @@ def cpw_t_loaded(
     return c
 
 
+@gf.cell
+def _branch_line_junction(
+    width: float, width_coupled: float, signal_layer: gt.LayerSpec
+) -> gf.Component:
+    """Mitered junction with a feed, a wide arm and a narrow arm."""
+    c = gf.Component()
+    c.add_polygon(
+        [
+            (0, 0),
+            (0, width),
+            (2 * width - width_coupled, width),
+            (width, width_coupled),
+            (width, 0),
+        ],
+        layer=signal_layer,
+    )
+    for name, center, angle, span in (
+        ("feed", (0, width / 2), 180, width),
+        ("wide", (width, width_coupled / 2), 0, width_coupled),
+        ("narrow", (width / 2, 0), 270, width),
+    ):
+        c.add_port(
+            name,
+            center=center,
+            orientation=angle,
+            width=span,
+            layer=signal_layer,
+            port_type="electrical",
+        )
+    return c
+
+
 def branch_line_coupler(
     width: float = 10,
     width_coupled: float = 14,
@@ -281,6 +300,9 @@ def branch_line_coupler(
     connection_length: float = 100,
     signal_layer: gt.LayerSpec = "M3",
     ground_layer: gt.LayerSpec = "M1",
+    *,
+    microstrip: gt.ComponentSpecOrComponent = "microstrip_straight",
+    junction: gt.ComponentSpecOrComponent = "_branch_line_junction",
 ) -> gf.Component:
     """Draw a four-port branch-line coupler on a continuous ground plane.
 
@@ -301,63 +323,61 @@ def branch_line_coupler(
     right = quarter_wave_length + width
     top = -width
     bottom = top - (quarter_wave_length - width_coupled)
-    corner = [
-        (0, 0),
-        (0, width),
-        (2 * width - width_coupled, width),
-        (width, width_coupled),
-        (width, 0),
-    ]
-    for x, y, dx, dy in (
-        (0, top, 1, 1),
-        (right, top, -1, 1),
-        (right, bottom, -1, -1),
-        (0, bottom, 1, -1),
-    ):
-        c.add_polygon([(x + dx * u, y + dy * v) for u, v in corner], layer=signal_layer)
+    corner = gf.get_cell(junction)(
+        width=width, width_coupled=width_coupled, signal_layer=signal_layer
+    )
+    nw = c.add_ref(corner, x=0, y=top)
+    ne = c.add_ref(corner, x=right, y=top, angle=180, reflection=True)
+    se = c.add_ref(corner, x=right, y=bottom, angle=180)
+    sw = c.add_ref(corner, x=0, y=bottom, reflection=True)
 
-    def horizontal(xmin: float, xmax: float, y: float, trace_width: float) -> None:
-        half = trace_width / 2
-        c.add_rectangle(signal_layer, xmin, y - half, xmax, y + half)
-        c.add_rectangle(
-            ground_layer, xmin - 6 * half, y - 7 * half, xmax + 6 * half, y + 7 * half
+    plane = gf.Component()
+    line = gf.get_cell(microstrip)
+
+    def attach(start: gf.Port, length: float) -> gf.Port:
+        margin = 3 * start.width
+        if length == 0:
+            # With no feed line, expose the junction itself and keep its ground pad.
+            x, y = start.center
+            half = start.width / 2 + margin
+            plane.add_rectangle(
+                ground_layer, x - margin, y - half, x + margin, y + half
+            )
+            return start
+        trace = line(
+            length=length,
+            width=start.width,
+            signal_layer=signal_layer,
+            ground_layer=None,
         )
-
-    horizontal(width, right - width, top + width_coupled / 2, width_coupled)
-    horizontal(width, right - width, bottom - width_coupled / 2, width_coupled)
-    for x in (width / 2, right - width / 2):
-        c.add_rectangle(signal_layer, x - width / 2, bottom, x + width / 2, top)
-        c.add_rectangle(
+        ref = c.add_ref(trace)
+        ref.connect("e1", start)
+        plane.add_rectangle(
             ground_layer,
-            x - 3.5 * width,
-            bottom - 3 * width,
-            x + 3.5 * width,
-            top + 3 * width,
+            ref.dxmin - margin,
+            ref.dymin - margin,
+            ref.dxmax + margin,
+            ref.dymax + margin,
         )
+        return ref["e2"]
 
-    for y in (top + width / 2, bottom - width / 2):
-        horizontal(-connection_length, 0, y, width)
-        horizontal(right, right + connection_length, y, width)
+    for a, b, arm in (
+        (nw, ne, "wide"),
+        (sw, se, "wide"),
+        (nw, sw, "narrow"),
+        (ne, se, "narrow"),
+    ):
+        start, target = a[arm], b[arm]
+        end = attach(start, math.dist(start.center, target.center))
+        # Both junctions are already placed; link the far end without moving either.
+        c.record_route_connect(end, target)
 
-    ground = gf.merge(c, layer=ground_layer)
-    c.remove_layers([ground_layer])
+    for i, node in enumerate((nw, ne, se, sw), start=1):
+        end = attach(node["feed"], connection_length)
+        c.add_port(f"e{i}", port=end)
+
+    # Fill the interior of the ring as well as the strips below each line.
+    ground = gf.merge(plane, layer=ground_layer)
     for polygon in ground.polygon_contours(ground_layer):
         c.add_polygon(polygon.exterior, layer=ground_layer)
-
-    west, east = -connection_length, right + connection_length
-    north, south = top + width / 2, bottom - width / 2
-    for name, x, y, angle in (
-        ("e1", west, north, 180),
-        ("e2", east, north, 0),
-        ("e3", east, south, 0),
-        ("e4", west, south, 180),
-    ):
-        c.add_port(
-            name,
-            center=(x, y),
-            width=width,
-            orientation=angle,
-            layer=signal_layer,
-            port_type="electrical",
-        )
     return c

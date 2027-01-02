@@ -28,7 +28,7 @@ def coplanar_waveguide(
         length: Length of all three traces in micrometers.
         signal_width: Width of the center trace in micrometers.
         ground_width: Width of each outer trace in micrometers.
-        gap: Clearance from signal to either ground in micrometers.
+        gap: Signal-to-ground clearance in micrometers, at least one grid unit.
         layer: Layer of the three traces.
         port_names: Electrical port names in west-to-east order.
     """
@@ -48,7 +48,7 @@ def microstrip_straight(
     width: float = 14.0,
     ground_margin: float = 20.0,
     signal_layer: gt.LayerSpec = "M3",
-    ground_layer: gt.LayerSpec = "M1",
+    ground_layer: gt.LayerSpec | None = "M1",
 ) -> gf.Component:
     """Draw a straight microstrip over a rectangular ground plane.
 
@@ -57,7 +57,7 @@ def microstrip_straight(
         width: Signal trace width in micrometers.
         ground_margin: Ground plane overhang beyond each edge in micrometers.
         signal_layer: Signal trace layer.
-        ground_layer: Ground plane layer.
+        ground_layer: Ground plane layer, or None for a shared external plane.
     """
     return cf.microstrip_straight(
         length=length,
@@ -96,7 +96,7 @@ def cpw_via_transition(
         via_rows: Number of vias across each trace at each transition.
         signal_width: Width of the center trace in micrometers.
         ground_width: Width of each outer trace in micrometers.
-        gap: Clearance from signal to either ground in micrometers.
+        gap: Signal-to-ground clearance in micrometers, at least one grid unit.
         port_names: Electrical port names in west-to-east order.
     """
     return cf.cpw_via_transition(
@@ -134,7 +134,8 @@ def cpw_t_loaded(
 
     Args:
         layer: Conductor layer.
-        gap: Distance between the unloaded traces in micrometers.
+        gap: Unloaded spacing in micrometers. Leave at least one grid unit
+            of clearance between conductors, including any opposing loads.
         signal_width: Width of the unloaded center trace in micrometers.
         ground_width: Width of each unloaded outer trace in micrometers.
         teeth: Number of T shapes on each side of the center trace.
@@ -188,4 +189,6 @@ def branch_line_coupler(
         connection_length=connection_length,
         signal_layer=signal_layer,
         ground_layer=ground_layer,
+        microstrip="microstrip_straight",
+        junction="_branch_line_junction",
     )
