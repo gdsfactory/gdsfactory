@@ -34,8 +34,45 @@ impl ExportReport {
 
 /// The gdsfactory `Netlist` for `circuit`, with what
 /// the projection could not carry.
+///
+/// Without child port geometry, a connection is only a placement fallback:
+/// never override an absolute layout placement or collapse a routed net.
 #[must_use]
 pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, ExportReport) {
+    project_netlist(circuit, units, |circuit, net, first, _| {
+        let Terminal::Port { instance, .. } = first else {
+            return false;
+        };
+        // Only the key of a `connections` entry is moved on import.
+        circuit
+            .instance(instance)
+            .is_some_and(|i| i.layout.is_none())
+            && circuit
+                .layout
+                .networks
+                .get(net)
+                .is_none_or(|graph| graph.edges.is_empty())
+    })
+}
+
+/// [`circuit_to_netlist`], with `abuts` telling which joined ports touch.
+///
+/// A reader moves one end of a `connections` entry onto the other, so a net
+/// between ports that sit apart (a route) is written to `nets` only.
+#[must_use]
+pub fn circuit_to_netlist_with(
+    circuit: &CircuitFile,
+    units: Units,
+    abuts: &dyn Fn(&Terminal, &Terminal) -> bool,
+) -> (Netlist, ExportReport) {
+    project_netlist(circuit, units, |_, _, first, second| abuts(first, second))
+}
+
+fn project_netlist(
+    circuit: &CircuitFile,
+    units: Units,
+    connect: impl Fn(&CircuitFile, &str, &Terminal, &Terminal) -> bool,
+) -> (Netlist, ExportReport) {
     // Per-wire consumers see an iterated instance as its copies.
     let blasted = circuit.with_iterated_copies();
     let circuit = &blasted;
@@ -98,14 +135,14 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
     // chain and the list itself, then emit, so two equal circuits write the
     // same netlist.
     let mut port_entries: Vec<(String, InstancePort)> = Vec::new();
-    let mut net_entries: Vec<(InstancePort, InstancePort)> = Vec::new();
+    let mut net_entries: Vec<(InstancePort, InstancePort, bool)> = Vec::new();
     for net in &gdsf_types::bus_nets(&circuit.nets) {
-        let mut members: Vec<InstancePort> = Vec::new();
+        let mut members: Vec<(InstancePort, &Terminal)> = Vec::new();
         let mut interface: Option<String> = None;
         for terminal in &net.terminals {
             match terminal {
                 Terminal::Port { instance, port } => {
-                    members.push(element(instance, port));
+                    members.push((element(instance, port), terminal));
                 }
                 Terminal::Interface(name) if interface.is_none() => interface = Some(name.clone()),
                 Terminal::Interface(_) => {}
@@ -118,22 +155,30 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
         // them and the chain is a chain, and neither depends on the order the
         // circuit happened to walk them. Sort them, so a rebuild that walks the
         // net another way attaches the same terminal and writes the same pairs.
-        members.sort_by_key(|member| member.to_string());
+        members.sort_by_key(|(member, _)| member.to_string());
         // An interface port names the instance terminal it lands on.
         match (interface.as_ref(), members.first()) {
-            (Some(name), Some(first)) => port_entries.push((name.clone(), first.clone())),
+            (Some(name), Some((first, _))) => port_entries.push((name.clone(), first.clone())),
             (Some(_), None) => report.unlinked_ports += 1,
             (None, _) => {}
         }
-        // The instance terminals are one chain, as both the connection map and
-        // the `nets` list gdsfactory's netlist carries.
+        // Every pair is a net, but only some also constrain placement.
         for pair in members.windows(2) {
-            net_entries.push((pair[0].clone(), pair[1].clone()));
+            let [(p1, first), (p2, second)] = pair else {
+                continue;
+            };
+            net_entries.push((
+                p1.clone(),
+                p2.clone(),
+                connect(circuit, &net.name, first, second),
+            ));
         }
     }
-    net_entries.sort_by_key(|(left, _)| left.to_string());
-    for (p1, p2) in &net_entries {
-        netlist.connections.insert(p1.clone(), p2.clone());
+    net_entries.sort_by_key(|(left, _, _)| left.to_string());
+    for (p1, p2, connection) in &net_entries {
+        if *connection {
+            netlist.connections.insert(p1.clone(), p2.clone());
+        }
         netlist.nets.push(Net {
             p1: p1.clone(),
             p2: p2.clone(),
@@ -143,7 +188,7 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
     for (name, port) in port_entries {
         netlist.ports.insert(name, port);
     }
-    for (name, placement) in circuit.schematic_placements() {
+    for (name, placement) in layout_or_schematic_placements(circuit) {
         let mut map = IndexMap::new();
         map.insert(
             "x".to_owned(),
@@ -164,6 +209,21 @@ pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, Expo
         netlist.placements.insert(name.clone(), map);
     }
     (netlist, report)
+}
+
+/// Where each instance sits. These formats have one placement, the layout one;
+/// the schematic one stands in for a circuit that was never laid out.
+fn layout_or_schematic_placements(
+    circuit: &CircuitFile,
+) -> impl Iterator<Item = (&String, &gdsf_types::Placement)> {
+    circuit.instances.iter().filter_map(|instance| {
+        let schematic = instance.schematic.as_ref();
+        let placement = instance
+            .layout
+            .as_ref()
+            .or_else(|| schematic.and_then(|schematic| schematic.placement.as_ref()))?;
+        Some((&instance.name, placement))
+    })
 }
 
 /// The `.pic.yml` text for `circuit`, with what the projection could not carry.
@@ -389,7 +449,7 @@ pub mod dschematic {
                 },
             );
         }
-        for (name, placement) in circuit.schematic_placements() {
+        for (name, placement) in super::layout_or_schematic_placements(circuit) {
             let mut placed = Placement {
                 x: Some(XSource::Coord(f64::from(placement.origin[0]) / dbu_per_um)),
                 y: Some(YSource::Coord(f64::from(placement.origin[1]) / dbu_per_um)),

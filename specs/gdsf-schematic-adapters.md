@@ -120,24 +120,35 @@ These are free functions (not `From` impls) because `CircuitFile` and
 ## Exporting
 
 Both projections are flat (a placed sub-circuit is one instance, not expanded)
-and derived from the `CircuitFile`, never from geometry:
+and derived from the `CircuitFile`; geometry only tells which joined ports of a
+component touch:
 
 - **`.pic.yml`** — one `Instance` per circuit instance, `component` the
   qualified definition and `settings` its parameters; each named `ModuleNet`
-  becomes a chain of `connections` between its instance terminals, an interface
-  terminal becomes a `ports` entry, and the **schematic facet** seeds
-  `placements` in microns (`{x, y, rotation, mirror}`). A net's terminals and
+  becomes a chain of `nets` between its instance terminals. An interface
+  terminal becomes a `ports` entry, and `placements` in microns
+  (`{x, y, rotation, mirror}`) come from the **layout facet**, falling back to
+  schematic placements. A net's terminals and
   the nets themselves are **unordered**, so the chain and the `nets`/
   `connections` order are sorted: the same connectivity walked another way
   projects to the same `.pic.yml` (a rebuild does not rewrite a recorded
   export).
+
+  A `connections` entry also moves its key instance on import. A component
+  supplies a port geometry test (`circuit_to_netlist_with`): resolved ports
+  must touch and face each other. A file alone (`circuit_to_netlist` and
+  `to_pic_yml`) has no child port geometry. It emits a connection only as a
+  placement fallback when the key instance has no absolute layout placement
+  and the net has no layout route edges. A routed net's sorted chain need not
+  follow its physical edges, so this exclusion applies to the whole net.
+  Route geometry itself is not exported.
 - **kfnetlist** — `instances: {name: {kcl, component, settings, array}}`,
   `nets: [[member, …]]`, `ports: [{name}]`; `kcl` is the definition's first
   dotted segment (the package) and `component` the rest, a `Terminal::Port` is
   a `{instance, port}` member and a `Terminal::Interface` is a `{name}` member
   and a port. `array` is always `{na: 1, nb: 1}`.
 - **Schematic** — the kfactory `Schematic` in microns (`unit: um`): instances,
-  the schematic facet as `Placement` coordinate sources, each net a
+  the layout facet as `Placement` coordinate sources, each net a
   `Net::Connection` over its instance terminals, and an interface terminal a
   `Port::Ref`.
 - **Total** — a route (a `layout` facet net), an `Open` terminal, and (for
@@ -209,6 +220,10 @@ Both formats become gdsfactory10's one form:
 
 ## Placement
 
+An export writes each instance's **layout** placement, as gdsfactory9's netlist
+does, so a layout read back from its netlist keeps its geometry. An instance that
+was never laid out writes its schematic placement.
+
 Neither format has a schematic placement, so one source seeds two facets:
 
 - an **explicit numeric placement** (`x`/`y`/`dx`/`dy`/`rotation`/`mirror`)
@@ -219,18 +234,26 @@ Neither format has a schematic placement, so one source seeds two facets:
   listed in `relative_placements`, and the rest of the placement applies
   unmirrored;
 - a **root** — never moved by a connection and without an explicit placement —
-  sits at the origin (unanchored islands overlap, as in gdsfactory); an island
-  whose every link moves one end roots its anchor there, so the other end can
-  attach;
+  sits at the origin (unanchored islands overlap, as in gdsfactory); links in a
+  circle have no root, so one member keeps its own placement, or the origin, and
+  the others attach;
 - the rest are **attached**: in `A,p: B,q` the key `A` is moved onto `B`, and
-  the connection overrides `A`'s own placement while `B` anchors. The schematic
+  a `connections:` entry overrides `A`'s own placement, of which only the mirror
+  stays, while `B` anchors. A `nets:` entry attaches only an instance that
+  nothing else places. The links are followed whatever their order. Behind a
+  relative placement, which is resolved when the cells are composed, `A` gets a
+  relative placement on `B`'s port. The schematic
   leaves a small gap (so the editor draws a wire) from `anchors`; the layout
   **abuts** (gap 0) from `realized`;
 - a component the connections cannot attach sits at the origin in a facet
   whose resolver supplied anchors, so a route still has port positions; a
   facet with no anchors leaves it unplaced, and the instance is reported in
   `unplaced`;
-- an attach uses the ports' local anchors. Without schematic anchors the
+- an attach uses the ports' local anchors. Without a realization the layout
+  placement stays open and the composer attaches the instance, repeating its pass
+  over the nets until nothing changes. It attaches to the first placed instance
+  of the net, so the anchors of a net's `connections` lead its terminals and what
+  they move comes next. Without schematic anchors the
   schematic placement is absent; without a realization the layout placement is
   absent — geometry is never faked.
 
