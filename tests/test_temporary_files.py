@@ -6,6 +6,7 @@ from pathlib import Path
 
 import gdsfactory as gf
 import pytest
+from gdsfactory._kcl import temporary_kcl
 from gdsfactory.write_cells import write_cells
 
 
@@ -35,3 +36,14 @@ def test_no_directory_is_left_behind(
     monkeypatch.setattr(tempfile, "tempdir", str(temporary))
     call(out)
     assert not list(temporary.iterdir())
+
+
+def test_temporary_kcl_closes_before_removing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    with temporary_kcl("closed") as session:
+        assert Path(session.path).exists()
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(RuntimeError, match="closed"):
+        session.revision()

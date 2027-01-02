@@ -128,7 +128,7 @@ with warnings.catch_warnings(record=True) as caught:
 def clear_cache(kcl: Annotated[_gdsf.KCLayout | _gdsf.Session | None, MirrorTypeDivergence('gdsfactory10 has no kfactory KCLayout')] = None) -> None
 ```
 
-*Source: [`python/gdsfactory/_kcl.py:67`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_kcl.py#L67)*
+*Source: [`python/gdsfactory/_kcl.py:70`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_kcl.py#L70)*
 
 Drop gdsfactory10's in-process caches, as gdsfactory9's `clear_cache`.
 

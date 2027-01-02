@@ -61,6 +61,9 @@ def temporary_kcl(
     try:
         yield session
     finally:
+        # LMDB keeps its files mapped until the store closes; Windows refuses
+        # to remove a directory with open handles.
+        session.close()
         shutil.rmtree(directory, ignore_errors=True)
 
 

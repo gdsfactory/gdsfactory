@@ -557,7 +557,7 @@ pub(crate) fn resolve_materializer_name(py: Python<'_>, name: &str) -> PyResult<
     let stored = session_call(py, |session| {
         session.flush()?;
         session
-            .project
+            .project()?
             .session()
             .map_err(super::to_py)?
             .factories_named(name, gdsf_sdk::gdsf_types::DefinitionKind::Materializer)
