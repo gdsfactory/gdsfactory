@@ -2829,11 +2829,19 @@ defaults; `pin_type` is dropped with a `GdsfDivergenceWarning`, as the stored
 pin record is `(name, ports)` and nothing reads a DC/RF tag.
 
 `get_point_inside(component_or_instance, layer)` returns a float64 point in
-microns strictly inside the requested layer, including placed geometry.
-It takes the mean of the distinct vertices of the largest positive-area
-horizontal trapezoid across the polygons, excluding holes. Self-crossing
-walks split at intersections and use nonzero winding. Crossings stay
-off grid when needed to preserve narrow interiors. An empty layer raises
+microns strictly inside the requested layer, including stroked paths and
+placed geometry. An instance read includes only that placement, in its
+parent's frame. A layer-filtered flatten skips unrelated subtrees and reads
+exact contours with their own holes, without a layer-wide union or any
+change to the source.
+
+The point is the mean of the distinct vertices of the largest positive-area
+horizontal trapezoid across the polygons, excluding holes. The sweep splits
+self-crossing walks at intersections and uses nonzero winding. It interpolates
+in microns rather than using the kernel's integer trapezoid decomposition:
+rounding a crossing to DBU can close a narrow interior or put the point on
+an edge. Coincident crossings allow for roundoff in both coordinates so a
+rotated line does not acquire area. A layer without positive area raises
 `ValueError`.
 
 `remove_shapes_near_exclusion(component, target_layer, exclusion_layer,

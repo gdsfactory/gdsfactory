@@ -41,6 +41,21 @@ def test_get_point_inside_placed_geometry() -> None:
     assert len(parent.insts) == 1
 
 
+def test_get_point_inside_nested_path() -> None:
+    child = gf.Component()
+    child.add_path("WG", width=2, points=[(0, 0), (10, 0)])
+    child.add_rectangle((2, 0), 0, 0, 100, 100)
+    middle = gf.Component()
+    middle.add_ref_off_grid(child, x=3, y=2, angle=90)
+    parent = gf.Component()
+    ref = parent.add_ref_off_grid(middle, x=10, y=5, reflection=True)
+    parent.add_rectangle("WG", 20, 20, 30, 30)
+
+    # An instance read excludes the parent's own shapes, even on the same layer.
+    np.testing.assert_allclose(gf.functions.get_point_inside(ref, "WG"), [13, -2])
+    np.testing.assert_allclose(gf.functions.get_point_inside(parent, "WG"), [25, 25])
+
+
 def test_get_point_inside_avoids_hole() -> None:
     c = gf.Component()
     c.add_polygon(
@@ -59,6 +74,14 @@ def test_get_point_inside_sub_dbu_crossing() -> None:
     # At y = 1 DBU the left edge crosses at 2/3 DBU. Rounding closes the gap.
     x, y = gf.functions.get_point_inside(c, "WG") * 1000
     np.testing.assert_allclose([x, y], [11 / 9, 5 / 3])
+
+
+def test_get_point_inside_fractional_self_intersection() -> None:
+    c = gf.Component()
+    c.add_polygon([(0, 0), (0.004, 0.005), (0, 0.005), (0.002, 0)], layer="WG")
+    # The crossing at (4/3, 5/3) DBU is the apex of the larger, upper triangle.
+    point = gf.functions.get_point_inside(c, "WG") * 1000
+    np.testing.assert_allclose(point, [16 / 9, 35 / 9])
 
 
 @pytest.mark.parametrize(
@@ -93,10 +116,13 @@ def test_get_point_inside_empty_layer() -> None:
     with pytest.raises(ValueError, match="No geometry found on layer"):
         gf.functions.get_point_inside(gf.c.rectangle(), (999, 0))
 
+
+@pytest.mark.parametrize("angle", [1, 31])
+def test_get_point_inside_rotated_line(angle: int) -> None:
     line = gf.Component()
     line.add_polygon([(0, 0), (1, 0), (2, 0)], layer="WG")
     parent = gf.Component()
-    parent.add_ref_off_grid(line, x=4.0002, y=8.0003, angle=31)
+    parent.add_ref_off_grid(line, x=4.0002, y=8.0003, angle=angle)
     with pytest.raises(ValueError, match="No geometry found on layer"):
         gf.functions.get_point_inside(parent, "WG")
 
