@@ -2567,7 +2567,9 @@ gdsfactory9's list-order pairing in optical arrays, including
 label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
 Electrical pad rows use the same endpoint matching. The router takes the
 placed device instance so the routes and the unselected ports link to its
-terminals in the parent circuit.
+terminals in the parent circuit. Explicit `bboxes` and the device bounds
+used by `avoid_component_bbox` are in microns and snap to the active
+project grid before lane planning.
 Built-in component cells import `gdsfactory.routing` as
 `import gdsfactory.routing as routing` so their factory fingerprints include
 the routing submodules whose symbols they call.
