@@ -2678,7 +2678,15 @@ at the centre of its first placed instance (an electrical route places none,
 so its label sits at the route's start, where gdsfactory's sits on its
 first wire segment); and `layer_marker` places a 10 µm
 square at each waypoint once the routes are placed. `show_waypoints` needs
-an explicit `layer_marker`, since there is no global marker layer. `route_bundle_all_angle` re-models kfactory's all-angle bundle: with
+an explicit `layer_marker`, since there is no global marker layer. By default,
+`route_bundle` and `route_bundle_electrical` pair ports by geometry without
+enforcing matching port widths, layers or port types; passing the opt-in
+`check_port_compatibility=True` checks the pairs the planner actually chose,
+including sorted and waypoint lanes. Both routers compare the far ends of
+planned tapers, before placing any taper or route. A coordinate anchor has
+no profile, so only port-to-port pairs are checked. The standalone
+`check_port_pairs` checks the supplied pairs without planning tapers or
+routes; its sorted mode only tests for a possible match on the other side. `route_bundle_all_angle` re-models kfactory's all-angle bundle: with
 a `backbone`, the routes run in lanes offset from it at a pitch of the port width
 plus `separation` (a float or one value per gap), the first lane leftmost, each
 port joined to its lane end with one bend where the rays cross ahead of both and

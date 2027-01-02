@@ -1036,10 +1036,10 @@ simplify_path([(0, 0), (5, 0.01), (10, 0), (10, 10)], tolerance=0.1)
 ## `gdsfactory.routing.route_bundle`
 
 ```python
-def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None = None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None, auto_taper: bool = True) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None = None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None, auto_taper: bool = True, check_port_compatibility: Annotated[bool, MirrorAdded] = False) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:665`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L665)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:799`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L799)*
 
 Legacy · gdsfactory9. Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
@@ -1080,6 +1080,7 @@ Args:
     show_waypoints: if True, places markers at each waypoint or step. gdsfactory10 has no global marker layer, so it needs layer_marker.
     layer_marker: layer for the waypoint and step markers. Setting it places markers even when show_waypoints=False.
     auto_taper: if True, tapers each port to the width of `cross_section`. Without a `cross_section` the route takes the width of its start port and places no taper.
+    check_port_compatibility: [adds] if True, raise ValueError when paired ends, after any tapers, differ in width, layer or port_type.
 
 gdsfactory9 Args:
     layer: [alternative -> cross_section] Use `cross_section` instead (layer to use for the route. Requires route_width. Mutually exclusive with cross_section.).
@@ -1110,7 +1111,7 @@ Returns:
     - **Removed:** `allow_layer_mismatch` (gdsfactory10 pairs ports by geometry — it does not enforce layer matching); `allow_type_mismatch` (a route's port type is its cross-section's domain); `allow_width_mismatch` (gdsfactory10 pairs ports by geometry — it does not enforce width matching); `auto_taper_taper` (deprecated in gdsfactory9 in favour of layer_transitions, which gdsfactory10 does not model); `collision_check_layers` (gdsfactory10 routes do not collision-check); `constraints` (kfactory solver constraint objects; gdsfactory10 has no constraint solver to hand them to); `layer_transitions` (gdsfactory10 has no layer-transition model); `name` (only names kfactory constraints, which gdsfactory10 does not have); `on_collision` (gdsfactory10 routes do not collision-check); `on_placer_error` (gdsfactory10 routes place or raise — there is no placer callback); `port_type` (a route's port type is its cross-section's domain); `raise_on_error` (gdsfactory10 routes place or raise — there is no error policy); `router` (use route_bundle_electrical for the electrical model)
     - **Pending:** `min_straight_taper`, `path_length_matching_config`, `sbend`, `taper`
     - **Type divergence (review):** `bboxes` (gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box); `return` (gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]); `waypoints` (gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point)
-    - **gdsfactory10 additions:** `config`
+    - **gdsfactory10 additions:** `check_port_compatibility`, `config`
 
 ```gdsf
 import gdsfactory as gf
@@ -1130,7 +1131,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1269`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1269)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1419`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1419)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1209,10 +1210,10 @@ c.plot()
 ## `gdsfactory.routing.route_bundle_electrical`
 
 ```python
-def route_bundle_electrical(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, layer: Annotated[LayerSpec | None, MirrorAlternative('cross_section')] = None, width: Annotated[float | None, MirrorAdded] = None, route_width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, sort_ports: bool = False, auto_taper: bool = False, taper: ComponentSpec | None = None, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_bundle_electrical(component: Component, ports1: Port | Ports | list[Pin] | list[Port] | None, ports2: Port | Ports | list[Pin] | list[Port] | None = None, *, layer: Annotated[LayerSpec | None, MirrorAlternative('cross_section')] = None, width: Annotated[float | None, MirrorAdded] = None, route_width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, sort_ports: bool = False, auto_taper: bool = False, taper: ComponentSpec | None = None, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None, check_port_compatibility: Annotated[bool, MirrorAdded] = False) -> Annotated[list[Route], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1020`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1020)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1159`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1159)*
 
 Legacy · gdsfactory9. Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
@@ -1245,6 +1246,7 @@ Args:
     layer_label: layer to place length labels on the route.
     show_waypoints: if True, places markers at each waypoint or step. gdsfactory10 has no global marker layer, so it needs layer_marker.
     layer_marker: layer for the waypoint and step markers. Setting it places markers even when show_waypoints=False.
+    check_port_compatibility: [adds] if True, raise ValueError when paired ends, after any tapers, differ in width, layer or port_type.
 
 gdsfactory9 Args:
     auto_taper_taper: [alternative -> taper] Use `taper` instead (deprecated, use layer_transitions instead. When set together with auto_taper=True this taper is used and layer_transitions is ignored.).
@@ -1277,7 +1279,7 @@ Returns:
     - **Removed:** `allow_layer_mismatch` (gdsfactory10 pairs ports by geometry — it does not enforce layer matching); `allow_type_mismatch` (a route's port type is its cross-section's domain); `allow_width_mismatch` (gdsfactory10 pairs ports by geometry — it does not enforce width matching); `bend` (gdsfactory10's electrical route is a mitered polygon — it places no bend cells); `collision_check_layers` (gdsfactory10 routes do not collision-check); `constraints` (kfactory solver constraint objects; gdsfactory10 has no constraint solver to hand them to); `layer_transitions` (gdsfactory10 has no layer-transition model); `min_straight_taper` (gdsfactory10's electrical route is one polygon: it has no long straights to taper); `name` (only names kfactory constraints, which gdsfactory10 does not have); `on_collision` (gdsfactory10 routes do not collision-check); `on_placer_error` (gdsfactory10 routes place or raise — there is no placer callback); `port_type` (a route's port type is its cross-section's domain); `radius` (gdsfactory10's electrical route is a straight mitered wire with no bend radius); `raise_on_error` (gdsfactory10 routes place or raise — there is no error policy); `router` (route_bundle_electrical is already the electrical model); `sbend` (a wire with zero bend radius never needs an S-bend fallback); `straight` (gdsfactory10's electrical route is a mitered polygon — it places no straight cells)
     - **Pending:** `path_length_matching_config`
     - **Type divergence (review):** `bboxes` (gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box); `return` (gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]); `waypoints` (gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point)
-    - **gdsfactory10 additions:** `width`
+    - **gdsfactory10 additions:** `check_port_compatibility`, `width`
 
 ```gdsf
 import gdsfactory as gf
