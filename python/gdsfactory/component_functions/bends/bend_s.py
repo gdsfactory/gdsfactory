@@ -10,8 +10,7 @@ import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions._profile import resolve_profile
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.cross_section.utils import validate_radius
+from gdsfactory.cross_section.utils import validate_radius, with_width
 
 __all__ = ["bend_s", "bend_s_mode_converter", "bend_s_offset", "bezier"]
 
@@ -44,8 +43,6 @@ def bend_s(
     """
     size_x, size_y = size
     if width is not None:
-        from gdsfactory.cross_section import with_width
-
         cross_section = with_width(gf.get_cross_section(cross_section), width)
     else:
         cross_section = gf.get_cross_section(cross_section)
@@ -187,12 +184,7 @@ def bend_s_offset(
             p = 0
     cross_section = gf.get_cross_section(cross_section)
     if width:
-        cross_section = gf.CrossSection(
-            cross_section.name,
-            [(core(cross_section)[0], -width / 2, width / 2)],
-            radius_min=cross_section.radius_min,
-            domain=cross_section.domain,
-        )
+        cross_section = with_width(cross_section, width)
     radius = radius or 10.0
     # gdsfactory enforces the profile's minimum on the resolved radius here.
     validate_radius(cross_section, radius)

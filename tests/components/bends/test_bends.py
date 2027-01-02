@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import warnings
 
+import gdsfactory as gf
 import numpy as np
 import pytest
 from gdsfactory.components.bends.bend_circular import bend_circular
 from gdsfactory.components.bends.bend_circular_heater import bend_circular_heater
 from gdsfactory.components.bends.bend_modified_hermite import bend_modified_hermite180
 from gdsfactory.components.bends.bend_topic import bend_topic
+from gdsfactory.typings import LayerSpec
 
 
 def test_bend_circular_heater_min_radius() -> None:
@@ -38,6 +40,41 @@ def test_bend_topic_negative_angle_mirrors_positive() -> None:
     assert right.bbox() == ((xmin, -ymax), (xmax, -ymin))
     assert (right["o1"].x, right["o1"].y, right["o1"].angle) == (0, 0, 180)
     assert (right["o2"].x, right["o2"].y, right["o2"].angle) == (10, -10, 270)
+
+
+@pytest.mark.parametrize(
+    "bend",
+    [
+        "bend_topic",
+        "bend_topic180",
+        "bend_topic_s",
+        "bend_topic_all_angle",
+        "bend_s_offset",
+    ],
+)
+@pytest.mark.parametrize("width", [0.5, 1.0])
+def test_bend_width_keeps_auxiliary_bands(bend: str, width: float) -> None:
+    c = gf.get_component(bend, width=width, cross_section="rib")
+    assert [port.width for port in c.ports] == [width, width]
+    assert set(c.get_polygons()) == {(1, 0), (3, 0)}
+
+
+@pytest.mark.parametrize(
+    "bend", ["bend_topic", "bend_topic180", "bend_topic_s", "bend_topic_all_angle"]
+)
+@pytest.mark.parametrize(("width", "expected"), [(0.0, 0.5), (1.0, 1.0)])
+def test_bend_topic_layer(bend: str, width: float, expected: float) -> None:
+    c = gf.get_component(bend, layer=(2, 0), width=width, cross_section="rib")
+    assert [port.width for port in c.ports] == [expected, expected]
+    assert set(c.get_polygons()) == {(2, 0)}
+
+
+@pytest.mark.parametrize(("layer", "width"), [("", 1.0), ((2, 0), 0.0)])
+def test_bend_topic_override_keeps_radius_min(layer: LayerSpec, width: float) -> None:
+    with pytest.raises(ValueError, match="radius_min"):
+        bend_topic(radius=1, layer=layer, width=width)
+    c = bend_topic(radius=1, layer=layer, width=width, allow_min_radius_violation=True)
+    assert c.info["radius"] == 1
 
 
 def test_bend_modified_hermite180() -> None:

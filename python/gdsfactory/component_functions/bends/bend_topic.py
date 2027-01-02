@@ -5,7 +5,7 @@ import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.cross_section.utils import validate_radius
+from gdsfactory.cross_section.utils import validate_radius, with_width
 
 __all__ = ["bend_topic", "bend_topic180", "bend_topic_all_angle", "bend_topic_s"]
 
@@ -76,20 +76,17 @@ def _bend_topic(
     # attribute 'radius_min'` instead of the profile's `ValueError`.
     cross_section = gf.get_cross_section(cross_section)
     radius = radius or 10.0
-    if layer or width:
-        core_layer, core_width = core(cross_section)
+    if layer:
+        # A `layer` override draws the core alone, as in the other bends.
+        half_width = (width or core(cross_section)[1]) / 2
         cross_section = gf.CrossSection(
             cross_section.name,
-            [
-                (
-                    get_layer(layer) if layer else core_layer,
-                    -(width or core_width) / 2,
-                    (width or core_width) / 2,
-                )
-            ],
-            radius=radius,
+            [(get_layer(layer), -half_width, half_width)],
+            radius_min=cross_section.radius_min,
             domain=cross_section.domain,
         )
+    elif width:
+        cross_section = with_width(cross_section, width)
     points, min_radius = geometry.topic(radius, angle, p, npoints)
     if not allow_min_radius_violation:
         validate_radius(cross_section, min_radius)
