@@ -34,9 +34,25 @@ impl ExportReport {
 
 /// The gdsfactory `Netlist` for `circuit`, with what
 /// the projection could not carry.
+///
+/// Without child port geometry, a connection is only a placement fallback:
+/// never override an absolute layout placement or collapse a routed net.
 #[must_use]
 pub fn circuit_to_netlist(circuit: &CircuitFile, units: Units) -> (Netlist, ExportReport) {
-    circuit_to_netlist_with(circuit, units, &|_, _| true)
+    project_netlist(circuit, units, |circuit, net, first, _| {
+        let Terminal::Port { instance, .. } = first else {
+            return false;
+        };
+        // Only the key of a `connections` entry is moved on import.
+        circuit
+            .instance(instance)
+            .is_some_and(|i| i.layout.is_none())
+            && circuit
+                .layout
+                .networks
+                .get(net)
+                .is_none_or(|graph| graph.edges.is_empty())
+    })
 }
 
 /// [`circuit_to_netlist`], with `abuts` telling which joined ports touch.
@@ -48,6 +64,14 @@ pub fn circuit_to_netlist_with(
     circuit: &CircuitFile,
     units: Units,
     abuts: &dyn Fn(&Terminal, &Terminal) -> bool,
+) -> (Netlist, ExportReport) {
+    project_netlist(circuit, units, |_, _, first, second| abuts(first, second))
+}
+
+fn project_netlist(
+    circuit: &CircuitFile,
+    units: Units,
+    connect: impl Fn(&CircuitFile, &str, &Terminal, &Terminal) -> bool,
 ) -> (Netlist, ExportReport) {
     // Per-wire consumers see an iterated instance as its copies.
     let blasted = circuit.with_iterated_copies();
@@ -138,18 +162,21 @@ pub fn circuit_to_netlist_with(
             (Some(_), None) => report.unlinked_ports += 1,
             (None, _) => {}
         }
-        // The instance terminals are one chain, as both the connection map and
-        // the `nets` list gdsfactory's netlist carries.
+        // Every pair is a net, but only some also constrain placement.
         for pair in members.windows(2) {
             let [(p1, first), (p2, second)] = pair else {
                 continue;
             };
-            net_entries.push((p1.clone(), p2.clone(), abuts(first, second)));
+            net_entries.push((
+                p1.clone(),
+                p2.clone(),
+                connect(circuit, &net.name, first, second),
+            ));
         }
     }
     net_entries.sort_by_key(|(left, _, _)| left.to_string());
-    for (p1, p2, touching) in &net_entries {
-        if *touching {
+    for (p1, p2, connection) in &net_entries {
+        if *connection {
             netlist.connections.insert(p1.clone(), p2.clone());
         }
         netlist.nets.push(Net {

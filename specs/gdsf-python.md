@@ -2739,6 +2739,15 @@ and shorts are LVS's to catch. Over those nets:
 - `"error"` raises `ValueError`, `"warn"` issues a `UserWarning`, `"ignore"`
   does nothing.
 
+`Component.get_netlist()` and `write_netlist()` keep routed pairs in `nets`
+without using `connections` to move separated ports together. They check
+whether placed ports touch and face one another, assuming contact if a port
+cannot be resolved. `gf.read_circuit(name)` projects a file without child port
+geometry. Its `get_netlist()` and `write_netlist()` preserve absolute layout
+placements even for pairs that actually abut: a `connections` entry is only a
+fallback for a key instance without a layout placement on a net without
+layout route edges. Neither path infers new nets from placement.
+
 `instance_namer` (for example `SmartNamer(function_namer)` or `CountedNamer`,
 named as gdsfactory's: `straight`, `straight2`, ...) renames the instances in
 `instances`, `placements`, `connections`, `nets` and `ports`; `None` keeps

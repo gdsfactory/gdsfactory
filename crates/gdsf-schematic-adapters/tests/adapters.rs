@@ -614,8 +614,14 @@ ports:
         exported.instances["a"].settings["length"],
         gdsf_types::Setting::Int(10)
     );
+    assert!(exported.connections.is_empty());
+    assert_eq!(exported.nets.len(), 1);
     assert_eq!(
-        exported.connections[&gdsf_picyml::InstancePort::new("a", "o2")],
+        exported.nets[0].p1,
+        gdsf_picyml::InstancePort::new("a", "o2")
+    );
+    assert_eq!(
+        exported.nets[0].p2,
         gdsf_picyml::InstancePort::new("b", "o1")
     );
     assert_eq!(
@@ -655,6 +661,47 @@ ports:
     let (json, _) = kfnetlist::to_json(&source).expect("serializes");
     let decoded: kfnetlist::Netlist = serde_json::from_str(&json).expect("valid netlist");
     assert_eq!(decoded, netlist);
+}
+
+#[test]
+fn only_unrouted_nets_can_override_a_schematic_placement() {
+    let netlist = picyml(
+        r"
+instances:
+  a: {component: straight}
+  b: {component: straight}
+  c: {component: straight}
+placements:
+  a: {x: 10, y: 20}
+  c: {x: 50, y: 20}
+connections:
+  b,o1: c,o2
+routes:
+  wire:
+    links:
+      a,o2: c,o1
+",
+    );
+    let units = Units::default();
+    let mut source = from_picyml(&netlist, Some(&Identity), units).circuit;
+    // Only schematic placements remain for the two movable instances.
+    source.instance_mut("a").unwrap().layout = None;
+    source.instance_mut("b").unwrap().layout = None;
+    let (text, report) = to_pic_yml(&source, units).unwrap();
+    assert_eq!(report.routes, 1);
+    let exported = picyml(&text);
+    assert_eq!(exported.connections, netlist.connections);
+    assert_eq!(exported.nets.len(), 2);
+    let back = from_picyml(&exported, Some(&Identity), units).circuit;
+    assert_eq!(net_keys(&back), net_keys(&source));
+    assert_eq!(
+        back.instance("a").unwrap().layout.unwrap().origin,
+        [10_000, 20_000]
+    );
+    assert_eq!(
+        back.instance("b").unwrap().layout.unwrap().origin,
+        [51_000, 20_000]
+    );
 }
 
 /// The `nets` list and each net's chain are unordered: the same connectivity

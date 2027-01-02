@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import pathlib
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -846,7 +847,9 @@ def test_sbend_on_width_changing_spine_records_connectivity() -> None:
     assert c.stale_circuit_nets() == []
 
 
-def test_a_routed_net_does_not_move_the_instances_it_joins() -> None:
+def test_a_routed_net_does_not_move_the_instances_it_joins(
+    tmp_path: pathlib.Path,
+) -> None:
     """A connection places the instance it names, so only touching ports are one."""
     c = gf.Component()
     a = c.add_ref(gf.components.pad(), name="a")
@@ -862,6 +865,25 @@ def test_a_routed_net_does_not_move_the_instances_it_joins() -> None:
         {"p1": "a,e1", "p2": "d,e3"},
         {"p1": "a,e3", "p2": "b,e1"},
     ]
+
+    # A recorded circuit keeps the placements, but not the child port geometry
+    # or the route polygon. Neither pair can safely override a placement.
+    with (tmp_path / "pads.json").open("w") as handle:
+        c.write_circuit(handle)
+    circuit = gf.read_circuit("pads")
+    flat = circuit.get_netlist()
+    assert not flat.get("connections")
+    assert list(flat["nets"]) == list(netlist["nets"])
+    component_yaml = io.StringIO()
+    c.write_netlist(component_yaml)
+    circuit_yaml = io.StringIO()
+    circuit.write_netlist(circuit_yaml)
+    for source in (netlist, flat, component_yaml.getvalue(), circuit_yaml.getvalue()):
+        rebuilt = gf.read.from_yaml(source)
+        assert _are_connected(rebuilt, "a,e1", "d,e3")
+        assert _are_connected(rebuilt, "a,e3", "b,e1")
+        assert [rebuilt.insts[key].dtrans.disp.x for key in "abd"] == [0, 300, -100]
+        assert rebuilt.insts["b"].dtrans.disp.y == 50
 
     netlist["placements"] = {
         "b": {"x": 300, "y": 50},

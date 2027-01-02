@@ -125,15 +125,23 @@ component touch:
 
 - **`.pic.yml`** — one `Instance` per circuit instance, `component` the
   qualified definition and `settings` its parameters; each named `ModuleNet`
-  becomes a chain of `nets` between its instance terminals, those whose ports
-  touch and face each other also `connections`
-  (`circuit_to_netlist_with(circuit, units, abuts)`), an interface
-  terminal becomes a `ports` entry, and the **layout facet** gives
-  `placements` in microns (`{x, y, rotation, mirror}`). A net's terminals and
+  becomes a chain of `nets` between its instance terminals. An interface
+  terminal becomes a `ports` entry, and `placements` in microns
+  (`{x, y, rotation, mirror}`) come from the **layout facet**, falling back to
+  schematic placements. A net's terminals and
   the nets themselves are **unordered**, so the chain and the `nets`/
   `connections` order are sorted: the same connectivity walked another way
   projects to the same `.pic.yml` (a rebuild does not rewrite a recorded
   export).
+
+  A `connections` entry also moves its key instance on import. A component
+  supplies a port geometry test (`circuit_to_netlist_with`): resolved ports
+  must touch and face each other. A file alone (`circuit_to_netlist` and
+  `to_pic_yml`) has no child port geometry. It emits a connection only as a
+  placement fallback when the key instance has no absolute layout placement
+  and the net has no layout route edges. A routed net's sorted chain need not
+  follow its physical edges, so this exclusion applies to the whole net.
+  Route geometry itself is not exported.
 - **kfnetlist** — `instances: {name: {kcl, component, settings, array}}`,
   `nets: [[member, …]]`, `ports: [{name}]`; `kcl` is the definition's first
   dotted segment (the package) and `component` the rest, a `Terminal::Port` is
