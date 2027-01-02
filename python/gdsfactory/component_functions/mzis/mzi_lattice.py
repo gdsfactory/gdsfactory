@@ -13,6 +13,23 @@ from gdsfactory.component_functions._geometry import (
 __all__ = ["mzi_lattice", "mzi_lattice_mmi"]
 
 
+def _ports_meet(p: gf.Port, q: gf.Port) -> bool:
+    """Whether `p` and `q` coincide on the grid and face each other."""
+    return (
+        _coincide(p, q) and abs((p.orientation - q.orientation) % 360.0 - 180.0) < 1e-6
+    )
+
+
+def _stage_input(previous: gf.Instance) -> gf.Component:
+    """Port-only splitter stub matching `previous`'s actual outputs."""
+    top = previous["o3"]
+    bot = previous["o4"]
+    stub = gf.Component("mzi_lattice_input")
+    stub.add_port("o3", port=top.moved(-top.x, 0.0))
+    stub.add_port("o4", port=bot.moved(-top.x, 0.0))
+    return stub
+
+
 def mzi_lattice(
     coupler_lengths: Sequence[float] = (10.0, 20.0),
     coupler_gaps: Sequence[float] = (0.2, 0.3),
@@ -85,14 +102,18 @@ def mzi_lattice(
     for length, gap, delta_length in zip(
         coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
     ):
-        shared = combiner
+        stage_input = _stage_input(sprevious)
         combiner = coupler(length=length, gap=gap)
-        s = c << stage(shared, combiner, False, delta_length)
-        # Without a splitter, o1 is the upper arm and o2 the lower. Record
-        # the second joint only if connecting it won't move the stage.
+        s = c << stage(stage_input, combiner, False, delta_length)
+        # Without a splitter, o1 is the upper arm and o2 the lower.
         s.connect("o1", sprevious["o3"])
-        if _coincide(s["o2"], sprevious["o4"]):
-            s.connect("o2", sprevious["o4"])
+        if not _ports_meet(s["o2"], sprevious["o4"]):
+            raise ValueError(
+                "mzi_lattice stage lower arm does not meet previous stage output: "
+                f"stage o2={s['o2'].center} ({s['o2'].orientation} deg) vs "
+                f"previous o4={sprevious['o4'].center} ({sprevious['o4'].orientation} deg)"
+            )
+        s.connect("o2", sprevious["o4"])
         sprevious = s
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
