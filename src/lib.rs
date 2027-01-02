@@ -439,7 +439,7 @@ impl Component {
         };
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         store
             .layer_op_recursive(&building.build, &mut self.inner, apply)
             .map_err(to_py)?;
@@ -1728,7 +1728,7 @@ impl Component {
         };
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         let flat = store
             .flatten(&building.build, &slf.borrow().inner, merge)
             .map_err(to_py)?;
@@ -1780,7 +1780,7 @@ impl Component {
         };
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         let flat = store
             .flatten_reference(&building.build, &slf.borrow().inner, id, levels as usize)
             .map_err(to_py)?;
@@ -1807,7 +1807,7 @@ impl Component {
         };
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         let flat = store
             .flatten_to_grid(&building.build, &slf.borrow().inner, keep_exact)
             .map_err(to_py)?;
@@ -4412,7 +4412,7 @@ impl Instance {
             Some(session) => {
                 let session = session.bind(py).borrow();
                 let building = session.building();
-                let store = session.project.session().map_err(to_py)?;
+                let store = session.project()?.session().map_err(to_py)?;
                 let flat = store
                     .flatten_reference(
                         &building.build,
@@ -5132,7 +5132,7 @@ fn store_units() -> Units {
             .as_ref()
             .and_then(|session| {
                 let session = session.borrow(py);
-                let store = session.project.session().ok()?;
+                let store = session.project().ok()?.session().ok()?;
                 store.units().ok()
             })
             .unwrap_or_else(grid)
@@ -5985,7 +5985,7 @@ fn boolean_flatten(
     if let Some(session) = session {
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         let flat = store
             .flatten(&building.build, component, false)
             .map_err(to_py)?;
@@ -6217,7 +6217,7 @@ impl std::ops::DerefMut for ThreadBuilding<'_> {
 /// A handle on a `.gdsf` store, kept open for the process lifetime.
 #[pyclass]
 struct Session {
-    project: Project,
+    project: Option<Project>,
     /// The project root the store sits in: `write_gds` reads `[project].name`
     /// from its `pyproject.toml`.
     ///
@@ -6270,7 +6270,7 @@ impl Session {
 
     fn from_project(path: &str, project: Project, units: Units) -> Self {
         Self {
-            project,
+            project: Some(project),
             root: std::path::Path::new(path)
                 .parent()
                 .map_or_else(std::path::PathBuf::new, std::path::Path::to_path_buf),
@@ -6284,6 +6284,13 @@ impl Session {
             path: path.to_owned(),
             hull_cache: Default::default(),
         }
+    }
+
+    /// The open store, or an error once [`Session.close`] has released it.
+    fn project(&self) -> PyResult<&Project> {
+        self.project
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("session is closed"))
     }
 
     /// A stored cell by name, with the settings its artifact recorded: the
@@ -6304,7 +6311,7 @@ impl Session {
             let artifact = match staged {
                 Some(artifact) => Some(artifact),
                 None => self
-                    .project
+                    .project()?
                     .session()
                     .map_err(to_py)?
                     .artifact(CellKey(key))
@@ -6376,7 +6383,7 @@ impl Session {
         {
             return Some(cell);
         }
-        self.project.session().ok()?.cell(name).ok()?
+        self.project.as_ref()?.session().ok()?.cell(name).ok()?
     }
 
     /// The circuit a stored or staged realization carries, if any.
@@ -6391,6 +6398,7 @@ impl Session {
             return staged;
         }
         self.project
+            .as_ref()?
             .session()
             .ok()?
             .artifact(key)
@@ -6453,8 +6461,13 @@ impl Session {
         {
             return Ok(());
         }
+        let Some(project) = self.project.as_ref() else {
+            return Err(gdsf_sdk::SdkError::Db(gdsf_sdk::gdsf_db::DbError::Backend(
+                "session is closed".to_owned(),
+            )));
+        };
         let result = (|| {
-            let mut txn = self.project.transaction()?;
+            let mut txn = project.transaction()?;
             for meta in &pending {
                 txn.register(meta)?;
             }
@@ -6506,8 +6519,9 @@ impl Session {
         // If the check itself fails, publish them all: the publish re-checks.
         let stale = self
             .project
-            .session()
-            .and_then(|session| session.stale_staged(build))
+            .as_ref()
+            .and_then(|project| project.session().ok())
+            .and_then(|session| session.stale_staged(build).ok())
             .unwrap_or_default();
         let build = build.without(&stale);
         match self.try_publish(&build) {
@@ -6535,7 +6549,7 @@ impl Session {
         code_hash: u64,
         context: u64,
     ) -> PyResult<gdsf_sdk::Session<'_>> {
-        let current = self.project.current();
+        let current = self.project()?.current();
         let id = definition_id(name);
         let mut own = (*current).clone();
         if current.revisions.get(&id) != Some(&CodeHash(code_hash)) {
@@ -6549,7 +6563,7 @@ impl Session {
         //
         own.context = ContextId(context);
         own.factory_scope = Some(current::factory_scope()?);
-        self.project
+        self.project()?
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
     }
@@ -6579,7 +6593,7 @@ impl Session {
         let name = match declared_display_name(factory, revision, params) {
             Some(name) => Some(name),
             None => {
-                let session = self.project.session().map_err(to_py)?;
+                let session = self.project()?.session().map_err(to_py)?;
                 let name = session.display_name(CellKey(key)).map_err(to_py)?;
                 match name {
                     Some(name) => Some(name),
@@ -6765,6 +6779,12 @@ impl Session {
         &self.path
     }
 
+    /// Releases the store, so the directory a temporary session lives in can be
+    /// removed (Windows keeps mapped files locked until the store is closed).
+    fn close(&mut self) {
+        self.project = None;
+    }
+
     /// Declares a factory: its revision becomes what this
     /// process resolves against. If the store does not already hold it as the
     /// latest, it is registered with the next publish. The
@@ -6821,11 +6841,11 @@ impl Session {
         let meta = Self::declared_meta(name, code_hash)?;
         // What `declared_current` would rebuild, updated in place: rebuilding
         // it on every declaration is quadratic in the declarations.
-        self.project.update_current(|current| {
+        self.project()?.update_current(|current| {
             std::sync::Arc::make_mut(&mut current.revisions).insert(meta.id, meta.code_hash);
             std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, meta.clone());
         });
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let held = session
             .factory(meta.id)
             .map_err(to_py)?
@@ -6904,7 +6924,7 @@ impl Session {
             return Ok(id);
         }
         if !pending.is_empty()
-            || self.project.session().map_err(to_py)?.current().context != ContextId(id)
+            || self.project()?.session().map_err(to_py)?.current().context != ContextId(id)
         {
             pending.push(PendingContext {
                 id,
@@ -6919,7 +6939,7 @@ impl Session {
     /// fingerprint)])`, ordered by id.
     ///
     fn contexts(&self) -> PyResult<Vec<ContextSummary>> {
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         // A binding this process declared reads as held: it is written with
         // the next publish.
         let mut all: std::collections::BTreeMap<u64, gdsf_sdk::gdsf_types::ContextRecord> = session
@@ -6971,7 +6991,7 @@ impl Session {
         let bytes = match pending {
             Some(bytes) => Some(bytes),
             None => {
-                let session = self.project.session().map_err(to_py)?;
+                let session = self.project()?.session().map_err(to_py)?;
                 session.process(kind, fingerprint).map_err(to_py)?
             }
         };
@@ -7028,11 +7048,11 @@ impl Session {
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
-        let mut current = self.project.current();
+        let mut current = self.project()?.current();
         if current.context != ContextId(context) {
             std::sync::Arc::make_mut(&mut current).context = ContextId(context);
         }
-        let session = self.project.session_with(current).map_err(to_py)?;
+        let session = self.project()?.session_with(current).map_err(to_py)?;
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
@@ -7054,7 +7074,9 @@ impl Session {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(definition_id(name), CodeHash(fingerprint));
-        self.project.set_current(declared_current());
+        if let Ok(project) = self.project() {
+            project.set_current(declared_current());
+        }
     }
 
     /// Opens (or nests into) a build: the outermost factory call's
@@ -7067,7 +7089,7 @@ impl Session {
     fn enter(&self, publish: bool, sources: Option<Vec<(String, u64)>>) -> PyResult<()> {
         let mut building = self.building();
         if building.files.is_empty() && building.lock.is_none() {
-            building.lock = Some(self.project.build_lock().map_err(to_py)?);
+            building.lock = Some(self.project()?.build_lock().map_err(to_py)?);
         }
         if building.files.is_empty() && publish && !building.build.is_empty() {
             // What is staged now is a declaration's leftovers, riding along
@@ -7075,7 +7097,7 @@ impl Session {
             // drop the ones a cleanup already made stale before the body can
             // use them.
             let stale = self
-                .project
+                .project()?
                 .session()
                 .and_then(|session| session.stale_staged(&building.build));
             match stale {
@@ -7154,7 +7176,7 @@ impl Session {
             return Ok(None);
         };
         let (name, id) = origin.parts();
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let building = self.building();
         let artifact = if let Some(staged) = building.build.get(id) {
             staged.artifact.clone()
@@ -7194,7 +7216,7 @@ impl Session {
     /// Check an actual argument's inputs, not the artifact that its nominal
     /// reference happens to resolve to now. No flush or body execution.
     fn _argument_is_stale(&self, key: u64) -> PyResult<bool> {
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let building = self.building();
         let id = CellKey(key);
         if let Some(staged) = building.build.get(id) {
@@ -7485,7 +7507,7 @@ impl Session {
         // holds the lock nor depends on what cleanup removes.
         self.flush()?;
         let keep: Vec<CellKey> = keep.into_iter().map(CellKey).collect();
-        let report = self.project.cleanup(&keep).map_err(to_py)?;
+        let report = self.project()?.cleanup(&keep).map_err(to_py)?;
         Ok((report.artifacts, report.cells, report.revisions))
     }
 
@@ -7493,7 +7515,7 @@ impl Session {
     /// directory (`Project::compact_to`).
     fn compact_to(&self, destination: &str) -> PyResult<()> {
         self.flush()?;
-        self.project.compact_to(destination).map_err(to_py)
+        self.project()?.compact_to(destination).map_err(to_py)
     }
 
     /// Writes a component's cell, replacing any existing cell of that name.
@@ -7516,7 +7538,7 @@ impl Session {
                 return Ok(cell.name);
             }
         }
-        let mut txn = self.project.transaction().map_err(to_py)?;
+        let mut txn = self.project()?.transaction().map_err(to_py)?;
         txn.save_cell(&cell).map_err(to_py)?;
         txn.commit().map_err(to_py)?;
         Ok(cell.name)
@@ -7543,7 +7565,7 @@ impl Session {
     /// The store's revision: how many write transactions have committed
     /// changes to it, in any process.
     fn revision(&self) -> PyResult<u64> {
-        self.project.revision().map_err(to_py)
+        self.project()?.revision().map_err(to_py)
     }
 
     /// Reads a cell by name back into a `Component`, if present.
@@ -7551,7 +7573,7 @@ impl Session {
         let Some(cell) = self.load_cell(name) else {
             return Ok(None);
         };
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let context = if let Some((_, key)) = gdsf_sdk::gdsf_types::parse_cell_name(name) {
             session
                 .artifact(key)
@@ -7626,7 +7648,7 @@ impl Session {
         {
             return Ok(Some(name.clone()));
         }
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let name = session
             .display_name(gdsf_sdk::gdsf_types::CellKey(key))
             .map_err(to_py)?;
@@ -7743,7 +7765,7 @@ impl Session {
             // units.
             //
             let scale = self
-                .project
+                .project()?
                 .session()
                 .map_err(to_py)?
                 .units()
@@ -7806,10 +7828,10 @@ impl Session {
         // when it ends. Resolve against the build's staged cells as well, so a
         // compose inside a build reads the instances it just realized.
         let staged = std::sync::Arc::new(self.building().build.clone());
-        let mut current = (*self.project.current()).clone();
+        let mut current = (*self.project()?.current()).clone();
         current.context = ContextId(context);
         let session = self
-            .project
+            .project()?
             .session_with_build(std::sync::Arc::new(current), staged)
             .map_err(to_py)?;
         // A netlist that places nothing and routes nothing is still a cell: a
@@ -7850,7 +7872,7 @@ impl Session {
     fn factories_by_tag(&self, tag: &str) -> PyResult<Vec<String>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         session.factories_by_tag(tag).map_err(to_py)
     }
 
@@ -7859,7 +7881,7 @@ impl Session {
     fn definition(&self, name: &str) -> PyResult<Option<DefinitionSummary>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let stored = session.definition(definition_id(name)).map_err(to_py)?;
         Ok(stored.map(|meta| {
             let params = meta
@@ -7877,7 +7899,7 @@ impl Session {
     fn definitions(&self) -> PyResult<Vec<(String, String)>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         Ok(session
             .definitions()
             .map_err(to_py)?
@@ -7892,7 +7914,7 @@ impl Session {
     fn cell_factories(&self, name: &str) -> PyResult<Vec<String>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         session.cell_factories(name).map_err(to_py)
     }
 
@@ -7901,7 +7923,7 @@ impl Session {
     fn cross_section_factories(&self, name: &str) -> PyResult<Vec<String>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         session.cross_section_factories(name).map_err(to_py)
     }
 
@@ -7910,7 +7932,7 @@ impl Session {
     fn verify(&self) -> PyResult<Vec<String>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let found = session.verify().map_err(to_py)?;
         Ok(found
             .into_iter()
@@ -7924,7 +7946,7 @@ impl Session {
     fn artifact(&self, key: u64) -> PyResult<Option<ArtifactSummary>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         let Some(artifact) = session.artifact(CellKey(key)).map_err(to_py)? else {
             return Ok(None);
         };
@@ -7953,7 +7975,7 @@ impl Session {
     fn realization_count(&self, name: &str) -> PyResult<usize> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         Ok(session
             .realizations(definition_id(name))
             .map_err(to_py)?
@@ -7965,7 +7987,7 @@ impl Session {
     fn cross_sections(&self, name: &str) -> PyResult<Vec<CrossSectionSummary>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         Ok(session
             .cross_sections(definition_id(name))
             .map_err(to_py)?
@@ -7990,7 +8012,7 @@ impl Session {
     fn materializers(&self, py: Python<'_>) -> PyResult<Vec<(String, Py<PyAny>)>> {
         // A store view: the process reads its own pending writes.
         self.flush()?;
-        let session = self.project.session().map_err(to_py)?;
+        let session = self.project()?.session().map_err(to_py)?;
         session
             .materializers()
             .map_err(to_py)?
@@ -8182,7 +8204,7 @@ fn write_gds(
             );
         }
     }
-    let store = session.project.session().map_err(to_py)?;
+    let store = session.project()?.session().map_err(to_py)?;
     for cell in cells {
         let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
             continue;
@@ -8240,7 +8262,7 @@ fn component_library(
     for component in components {
         let mut cell = if component.inner.has_off_grid_placements() {
             let building = session.building();
-            let store = session.project.session().map_err(to_py)?;
+            let store = session.project()?.session().map_err(to_py)?;
             let flat = store
                 .flatten_to_grid(&building.build, &component.inner, false)
                 .map_err(to_py)?;
@@ -8303,7 +8325,7 @@ fn component_library(
             // has no whole-DBU steps, which OASIS cannot hold at all.
             if gdsf_sdk::cell_has_off_grid_placements(&cell) {
                 let building = session.building();
-                let store = session.project.session().map_err(to_py)?;
+                let store = session.project()?.session().map_err(to_py)?;
                 let mut comp = gdsf_sdk::Component::from_cell(cell);
                 for (child_name, child_cell) in &in_memory {
                     comp.remember_in_memory(child_name.clone(), child_cell.clone());
@@ -8831,7 +8853,7 @@ fn flatten_layers_in(
     if let Some(session) = session {
         let session = session.bind(py).borrow();
         let building = session.building();
-        let store = session.project.session().map_err(to_py)?;
+        let store = session.project()?.session().map_err(to_py)?;
         let flat = match layers {
             Some(layers) => store.flatten_layers(&building.build, inner, merge, layers),
             None => store.flatten(&building.build, inner, merge),

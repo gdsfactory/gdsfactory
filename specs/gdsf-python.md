@@ -1099,6 +1099,9 @@ stored artifact with an input this process did not declare is not current.
   (its `revisions` and `schemas` maps are shared behind `Arc`). A wrapper
   from before a reload of its module is refused in Python
   (below), never resolved here.
+- `close()` releases the store and its mapped files; methods that need the
+  store raise `RuntimeError` afterwards. `temporary_kcl` calls it before removing
+  its directory, so the store's files are not still mapped on Windows.
 - `compact_to(destination)` writes a compacted copy of the store
   (`Project::compact_to`), after flushing what is pending.
 - `cleanup(keep=[])` (after flushing what this process has pending) →
