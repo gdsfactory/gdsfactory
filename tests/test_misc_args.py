@@ -150,7 +150,27 @@ def test_pack_rotation_and_text_transform() -> None:
         text_mirror=True,
         text_rotation=90,
     )
-    assert _boxes(bins[0]) == [(4.01, -1.99, 8.01, 8.01), (4.01, 2.21, 6.01, 3.01)]
+    assert _boxes(bins[0]) == [(1.01, 1.01, 5.01, 11.01), (1.01, 5.21, 3.01, 6.01)]
+
+
+def test_pack_rotation_no_overlap() -> None:
+    rect = _rect(20, 2)
+    for rotation in (0, 90, 270):
+        (packed,) = gf.pack([rect] * 4, rotation=rotation, spacing=1)
+        boxes = _boxes(packed)
+        assert len(boxes) == 4
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1 :]:
+                overlaps = min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(
+                    a[1], b[1]
+                )
+                assert not overlaps, f"rotation={rotation}: {a} overlaps {b}"
+
+    # Rotated 20x2 -> 2x20: fits max_size=(10, 25), exceeds max_size=(25, 10).
+    (packed,) = gf.pack([rect], rotation=90, spacing=1, max_size=(10, 25))
+    assert len(packed.insts) == 1
+    with pytest.raises(ValueError, match="pack\\(\\) failed"):
+        gf.pack([rect], rotation=90, spacing=1, max_size=(25, 10))
 
 
 def test_pack_port_suffix_and_max_size() -> None:
