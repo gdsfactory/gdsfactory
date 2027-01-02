@@ -173,6 +173,7 @@ def _route(
         separation=separation,
         bboxes=bboxes,
         sort_ports=sort_ports,
+        auto_taper=False,  # done above, which tells the ports apart
         **bundle,
     )
     # A sorted bundle may permute both banks. The route retains the exact

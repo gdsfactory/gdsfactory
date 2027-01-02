@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Annotated
 
 import numpy as np
@@ -53,6 +54,19 @@ def sort_key_north_to_south(port: _gdsf.Port) -> float:
     return -port.y
 
 
+def _taper_room(ports: Ports, cross_section: CrossSectionSpec) -> float:
+    """The length of the longest taper that `auto_taper` places on `ports`."""
+    from .route_bundle import _tapered_ends
+
+    return max(
+        (
+            math.dist(end.port.center, end.far.center)
+            for end in _tapered_ends(list(ports), cross_section)
+        ),
+        default=0.0,
+    )
+
+
 @mirrors(
     "gdsfactory.routing.route_ports_to_side",
     alternative={
@@ -77,7 +91,6 @@ def sort_key_north_to_south(port: _gdsf.Port) -> float:
         "router": "use route_bundle_electrical for the electrical model",
     },
     pending=(
-        "auto_taper",
         "min_straight_taper",
         "path_length_matching_config",
         "sbend",
@@ -145,6 +158,7 @@ def route_ports_to_side(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    auto_taper: bool = True,
 ) -> Annotated[
     tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
@@ -194,6 +208,7 @@ def route_ports_to_side(
         layer_label: passed to each port's `route_bundle` call: labels each route with its length.
         show_waypoints: passed to each port's `route_bundle` call; needs layer_marker.
         layer_marker: passed to each port's `route_bundle` call.
+        auto_taper: if True, tapers each port to the width of `cross_section`; the default positions leave room for the longest taper.
 
     gdsfactory9 Args:
         layer: [alternative -> cross_section] the route's layer is its cross-section's.
@@ -213,7 +228,6 @@ def route_ports_to_side(
         port_type: [removed] a route's port type is its cross-section's domain.
         raise_on_error: [removed] gdsfactory10 routes place or raise — there is no error policy.
         router: [removed] use route_bundle_electrical for the electrical model.
-        auto_taper: [pending] as `route_bundle`: port-width tapers are picked from layer_transitions, which gdsfactory10 does not model.
         min_straight_taper: [pending] as `route_bundle`: only meaningful with taper.
         path_length_matching_config: [pending] as `route_bundle`: the bundle planner has no path-length-matching pass yet.
         sbend: [pending] as `route_bundle`: the bundle planner has no S-bend fallback yet.
@@ -267,6 +281,7 @@ def route_ports_to_side(
             layer_label=layer_label,
             show_waypoints=show_waypoints,
             layer_marker=layer_marker,
+            auto_taper=auto_taper,
         )
     if side in {"east", "west"}:
         return route_ports_to_x(
@@ -299,6 +314,7 @@ def route_ports_to_side(
             layer_label=layer_label,
             show_waypoints=show_waypoints,
             layer_marker=layer_marker,
+            auto_taper=auto_taper,
         )
     raise ValueError(f"side={side} must be 'north', 'south', 'east' or 'west'")
 
@@ -327,7 +343,6 @@ def route_ports_to_side(
         "router": "use route_bundle_electrical for the electrical model",
     },
     pending=(
-        "auto_taper",
         "min_straight_taper",
         "path_length_matching_config",
         "sbend",
@@ -368,6 +383,7 @@ def route_ports_to_x(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    auto_taper: bool = True,
 ) -> Annotated[
     tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
@@ -408,6 +424,7 @@ def route_ports_to_x(
         layer_label: passed to each port's `route_bundle` call: labels each route with its length.
         show_waypoints: passed to each port's `route_bundle` call; needs layer_marker.
         layer_marker: passed to each port's `route_bundle` call.
+        auto_taper: if True, tapers each port to the width of `cross_section`; the default positions leave room for the longest taper.
 
     gdsfactory9 Args:
         layer: [alternative -> cross_section] the route's layer is its cross-section's.
@@ -427,7 +444,6 @@ def route_ports_to_x(
         port_type: [removed] a route's port type is its cross-section's domain.
         raise_on_error: [removed] gdsfactory10 routes place or raise — there is no error policy.
         router: [removed] use route_bundle_electrical for the electrical model.
-        auto_taper: [pending] as `route_bundle`: port-width tapers are picked from layer_transitions, which gdsfactory10 does not model.
         min_straight_taper: [pending] as `route_bundle`: only meaningful with taper.
         path_length_matching_config: [pending] as `route_bundle`: the bundle planner has no path-length-matching pass yet.
         sbend: [pending] as `route_bundle`: the bundle planner has no S-bend fallback yet.
@@ -455,6 +471,8 @@ def route_ports_to_x(
 
     epsilon = 1.0
     a = epsilon + max(radius, separation)
+    if auto_taper:
+        a += _taper_room(ports, cross_section)
     bx = epsilon + max(radius, dx_start) if dx_start else a
     by = epsilon + max(radius, dy_start) if dy_start else a
 
@@ -527,6 +545,7 @@ def route_ports_to_x(
                 layer_label=layer_label,
                 show_waypoints=show_waypoints,
                 layer_marker=layer_marker,
+                auto_taper=auto_taper,
             )
         )
         new_ports.append((new_port[0], new_port[1], (new_angle + 180) % 360))
@@ -594,7 +613,6 @@ def route_ports_to_x(
         "router": "use route_bundle_electrical for the electrical model",
     },
     pending=(
-        "auto_taper",
         "min_straight_taper",
         "path_length_matching_config",
         "sbend",
@@ -635,6 +653,7 @@ def route_ports_to_y(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
+    auto_taper: bool = True,
 ) -> Annotated[
     tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
@@ -675,6 +694,7 @@ def route_ports_to_y(
         layer_label: passed to each port's `route_bundle` call: labels each route with its length.
         show_waypoints: passed to each port's `route_bundle` call; needs layer_marker.
         layer_marker: passed to each port's `route_bundle` call.
+        auto_taper: if True, tapers each port to the width of `cross_section`; the default positions leave room for the longest taper.
 
     gdsfactory9 Args:
         layer: [alternative -> cross_section] the route's layer is its cross-section's.
@@ -694,7 +714,6 @@ def route_ports_to_y(
         port_type: [removed] a route's port type is its cross-section's domain.
         raise_on_error: [removed] gdsfactory10 routes place or raise — there is no error policy.
         router: [removed] use route_bundle_electrical for the electrical model.
-        auto_taper: [pending] as `route_bundle`: port-width tapers are picked from layer_transitions, which gdsfactory10 does not model.
         min_straight_taper: [pending] as `route_bundle`: only meaningful with taper.
         path_length_matching_config: [pending] as `route_bundle`: the bundle planner has no path-length-matching pass yet.
         sbend: [pending] as `route_bundle`: the bundle planner has no S-bend fallback yet.
@@ -714,8 +733,6 @@ def route_ports_to_y(
         c.plot()
         ```
     """
-    import math
-
     ports = list(ports)
     if y == "south" and extension_length > 0:
         extension_length = -extension_length
@@ -728,6 +745,8 @@ def route_ports_to_y(
 
     epsilon = 1.0
     a = radius + max(radius, separation)
+    if auto_taper:
+        a += _taper_room(ports, cross_section)
     bx = epsilon + max(radius, dx_start) if dx_start else a
     by = epsilon + max(radius, dy_start) if dy_start else a
 
@@ -810,6 +829,7 @@ def route_ports_to_y(
                 layer_label=layer_label,
                 show_waypoints=show_waypoints,
                 layer_marker=layer_marker,
+                auto_taper=auto_taper,
             )
         )
         new_ports.append((new_port[0], new_port[1], (new_angle + 180) % 360))

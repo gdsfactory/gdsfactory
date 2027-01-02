@@ -141,3 +141,43 @@ def test_diff_missing_layer(tmp_path: Path) -> None:
     assert layer.polygon_count_ref == 1
 
     gf.clear_cache()
+
+
+def test_report_cleans_up_temp_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """gf.report() removes its temporary working directory after grading."""
+    import tempfile
+
+    ref_dir = tmp_path / "refs"
+    ref_dir.mkdir()
+    scratch_tmp = tmp_path / "scratch_tmp"
+    scratch_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch_tmp))
+
+    comp = gf.Component()
+    comp.add_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], layer=(1, 0))
+    comp.write_gds(ref_dir / "rect.gds")
+
+    ledger = gf.report({"rect": comp}, ref_dir)
+    buckets = ledger["buckets"]
+    assert isinstance(buckets, dict)
+    assert buckets["identical"] == 1
+    assert list(scratch_tmp.iterdir()) == []
+
+    empty_ledger = gf.report({}, ref_dir)
+    empty_buckets = empty_ledger["buckets"]
+    assert isinstance(empty_buckets, dict)
+    assert empty_buckets["identical"] == 0
+    assert list(scratch_tmp.iterdir()) == []
+
+    def _boom() -> gf.Component:
+        raise RuntimeError("boom")
+
+    failing_ledger = gf.report({"broken": _boom}, ref_dir)
+    failing_buckets = failing_ledger["buckets"]
+    assert isinstance(failing_buckets, dict)
+    assert failing_buckets["failing"] == 1
+    assert list(scratch_tmp.iterdir()) == []
+
+    gf.clear_cache()

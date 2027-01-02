@@ -33,7 +33,7 @@ Migration = "https://gdsfactory.github.io/gdsfactory/migration/gdsfactory9-to-gd
 [dependency-groups]
 dev = [
     "attrs>=23",
-    "hypothesis>=6",
+    "hypothesis>=6.179.0",
     "ipykernel>=7.4.0",
     "jsonschema>=4",
     "mapbox-earcut>=1",
@@ -41,17 +41,17 @@ dev = [
     "pydantic>=2",
     "pytest>=8",
     "pytest-cov>=6",
-    "pytest-regressions>=2",
+    "pytest-regressions>=3.1.1",
     # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
     # gives each worker its own store.
     "pytest-xdist>=3",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "scikit-image>=0.24",
     "scipy>=1.13",
     "shapely>=2",
     "toolz>=0.12",
     "trimesh>=4",
-    "ty==1.4.0",
+    "ty==1.5.0",
 ]
 
 [tool.maturin]

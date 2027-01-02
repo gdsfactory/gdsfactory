@@ -647,7 +647,9 @@ pieces.
 An instance's **derived name** is `<child>_<x>_<y>`, plus the angle and a mirror
 suffix, where `<child>` is the placed child's settings-bearing name when the
 placement has one (`Component::display_name`, carried as `Child::display_name`)
-and the reference's leaf otherwise. The settings matter: two children of one
+and the reference's leaf otherwise. A negative coordinate reads `m`, as a cell
+name already spells a negative setting (`m1500`, not `-1500`), so the name is a
+Python identifier. The settings matter: two children of one
 factory with different parameters at the same place would otherwise derive the
 same name, and a netlist's instance map silently keeps only one
 (the internal deferred-decisions log entry 19).

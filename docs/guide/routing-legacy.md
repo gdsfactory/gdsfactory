@@ -113,6 +113,27 @@ gf.routing.route_bundle(
 c.plot()
 ```
 
+When the ports are wider or narrower than the `cross_section`, each one gets a
+taper and the bundle runs between the tapers. The tapers need room: ports that
+face each other closer than their two tapers raise an error. Pass
+`auto_taper=False` to route from the ports themselves.
+
+```gdsf
+c = gf.Component("tapered")
+c1 = c << gf.components.mmi2x2(width=1.0)
+c2 = c << gf.components.mmi2x2(width=0.8)
+c2.move((150, 50))
+
+gf.routing.route_bundle(
+    c,
+    [c1.ports["o4"], c1.ports["o3"]],
+    [c2.ports["o1"], c2.ports["o2"]],
+    sort_ports=True,
+    cross_section="strip",
+)
+c.plot()
+```
+
 A bundle can also turn a corner. Route each pair of groups into the same
 component; `sort_ports` keeps the two bundles aligned.
 
@@ -287,42 +308,8 @@ c = gf.routing.add_fiber_array(gf.components.straight(length=100))
 c.plot()
 ```
 
-`add_edge_couplers` does the same for edge coupling. It centres the device
-between two facets `width` apart and routes each port to an edge coupler on the
-facet it faces, `pitch` apart like the fibers.
-
-```gdsf
-c = gf.routing.add_edge_couplers(gf.components.mmi2x2(), width=600, pitch=50)
-c.plot()
-```
-
-Pass `facet="west"` or `facet="east"` to bring every port to one side, as for a
-single fiber array.
-
-```gdsf
-c = gf.routing.add_edge_couplers(
-    gf.components.ring_double(), width=600, pitch=50, facet="east"
-)
-c.plot()
-```
-
-To measure a set of test structures with one alignment, give the whole group
-one fiber array with `add_fiber_array_group`. The gratings follow the order of
-the components, and port `o1` of the first component becomes `0_o1`.
-
-```gdsf
-spirals = [gf.components.spiral(length=length) for length in (50, 100, 150)]
-c = gf.routing.add_fiber_array_group(spirals)
-c.plot()
-```
-
-Long components stack better than they line up:
-
-```gdsf
-straights = [gf.components.straight(length=length) for length in (300, 400, 500)]
-c = gf.routing.add_fiber_array_group(straights, arrangement="column")
-c.plot()
-```
+For gdsfactory10's own packaging containers (`add_edge_couplers` and
+`add_fiber_array_group`), see [Fiber arrays and edge couplers](routing-fanout.md).
 
 ## Next
 

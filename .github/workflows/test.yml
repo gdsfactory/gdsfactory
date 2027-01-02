@@ -39,7 +39,7 @@ jobs:
       contents: read
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Install the pinned Rust toolchain
@@ -67,12 +67,12 @@ jobs:
         "include": [{"runner": "blacksmith-6vcpu-macos-15", "python-version": "3.12"},
         {"runner": "blacksmith-8vcpu-windows-2025", "python-version": "3.12"}]}') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Install the pinned Rust toolchain
         run: rustup show
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
@@ -91,7 +91,7 @@ jobs:
           uv run --locked --reinstall-package gdsfactory pytest "${args[@]}"
       - name: Save test results even on failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pytest-${{ runner.os }}-${{ matrix.python-version }}
           path: |
@@ -111,10 +111,10 @@ jobs:
     env:
       UV_LOCKED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - uses: extractions/setup-just@v4
@@ -139,7 +139,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - run: rustup component add llvm-tools-preview
@@ -151,7 +151,7 @@ jobs:
           scope: rust-coverage
       - run: cargo llvm-cov --workspace --locked --cobertura --output-path coverage.xml
       - *mbx-stats
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust-coverage
           path: coverage.xml
@@ -167,7 +167,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
@@ -192,7 +192,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

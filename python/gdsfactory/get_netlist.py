@@ -463,7 +463,8 @@ def _netlist_instances(
 
 
 def _handle_dangling_ports(
-    all_ports: list[str],
+    placed: list[_gdsf.Instance],
+    names: dict[str, str],
     nets: Sequence[dict[str, str]],
     ports: dict[str, str],
     on_dangling_port: str,
@@ -479,7 +480,26 @@ def _handle_dangling_ports(
     for net in nets:
         connected.add(net["p1"])
         connected.add(net["p2"])
-    dangling = [port for port in all_ports if port not in connected]
+    dangling = []
+    for inst in placed:
+        name = names.get(inst.name, inst.name)
+        columns, rows, _, _ = inst.array
+        if columns == rows == 1:
+            for port in inst.ports:
+                ref = f"{name},{port.name}"
+                if ref not in connected:
+                    dangling.append(ref)
+            continue
+        child_ports = [port.name for port in inst.cell.ports]
+        for col in range(columns):
+            for row in range(rows):
+                for port_name in child_ports:
+                    # A bare array port denotes its first element.
+                    if col == row == 0 and f"{name},{port_name}" in connected:
+                        continue
+                    ref = f"{name}<{col}.{row}>,{port_name}"
+                    if ref not in connected:
+                        dangling.append(ref)
     if dangling:
         msg = f"Unconnected ports: {dangling}"
         if on_dangling_port == "error":
@@ -491,6 +511,10 @@ def _rename_port(ref: str, names: dict[str, str]) -> str:
     inst, sep, port = ref.rpartition(",")
     if not sep:
         return ref
+    if inst not in names and inst.endswith(">"):
+        base, _, suffix = inst.rpartition("<")
+        if base in names:
+            return f"{names[base]}<{suffix},{port}"
     return f"{names.get(inst, inst)},{port}"
 
 
@@ -521,12 +545,6 @@ def _shape_netlist(
             if name not in names:
                 names[name] = instance_namer({"name": name, **(instance or {})})
 
-    all_ports: list[str] = []
-    for inst in placed:
-        for port in inst.ports:
-            ref = _rename_port(f"{inst.name},{port.name}", names)
-            all_ports.append(ref)
-
     nets = [
         {
             **net,
@@ -539,7 +557,7 @@ def _shape_netlist(
         key: _rename_port(value, names)
         for key, value in (netlist.get("ports") or {}).items()
     }
-    _handle_dangling_ports(all_ports, nets, ports, on_dangling_port)
+    _handle_dangling_ports(placed, names, nets, ports, on_dangling_port)
 
     if component_namer is not None:
         by_name = {inst.name: inst for inst in placed}

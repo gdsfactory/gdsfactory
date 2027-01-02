@@ -63,12 +63,29 @@ def test_opt_in_check_width_mismatch() -> None:
             [s1.ports["o2"]],
             [s2.ports["o1"]],
             cross_section="strip",
+            auto_taper=False,
             check_port_compatibility=True,
         )
     msg = str(exc.value)
     assert "check_port_compatibility" in msg
     assert "allow_width_mismatch" not in msg
     assert len(c.insts) == 2
+
+
+def test_check_uses_planned_optical_taper_ends() -> None:
+    c = gf.Component()
+    a = c << gf.components.straight(width=1)
+    b = c << gf.components.straight(width=2)
+    b.movex(100)
+    routes = route_bundle(
+        c,
+        [a.ports["o2"]],
+        [b.ports["o1"]],
+        cross_section="strip",
+        check_port_compatibility=True,
+    )
+    assert len(routes) == 1
+    assert len([inst for inst in c.insts if inst.name.startswith("taper")]) == 2
 
 
 def test_opt_in_check_layer_mismatch() -> None:
@@ -175,7 +192,7 @@ def test_sorted_bundle_checks_resolved_pairs() -> None:
 
 def test_check_port_pairs_length_mismatch() -> None:
     wg = gf.components.straight(cross_section="strip")
-    with pytest.raises(ValueError, match="must have the same length"):
+    with pytest.raises(ValueError, match="ports1=2 and ports2=1 must be equal"):
         check_port_pairs([wg.ports["o2"], wg.ports["o2"]], [wg.ports["o1"]])
 
 

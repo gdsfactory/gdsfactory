@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import re
+
 import gdsfactory as gf
 import pytest
 from gdsfactory.get_netlist import legacy_namer
+
+# SAX and other netlist readers accept only Python identifiers.
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def test_netlist_simple() -> None:
@@ -439,3 +444,58 @@ def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
     assert rebuilt.insts["array"].name == "array"
     rebuilt_netlist = rebuilt.get_netlist(on_dangling_port="ignore")
     assert list(rebuilt_netlist["instances"]) == list(netlist["instances"])
+
+
+@pytest.mark.parametrize("name", ["left bank", "read<west>"])
+def test_array_namer_keeps_element_indices(name: str) -> None:
+    c = gf.Component()
+    array = c.add_ref(gf.components.straight(), name=name, columns=2, column_pitch=30)
+    c.add_port("input", port=array.ports["o1", 0, 0])
+    c.add_ref(gf.components.taper(), name="tip").connect("o1", array.ports["o2", 1, 0])
+    netlist = c.get_netlist(
+        instance_namer=lambda inst: "bank" if inst.name == name else inst.name,
+        on_dangling_port="ignore",
+    )
+    assert netlist["ports"] == {"input": "bank<0.0>,o1"}
+    assert netlist["connections"] == {"bank<1.0>,o2": "tip,o1"}
+    assert netlist["nets"] == ({"p1": "bank<1.0>,o2", "p2": "tip,o1"},)
+
+
+def test_dangling_ports_distinguish_array_elements() -> None:
+    c = gf.Component()
+    array = c.add_ref(gf.components.straight(), name="line", rows=2, row_pitch=30)
+    c.add_port("a", port=array.ports["o1"])
+    c.add_port("b", port=array.ports["o2", 0, 0])
+    c.add_port("c", port=array.ports["o1", 0, 1])
+    with pytest.raises(ValueError) as error:
+        c.get_netlist(on_dangling_port="error")
+    assert str(error.value) == "Unconnected ports: ['line<0.1>,o2']"
+    c.add_port("d", port=array.ports["o2", 0, 1])
+    c.get_netlist(on_dangling_port="error")
+
+
+def test_unnamed_instance_at_negative_coordinates_is_an_identifier() -> None:
+    """A minus in an automatic instance name is written `m`, as cell names do.
+
+    SAX rejects a name that is not a Python identifier, so a routed circuit
+    that goes below zero dropped the whole netlist (issue 5294).
+    """
+    component = gf.Component()
+    ref = component << gf.components.straight(length=5)
+    ref.move((-1.5, -2))
+    component.add_ports(ref.ports)
+
+    names = list(component.get_netlist()["instances"])
+    assert names == [ref.name]
+    assert _IDENTIFIER.fullmatch(ref.name), ref.name
+    assert "-" not in ref.name
+    assert ref.name.endswith("_m1500_m2000"), ref.name
+
+
+def test_unnamed_instance_keeps_positive_coordinates() -> None:
+    """A placement in the first quadrant still spells the grid numbers as they are."""
+    component = gf.Component()
+    ref = component << gf.components.straight(length=5)
+    ref.move((1.5, 2))
+    assert ref.name.endswith("_1500_2000"), ref.name
+    assert _IDENTIFIER.fullmatch(ref.name), ref.name

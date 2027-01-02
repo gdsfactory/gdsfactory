@@ -97,8 +97,8 @@ c.plot()
 ## Between two groups of pads
 
 Pass the whole group of ports to route them as a bundle. `separation` sets the
-pitch between parallel traces; `sort_ports` matches them by position instead of
-by the order they were given in.
+edge-to-edge gap between parallel traces; `sort_ports` matches them by position
+instead of by the order they were given in.
 
 ```gdsf
 c = gf.Component("pad_bundle")

@@ -119,6 +119,21 @@ def _row_width(
     return width
 
 
+def _rotated_size(component: Component, rotation: int) -> tuple[float, float]:
+    """Bounding-box `(xsize, ysize)` of `component` after rotating by `rotation`."""
+    angle = rotation % 360
+    if angle in (0, 180):
+        return component.xsize, component.ysize
+    if angle in (90, 270):
+        return component.ysize, component.xsize
+    from gdsfactory import Component as _Component
+
+    tmp = _Component()
+    ref = tmp << component
+    ref.rotate(rotation)
+    return ref.xsize, ref.ysize
+
+
 @mirrors("gdsfactory.pack.pack")
 def pack(
     component_list: Sequence[ComponentSpec],
@@ -232,48 +247,51 @@ def pack(
     components = [
         c if isinstance(c, Component) else get_component(c) for c in component_list
     ]
-    for component in components:
-        w = int((component.xsize + spacing) / precision)
-        h = int((component.ysize + spacing) / precision)
+    items = [
+        (component, _rotated_size(component, rotation)) for component in components
+    ]
+    for component, (cx, cy) in items:
+        w = int((cx + spacing) / precision)
+        h = int((cy + spacing) / precision)
         if w > max_steps[0]:
             raise ValueError(
                 f"pack() failed because Component {component.name!r} has x dimension "
                 "larger than `max_size` and cannot be packed.\n"
-                f"xsize = {component.xsize}, max_xsize = {int(precision * w)}"
+                f"xsize = {cx}, max_xsize = {int(precision * w)}"
             )
         if h > max_steps[1]:
             raise ValueError(
                 f"pack() failed because Component {component.name!r} has y dimension "
                 "larger than `max_size` and cannot be packed.\n"
-                f"ysize = {component.ysize}, max_ysize = {int(precision * h)}"
+                f"ysize = {cy}, max_ysize = {int(precision * h)}"
             )
     if sort_by_area:
-        components.sort(key=lambda c: c.xsize * c.ysize, reverse=True)
-    sizes = [(component.xsize, component.ysize) for component in components]
+        items.sort(key=lambda item: item[1][0] * item[1][1], reverse=True)
+    sizes = [size for _component, size in items]
     width = _row_width(sizes, spacing, aspect_ratio, max_size[0])
 
-    # The shelf slots: (bin, x, y) of each component's unrotated box.
+    # The shelf slots: (bin, x, y) of each component's rotated box.
     slots = []
     bin_index = 0
     x = y = row_height = 0.0
-    for component in components:
-        if x > 0 and x + component.xsize > width:
+    for _component, (cx, cy) in items:
+        if x > 0 and x + cx > width:
             x = 0.0
             y += row_height + spacing
             row_height = 0.0
-        if max_size[1] is not None and y + component.ysize > max_size[1] and slots:
+        if max_size[1] is not None and y + cy > max_size[1] and slots:
             bin_index += 1
             x = y = row_height = 0.0
         slots.append((bin_index, x, y))
-        x += component.xsize + spacing
-        row_height = max(row_height, component.ysize)
+        x += cx + spacing
+        row_height = max(row_height, cy)
 
-    bins = [Component() for _ in range(bin_index + 1)] if components else [Component()]
+    bins = [Component() for _ in range(bin_index + 1)] if items else [Component()]
     index = 0
-    for component, (slot_bin, x, y) in zip(components, slots):
+    for (component, (cx, cy)), (slot_bin, x, y) in zip(items, slots):
         packed = bins[slot_bin]
-        w = int((component.xsize + spacing) / precision)
-        h = int((component.ysize + spacing) / precision)
+        w = int((cx + spacing) / precision)
+        h = int((cy + spacing) / precision)
         # `index` counts over all bins: gdsfactory9 restarts it in each bin, where
         # a repeated component then takes its namesake's slot in an earlier bin.
         name = f"{component.name}_{index}"

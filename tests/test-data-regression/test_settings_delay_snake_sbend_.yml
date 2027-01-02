@@ -1,10 +1,10 @@
 info:
-  length: 300.356
-name: delay_snake_sbend_L100__a5454671
+  length: 300
+name: delay_snake_sbend_L300__791f516b
 settings:
   bend: bend_euler
   cross_section: strip
-  length: 100
+  length: 300
   length1: 0
   length4: 0
   radius: 5

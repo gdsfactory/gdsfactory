@@ -124,6 +124,13 @@ these pages — no server and no KLayout.
 
     Sweep traces, set a minimum pitch and taper between different widths.
 
+-   **[Fiber arrays and edge couplers](routing-fanout.md)**
+
+    ---
+
+    Wrap devices with `add_edge_couplers` and group test structures onto one
+    shared fiber array with `add_fiber_array_group`.
+
 </div>
 
 Maintaining a gdsfactory9 design? See the legacy [one-call routers](routing-legacy.md)

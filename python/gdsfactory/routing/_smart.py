@@ -1003,6 +1003,8 @@ def route_smart(
     sort_ports: bool = False,
     bbox_routing: str = "minimal",
     collect_errors: bool = False,
+    *,
+    group_by_boxes: bool = True,
 ) -> list[_Router]:
     """kfactory's `route_smart`, as the spine a router materializes.
 
@@ -1042,6 +1044,10 @@ def route_smart(
         start_mapping = {id(router.start.t): router for router in routers}
         end_mapping = {id(router.end.t): router for router in routers}
 
+        # Corridor lanes form a single bank, even when a box touches only
+        # some external ports. Keep the boxes for clearance in _bundle_block
+        # without demanding a matching subgroup at the corridor end.
+        grouping = bboxes if group_by_boxes else []
         start_bundles = []
         b = _Box()
         default_start = []
@@ -1050,7 +1056,7 @@ def route_smart(
             if b.contains(point):
                 start_bundles[-1][1].append(ts)
                 continue
-            for candidate in bboxes:
+            for candidate in grouping:
                 if candidate.contains(point):
                     start_bundles.append((candidate, [ts]))
                     b = candidate
@@ -1068,7 +1074,7 @@ def route_smart(
             if b.contains(point):
                 end_bundles[-1][1].append(ts)
                 continue
-            for candidate in bboxes:
+            for candidate in grouping:
                 if candidate.contains(point):
                     end_bundles.append((candidate, [ts]))
                     b = candidate

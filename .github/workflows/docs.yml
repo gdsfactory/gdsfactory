@@ -38,7 +38,7 @@ jobs:
       id-token: write
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -46,7 +46,7 @@ jobs:
         with:
           toolchain: "1.100.1"
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: |
@@ -83,7 +83,7 @@ jobs:
           aws s3 cp "$record" "$BENCH_S3_PREFIX/latest.json"
 
       - name: Upload benchmark record for docs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bench-record
           path: benchmarks/*.json
@@ -93,7 +93,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The cache is only an optimisation. A miss rebuilds from the pinned
       # source and its lockfile, never from the live Pages site or latest v9.
@@ -105,13 +105,13 @@ jobs:
 
       - name: Check out the archived release
         if: steps.archive.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.DOCS_V9_REVISION }}
           path: target/docs-v9-src
           submodules: true
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         if: steps.archive.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
@@ -165,7 +165,7 @@ jobs:
           test -s target/docs-v9/index.html
           test "$(cat target/docs-v9/source-revision.txt)" = "$DOCS_V9_REVISION"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: docs-v9
           path: target/docs-v9
@@ -181,7 +181,7 @@ jobs:
       actions: read
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -201,7 +201,7 @@ jobs:
         with:
           scope: docs
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: |
@@ -302,4 +302,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

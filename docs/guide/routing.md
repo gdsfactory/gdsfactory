@@ -175,6 +175,7 @@ place what fits and keep the leftovers, learn about
 - [Choose a planner](routing-planners.md) — bundles, corridors, obstacles, loops, waypoints, all-angle paths and every planner option.
 - [Write a materializer](routing-materializers.md) — declare properties, measure bend cells, combine passes and diagnose an incomplete route.
 - [Route metal](routing-electrical.md) — sweep a profile, change trace width and plan several wires together.
+- [Fiber arrays and edge couplers](routing-fanout.md) — wrap devices with `add_edge_couplers` and `add_fiber_array_group`.
 - [Run the notebook](../notebooks/planners-and-materializers.md) — experiment with the same paths and different cells.
 
 Maintaining an existing `gf.routing.route_*` design? The supported

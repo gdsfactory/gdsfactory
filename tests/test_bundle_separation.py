@@ -82,6 +82,33 @@ def test_route_bundle_all_angle_ends_on_port_axis() -> None:
         assert heading == pytest.approx((port.orientation + 180) % 360, abs=0.01)
 
 
+@pytest.mark.parametrize("width", [0.5, 5.0])
+@pytest.mark.parametrize("electrical", [False, True])
+def test_route_bundle_separation_is_edge_to_edge(
+    width: float, electrical: bool
+) -> None:
+    c = gf.Component(f"bundle_pitch_{electrical}_{width}")
+    xs = gf.cross_section.cross_section(
+        width=width, layer=(1, 0), domain="electrical" if electrical else "optical"
+    )
+    starts, ends = (
+        [
+            gf.Port(
+                f"{x}_{i}", center=(x, y0 + 20 * i), orientation=o, cross_section=xs
+            )
+            for i in range(3)
+        ]
+        for x, y0, o in ((0, 0, 0), (400, 300, 180))
+    )
+    route = (
+        gf.routing.route_bundle_electrical if electrical else gf.routing.route_bundle
+    )
+    routes = route(c, starts, ends, cross_section=xs, separation=4)
+    for first, second in zip(routes, routes[1:]):
+        # The centrelines sit one route width further apart than `separation`.
+        assert _gap(first, second) == pytest.approx(width + 4)
+
+
 def test_route_bundle_waypoints_keeps_separation() -> None:
     c = gf.Component("bundle_waypoints_lanes")
     starts, ends = [], []
