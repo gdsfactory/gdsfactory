@@ -84,6 +84,13 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   a nonpositive length the top arm sets the horizontal span. A fixed-length
   arm that misses the required span by more than one grid unit raises
   `ValueError` because the arms would miss the combiner.
+- `mzi_lattice` places the input splitter only in the first stage. Each
+  later stage derives its input geometry from the preceding stage's actual
+  outputs (`o3`, `o4`) rather than the unmirrored combiner's east ports, so
+  couplers with unequal input and output pitches still meet on both arms.
+  Its free upper and lower arms (`o1`, `o2`) connect to `o3` and `o4`
+  respectively with both joints recorded in the circuit, raising `ValueError`
+  if both arms cannot meet.
 - `coupler_adiabatic` measures input, coupling and output separations
   edge to edge. Its two tapers span `length2`; the zero-length straight
   sets their gap without adding to the total `length1 + length2 + length3`.
