@@ -1,0 +1,8 @@
+info: {}
+name: microstrip_straight_L10_dce810b0
+settings:
+  ground_layer: M1
+  ground_margin: 20
+  length: 1000
+  signal_layer: M3
+  width: 14

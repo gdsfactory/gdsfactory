@@ -1,0 +1,17 @@
+info: {}
+name: cpw_t_loaded_LM3_G21_SW_fb82d981
+settings:
+  bar_height: 2
+  bar_width: 45
+  gap: 21
+  ground_width: 300
+  layer: M3
+  port_length: 10
+  port_names:
+  - e1
+  - e2
+  signal_width: 100
+  spacing: 5
+  stem_height: 6
+  stem_width: 2
+  teeth: 1

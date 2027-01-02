@@ -1,0 +1,11 @@
+info: {}
+name: coplanar_waveguide_L800_f7d62a2e
+settings:
+  gap: 15
+  ground_width: 40
+  layer: M3
+  length: 800
+  port_names:
+  - e1
+  - e2
+  signal_width: 20

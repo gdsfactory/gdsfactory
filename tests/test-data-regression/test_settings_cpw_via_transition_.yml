@@ -1,0 +1,35 @@
+info: {}
+name: cpw_via_transition_ML10_69ddd40f
+settings:
+  gap: 15
+  ground_width: 40
+  metal_layers:
+  - M3
+  - M2
+  - M1
+  metal_lengths:
+  - 100
+  - 50
+  - 300
+  port_names:
+  - e1
+  - e2
+  signal_width: 20
+  via_columns:
+  - 2
+  - 4
+  via_enclosures:
+  - 0.5
+  - 0.42
+  via_layers:
+  - VIA2
+  - VIA1
+  via_rows:
+  - 10
+  - 10
+  via_sizes:
+  - 0.9
+  - 0.42
+  via_spacings:
+  - 1.06
+  - 0.42

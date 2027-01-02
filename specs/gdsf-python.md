@@ -324,6 +324,29 @@ sweep reports.
   layer, and a different count raises `ValueError`; gdsfactory9 zipped the two
   lists and drew only the first two layers.
 
+### RF layout factories (Python)
+
+`gf.c.coplanar_waveguide` and `gf.c.microstrip_straight` extrude the electrical
+profiles `cpw_with_grounds` and `microstrip` from
+`gdsfactory.component_functions.xsections`. Their primary band defines the
+signal ports. The coplanar profile places two grounds on the signal metal;
+the microstrip profile places a wider ground on another layer. The straight
+extends that ground by `ground_margin` past both signal ends as well as along
+the sides. `ground_layer=None` omits it for a shared external plane.
+
+`gf.c.cpw_via_transition` carries all three coplanar traces down two levels
+and back with a via array at each transition. `gf.c.cpw_t_loaded` draws
+periodic T-shaped loads on the signal and both grounds. All three coplanar
+layouts require at least one grid unit of clearance, including between
+opposing loads and when `teeth=0`.
+
+`gf.c.branch_line_coupler` connects four three-port junctions with four
+microstrip branches and brings out a microstrip feed from each junction.
+The electrical netlist identifies the lines and junctions separately. A zero
+feed length exposes the junction ports directly. The continuous ground plane
+is drawn once at the top level. The RF factories accept explicit layer
+specifications and resolve default layers in the build technology.
+
 ### `Component` (Rust)
 
 A builder of drawn geometry and ports: a thin binding over
@@ -1343,7 +1366,7 @@ set: `gdsfactory.component_functions.xsections` re-exports them (its `strip` is
 `gf.cross_section.strip`), so `get_cross_section("strip", cladding_layers=…)`
 takes gdsfactory's full signature whichever module is imported first. That
 module adds only the gdsfactory10 presets gdsfactory9 has no counterpart for (`cpw`,
-`pn_with_contacts`). On a function already wrapped by
+`cpw_with_grounds`, `microstrip`, `pn_with_contacts`). On a function already wrapped by
 `@mirrors`, the decorator puts the store wrapper inside and re-applies the
 `@mirrors` keyword screen outside, so a gdsfactory9 argument gdsfactory10 does not carry
 is warned about and dropped before the call binds to the declared schema; the
