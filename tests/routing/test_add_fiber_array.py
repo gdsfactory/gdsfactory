@@ -152,3 +152,20 @@ def test_add_fiber_single_bend_specs(
     }
     assert len(c.get_circuit()["nets"]) > 0
     assert c.stale_circuit_nets() == []
+
+
+@pytest.mark.parametrize("bboxes", [None, [(-100.0, -20.0, 100.0, 40.0)]])
+@pytest.mark.parametrize("router", ["add_fiber_array", "add_fiber_single"])
+def test_respects_active_project_dbu(
+    router: str, bboxes: list[tuple[float, float, float, float]] | None
+) -> None:
+    def size(dbu: float) -> tuple[float, float]:
+        with gf.build(tech=gf.gpdk.TECH.copy(dbu=dbu)):
+            c = getattr(gf.routing, router)(
+                gf.components.mzi(),
+                bboxes=bboxes,
+                avoid_component_bbox=bboxes is None,
+            )
+            return c.xsize, c.ysize
+
+    assert size(0.005) == pytest.approx(size(0.001), abs=0.02)
