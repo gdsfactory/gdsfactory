@@ -76,17 +76,17 @@ def _bend_topic(
     # attribute 'radius_min'` instead of the profile's `ValueError`.
     cross_section = gf.get_cross_section(cross_section)
     radius = radius or 10.0
-    if layer:
+    if width:
+        cross_section = with_width(cross_section, width)
+    if layer not in ("", None):
         # A `layer` override draws the core alone, as in the other bends.
-        half_width = (width or core(cross_section)[1]) / 2
+        half_width = core(cross_section)[1] / 2
         cross_section = gf.CrossSection(
             cross_section.name,
             [(get_layer(layer), -half_width, half_width)],
             radius_min=cross_section.radius_min,
             domain=cross_section.domain,
         )
-    elif width:
-        cross_section = with_width(cross_section, width)
     points, min_radius = geometry.topic(radius, angle, p, npoints)
     if not allow_min_radius_violation:
         validate_radius(cross_section, min_radius)
