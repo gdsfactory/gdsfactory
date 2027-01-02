@@ -107,7 +107,7 @@ def mzit(
         length=coupler_length2,
         gap=coupler_gap2,
         dy=dy,
-        cross_section=cross_section,
+        cross_section=at_width(cross_section, w0),
     )
     # Inner arm, w1.
     t1 = tapered(w0, w1).connect("o1", cp2["o3"])
@@ -135,7 +135,7 @@ def mzit(
             length=coupler_length1,
             gap=coupler_gap1,
             dy=dy,
-            cross_section=cross_section,
+            cross_section=at_width(cross_section, w0),
         )
         cp1.connect("o3", t20o["o2"])
         cp1.connect("o4", t20i["o2"])
