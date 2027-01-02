@@ -14,6 +14,16 @@ __all__ = [
 ]
 
 
+def _heater_width(
+    cross_section: gf.CrossSection, heater_cross_section: gf.CrossSection
+) -> float:
+    """The heater metal's width in `cross_section`, else `heater_cross_section`'s
+    own where the profile has no band on that layer."""
+    layer, width = core(heater_cross_section)
+    drawn = sum(hi - lo for band, lo, hi in cross_section.bands() if band == layer)
+    return drawn or width
+
+
 def straight_heater_metal_simple(
     length: float = 320.0,
     cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
@@ -104,8 +114,8 @@ def straight_heater_metal_simple(
             )
         ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
-    width = heater_cross_section.width
-    c.info["resistance"] = ohms_per_square * width * length if ohms_per_square else None
+    squares = length / _heater_width(waveguide_heater, heater_cross_section)
+    c.info["resistance"] = ohms_per_square * squares if ohms_per_square else None
     for prefix in ("l_", "r_"):
         c.add_pin(
             prefix[0], [name for name in c.ports.names() if name.startswith(prefix)]
@@ -254,9 +264,12 @@ def straight_heater_metal_undercut(
         )
     ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
-    # gdsfactory records the heater resistance; its `ohms_per_square` is unset
-    # here, so it is 0.
-    c.info["resistance"] = 0
+    # The `length_straight` ends carry no heater.
+    guide_width = _heater_width(cross_section_waveguide_heater, cross_section_heater)
+    undercut_width = _heater_width(undercut, cross_section_heater)
+    guide_length = 2 * length_straight_input + n * length_undercut_spacing
+    squares = guide_length / guide_width + n * length_undercut / undercut_width
+    c.info["resistance"] = ohms_per_square * squares if ohms_per_square else 0
     for prefix in ("l_", "r_"):
         c.add_pin(
             prefix[0], [name for name in c.ports.names() if name.startswith(prefix)]
