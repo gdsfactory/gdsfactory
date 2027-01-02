@@ -1374,7 +1374,9 @@ That covers `cdsem_straight`, `coupler_bent`, `coupler_bent_half`,
 `coupler_straight_asymmetric`, `coupler_full`, `dbr`, `dbr_cell`, `dbr_tapered`,
 `mmi_90degree_hybrid`, `mzit`, `terminator`, `terminator_spiral`,
 `polarization_splitter_rotator` (and its bend) and the doped meander heater's
-straights. `taper_from_csv` follows the CSV core width and moves a band that
+straights. In `mzit`, both couplers use the core width `w0` so they meet the
+tapers at the same width on the selected cross-section.
+`taper_from_csv` follows the CSV core width and moves a band that
 its factory ties to the core width with it, as the linear `taper` does. For
 the built-in `"strip"` only, it snaps each sample directly rather than building
 a profile per row. A PDK override of the same name still runs its factory. The

@@ -20,6 +20,7 @@ CELLS: list[tuple[str, dict[str, object]]] = [
     ("dbr_tapered", {}),
     ("mmi_90degree_hybrid", {}),
     ("mode_converter", {}),
+    ("mzit", {}),
     ("polarization_splitter_rotator", {}),
     ("taper_from_csv", {}),
     ("terminator", {}),
@@ -28,12 +29,8 @@ CELLS: list[tuple[str, dict[str, object]]] = [
 ]
 IDS = [name for name, _ in CELLS]
 
-# The meander's bends are tighter than the rib allows, and `mzit` joins arms
-# of different widths, which the nitride profile has no bends for.
-SLAB_CELLS = [
-    *(cell for cell in CELLS if cell[0] != "straight_heater_meander_doped"),
-    ("mzit", {}),
-]
+# The meander's bends are tighter than the rib allows.
+SLAB_CELLS = [cell for cell in CELLS if cell[0] != "straight_heater_meander_doped"]
 
 
 def _cell(name: str, cross_section: str, kwargs: dict[str, object]) -> gf.Component:
@@ -228,3 +225,27 @@ def test_mode_converter_bend_preserves_cross_section_bands_and_layer() -> None:
         assert custom_mc[name].cross_section.domain == "optical"
     assert custom_mc.area(SI) == 0
     assert custom_mc.area((2, 0)) > 0
+
+
+@pytest.mark.parametrize("cross_section", ["strip", "rib"])
+@pytest.mark.parametrize("coupler1", ["coupler", None])
+@pytest.mark.parametrize("w0", [0.4, 0.5, 0.6])
+def test_mzit_couplers_follow_w0(
+    w0: float, coupler1: str | None, cross_section: str
+) -> None:
+    c = gf.c.mzit(w0=w0, coupler1=coupler1, cross_section=cross_section)
+    expected = gf.c.straight(width=w0, cross_section=cross_section)["o1"]
+    assert [port.name for port in c.ports] == ["o1", "o2", "o3", "o4"]
+    for port in c.ports:
+        assert port.width == pytest.approx(w0)
+        assert port.cross_section.bands() == expected.cross_section.bands()
+
+
+def test_mzit_lattice_couplers_follow_w0() -> None:
+    c = gf.c.mzit_lattice(
+        coupler_lengths=(10, 20, 10),
+        coupler_gaps=(0.2, 0.3, 0.2),
+        delta_lengths=(10, 10),
+        mzi=partial(gf.c.mzit, w0=0.6),
+    )
+    assert [port.width for port in c.ports] == pytest.approx([0.6] * 4)
