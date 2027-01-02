@@ -9,6 +9,7 @@ from gdsfactory._migration import MirrorTypeDivergence, mirrors
 from gdsfactory._resolve import _rehydrate
 
 from ._smart import _Box
+from ._trans import _dbu
 from .route_bundle import get_min_spacing
 from .route_single import _factory, _takes_radius, route_single
 
@@ -543,18 +544,10 @@ def route_fiber_array(
     _bboxes = []
     for bbox in bboxes or []:
         x0, y0, x1, y1 = bbox
-        _bboxes.append(
-            _Box.from_dbu(
-                round(x0 * 1000), round(y0 * 1000), round(x1 * 1000), round(y1 * 1000)
-            )
-        )
+        _bboxes.append(_Box.from_dbu(_dbu(x0), _dbu(y0), _dbu(x1), _dbu(y1)))
     if avoid_component_bbox:
         (x0, y0), (x1, y1) = component_to_route.bbox
-        _bboxes.append(
-            _Box.from_dbu(
-                round(x0 * 1000), round(y0 * 1000), round(x1 * 1000), round(y1 * 1000)
-            )
-        )
+        _bboxes.append(_Box.from_dbu(_dbu(x0), _dbu(y0), _dbu(x1), _dbu(y1)))
     fiber_indices = _route(
         component,
         route_ports,
