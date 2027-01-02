@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 import pathlib
 
-from gdsfactory._gdsf import Component, read_gds
+from gdsfactory._gdsf import Component, read_top_cell
 from gdsfactory._migration import mirrors
 
 __all__ = ["from_gdsdir", "from_gdspaths"]
@@ -73,6 +73,6 @@ def from_gdspaths(cells: Sequence[ComponentOrPath]) -> Component:
     component = Component("merged")
     for cell in cells:
         if isinstance(cell, (str, pathlib.Path)):
-            cell = read_gds(str(cell))
+            cell = read_top_cell(str(cell))
         component << cell
     return component
