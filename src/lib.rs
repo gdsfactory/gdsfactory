@@ -1627,6 +1627,32 @@ impl Component {
         Ok(out)
     }
 
+    /// Exact contours in the placement frame, without merging or baking other layers.
+    fn _recursive_contours(
+        &self,
+        py: Python<'_>,
+        layer: ComponentLayer,
+    ) -> PyResult<Vec<Vec<Vec<(f64, f64)>>>> {
+        if !self
+            .inner
+            .elements()
+            .iter()
+            .any(|e| matches!(e, Element::Sref(_) | Element::Aref(_)))
+        {
+            return self._polygon_contours(layer, true);
+        }
+        let layer = layer.resolve(self)?;
+        let flat = flatten_layers_in(
+            py,
+            &self.inner,
+            false,
+            self.store_path.as_deref(),
+            Some(&[(layer.0, layer.1)]),
+        )?;
+        self.on_process(flat)
+            ._polygon_contours(ComponentLayer::Physical(layer), true)
+    }
+
     #[pyo3(signature = (layer, *, exact=false))]
     fn _polygon_contours(
         &self,
@@ -4372,6 +4398,20 @@ impl Instance {
             ports: self.read(py, |parent, id| parent.instance_ports(id))?,
             owner: Some(PortsOwner::Instance(self.parent.clone_ref(py), self.id)),
         })
+    }
+
+    /// Read this placement alone, excluding the parent's shapes and other references.
+    fn _recursive_contours(
+        &self,
+        py: Python<'_>,
+        layer: ComponentLayer,
+    ) -> PyResult<Vec<Vec<Vec<(f64, f64)>>>> {
+        let parent = self.parent.borrow(py);
+        let holder = parent
+            .inner
+            .reference_component(self.instance_id())
+            .map_err(component_error)?;
+        parent.on_process(holder)._recursive_contours(py, layer)
     }
 
     /// gdsfactory's `Instance.to_component(levels=0)`: this reference as a

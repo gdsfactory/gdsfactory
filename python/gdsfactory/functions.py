@@ -6,7 +6,8 @@ import typing
 import warnings
 from collections.abc import Sequence
 from functools import partial
-from math import pi
+from itertools import pairwise
+from math import pi, ulp
 from typing import TYPE_CHECKING, Annotated
 
 import numpy as np
@@ -379,14 +380,19 @@ def get_point_inside(
     ],
     layer: LayerSpec,
 ) -> NDArray[np.float64]:
-    """A point inside a component's geometry on `layer`, as gdsfactory9's.
+    """Return a point strictly inside the geometry on `layer`, including child cells.
 
     Args:
         component_or_instance: [type_divergence: gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference] to find a point inside.
         layer: to find a point inside.
 
     Returns:
-        Result of type `NDArray[np.float64]`.
+        The mean of the distinct vertices of the largest interior trapezoid,
+        in microns. For an instance, coordinates are in the parent cell's frame.
+        The point can be off grid. Snapping it may move it onto an edge.
+
+    Raises:
+        ValueError: If the layer has no geometry with positive area.
 
     Example:
         ```gdsf
@@ -396,10 +402,86 @@ def get_point_inside(
         get_point_inside(gf.components.rectangle(size=(10, 4)), layer=(1, 0))
         ```
     """
-    from gdsfactory.pdk import get_layer_tuple
+    corners = _largest_trapezoid(component_or_instance._recursive_contours(layer))
+    if not corners:
+        raise ValueError(f"No geometry found on layer {layer!r}")
+    return np.mean(corners, axis=0, dtype=np.float64)
 
-    layer = get_layer_tuple(layer)
-    return get_polygons_points(component_or_instance, layers=[layer])[layer][0][0]
+
+def _largest_trapezoid(
+    polygons: list[list[list[tuple[float, float]]]],
+) -> list[tuple[float, float]]:
+    """Split each polygon into horizontal bands without rounding crossings to DBU."""
+    best: list[tuple[float, float]] = []
+    best_area = 0.0
+    for rings in polygons:
+        exterior = rings[0]
+        has_holes = len(rings) > 1
+        starts: dict[float, list[tuple[float, float, float, float, int]]] = {}
+        xs = [x for x, _ in exterior]
+        width = max(xs) - min(xs)
+        x_tol = 4 * ulp(max(map(abs, xs)))
+        y_tol = 4 * ulp(max(abs(y) for _, y in exterior))
+        for ring in rings:
+            for (x0, y0), (x1, y1) in pairwise(ring):
+                if y0 == y1:
+                    continue
+                direction = 1 if y0 < y1 else -1
+                if y0 > y1:
+                    x0, y0, x1, y1 = x1, y1, x0, y0
+                starts.setdefault(y0, []).append((x0, y0, x1, y1, direction))
+                starts.setdefault(y1, [])
+
+        active = []
+        levels = sorted(starts, reverse=True)
+        while len(levels) > 1:
+            bottom = levels.pop()
+            top = levels[-1]
+            active.extend(starts.pop(bottom, []))
+            # Delay pruning expired edges until a band can beat the winner.
+            if width * (top - bottom) <= best_area:
+                continue
+            active = [edge for edge in active if edge[3] > bottom]
+            crossings = []
+            for x0, y0, x1, y1, direction in active:
+                slope = (x1 - x0) / (y1 - y0)
+                low = x0 if bottom == y0 else x0 + (bottom - y0) * slope
+                high = x1 if top == y1 else x0 + (top - y0) * slope
+                # For a nearly horizontal edge a few ulps in y can move the
+                # crossing by many ulps in x, even for a rotated straight line.
+                error = x_tol + abs(slope) * y_tol
+                crossings.append((low, high, direction, error))
+
+            # Sort at mid-height. An order reversal between the ends means
+            # the whole band must be split before any candidate can win.
+            crossings.sort(key=lambda edge: edge[0] + edge[1])
+            band_area, band_best = best_area, best
+            winding = 0
+            for left, right in pairwise(crossings):
+                a, b, direction, left_error = left
+                c, d, _, right_error = right
+                tolerance = max(left_error, right_error)
+                c = a if abs(c - a) <= tolerance else c
+                d = b if abs(d - b) <= tolerance else d
+                if (a < c and b > d) or (a > c and b < d):
+                    t = (c - a) / ((c - a) + (b - d))
+                    y = bottom + t * (top - bottom)
+                    if bottom < y < top:
+                        levels.extend((y, bottom))
+                        break
+
+                winding += direction
+                # Owned holes are disjoint and may have either winding.
+                if not winding or (has_holes and winding % 2 == 0):
+                    continue
+                area = ((c - a) + (d - b)) * (top - bottom) / 2
+                if area > band_area:
+                    band_area = area
+                    corners = [(a, bottom), (c, bottom), (d, top), (b, top)]
+                    band_best = list(dict.fromkeys(corners))
+            else:
+                best_area, best = band_area, band_best
+    return best
 
 
 @mirrors(
