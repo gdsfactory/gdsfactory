@@ -209,10 +209,10 @@ def check_port_pairs(
     ports1: (
         Port
         | Ports
-        | Sequence[Port | Pin | Coordinate]
-        | Sequence[tuple[Port | Pin | Coordinate, Port | Pin | Coordinate]]
+        | Sequence[Port | Pin | gt.Float3]
+        | Sequence[tuple[Port | Pin | gt.Float3, Port | Pin | gt.Float3]]
     ),
-    ports2: Port | Ports | Sequence[Port | Pin | Coordinate] | None = None,
+    ports2: Port | Ports | Sequence[Port | Pin | gt.Float3] | None = None,
     *,
     allow_width_mismatch: bool = False,
     allow_layer_mismatch: bool = False,
