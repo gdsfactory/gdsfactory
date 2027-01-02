@@ -191,6 +191,14 @@ sweep reports.
 - `straight_heater_meander` and `straight_heater_meander_doped` draw the heater
   from the west to the east end of the first row, tapers included; gdsfactory9
   draws it `taper_length` too far east when the rows are tapered.
+- `straight_heater_metal_simple` and `straight_heater_metal_undercut` record
+  `info["resistance"]` as `ohms_per_square * length / width` of the heater drawn
+  along the waveguide, without the tapers or via stacks. The width is that of
+  the heater band in `cross_section_waveguide_heater`, and the undercut sections
+  add their own squares at the width in `cross_section_heater_undercut`.
+  gdsfactory9 multiplies by the `cross_section_heater` width, which only the
+  tapers and ports use. With `ohms_per_square` unset it is `None` and `0`
+  respectively.
 - A swept path draws nothing where it has no extent: `_geometry.sweep` offsets
   the **distinct** points (a joined path's junction can repeat a point by a
   float ULP), and skips a band whose shoelace area is zero. A two-point bend
